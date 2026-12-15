@@ -4,10 +4,11 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 
 /**
- * The output of `check-review` for the pushed commits of [ref] (ADR 016). It names each run of uncovered commits with
- * the command of a short or a full review, by its changed lines. An open finding of an uncovered commit gets the
- * command of the verification pass, which alone closes it, and a finding that a later record closed the commit of the
- * fix. Its notes name the records that cover the push with their cost, and the new base of a rebase.
+ * The output of `check-review` for the commits pushed to [ref] (ADR 016). For each run of uncovered commits, it gives
+ * the command for a short or a full review, depending on the changed lines. An open finding gets the command for the
+ * verification pass, the only way to close it. When a pushed commit has a defect that a later record closed, it asks
+ * to push the fix with it. The notes name the records that cover the push, with their cost, and the new base of a
+ * rebase.
  */
 class PushReport(
     private val trees: Trees,
@@ -50,7 +51,7 @@ class PushReport(
             }
         val rebased =
             result.rebased.distinct().map {
-                "$ref: the change was rebased onto ${it.take(SHORT)}, which no review saw together with the change."
+                "$ref: the change was rebased onto ${it.take(SHORT)}, and no review covered the two together."
             }
         return CheckResult(
             violations =
@@ -93,7 +94,7 @@ class PushReport(
                     "${record.id.take(SHORT)} closed at ${record.head.commit?.take(SHORT)}"
             }
         val subject = "${commit.take(SHORT)} (${trees.subject(commit)})"
-        return Violation(ref, null, "$subject has the defect of $closed. Push the commit of the fix with it.")
+        return Violation(ref, null, "$subject has the defect $closed. Push the fix commit together with it.")
     }
 
     private fun runs(

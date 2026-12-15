@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.writing
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The edges of [English]: the counts of the function words, the marked words, and the share of Latin letters. */
+/** Edge cases of [English]: the counts of function words and marked words, and the share of Latin letters. */
 class EnglishTest {
     private fun reads(text: String): Boolean? = English.reads(listOf(text))
 
@@ -18,7 +18,7 @@ class EnglishTest {
     }
 
     @Test
-    fun `two function words of English make a text of English, and fewer tell nothing`() {
+    fun `two function words of English make a text of English, and fewer do not decide the language`() {
         assertThat(reads("the a")).isTrue()
         assertThat(reads("the")).isNull()
         assertThat(reads("the a and of x y z w")).isTrue()

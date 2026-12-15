@@ -8,9 +8,10 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * Headings below the title in title case (rule `sentence-case-headings`), without their parts in parentheses. After an
- * ID such as `FR-10` or `ADR 013:`, every word after the first but the short ones starts with a capital. Two or more of
- * them are no acronym and no proper noun, that is, no word that the Markdown files write with a capital in a sentence.
+ * Finds headings below the title in title case (rule `sentence-case-headings`), ignoring text in parentheses. In such
+ * a heading, every word after the first, apart from short words and an ID such as `FR-10` or `ADR 013:`, starts with a
+ * capital. At least two of these words are neither acronyms nor proper nouns, which the Markdown files capitalize
+ * within a sentence.
  */
 class TitleCaseDetector : WritingDetector {
     override val name = "title-case"
@@ -77,7 +78,7 @@ class TitleCaseDetector : WritingDetector {
 
         private fun bare(word: String): String = word.trim { !it.isLetterOrDigit() }
 
-        /** The words that [passages] write with a capital in the middle of a sentence, outside headings. */
+        /** The words that [passages] capitalize in the middle of a sentence, outside headings. */
         fun properNouns(passages: List<Passage>): Set<String> =
             passages
                 .asSequence()
@@ -94,8 +95,8 @@ class TitleCaseDetector : WritingDetector {
 }
 
 /**
- * Runs of short sentences in one passage (rule `no-punchy-fragments`): at least `min-run` sentences of at most
- * `max-words` words.
+ * Finds runs of short sentences in one passage (rule `no-punchy-fragments`): at least `min-run` sentences in a row of
+ * at most `max-words` words each.
  */
 class FragmentsDetector : WritingDetector {
     override val name = "fragments"
@@ -115,7 +116,7 @@ class FragmentsDetector : WritingDetector {
 }
 
 /**
- * Runs of passages in a row, such as paragraphs or bullets, whose first sentence matches a pattern (rule
+ * Finds runs of consecutive paragraphs or items with a first sentence that matches a pattern of the rule (rule
  * `no-disguised-enumeration`).
  */
 class OpeningsDetector : WritingDetector {
@@ -140,9 +141,9 @@ class OpeningsDetector : WritingDetector {
 }
 
 /**
- * Sentences of a passage, or items of a list, in a row that open with the same two words (rule `no-repeated-openings`).
- * An item that opens with a label before a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels,
- * which repeats its openings by design, so it ends a run of items.
+ * Finds consecutive sentences of a passage, or consecutive items of a list, that open with the same two words (rule
+ * `no-repeated-openings`). An item that opens with a label and a colon, such as `Result for pi: Tags exist.`, belongs
+ * to a list of labels, which repeats its openings on purpose, so the item ends a run of items.
  */
 class AnaphoraDetector : WritingDetector {
     override val name = "anaphora"
@@ -203,7 +204,7 @@ class AnaphoraDetector : WritingDetector {
     }
 }
 
-/** Lists in which most items open with bold, as the first words of an item (rule `no-bold-item-openings`). */
+/** Finds lists in which most items start with bold text (rule `no-bold-item-openings`). */
 class BoldItemsDetector : WritingDetector {
     override val name = "bold-items"
 

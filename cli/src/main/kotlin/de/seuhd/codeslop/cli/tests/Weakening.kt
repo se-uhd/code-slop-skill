@@ -6,58 +6,77 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.BuildVersion
+import de.seuhd.codeslop.cli.util.GitTree
 import de.seuhd.codeslop.cli.util.Glob
-import de.seuhd.codeslop.cli.util.RepositoryPaths
-import java.nio.file.Files
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
+import java.io.IOException
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` in diff mode: what a change since [base] weakens in the paths of [violations], relative to
- * [root]. A test file with fewer assertions or more skips and a build file with a lower threshold each give a
- * violation. The syntax of the assertions, the skips, and the build files is that of the `[diff]` tables of the
- * [profiles] that apply. A call of a function of the tests whose body holds an assertion counts as an assertion
- * ([TestFunctions]). A threshold is a number whose path of keys holds threshold, minimum, or coverage, or matches
- * `thresholds` of a profile. [BaselineGuard] checks the baseline.
+ * `change-weakens-test` in diff mode: what a change since [base] weakens in the paths given to [violations], relative
+ * to [root]. A test file with fewer assertions or more skips, and a build file with a lower threshold, each give a
+ * violation. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
+ * A call of a test function with an assertion in its body counts as an assertion ([TestFunctions]). A threshold is a
+ * number with a key path that contains threshold, minimum, or coverage, or that matches `thresholds` of a profile.
+ * [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
-    config: Config,
-    private val base: String,
+    private val config: Config,
+    base: String,
     profiles: List<Profile> = Profile.bundled,
     languages: List<LanguageAdapter> = Languages.all
 ) {
+    private val vendor by lazy { VendoredTexts.of(root, config, BuildVersion.CURRENT) }
     private val testFiles = TestFiles(root, config, languages)
     private val profiles = profiles.filter { it.kind == Profile.TESTS }
-    private val context by lazy { ScanContext(root, config, testFiles, this.profiles, languages = languages) }
+
+    private val context by lazy {
+        ScanContext(root, config, testFiles, this.profiles, languages = languages) { vendor?.isCopy(it) == true }
+    }
     private val buildFiles =
         this.profiles
             .flatMap { it.diff.buildFiles }
             .distinct()
             .map(::Glob)
     private val thresholds = this.profiles.flatMap { it.diff.thresholds }
+    private val tree = GitTree(root, base)
     private val baseFunctions by lazy {
-        val paths = { Git.paths(root, "ls-tree", "-r", "--name-only", "-z", base).orEmpty() }
-        TestFunctions(testFiles, paths, ::old)
+        TestFunctions(testFiles, { tree.paths }, { path, language ->
+            baseText(path)?.let { SourceFile(path, language, it) }
+        }) { vendor?.isCopy(it) == true }
     }
 
+    /** The violations of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
     fun violations(paths: List<String>): List<Violation> =
         paths.distinct().sorted().flatMap { path ->
-            when {
-                testFiles.isTest(path) -> test(path)
-                buildFiles.any { it.matches(path) } -> thresholds(path)
-                else -> emptyList()
+            try {
+                when {
+                    testFiles.isTest(path) -> test(path)
+                    buildFiles.any { it.matches(path) } -> thresholds(path)
+                    else -> emptyList()
+                }
+            } catch (failure: IllegalStateException) {
+                throw Failure(path, failure)
+            } catch (failure: IOException) {
+                throw Failure(path, failure)
             }
         }
 
+    /** A failure to compare the versions of the file at [path], such as one over the size limit, with its [cause]. */
+    class Failure(
+        path: String,
+        cause: Exception
+    ) : IllegalStateException("$path: $RULE cannot compare it: ${cause.message ?: cause}", cause)
+
     private fun test(path: String): List<Violation> {
         val language = testFiles.languageOf(path)
-        val old = old(path)
-        val current = current(path)
+        val old = requiredBaseText(path)
+        val current = requiredCurrentText(path)
         if (language == null || old == null || current == null) return emptyList()
         val before = SourceFile(path, language, old)
         val after = SourceFile(path, language, current)
-        // ADR-004 the profiles that apply to either version name the syntax, so that a removed import counts as well
         val syntax = profiles.filter { context.applies(it.id, before) || context.applies(it.id, after) }.map { it.diff }
         val assertion = union(syntax.flatMap { it.assertions })
         val skip = union(syntax.flatMap { it.skips })
@@ -118,8 +137,8 @@ class Weakening(
         )
 
     private fun thresholds(path: String): List<Violation> {
-        val old = old(path)
-        val current = current(path)
+        val old = requiredBaseText(path)
+        val current = requiredCurrentText(path)
         if (old == null || current == null) return emptyList()
         val before = numbers(old)
         val after = numbers(current)
@@ -137,13 +156,11 @@ class Weakening(
                 values.mapIndexed { index, value -> (if (values.size == 1) path else "$path (${index + 1})") to value }
             }.toMap()
 
-    private fun old(path: String): String? = Git.run(root, "show", "$base:$path")
+    private fun baseText(path: String): String? = tree.bytes(path)?.toString(Charsets.UTF_8)
 
-    private fun current(path: String): String? =
-        runCatching { RepositoryPaths.resolve(root, path, "the changed file") }
-            .getOrNull()
-            ?.takeIf { Files.isRegularFile(it) }
-            ?.let { String(Files.readAllBytes(it), Charsets.UTF_8) }
+    private fun requiredBaseText(path: String): String? = tree.bytes(path, strict = true)?.toString(Charsets.UTF_8)
+
+    private fun requiredCurrentText(path: String): String? = context.read(path, strict = true)
 
     companion object {
         const val RULE = "change-weakens-test"

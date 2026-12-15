@@ -227,7 +227,7 @@ class PitTargetsTest {
     }
 
     @Test
-    fun `leaves out a new test that names no class without a test and a changed test that killed no mutant`() {
+    fun `leaves out a changed test that did not kill a mutant and a new test that names only classes with tests`() {
         assertThat(classes(usual, test("a/NewTest.kt", 'A'))).isEmpty()
         val survived = report(mutant("b/Other.kt", MutantStatus.SURVIVED, covering = listOf(test("a.LexerTest"))))
         assertThat(classes(survived, test("a/LexerTest.kt", 'M'))).isEmpty()
@@ -280,7 +280,7 @@ class PitTargetsTest {
     }
 
     @Test
-    fun `reads the covering tests of a detected mutant that names no killing test`() {
+    fun `reads the covering tests of a detected mutant that does not name a killing test`() {
         val timedOut = report(mutant("b/Other.kt", MutantStatus.TIMED_OUT, covering = listOf(test("a.LexerTest"))))
 
         assertThat(classes(timedOut, test("a/LexerTest.kt", 'M'))).containsExactly("b.Other")

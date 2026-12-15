@@ -33,7 +33,7 @@ class UndocumentedFunctionParameterTest {
     }
 
     @Test
-    fun `UndocumentedFunctionParameter reports no parameter of a private, override, local, or undocumented function`() {
+    fun `UndocumentedFunctionParameter skips the parameters of private, override, local, and undocumented functions`() {
         val code =
             """
             /** A calculator. */
@@ -107,7 +107,7 @@ class UndocumentedFunctionParameterTest {
     }
 
     @Test
-    fun `UndocumentedFunctionParameter reports no parameter of an internal or protected function`() {
+    fun `UndocumentedFunctionParameter does not report a parameter of an internal or protected function`() {
         val code =
             """
             /** A base. */

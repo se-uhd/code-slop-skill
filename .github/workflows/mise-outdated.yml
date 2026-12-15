@@ -1,6 +1,7 @@
-# Dependabot has no mise ecosystem, so this workflow checks the tools of mise.toml, such as Java, Gradle, and TLC. Each
-# week it runs `mise outdated --bump` and opens or updates an issue when a pin no longer covers the newest release of a
-# tool. A newer version within a pin needs only `mise install`, so it is not reported. Bump the pins by hand.
+# Dependabot does not support mise, so this workflow checks the tools in mise.toml, such as Java, Gradle, and TLC.
+# Every week it runs `mise outdated --bump` and opens or updates an issue when a pin no longer covers the newest release
+# of a tool. A newer version within a pin only needs `mise install`, so the workflow does not report it. Bump the pins
+# by hand.
 name: mise outdated
 
 on:
@@ -27,7 +28,7 @@ jobs:
         with:
           persist-credentials: false # no step pushes back to the repository
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           install: false # only mise itself is needed, because `mise outdated` does not need the tools installed
 
@@ -35,7 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A nonzero exit with valid JSON means that a tool is behind. Without valid JSON, the exit code decides.
+          # A nonzero exit with valid JSON means that a tool is behind. Without valid JSON, only the exit code counts.
           set +e
           report_json="$(mise outdated --bump --local --json 2>/dev/null)"
           status=$?
@@ -51,7 +52,7 @@ jobs:
           # A null `bump` means that the newer version is within the pin, which mise install handles.
           actionable="$(printf '%s' "$report_json" | jq -c '[to_entries[].value | select(.bump != null)]')"
 
-          # mise finds no versions of an http tool, so the step compares TLC with the latest release of tlaplus.
+          # mise cannot list the versions of an http tool, so the step compares TLC with the latest release of tlaplus.
           tlc_pinned="$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' mise.toml)"
           if [ -z "$tlc_pinned" ]; then
             echo "::error::Could not read the version of http:tla2tools from mise.toml."

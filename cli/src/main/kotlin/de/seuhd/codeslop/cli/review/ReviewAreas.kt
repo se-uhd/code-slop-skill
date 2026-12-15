@@ -4,10 +4,10 @@ import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.tests.TestFiles
 
 /**
- * The areas of `rules/review.toml` that the changed files of a review need (ADR 016), by the table "Kinds of review" of
- * `adversarial-review-diff`. A test or test data needs the fixes at the root cause, and a document for a person the
- * documentation. An instruction for an agent needs the safety and security and the documentation, a configuration four
- * areas, and any other file, such as the code, a script, or a hook, all seven.
+ * The review areas of `rules/review.toml` that the changed files of a review need (ADR 016), following the table
+ * "Kinds of review" of `adversarial-review-diff`. A test or test data needs `fixes-at-the-root-cause`, and a document
+ * for people needs `documentation`. An instruction for an agent needs `safety-and-security` and `documentation`. A
+ * configuration file needs four areas, and any other file, such as code, a script, or a hook, needs all seven.
  */
 class ReviewAreas(
     private val testFiles: TestFiles
@@ -50,14 +50,14 @@ class ReviewAreas(
     }
 
     companion object {
-        /** The areas of `rules/review.toml` by their key, with their title, in the order of the catalog. */
+        /** The titles of the areas in `rules/review.toml` by key, in catalog order. */
         val ALL: Map<String, String> by lazy {
             Catalog.bundled.groups
                 .filter { it.catalog == "review" }
                 .associate { it.id to it.title }
         }
 
-        /** The areas that [text] names by their key or their title, such as the part of the areas of a brief. */
+        /** The areas that [text] names by key or title, such as the text in the areas placeholder of a brief. */
         fun named(text: String): Set<String> =
             ALL.filter { (key, title) -> words(key, title).containsMatchIn(text) }.keys
 

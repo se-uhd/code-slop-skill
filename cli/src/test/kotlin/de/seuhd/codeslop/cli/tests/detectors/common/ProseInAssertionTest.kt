@@ -65,7 +65,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `gives no candidate for a command line or a list of names, as the stubs of seuhd-infra record them`() {
+    fun `does not give a candidate for a command line or a list of names, as the stubs of seuhd-infra record them`() {
         val text =
             $$"""
             #!/usr/bin/env bats
@@ -83,7 +83,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `gives no candidate for the parts of a text that the test supplies before its check`() {
+    fun `does not give a candidate for the parts of a text that the test supplies before its check`() {
         val text =
             """
             import { test } from "node:test";

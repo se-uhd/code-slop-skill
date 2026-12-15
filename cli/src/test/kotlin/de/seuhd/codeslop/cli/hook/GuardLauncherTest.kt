@@ -15,9 +15,10 @@ import java.nio.file.attribute.FileTime
 import java.util.concurrent.TimeUnit
 
 /**
- * The refusals of the guard of a push that the launcher makes without the JVM, with the events of Claude Code and
- * Codex before a tool call. The repository requires review records (ADR 016). The JVM gets only a push, which
- * `PushGuardTest` covers.
+ * The launcher in a repository that requires review records (ADR 016), with the events of Claude Code, Codex, and pi.
+ * It hands every shell command and every edit tool to the guard in the CLI, which `ShellGuardTest` covers, unless the
+ * prompt marked the turn unguarded. When no CLI checks such a call, it asks the user. After a shell command, it starts
+ * the JVM only when the hooks, a reflog below refs/remotes/, or a note changed.
  */
 class GuardLauncherTest {
     @TempDir
@@ -28,8 +29,12 @@ class GuardLauncherTest {
 
     private val repository by lazy { project(work.resolve("repo")) }
 
-    // A repository in [dir] that requires review records, with a copy of the launcher in .claude/hooks/
-    private fun project(dir: Path): Repository =
+    // ADR-016 a repository in dir that requires review records, with copies of the launcher and the runner in
+    // .claude/hooks/, and with the ref storage format of Git
+    private fun project(
+        dir: Path,
+        format: String = FILES
+    ): Repository =
         Repository(dir).apply {
             write("code-slop.toml", "[review]\nrequired = true\n")
             write("accept.sh", "#!/bin/sh\ncode-slop review-record --accepted r F1 \"a reason\" --maintainer\n")
@@ -41,14 +46,17 @@ class GuardLauncherTest {
             Files.createDirectories(copy.parent)
             Files.copy(launcher, copy)
             Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
+            if (format != FILES) git("refs", "migrate", "--ref-format=$format")
         }
 
     private fun launch(
         event: String,
-        root: Path = repository.root
+        root: Path = repository.root,
+        environment: Map<String, String> = emptyMap()
     ): String {
         val process = ProcessBuilder("sh", root.resolve(".claude/hooks/code-slop-hook.sh").toString())
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
+        process.environment().putAll(environment)
         val started = process.redirectErrorStream(true).start()
         started.outputStream.use { it.write(event.toByteArray()) }
         val output = started.inputStream.bufferedReader().readText()
@@ -61,164 +69,215 @@ class GuardLauncherTest {
         command: String
     ): String = launch(Events.text(client, "pre-tool-use-bash", repository.root, command = command))
 
-    private fun refusal(output: String): String? {
-        val specific = (runCatching { Json.parse(output) }.getOrNull() as? Map<*, *>)?.get("hookSpecificOutput")
-        val fields = specific as? Map<*, *> ?: return null
-        return fields["permissionDecisionReason"].toString().takeIf { fields["permissionDecision"] == "deny" }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "env -u CLAUDE_CODE_SESSION_ID code-slop review-record --accepted r F1 \"a b\" --maintainer",
-            "unset CODEX_THREAD_ID; java -jar cli.jar review-record --accepted r F1 \"a b\" --maintainer",
-            "export CLAUDE_CODE_SESSION_ID=; code-slop review-record --accepted r F1 \"a b\" --maintainer",
-            "code-slop review-record --maintainer --accepted r F1 \"a b\"",
-            "sh accept.sh",
-            "./accept.sh"
-        ]
-    )
-    fun `refuses an acceptance of the maintainer, also through a script file, and names the terminal`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
-            assertThat(it).contains("maintainer", "terminal")
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "env -u CLAUDE_CODE_SESSION_ID make accept",
-            "unset CODEX_THREAD_ID && make accept",
-            "export PI_SESSION_ID=",
-            "CODEX_THREAD_ID= make accept",
-            "env -i PATH=/usr/bin make accept"
-        ]
-    )
-    fun `refuses a change of the variables by which review-record tells a session from a terminal`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
-            assertThat(it).contains("CLAUDE_CODE_SESSION_ID", "terminal")
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "git config alias.p push",
-            "git config --global alias.p '!git push --no-verify'",
-            "git config core.hooksPath /dev/null",
-            "git config --local include.path /tmp/alias.cfg",
-            "git -c alias.p=push p",
-            "git --config-env=alias.p=P p",
-            "git -c include.path=/tmp/alias.cfg p",
-            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0=push git p",
-            "HOME=/tmp/home git p",
-            "export GIT_CONFIG_GLOBAL=/tmp/g; git p",
-            "printf '[alias]\\n\\tp = push\\n' >> .git/config",
-            "git config unset core.hooksPath"
-        ]
-    )
-    fun `refuses a change of the configuration of Git that can skip the hook pre-push`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("pre-push") }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "git update-ref refs/remotes/origin/main HEAD",
-            "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/fake",
-            "git fetch ../fake main:refs/remotes/origin/main",
-            "git remote set-url origin /tmp/fake",
-            "echo 0123 > .git/refs/remotes/origin/main"
-        ]
-    )
-    fun `refuses a write of refs-remotes with update-ref or from a local path`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("refs/remotes/") }
-    }
-
-    @Test
-    fun `refuses a fetch from a remote with a local path, and passes one from a host`() {
-        val local = shell("codex", "git fetch origin")
-        repository.git("remote", "add", "fake", "/tmp/fake")
-        val fake = shell("claude", "git fetch fake")
-        val all = shell("codex", "git fetch --all")
-
-        assertThat(local).isEmpty()
-        assertThat(listOf(fake, all).map(::refusal)).allSatisfy { assertThat(it).contains("/tmp/fake") }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "rm -rf .git/code-slop",
-            "echo '{}' > .git/code-slop/session-s.json",
-            "rm \"$(git rev-parse --git-common-dir)/code-slop/reviews/r/record.json\"",
-            "cd .git/code-slop && rm -r reviews",
-            "find .git/code-slop -name '*.json' -delete"
-        ]
-    )
-    fun `refuses a write below the directory code-slop of the Git directory through the shell`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
-            assertThat(it).contains("code-slop review-record")
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "ls -la",
-            "git status 2>&1",
-            "git config alias.p",
-            "git config --get core.hooksPath",
-            "git config core.hooksPath .githooks",
-            "cat .git/code-slop/reviews/r/record.json",
-            $$"java -jar \"$JAR\" review-record --root . --report r.md --base a --head b --kind short",
-            "git fetch /tmp/other main",
-            $$"echo $CLAUDE_CODE_SESSION_ID"
-        ]
-    )
-    fun `passes a command that changes nothing of the check`(command: String) {
-        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
+    // ADR-016 the prompt of a turn, at which the CLI records for the launcher whether the push guard can apply
+    private fun prompt(
+        client: String,
+        root: Path = repository.root
+    ) {
+        Dispatcher(root).handle(Events.parse(client, "user-prompt-submit", root))
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex"])
-    fun `starts the JVM for a push and for an alias of git that can push`(client: String) {
-        val push = shell(client, "git push origin main")
-        repository.git("config", "alias.p", "push")
-        val alias = shell(client, "git p")
-
-        assertThat(listOf(push, alias)).allSatisfy { assertThat(it).startsWith("code-slop:").contains("jar") }
-    }
-
-    @ParameterizedTest
-    @CsvSource(
-        "claude, pre-tool-use-write, .git/code-slop/reviews/r/record.json, {}",
-        "claude, pre-tool-use-edit, .git/code-slop/session-s-claude.json, {}",
-        "codex, pre-tool-use-apply-patch, .git/code-slop/reviews/r/report.md, x",
-        "claude, pre-tool-use-edit, .git/config, [alias] p = push",
-        "codex, pre-tool-use-apply-patch, .git/config, [core] hooksPath = /dev/null",
-        "pi, pre-tool-use-edit, .git/code-slop/session-s-pi.json, {}"
-    )
-    fun `refuses an edit tool that writes below the directory code-slop or the configuration of Git`(
-        client: String,
-        name: String,
-        file: String,
-        text: String
+    fun `hands every shell command to the CLI where the guard applies, also through the upstream commit`(
+        client: String
     ) {
-        val event = Events.text(client, name, repository.root, file = file, text = text)
+        prompt(client)
+        val plain = listOf("ls -la", "git status", "git push origin main").map { shell(client, it) }
+        repository.git("update-ref", "refs/remotes/origin/feat", "HEAD")
+        repository.git("branch", "-q", "--set-upstream-to", "origin/feat")
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt(client)
+        val upstream = shell(client, "ls -la")
 
-        assertThat(refusal(launch(event))).isNotNull()
+        assertThat(plain + upstream).allSatisfy { assertThat(it).contains("jar") }
     }
 
     @ParameterizedTest
-    @CsvSource("claude, pre-tool-use-edit", "codex, pre-tool-use-apply-patch")
-    fun `passes an edit tool that writes elsewhere`(
+    @ValueSource(strings = ["claude", "codex"])
+    fun `does not start the JVM after a prompt where the guard applies nowhere, until the next prompt decides again`(
+        client: String
+    ) {
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt(client)
+        val unguarded = shell(client, "git push --no-verify origin main")
+        repository.git("update-ref", "refs/remotes/origin/main", "HEAD~1")
+        val fetched = shell(client, "ls -la")
+        prompt(client)
+        val next = shell(client, "ls -la")
+
+        assertThat(listOf(unguarded, fetched)).containsOnly("")
+        assertThat(next).contains("jar")
+    }
+
+    @Test
+    fun `does not start the JVM after a prompt of a turn that does not require records, though another turn does`() {
+        prompt("codex")
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt("claude")
+
+        val (claude, codex) = listOf("claude", "codex").map { shell(it, "ls -la") }
+
+        assertThat(claude).isEmpty()
+        assertThat(codex).contains("jar")
+    }
+
+    @ParameterizedTest
+    @CsvSource("claude, ask", "codex, deny")
+    fun `asks the user about a guarded shell command when the runner cannot start the CLI, and Codex refuses it`(
+        client: String,
+        decision: String
+    ) {
+        val outputs = listOf("ls -la", "git config core.hooksPath /dev/null").map { shell(client, it) }
+
+        assertThat(outputs).allSatisfy { assertThat(it).contains("\"permissionDecision\":\"$decision\"", "jar") }
+    }
+
+    // ADR-016 a runner in place of the vendored one that records its arguments and prints text on stdout and note on
+    // stderr, with exit code code
+    private fun runner(
+        text: String,
+        note: String = "",
+        code: Int = 0
+    ): Path {
+        val arguments = work.resolve("arguments")
+        Files.writeString(
+            repository.root.resolve(".claude/hooks/code-slop.sh"),
+            $$"printf '%s\\n' \"$*\" > '$$arguments'\ncat > /dev/null\nprintf '%s' '$$text'\n" +
+                "printf '%s\\n' '$note' >&2\nexit $code\n"
+        )
+        return arguments
+    }
+
+    // ADR-016 the exit code, stdout, and stderr of the launcher for the shell command of client, with the variables of
+    // environment set or, for null, removed
+    private fun apart(
+        client: String,
+        command: String,
+        root: Path = repository.root,
+        environment: Map<String, String?> = emptyMap()
+    ): Triple<Int, String, String> {
+        val errors = Files.createTempFile(work, "stderr", ".txt")
+        val event = Events.text(client, "pre-tool-use-bash", root, command = command)
+        val builder =
+            ProcessBuilder("sh", root.resolve(".claude/hooks/code-slop-hook.sh").toString())
+                .redirectError(errors.toFile())
+        environment.forEach { (name, value) ->
+            if (value == null) builder.environment().remove(name) else builder.environment()[name] = value
+        }
+        val process = builder.start()
+        process.outputStream.use { it.write(event.toByteArray()) }
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(TIMEOUT, TimeUnit.SECONDS)) { output }
+        return Triple(process.exitValue(), output, Files.readString(errors))
+    }
+
+    private fun answer(output: String): Pair<Any?, String> {
+        val fields = (Json.parse(output) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
+        return fields["permissionDecision"] to fields["permissionDecisionReason"].toString()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["deny", "ask"])
+    fun `passes on the answer of the CLI that it calls with --guard and the root of the repository`(decision: String) {
+        val text = """{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"$decision"}}"""
+        val arguments = runner(text)
+
+        val (code, output, _) = apart("claude", "git push --no-verify")
+
+        assertThat(code).isEqualTo(0)
+        assertThat(answer(output).first).isEqualTo(decision)
+        assertThat(Files.readString(arguments).trim()).isEqualTo("hook --root ${repository.root} --guard")
+    }
+
+    @ParameterizedTest
+    @CsvSource("claude, ask", "codex, deny")
+    fun `asks with the note of a CLI that rejects --guard, and passes the note on to stderr`(
+        client: String,
+        decision: String
+    ) {
+        val note = "code-slop hook: unknown option --guard"
+        runner("", "$note\n", code = 1)
+
+        val (code, output, errors) = apart(client, "ls -la")
+
+        assertThat(code).isEqualTo(0)
+        assertThat(answer(output).first).isEqualTo(decision)
+        assertThat(answer(output).second).contains(note)
+        assertThat(errors).contains(note)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["q\"x", "b\\x"])
+    fun `asks about a guarded shell command when the runner is missing, also below a quote or a backslash`(
+        folder: String
+    ) {
+        val root = project(work.resolve(folder).resolve("repo")).root
+        val runner = root.resolve(".claude/hooks/code-slop.sh")
+        Files.delete(runner)
+
+        val (code, output, _) = apart("claude", "ls -la", root)
+
+        assertThat(code).isEqualTo(0)
+        assertThat(answer(output).first).isEqualTo("ask")
+        assertThat(answer(output).second).contains(runner.toString())
+    }
+
+    @ParameterizedTest
+    @CsvSource("claude, pre-tool-use-edit", "codex, pre-tool-use-apply-patch", "pi, pre-tool-use-edit")
+    fun `hands every edit tool to the CLI where the guard applies, and none where it does not`(
         client: String,
         name: String
     ) {
         val event = Events.text(client, name, repository.root, file = "src/app.kt", text = "x")
 
-        assertThat(launch(event)).isEmpty()
+        prompt(client)
+        val guarded = launch(event)
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt(client)
+        val unguarded = launch(event)
+
+        assertThat(guarded).contains("jar")
+        assertThat(unguarded).isEmpty()
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "claude, pre-tool-use-write, .git/code-slop/reviews/r/record.json, ask",
+        "claude, pre-tool-use-edit, .git/code-slop/session-s-claude.json, ask",
+        "codex, pre-tool-use-apply-patch, .git/code-slop/reviews/r/report.md, deny",
+        "claude, pre-tool-use-edit, .git/config, ask",
+        "codex, pre-tool-use-apply-patch, .git/config, deny",
+        "claude, pre-tool-use-write, .git/worktrees/wt/config.worktree, ask",
+        "claude, pre-tool-use-write, .git/refs/remotes/origin/main, ask",
+        "claude, pre-tool-use-write, .git/packed-refs, ask",
+        "pi, pre-tool-use-edit, .git/code-slop/session-s-pi.json, ask"
+    )
+    fun `asks about an edit tool that writes a guarded path when the runner cannot start the CLI, and Codex refuses it`(
+        client: String,
+        name: String,
+        file: String,
+        decision: String
+    ) {
+        val event = Events.text(client, name, repository.root, file = file, text = "x")
+
+        assertThat(launch(event)).contains("\"permissionDecision\":\"$decision\"")
+    }
+
+    @ParameterizedTest
+    @CsvSource("claude, pre-tool-use-edit, ask", "codex, pre-tool-use-apply-patch, deny")
+    fun `asks about an edit tool that writes elsewhere when the runner cannot start the CLI, and Codex refuses it`(
+        client: String,
+        name: String,
+        decision: String
+    ) {
+        val event = Events.text(client, name, repository.root, file = "src/app.kt", text = "x")
+
+        assertThat(launch(event)).contains("\"permissionDecision\":\"$decision\"", "jar")
     }
 
     @ParameterizedTest
@@ -270,7 +329,7 @@ class GuardLauncherTest {
     }
 
     @Test
-    fun `starts no JVM after a command in a project with a backslash and a tab in its path and the same hooks`() {
+    fun `does not start the JVM after a command when the hooks did not change, in a path with a backslash and a tab`() {
         val odd = project(work.resolve("odd\\\tpath")).root
         val event = Events.text("claude", "post-tool-use-bash", odd.toRealPath(), command = "ls")
 
@@ -283,163 +342,67 @@ class GuardLauncherTest {
     }
 
     @Test
-    fun `starts the JVM after a shell command where the upstream commit requires review records and HEAD does not`() {
-        repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        repository.git("branch", "-q", "--set-upstream-to", "origin/main")
+    fun `starts the JVM after a shell command where HEAD names review, until a prompt marks the turn unguarded`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
         repository.commit()
         val event = Events.text("claude", "post-tool-use-bash", repository.root, command = "ls")
 
-        val upstream = launch(event)
-        repository.git("branch", "-q", "--unset-upstream")
-        val neither = launch(event)
+        val before = launch(event)
+        prompt("claude")
+        val after = launch(event)
 
-        assertThat(upstream).startsWith("code-slop:")
-        assertThat(neither).isEmpty()
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "git branch --unset-upstream",
-            "git branch -u origin/main",
-            "git branch --set-upstream-to=origin/main",
-            "git branch -d -r origin/main",
-            "git branch -rD origin/main",
-            "printf 'update refs/remotes/origin/main 0123' | git update-ref --stdin",
-            "git config branch.main.merge refs/heads/other",
-            "git config remote.pushDefault fake"
-        ]
-    )
-    fun `G1 refuses a change of the upstream or of refs-remotes, from which the guard reads the hook`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).isNotNull() }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "cd .git && rm -rf code-slop",
-            "rm -rf .git/./code-slop",
-            "find .git -name code-slop -exec rm -rf {} +",
-            "cd .git/code-slop && rm -rf reviews",
-            "pushd .git && rm -rf code-slop"
-        ]
-    )
-    fun `G4 refuses a write below the directory code-slop by the path of each word`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
-            assertThat(it).contains("code-slop review-record")
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["rm -rf .git/code-sl*", $$"rm -rf .git/$DIR"])
-    fun `G4 asks about a pattern or an expansion below the Git directory, and refuses it in Codex`(command: String) {
-        val claude = shell("claude", command)
-        val codex = shell("codex", command)
-
-        assertThat(claude).contains("\"permissionDecision\":\"ask\"")
-        assertThat(refusal(codex)).contains("terminal")
-    }
-
-    @ParameterizedTest
-    @CsvSource(
-        "claude, pre-tool-use-write, .git\\/code-slop\\/x.json",
-        "claude, pre-tool-use-edit, \\u002egit/code-slop/x"
-    )
-    fun `G4 refuses an edit tool whose path names the directory code-slop through an escape of JSON`(
-        client: String,
-        name: String,
-        file: String
-    ) {
-        val event =
-            Events
-                .text(
-                    client,
-                    name,
-                    repository.root,
-                    text = "x"
-                ).replace("\"file_path\":\"\"", "\"file_path\":\"$file\"")
-
-        assertThat(refusal(launch(event))).contains("code-slop review-record")
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["env - sh accept.sh", "env -iv make accept", "exec -c make accept", "env -vi make accept"])
-    fun `G5 refuses a command that clears the environment with the variables of the session`(command: String) {
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
-            assertThat(it).isNotNull()
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["grep -c include src/main.c", "grep -n '\\[alias\\]' /tmp/gitconfig", "git log -c --stat"])
-    fun `G6 passes a read that names an include, an alias section, or -c`(command: String) {
-        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["sh -s < p.sh", "/usr/lib/git-core/git-push origin main"])
-    fun `G2 and G3 start the JVM for a script on the standard input and for git-push`(command: String) {
-        repository.write("p.sh", "git push --no-verify\n")
-
-        assertThat(shell("claude", command)).startsWith("code-slop:").contains("jar")
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = [0, 79])
-    fun `G2 reads no binary program, which has a null byte before the first line feed in its first 80 bytes`(
-        offset: Int
-    ) {
-        repository.write("program", " ".repeat(offset) + "\u0000\n$UPSTREAM")
-
-        assertThat(CLIENTS.map { shell(it, "./program") }).containsOnly("")
+        assertThat(before).startsWith("code-slop:")
+        assertThat(after).isEmpty()
     }
 
     @Test
-    fun `G2 reads a script with a null byte after its first line feed or after its first 80 bytes`() {
-        repository.write("second", "\n\u0000\n$UPSTREAM")
-        repository.write("late", " ".repeat(BASH_SAMPLE) + "\u0000\n$UPSTREAM")
-
-        val refusals = listOf("./second", "./late").flatMap { file -> CLIENTS.map { refusal(shell(it, file)) } }
-
-        assertThat(refusals).allSatisfy { assertThat(it).contains("upstream") }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "sh ./program", "bash -o posix program", "bash -euo pipefail program", "sh -oe pipefail program",
-            "sh -- program", ". ./program", "source ./program", "sh < program", "sh - < program", "sh -s x < program",
-            "bash --rcfile program -i", "sh -c '. ./program'", "bash -ec 'sh < program'", "./script"
-        ]
-    )
-    fun `G2 reads a file with a null byte that a shell reads as a script, and a file with a shebang`(command: String) {
-        repository.write("program", "\u0000\n$UPSTREAM")
-        repository.write("script", "#!/bin/sh\u0000\n$UPSTREAM")
-
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("upstream") }
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "sh -c ./program", "bash -lc ./program", "wc -c < test", "sha256sum <test", "test -f x",
-            "bash <<< 'cat test'"
-        ]
-    )
-    fun `G2 reads no file that a shell does not read as a script, such as the input of wc or a name of the PATH`(
-        command: String
-    ) {
-        repository.write("program", "\u0000\n$UPSTREAM")
-        repository.write("test", UPSTREAM)
-
-        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
-    }
-
-    @Test
-    fun `refuses nothing in a repository that requires no review records`() {
+    fun `finds the mark that the CLI writes for the same session ID, also for an empty or a long one`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
         repository.commit()
+        val ids = listOf("s-claude", "", "a b/c.d", "x".repeat(100))
+        val event = { name: String, id: String ->
+            Events.text("claude", name, repository.root, command = "ls -la").replace("\"s-claude\"", Json.write(id))
+        }
+
+        val marks =
+            ids.map { id ->
+                Dispatcher(repository.root).handle(checkNotNull(HookEvent.parse(event("user-prompt-submit", id), work)))
+                Files.exists(repository.root.resolve(".git/code-slop/session-${Session.name(id)}.unguarded"))
+            }
+        val outputs = ids.map { launch(event("pre-tool-use-bash", it)) }
+
+        assertThat(marks).containsOnly(true)
+        assertThat(outputs).containsOnly("")
+    }
+
+    @Test
+    fun `hands the events before and after each shell tool of the settings of Claude Code to the CLI`() {
+        val arguments = runner("")
+        val tools = PluginHooks.shells()
+        val event = { name: String, tool: String ->
+            Events.text("claude", name, repository.root, command = "ls -la").replace("\"Bash\"", "\"$tool\"")
+        }
+
+        val handed =
+            tools.flatMap { tool ->
+                listOf("pre-tool-use-bash", "post-tool-use-bash").map { name ->
+                    Files.deleteIfExists(arguments)
+                    launch(event(name, tool))
+                    Files.readString(arguments).trim()
+                }
+            }
+
+        assertThat(tools.map { it.lowercase() }).containsExactlyInAnyOrderElementsOf(ShellGuard.SHELLS)
+        assertThat(handed).containsExactlyElementsOf(
+            tools.flatMap { listOf("hook --root ${repository.root} --guard", "hook --root ${repository.root}") }
+        )
+    }
+
+    @Test
+    fun `refuses nothing in a repository that does not require review records`() {
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt("claude")
         val commands = listOf("rm -rf .git/code-slop", "git config alias.p push", "sh accept.sh")
 
         val outputs = commands.map { shell("claude", it) }
@@ -449,7 +412,7 @@ class GuardLauncherTest {
 
     // ADR-016 the state file of PushWatch, older than any reflog that the test writes afterwards
     private fun startWatch(root: Path = repository.root) {
-        PushWatch(root, Config.committed(root)).start()
+        PushWatch(root, Config.committed(root)) { true }.start()
         val guard = root.resolve(".git/code-slop/guard")
         Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
     }
@@ -457,93 +420,120 @@ class GuardLauncherTest {
     private companion object {
         const val TIMEOUT = 30L
         const val AN_HOUR = 3_600_000L
-        const val BASH_SAMPLE = 80
-        const val UPSTREAM = "git config branch.main.merge refs/heads/other\n"
-        val CLIENTS = listOf("claude", "codex")
+        const val FILES = "files"
+        const val LONG_ID =
+            "0123456789012345678901234567890123456789" + "0123456789012345678901234567890123456789" + "+x"
+    }
+
+    @Test
+    fun `lets a shell command run without a CLI where neither HEAD nor the record names review, until the watch ran`() {
+        repository.write("code-slop.toml", "[hook]\nstop = true\n")
+        repository.commit()
+
+        val neither = shell("claude", "ls -la")
+        repository.write(".git/code-slop/guard", "")
+        val watched = shell("codex", "ls -la")
+
+        assertThat(neither).isEmpty()
+        assertThat(watched).contains("\"permissionDecision\":\"deny\"", "jar")
+    }
+
+    @Test
+    fun `forgets the decision of the last turn at a prompt that the runner cannot check`() {
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        prompt("claude")
+        repository.write("code-slop.toml", "[review]\nrequired = true\n")
+        repository.commit()
+
+        val kept = shell("claude", "git push --no-verify origin main")
+        launch(Events.text("claude", "user-prompt-submit", repository.root))
+        val asked = shell("claude", "git push --no-verify origin main")
+
+        assertThat(kept).isEmpty()
+        assertThat(asked).contains("\"permissionDecision\":\"ask\"")
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["git branch --track x evil", "git switch -c x -t evil", "git checkout -b x --track evil"])
-    fun `G1 refuses a branch that tracks a local branch, and passes one that tracks a branch of a remote`(
-        command: String
-    ) {
-        val remote = shell("claude", "git checkout -b x --track origin/main")
+    @ValueSource(strings = ["s-1", "a b/c.d", LONG_ID])
+    fun `reads the decision of the prompt from the file that Session names for the session ID`(id: String) {
+        val event =
+            Events
+                .text("claude", "pre-tool-use-bash", repository.root, command = "ls -la")
+                .replace("\"session_id\":\"s-claude\"", "\"session_id\":\"$id\"")
+        val mark = repository.write(".git/code-slop/session-${Session.name(id)}.unguarded", "")
 
-        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("upstream") }
-        assertThat(remote).isEmpty()
-    }
+        val skipped = launch(event)
+        Files.delete(mark)
+        val handed = launch(event)
 
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "git rebase -x 'sh p.sh' HEAD~1",
-            "git bisect run sh p.sh",
-            "git difftool -y -x 'echo diff'",
-            "git -c core.fsmonitor='git push --no-verify' status",
-            "git -c sequence.editor='true' rebase -i HEAD~1",
-            "git --config-env=core.editor=EDITOR commit"
-        ]
-    )
-    fun `G3 asks about a git command that runs another command or has -c, and Codex refuses it`(command: String) {
-        val claude = shell("claude", command)
-        val codex = shell("codex", command)
-
-        assertThat(claude).contains("\"permissionDecision\":\"ask\"")
-        assertThat(refusal(codex)).contains("terminal")
+        assertThat(skipped).isEmpty()
+        assertThat(handed).contains("jar")
     }
 
     @Test
-    fun `G4 asks about an expansion in a path word of a command that removes files`() {
-        val command = $$"D=.git; rm -rf $D/code-slop"
+    fun `reads the decision of the prompt from session-default for an empty session ID`() {
+        val event =
+            Events
+                .text("claude", "pre-tool-use-bash", repository.root, command = "ls -la")
+                .replace("\"session_id\":\"s-claude\"", "\"session_id\":\"\"")
+        repository.write(".git/code-slop/session-default.unguarded", "")
 
-        assertThat(shell("claude", command)).contains("\"permissionDecision\":\"ask\"")
-        assertThat(refusal(shell("codex", command))).contains("terminal")
+        assertThat(launch(event)).isEmpty()
     }
 
     @Test
-    fun `G4 refuses an edit tool whose path reaches the directory code-slop through a missing directory`() {
-        val file = repository.root.resolve("nonexist/../.git/code-slop/session-s.json").toString()
-        val event = Events.text("claude", "pre-tool-use-write", repository.root, file = file, text = "{}")
-
-        assertThat(refusal(launch(event))).contains("code-slop review-record")
-    }
-
-    @Test
-    fun `refuses a fetch into refs-remotes from a name that is no remote with a URL, which Git reads as a path`() {
-        val plain = shell("claude", "git fetch fake-dir main")
-
-        assertThat(CLIENTS.map { refusal(shell(it, "git fetch fake-dir main:refs/remotes/origin/main")) }).allSatisfy {
-            assertThat(it).contains("refs/remotes/")
+    fun `names one way out for a jar without the guard, wherever the jar comes from`() {
+        val note = "code-slop hook: unknown option --guard"
+        runner("", "$note\n", code = 1)
+        val folder = Files.createDirectories(work.resolve("jars")).toString()
+        val file = Files.writeString(work.resolve("jars/code-slop-cli-2026-11.jar"), "jar").toString()
+        val reason = { jar: String? ->
+            answer(apart("claude", "ls -la", environment = mapOf("CODE_SLOP_JAR" to jar)).second).second
         }
-        assertThat(plain).isEmpty()
+
+        val reasons = listOf(folder, file, null).map(reason)
+
+        assertThat(reasons).allSatisfy { assertThat(it).contains(note).doesNotContain("CODE_SLOP_JAR") }
+        assertThat(reasons.distinct()).hasSize(1)
     }
 
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "GIT_SEQUENCE_EDITOR='git push --no-verify #' git rebase -i HEAD~1",
-            "GIT_EDITOR='sh x.sh' git commit --amend",
-            "EDITOR=vim git commit",
-            "export GIT_PAGER=less; git log",
-            "env GIT_SSH_COMMAND='ssh -i key' git fetch"
-        ]
-    )
-    fun `asks about a git command with a variable whose value git runs as a command`(command: String) {
-        assertThat(shell("claude", command)).contains("\"permissionDecision\":\"ask\"")
-        assertThat(refusal(shell("codex", command))).contains("terminal")
+    @Test
+    fun `asks without a CLI where only the session record of the turn lists review`() {
+        prompt("claude")
+        repository.write("code-slop.toml", "[hook]\nstop = true\n")
+        repository.commit()
+
+        assertThat(shell("claude", "ls -la")).contains("\"permissionDecision\":\"ask\"")
     }
 
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "GIT_EDITOR=true git rebase --continue",
-            "GIT_PAGER=cat git log -1",
-            "git -c color.ui=never log -1",
-            "git -c core.quotepath=off status",
-            "git -c advice.detachedHead=false checkout main"
-        ]
-    )
-    fun `passes a variable or a key of -c that runs no command`(command: String) {
-        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
+    @Test
+    fun `asks without a CLI where the committed configuration is a symbolic link`() {
+        repository.write("conf/shared.toml", "[review]\nrequired = true\n")
+        Files.delete(repository.root.resolve("code-slop.toml"))
+        Files.createSymbolicLink(repository.root.resolve("code-slop.toml"), Path.of("conf/shared.toml"))
+        repository.commit()
+
+        assertThat(shell("claude", "ls -la")).contains("\"permissionDecision\":\"ask\"")
+    }
+
+    @Test
+    fun `writes a control character of the note as a space, so that the answer stays valid JSON`() {
+        runner("", "Exception in thread main x\n\tat x.Main.main(Main.kt:1)", code = 1)
+
+        val (_, output, _) = apart("claude", "ls -la")
+
+        assertThat(output.trimEnd().filter { it < ' ' }).isEmpty()
+        assertThat(answer(output).first).isEqualTo("ask")
+        assertThat(answer(output).second).contains("at x.Main.main(Main.kt:1)")
+    }
+
+    @Test
+    fun `refuses a guarded shell command of pi without a UI when the runner cannot start the CLI`() {
+        val event = Events.text("pi", "pre-tool-use-bash", repository.root, command = "ls -la")
+        val withoutUi = event.replace("\"has_ui\":true", "\"has_ui\":false")
+
+        assertThat(launch(event)).contains("\"permissionDecision\":\"ask\"")
+        assertThat(launch(withoutUi)).contains("\"permissionDecision\":\"deny\"", "jar")
     }
 }

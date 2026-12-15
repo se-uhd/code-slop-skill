@@ -5,8 +5,8 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 /**
  * The exemption comments of a Markdown file, each in an HTML comment such as
  * `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` (ADR 005), outside a code span, a code block, and
- * the front matter. A comment covers its own lines, or, on lines of its own, the lines up to the next blank line, and
- * `allow-file` covers the whole file. An exemption comment continues on the next lines of its HTML comment.
+ * the front matter. A comment covers its own lines, or, when it stands on lines of its own, the lines up to the next
+ * blank line. `allow-file` covers the whole file. An exemption comment continues on the next lines of its HTML comment.
  */
 class MarkdownExemptions(
     private val lines: List<String>,
@@ -14,7 +14,7 @@ class MarkdownExemptions(
 ) {
     private val allowed = mutableListOf<Pair<Set<String>, IntRange>>()
 
-    /** The index of each line with an exemption comment that exempts nothing, and the message that says why. */
+    /** The index of each line with an exemption comment that exempts nothing, and the message that gives the reason. */
     val invalid = mutableListOf<Pair<Int, String>>()
 
     /** The rule keys of the comments `allow-file`, which exempt the whole file. */

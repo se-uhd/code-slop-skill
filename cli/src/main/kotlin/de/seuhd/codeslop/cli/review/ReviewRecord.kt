@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.review
 
-/** A commit of a review and its tree, or the tree of the working tree with [commit] at HEAD. */
+/** A reviewed commit and its tree, or a snapshot of the working tree with [commit] as HEAD. */
 data class Node(
     val commit: String?,
     val tree: String
@@ -17,10 +17,10 @@ data class Node(
 }
 
 /**
- * A finding of a chain of review records with its [state] and the [record] that found it. Its lines exist from the
- * [node] of that record. A verification pass can confirm an acceptance ([acceptable]), and `--accepted` adds the
- * [reason], or with `--maintainer` an acceptance of the [maintainer] without that confirmation. `--fixed` names the
- * [fixed] commit.
+ * A finding in a chain of review records, with its [state] and the [record] that found it. Its lines exist from the
+ * [node] of that record on. A verification pass can confirm that the finding may be accepted ([acceptable]).
+ * `--accepted` adds the [reason], and with `--maintainer`, it records an acceptance by the [maintainer] without that
+ * confirmation. `--fixed` names the [fixed] commit.
  */
 data class RecordFinding(
     val id: String,
@@ -35,7 +35,7 @@ data class RecordFinding(
     val fixed: String? = null,
     val maintainer: Boolean = false
 ) {
-    /** Whether the finding stops a push: It is open or closed in part. */
+    /** Whether the finding blocks a push, which it does while it is open or closed in part. */
     val blocks: Boolean get() = state != ReportFindings.CLOSED && state != ReportFindings.ACCEPTED
 
     fun json(): Map<String, Any?> =
@@ -66,7 +66,7 @@ data class RecordFinding(
                     id = id,
                     title = (fields["title"] as? String).orEmpty(),
                     severity = severity,
-                    places = (fields["places"] as? List<*>).orEmpty().filterIsInstance<String>().flatMap(Place::parse),
+                    places = (fields["places"] as? List<*>).orEmpty().filterIsInstance<String>().map(Place::stored),
                     state = state,
                     node = (fields["node"] as? Long)?.toInt() ?: 0,
                     record = (fields["record"] as? String).orEmpty(),
@@ -81,8 +81,8 @@ data class RecordFinding(
 }
 
 /**
- * The cost of a review from the events of its subagents: their count, the minutes from the first start to the last
- * end, and the tokens where the client passes them.
+ * The cost of a review, taken from the events of its subagents: their number, the minutes from the first start to the
+ * last stop, and the tokens when the client reports them.
  */
 data class Cost(
     val subagents: Int,
@@ -108,15 +108,16 @@ data class Cost(
 }
 
 /**
- * The record of a review (ADR 016) with its [kind], the [nodes] from the base to the head, and the findings of the
- * chain that ends with it. The [subagents] witnessed the review, and an unwitnessed record has none. The head of a
- * review of the working tree is the tree of its tracked and staged files, with the [untracked] files beside it.
+ * The record of a review (ADR 016), with its [kind], the [nodes] from the base to the head, and the findings of the
+ * chain that ends with this record. The [subagents] witnessed the review, and the list is empty for an unwitnessed
+ * record. For a review of the working tree, the head is the tree of the tracked and staged files, and [untracked]
+ * holds the other files.
  */
 data class ReviewRecord(
     val id: String,
     val kind: String,
     val previous: String?,
-    /** The run ID that the line of the run of each brief of the review names. */
+    /** The run ID that the run line of each brief in the review names. */
     val run: String?,
     val time: String,
     val nodes: List<Node>,

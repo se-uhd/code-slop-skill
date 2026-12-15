@@ -3,7 +3,10 @@ package de.seuhd.codeslop.cli.writing
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The tables whose first column [QuotedTables] reads as names: by the header, and by labels of at most four words. */
+/**
+ * The tables in which [QuotedTables] reads the first column as names: by the header, and by labels of at most four
+ * words.
+ */
 class QuotedTablesTest {
     private fun headers(vararg lines: String) = QuotedTables.headers(lines.withIndex().map { it.index to it.value })
 

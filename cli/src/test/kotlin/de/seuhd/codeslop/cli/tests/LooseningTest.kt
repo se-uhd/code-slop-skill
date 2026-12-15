@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The comparison of the configuration of the working tree with that of a base revision (`change-weakens-test`). */
+/** Compares the configuration in the working tree with the one at a base revision (`change-weakens-test`). */
 class LooseningTest {
     @TempDir
     lateinit var work: Path

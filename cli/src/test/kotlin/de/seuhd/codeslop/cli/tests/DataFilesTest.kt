@@ -75,7 +75,7 @@ class DataFilesTest {
     }
 
     @Test
-    fun `finds no data file by the name of a file elsewhere, by a path out of the root, or in a comment`() {
+    fun `does not find a data file by the name of a file elsewhere, by a path out of the root, or in a comment`() {
         val script = $$"# reads mac/products.tsv\ncat \"$DIR/schema.json\" \"../../../markdown-limits.json\"\n"
 
         assertThat(named("bin/a.sh", script)).isEmpty()
@@ -109,7 +109,7 @@ class DataFilesTest {
     }
 
     @Test
-    fun `takes no file in a directory of the tests or of the tools, and no generated file, as a data file`() {
+    fun `does not take a file in a directory of the tests or of the tools, or a generated file, as a data file`() {
         val paths =
             listOf(
                 "tests/fixtures/feed.json",

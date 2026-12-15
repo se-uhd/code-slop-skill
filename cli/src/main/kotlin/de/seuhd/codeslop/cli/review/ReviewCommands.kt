@@ -6,11 +6,11 @@ import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
 import java.nio.file.Path
 
-/** The commands `review-record` and `check-review` of ADR 016. */
+/** The `review-record` and `check-review` commands (ADR 016). */
 object ReviewCommands {
     /**
      * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> --run <run id>` prints
-     * the ID of the new record, and `--plan` the plan of a review. `--accepted <id> <finding> <reason> [--maintainer]`
+     * the ID of the new record, and `--plan` prints a review plan. `--accepted <id> <finding> <reason> [--maintainer]`
      * and `--fixed <id> <finding> <commit>` change a finding.
      */
     fun record(
@@ -85,9 +85,9 @@ object ReviewCommands {
     }
 
     /**
-     * `check-review --pre-push <remote> <url>` checks the refs of a push that `pre-push` gets on stdin, and
-     * `check-review <base>..<head>` a range. For each ref, it runs the jar that the commit of its configuration pins,
-     * when that jar is another one.
+     * `check-review --pre-push <remote> <url>` checks the refs of a push that `pre-push` reads on stdin, and
+     * `check-review <base>..<head>` checks a range. For each ref, it runs the jar that the remote commit pins when that
+     * jar differs from the running one.
      */
     fun check(
         terminal: Terminal,
@@ -155,7 +155,7 @@ object ReviewCommands {
         input: String,
         terminal: Terminal
     ): Int {
-        terminal.err.println("code-slop: the check runs with the jar of code-slop that the commit of the remote pins.")
+        terminal.err.println("code-slop: the check runs with the code-slop jar that the remote commit pins.")
         val java =
             ProcessHandle
                 .current()
@@ -176,9 +176,9 @@ object ReviewCommands {
         CheckResult(
             failures =
                 listOf(
-                    "The commit of the remote pins code-slop ${pin.version}, whose jar is not installed, so the " +
-                        "check did not run. Install it with mise, such as in a checkout of that commit with mise " +
-                        "install."
+                    "The remote commit pins code-slop ${pin.version}, but its jar is not installed, so the check " +
+                        "did not run. Install the jar with mise, for example with mise install in a checkout of that " +
+                        "commit."
                 )
         )
 
@@ -186,21 +186,21 @@ object ReviewCommands {
         pin: PinnedJar.Pin,
         refs: String
     ): String =
-        "code-slop: the commit of the remote pins code-slop ${pin.version}, before ${PinnedJar.FIRST_CHECK_REVIEW}, " +
+        "code-slop: the remote commit pins code-slop ${pin.version}, which predates ${PinnedJar.FIRST_CHECK_REVIEW}, " +
             "the first release with check-review, so the push of $refs is not checked."
 
     private val RECORD_OPTIONS =
         setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--run", "--accepted", "--fixed")
     private const val PLAN = "--plan"
     private const val NO_REFS =
-        "check-review --pre-push got no ref on its standard input, which Git gives each pre-push with a line " +
-            "for each pushed ref, so the check refuses the push. An own hook that reads the standard input " +
-            "before it calls the hook of code-slop, such as git lfs pre-push, uses it up: Save the input " +
-            "first, and give it to both."
+        "check-review --pre-push did not get a ref on its standard input, where Git passes each pre-push hook one " +
+            "line per pushed ref, so the check refuses the push. Another hook that reads the standard input before " +
+            "it calls the code-slop hook, such as git lfs pre-push, consumes the input. Save the input first, and " +
+            "pass it to both."
     private const val MAINTAINER = "--maintainer"
-    private const val RUN = "--run names the run ID of the review, which the line of the run of each brief names"
+    private const val RUN = "--run names the run ID of the review, which the run line of each brief names"
 
     private const val DELEGATED = "CODE_SLOP_DELEGATED"
-    private const val FIXED = "--fixed <record> <finding> <commit> names the commit of the fix"
+    private const val FIXED = "--fixed <record> <finding> <commit> names the fix commit"
     private const val RANGE = "check-review takes --pre-push <remote> <url> with the refs on stdin, or <base>..<head>"
 }

@@ -6,9 +6,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * Quotations in single and typographic quotes, whose words the writing rules keep while `no-typographic-characters`
- * still finds the typographic marks, and passages in another language than English, which the rules of English words
- * leave alone.
+ * The writing rules keep the words of a quotation in single or typographic quotes, and `no-typographic-characters`
+ * still finds the typographic marks. The rules for English words skip passages in a language other than English.
  */
 class OtherQuotesTest {
     private val rules = WritingRule.of(Catalog.bundled).associateBy { it.id }
@@ -21,7 +20,7 @@ class OtherQuotesTest {
     private fun doc(text: String) = Sources.markdown("a.md", text.lines())
 
     @Test
-    fun `a quotation in single quotes keeps its words, and an apostrophe opens no quotation`() {
+    fun `a quotation in single quotes keeps its words, and an apostrophe does not open a quotation`() {
         val quoted =
             doc(
                 "The lecturer says 'But under the hood, actually, it's the same.' and goes on.\n\n" +

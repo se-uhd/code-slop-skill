@@ -4,8 +4,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * `decision-records-numbered-without-gaps` for a folder of records named by their date, which `numbered: false` leaves
- * to their names.
+ * `decision-records-numbered-without-gaps` on a folder of records named by date: the records fail by default and pass
+ * with `numbered: false`.
  */
 class AdrNumberingTest {
     private fun violations(numbered: String): List<String> {

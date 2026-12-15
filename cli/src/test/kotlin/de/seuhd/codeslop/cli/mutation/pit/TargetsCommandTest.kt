@@ -57,7 +57,7 @@ class TargetsCommandTest {
     }
 
     @Test
-    fun `prints none when the change affects no class`() {
+    fun `prints none when the change does not affect a class`() {
         assertThat(targets("--since", since, "--project", "cli", report)).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(out.toString().trim()).isEqualTo("none")
     }

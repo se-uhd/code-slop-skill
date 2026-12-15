@@ -19,7 +19,7 @@ confirmVerified(mailer)
 
 [[not-applicable]]
 id = "always-passing-test"
-reason = "MockK verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
+reason = "MockK verifies calls, not values, so it cannot assert a literal or compare a value with itself."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
@@ -27,11 +27,11 @@ reason = "MockK does not capture the console."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
-reason = "MockK runs no tests, so the form of a test is a matter of the runner."
+reason = "MockK does not run tests, so the runner defines the form of a test."
 
 [[not-applicable]]
 id = "assertion-without-check"
-reason = "A verification of MockK takes its calls as a lambda, so it has no builder that needs a final call."
+reason = "A MockK verification takes its calls as a lambda, so it has no builder that needs a final call."
 
 [[not-applicable]]
 id = "skip-without-reason"
@@ -43,14 +43,14 @@ reason = "MockK does not expect failures. The assertions of the runner and of As
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "MockK runs no tests, so it retries none."
+reason = "MockK does not run tests, so it does not retry them."
 
 [diff]
 assertions = ['\b(?:co)?[vV]erify\w*\s*[({]', '\bconfirmVerified\s*\(']
 
-# A stub or a verification of MockK matches the calls of the code under test with the values in its lambda, so
-# `repeats-production-text` reads no text in it as a test input. A call such as `returns` gives the stub its result,
-# which is a test input.
+# A MockK stub or verification matches the calls of the code under test against the values in its lambda, so
+# `repeats-production-text` does not read a text in it as a test input. A call such as `returns` sets the result of the
+# stub, which is a test input.
 [doubles]
 checks = ["every", "coEvery", 'verify\w*', 'coVerify\w*']
 results = ['returns\w*', "answers", "coAnswers", 'throws\w*', "just"]

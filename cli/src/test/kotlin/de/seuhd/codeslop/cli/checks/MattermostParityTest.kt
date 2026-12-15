@@ -13,11 +13,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Compares the checks under the settings of mattermost-plugins with `textcheck` of mattermost-plugins on the same
- * files. `expected-old/` holds what `textcheck check`, `textcheck comments`, and `textcheck comments --drafts` printed
- * and the rule lists that `textcheck rules` wrote, and each setting changes the result when it is missing. The
- * comparison with `textcheck check` covers only the Markdown files and leaves out the ADR rules, which stay in
- * textcheck.
+ * Compares the checks under the mattermost-plugins settings with `textcheck` of mattermost-plugins on the same files.
+ * `expected-old/` holds what `textcheck check`, `textcheck comments`, and `textcheck comments --drafts` printed, and
+ * the rule lists that `textcheck rules` wrote. Removing any setting changes the result. The comparison with
+ * `textcheck check` covers only the Markdown files and leaves out the ADR rules, which stay in textcheck.
  */
 class MattermostParityTest {
     @TempDir

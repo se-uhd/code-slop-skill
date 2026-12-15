@@ -9,10 +9,11 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The verbs of a person whose subject cannot do their act (rule `no-personification`). The subject is the head noun
- * that the verb agrees with, also before an of-phrase, an adverb, a modal verb, or a negation. The lists of the rule
- * and of `[writing]` sort it into a program, a thing, an act, or a text, and a noun of no list, a code span, and a
- * name give no finding. A name has a capital in the middle of a sentence, also elsewhere in the text.
+ * Finds the verbs of a person with a subject that cannot do the act (rule `no-personification`). The subject is the
+ * head noun that the verb agrees with, also when an of-phrase, an adverb, a modal verb, or a negation stands between
+ * them. The noun lists in the rule and in `[writing]` classify it as a program, a thing, an act, or a text. A noun on
+ * none of the lists, a code span, and a name do not give a finding. A name is a word with a capital in the middle of a
+ * sentence, here or elsewhere in the text.
  */
 class SubjectsDetector : WritingDetector {
     override val name = "subjects"

@@ -7,8 +7,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `weak-assertion-of-known-value` finds the status matchers of Spring in the profile of Spring, also in a test that
- * does not import AssertJ.
+ * `weak-assertion-of-known-value` finds the Spring status matchers in the Spring profile, also in a test that does not
+ * import AssertJ.
  */
 class SpringStatusTest {
     @TempDir

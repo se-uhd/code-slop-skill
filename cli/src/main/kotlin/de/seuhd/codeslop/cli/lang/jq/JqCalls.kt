@@ -1,16 +1,17 @@
 package de.seuhd.codeslop.cli.lang.jq
 
 import de.seuhd.codeslop.cli.lang.ShellCommands
+import de.seuhd.codeslop.cli.lang.ShellHeads
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
  * A call of jq in a shell file with a filter that it reads, such as `jq -e -L lib 'include "report"; ok' out.json`. It
- * holds the [command], whether a `!` before it turns its status over, the options, the directories of `-L`, and the
- * [program].
+ * holds the [command], the options, the directories of `-L`, and the [program].
  */
 class JqCall(
     val command: ShellCommands.Command,
-    val negated: Boolean,
+    /** Whether a `!` before jq inverts its status, also after `run`, unlike [ShellCommands.Command.negated]. */
+    val inverted: Boolean,
     /** The options without dashes, a group of short options as single letters, such as `e` and `n` of `-en`. */
     val options: Set<String>,
     /** The words after `-L` and `--library-path` as the shell file spells them, such as `"$ROOT/lib"`. */
@@ -24,32 +25,33 @@ class JqCall(
 
 /**
  * The calls of jq in a shell file, also in command substitutions and over several lines. The filter is the first
- * argument that is no option and no value of an option. Options can also follow it, as jq reads them anywhere before
- * `--`. Only a word in single quotes, in double quotes without an expansion, or without quotes is a filter that jq
- * reads as it stands. A call with another filter, or with a filter of `-f`, is none.
+ * argument that is neither an option nor the value of an option. Options can also follow it, as jq reads them anywhere
+ * before `--`. Only a word in single quotes, in double quotes without an expansion, or without quotes is a filter that
+ * jq reads as it stands. A call with any other filter, or with a filter file of `-f`, is left out.
  */
 object JqCalls {
     private val VALUES = mapOf("--arg" to 2, "--argjson" to 2, "--slurpfile" to 2, "--rawfile" to 2, "--indent" to 1)
     private val LIBRARY = setOf("-L", "--library-path")
     private val FROM_FILE = setOf("-f", "--from-file")
-    private val PREFIXES =
-        setOf("!", "run", "command", "exec", "time", "nohup", "if", "elif", "while", "until", "then", "do", "else", "{")
-    private val ASSIGNMENT = Regex("""^[A-Za-z_][A-Za-z0-9_]*=.*""")
-    private val REDIRECTION = Regex("""^[0-9&]*(?:<<<|<<|<>|<|>>|>\||>)&?(.*)$""")
+    private val BATS = setOf("run", "!")
     private val PLAIN = Regex("""^[^'"$`\\]+$""")
     private val DOUBLE_QUOTED = Regex("""^"[^"$`\\]*"$""")
     private val SINGLE_QUOTED = Regex("""^'[^']*'$""")
 
     /** The calls of jq in [file]. */
-    fun of(file: SourceFile): List<JqCall> = ShellCommands(file).all.mapNotNull { of(file, it) }
+    fun of(file: SourceFile): List<JqCall> = file.shellCommands.all.mapNotNull { of(file, it) }
 
-    /** The call of jq that [command] of [file] is, also after `run`, `!`, or an assignment, or null for none. */
+    /**
+     * The jq call that [command] of [file] makes, also after `run`, `!`, an assignment, or a wrapper of
+     * [ShellHeads.unwrapped], or null if it makes none.
+     */
     fun of(
         file: SourceFile,
         command: ShellCommands.Command
     ): JqCall? {
         val words = command.words
-        val prefix = words.indexOfFirst { it !in PREFIXES && !ASSIGNMENT.matches(it) && !it.startsWith("-") }
+        val rest = ShellHeads.unwrapped(command.running, BATS)
+        val prefix = if (rest.isEmpty()) -1 else words.size - rest.size
         val jq = prefix >= 0 && words[prefix].substringAfterLast('/') == "jq"
         val reader = if (jq) Arguments(words, prefix + 1) else return null
         val filter = reader.filter?.takeIf { !reader.fromFile }
@@ -86,23 +88,20 @@ object JqCalls {
             private set
         var filter: Int? = null
             private set
-        private var index = first
+        private val indexes = ShellCommands.operands(words, first)
+        private var at = 0
         private var operands = false
 
         init {
-            while (index < words.size) {
-                read(words[index])
-                index++
+            while (at < indexes.size) {
+                read(indexes[at])
+                at++
             }
         }
 
-        private fun read(word: String) {
-            val redirection = REDIRECTION.matchEntire(word)
+        private fun read(index: Int) {
+            val word = words[index]
             when {
-                redirection != null -> {
-                    if (redirection.groupValues[1].isEmpty()) index++
-                }
-
                 operands || !word.startsWith("-") || word == "-" -> {
                     if (filter == null) filter = index
                 }
@@ -112,7 +111,7 @@ object JqCalls {
                 }
 
                 else -> {
-                    index += option(word, words.getOrNull(index + 1))
+                    at += option(word, indexes.getOrNull(at + 1)?.let(words::get))
                 }
             }
         }

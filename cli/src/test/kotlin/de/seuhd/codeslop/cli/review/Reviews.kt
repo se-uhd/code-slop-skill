@@ -2,13 +2,15 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.isolatedGit
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 
 /**
- * A repository with `[review] required = true` for the tests of the review records, with the reports, the witness of
- * a session, and the records of reviews. The reports and the remotes lie outside the repository.
+ * A repository with `[review] required = true` for the review record tests, with reports, a session witness, and
+ * review records. The reports and the remotes are outside the repository.
  */
 class Reviews(
     private val work: Path,
@@ -39,8 +41,9 @@ class Reviews(
     fun tree(revision: String): String = repository.git("rev-parse", "$revision^{tree}")
 
     /**
-     * A report with the findings `id severity place state`, such as `F1 major src/app.sh:1 open`. The line `Areas:` of
-     * the finding `F<n>` names the ID `area-<n>` of a reviewer, or the ID after ` @`, as `F2 minor a.sh:1 open @new-1`.
+     * A report with findings in the form `id severity place state`, such as `F1 major src/app.sh:1 open`. The `Areas:`
+     * line of finding `F<n>` holds the reviewer ID `area-<n>`, or the ID after ` @`, as in
+     * `F2 minor a.sh:1 open @new-1`.
      */
     fun report(
         name: String,
@@ -64,7 +67,7 @@ class Reviews(
         return file.toString()
     }
 
-    /** Records a review of [base] to [head] with the findings of [report], unwitnessed in a session of pi. */
+    /** Records a review from [base] to [head] with the findings of [report], unwitnessed, in a pi session. */
     fun record(
         base: String,
         head: String,
@@ -75,14 +78,14 @@ class Reviews(
         run: String = RUN
     ): Recorder.Outcome = Recorder(root, env).record(RecordWriter.Review(report, base, head, kind, previous, run))
 
-    /** The run of a review of [base] to [target] with the run ID [id], as the line of the run of a brief names it. */
+    /** The run of a review from [base] to [target] with the run ID [id], as the run line of a brief holds it. */
     fun run(
         base: String,
         target: String,
         id: String = RUN
     ): Briefs.Run = Briefs.Run(id, base, target)
 
-    /** Stores the [subagents] in the record of the session [id] of the hooks. */
+    /** Stores the [subagents] in the hook session record [id]. */
     fun witness(
         id: String,
         vararg subagents: Subagent
@@ -115,7 +118,7 @@ class Reviews(
             tokens = 1000
         )
 
-    /** A bare repository outside the work directory of the repository, as the remote `origin`. */
+    /** A bare repository outside the working directory of the repository, as the remote `origin`. */
     fun remote(): Path {
         val bare = work.resolve("remote.git")
         Files.createDirectories(bare)
@@ -124,15 +127,52 @@ class Reviews(
         return bare
     }
 
+    /**
+     * A partial clone of the remote of [remote] in [dir] with [filter], and with an identity for commits. It fetches
+     * after [change] of the remote, and then each fetch of a missing object fails and creates [fetched], as from a
+     * remote out of reach.
+     */
+    fun partialClone(
+        dir: Path,
+        fetched: Path,
+        filter: String = "blob:none",
+        change: () -> Unit
+    ): Path {
+        val bare = work.resolve("remote.git")
+        git(bare, "config", "uploadpack.allowFilter", "true")
+        git(work, "clone", "-q", "--filter=$filter", "file://$bare", dir.toString())
+        change()
+        git(dir, "fetch", "-q", "origin")
+        val script = Files.writeString(work.resolve("upload-pack"), "#!/bin/sh\ntouch '$fetched'\nexit 1\n")
+        script.toFile().setExecutable(true)
+        git(dir, "config", "remote.origin.uploadpack", script.toString())
+        git(dir, "config", "user.name", "Test")
+        git(dir, "config", "user.email", "test@example.org")
+        return dir.toRealPath()
+    }
+
+    /** Runs Git in [dir] without the global and the system configuration, as [Repository] runs it. */
+    fun git(
+        dir: Path,
+        vararg args: String
+    ) {
+        val process = isolatedGit(dir, args.toList()).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) {
+            "git ${args.toList()}: $output"
+        }
+    }
+
     companion object {
-        /** The run ID of the reviews of the tests. */
+        /** The run ID of the reviews in these tests. */
         const val RUN = "20261205T100000Z"
 
-        /** The session of pi, whose records are unwitnessed. */
+        /** A pi session, which leaves its records unwitnessed. */
         val UNWITNESSED = mapOf(WitnessCheck.PI_SESSION to "p-1")
 
-        /** The part of the areas of the brief of a reviewer of a short review that checks all seven areas. */
+        /** The list of areas in the brief of a reviewer who checks all seven areas, as in a short review. */
         val ALL_AREAS: String = ReviewAreas.ALL.entries.joinToString { (key, title) -> "$key ($title)" }
         private const val SHORT = 9
+        private const val TIMEOUT = 60L
     }
 }

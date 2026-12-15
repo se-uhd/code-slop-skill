@@ -3,9 +3,9 @@ package de.seuhd.codeslop.cli.tests.detectors.go
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The build constraint of a Go file: the `//go:build` line in the comments before the package clause, or else its
- * `// +build` lines. A file is [excluded] when plain `go test` builds it on no platform, such as a probe under
- * `//go:build e2e`. A tag of a platform or a release, such as `linux` or `go1.22`, can hold in some run.
+ * Reads the build constraint of a Go file: the `//go:build` line in the comments before the package clause, or else its
+ * `// +build` lines. A file is [excluded] when plain `go test` does not build it on any platform, such as a probe under
+ * `//go:build e2e`. A platform or release tag, such as `linux` or `go1.22`, can hold in some run.
  */
 object GoBuild {
     private const val BUILD = "//go:build"
@@ -68,10 +68,10 @@ object GoBuild {
         }
     private val RELEASE = Regex("""^go1\.\d+$""")
 
-    /** Whether plain `go test`, which sets no tag of its own, builds [file] on no platform. */
+    /** Whether plain `go test`, which does not set a custom tag, does not build [file] on any platform. */
     fun excluded(file: SourceFile): Boolean = constraint(file)?.let(::neverHolds) == true
 
-    /** The constraint of [file] as an expression, or null without one or with one that does not parse. */
+    /** The constraint of [file] as an expression, or null when the file has none or it does not parse. */
     fun constraint(file: SourceFile): Expression? {
         val header =
             file.tokens
@@ -110,8 +110,8 @@ object GoBuild {
     }
 
     /**
-     * Whether [expression] is false for every assignment of the tags that some run can set, with every other tag
-     * unset. An expression with more such tags than can be tried counts as one that can hold.
+     * Whether [expression] is false for every combination of the tags that a run can set, with all other tags unset.
+     * An expression with more than 12 such tags counts as one that can hold.
      */
     fun neverHolds(expression: Expression): Boolean {
         val free = expression.tags().filter(::settable).distinct()

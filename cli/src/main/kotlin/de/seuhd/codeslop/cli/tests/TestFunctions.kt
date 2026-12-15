@@ -3,39 +3,46 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.lang.DeclaredFunction
 import de.seuhd.codeslop.cli.lang.Functions
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.LoadPaths
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 
 /**
- * The functions of the tests that a test file can call: the functions that it declares, and those of the files that it
- * loads ([LanguageAdapter.loads]), also through another loaded file. A call of such a function checks what its body
- * checks. A production file holds no function of the tests, so a library that a test loads to test it adds none, and
- * neither does a generated file. [paths] lists the files of the repository relative to the root, and [read] reads one,
- * both in the state of the test file, such as the working tree or the base of a change.
+ * The test functions that a test file can call: the functions that it declares and those in the files that it loads
+ * ([LanguageAdapter.loads]), directly or through another loaded file. A call of such a function checks what its body
+ * checks. Production files and the vendored copies that [leftOut] marks (GLOSSARY.md) do not hold test functions, so
+ * a library that a test loads to test it adds none. [paths] lists the files relative to the root, and [load] gives the
+ * source file of one. Both see the same version of the repository as the test file, such as the base of a change.
  */
 class TestFunctions(
     private val testFiles: TestFiles,
     paths: () -> List<String>,
-    private val read: (String) -> String?
+    private val load: (String, LanguageAdapter) -> SourceFile?,
+    private val leftOut: (String) -> Boolean
 ) {
     private val paths by lazy(paths)
     private val sources = mutableMapOf<String, SourceFile?>()
     private val loaders = mutableMapOf<String, Map<String, List<SourceFile>>>()
 
     /**
-     * The paths of the files of the tests that [file] loads, with an extension of its language: no production file, no
-     * test, and no stub script that a test puts on its path ([TestFiles.mayBeSupport]).
+     * The files that [file] loads when a test in [testDirectory] runs, with an extension of its language. None of them
+     * is a production, generated, or test file, a stub script on the path of a test, or a file that [leftOut] marks.
      */
-    fun loaded(file: SourceFile): List<String> {
-        val patterns = file.language.loads(file)
+    fun loaded(
+        file: SourceFile,
+        testDirectory: String
+    ): List<String> {
+        val patterns = file.language.loads(file, testDirectory)
         return paths.filter { path ->
-            patterns.any { it.matches(path) } && path.substringAfterLast('.') in file.language.extensions &&
-                !testFiles.isProduction(path) && !testFiles.isTest(path) && !testFiles.mayBeSupport(path)
+            path.substringAfterLast('.') in file.language.extensions && patterns.any { it.matches(path) } &&
+                !testFiles.isProduction(path) && !testFiles.isGenerated(path) && !testFiles.isTest(path) &&
+                !testFiles.mayBeSupport(path) && !leftOut(path)
         }
     }
 
     /**
-     * The test files among [paths] that load the file at [path] of [language], also through another loaded file, such
-     * as each test of bats with `load helper` for `tests/helper.bash`. The tests of a language are read once.
+     * The test files among [paths] that load the [language] file at [path], directly or through another loaded file,
+     * such as each bats test with `load helper` for `tests/helper.bash`. It reads the tests of a language once.
      */
     fun loaders(
         path: String,
@@ -45,18 +52,38 @@ class TestFunctions(
             .getOrPut(language.id) {
                 paths
                     .filter { testFiles.languageOf(it) == language }
-                    .mapNotNull { test -> read(test)?.let { SourceFile(test, language, it) } }
-                    .flatMap { test -> files(test).drop(1).map { it.path to test } }
+                    .mapNotNull { test -> load(test, language) }
+                    .flatMap { test -> files(test, LoadPaths.directory(test.path)).drop(1).map { it.path to test } }
                     .groupBy({ it.first }, { it.second })
             }[path]
             .orEmpty()
 
-    /** [file] and the files of the tests of its language that it loads, also through another loaded file. */
-    fun files(file: SourceFile): List<SourceFile> {
+    /**
+     * The distinct directories of the tests that load [file]: the directory of [file] itself when it is a test or no
+     * test loads it, else those of its loaders.
+     */
+    fun testDirectories(file: SourceFile): List<String> {
+        val tests =
+            if (testFiles.isTest(file.path)) {
+                listOf(file.path)
+            } else {
+                loaders(file.path, file.language).map { it.path }.ifEmpty { listOf(file.path) }
+            }
+        return tests.map(LoadPaths::directory).distinct()
+    }
+
+    private fun reached(file: SourceFile): List<SourceFile> =
+        testDirectories(file).flatMap { files(file, it) }.distinctBy { it.path }
+
+    /** [file] and the files that it loads, also through other loaded files, when a test in [testDirectory] runs. */
+    fun files(
+        file: SourceFile,
+        testDirectory: String
+    ): List<SourceFile> {
         val found = linkedMapOf(file.path to file)
         val queue = ArrayDeque(listOf(file))
         while (queue.isNotEmpty()) {
-            for (path in loaded(queue.removeFirst()).filter { it !in found }) {
+            for (path in loaded(queue.removeFirst(), testDirectory).filter { it !in found }) {
                 source(path, file.language)?.let {
                     found[path] = it
                     queue += it
@@ -74,7 +101,7 @@ class TestFunctions(
         file: SourceFile,
         checks: (SourceFile, DeclaredFunction) -> Boolean
     ): Set<String> {
-        val graph = Graph(files(file))
+        val graph = Graph(reached(file))
         val result = graph.declared.filter { (source, function) -> checks(source, function) }.map { it.second.name }
         val checking = result.toMutableSet()
         var added = checking.toSet()
@@ -91,14 +118,14 @@ class TestFunctions(
     }
 
     /**
-     * The checks of [file], each an offset of [checks], with each call of a function of the tests in place of the
-     * checks of its body. A call that is a check itself counts at least once. The body of a function that its file
-     * calls counts only through its calls, and a call in a cycle, also in the body of its function, counts nothing.
+     * The number of checks in [file], each an offset from [checks], where a call of a test function counts the checks
+     * in its body. A call that is a check itself counts at least once. The body of a function that its own file calls
+     * counts only through those calls, and a call in a cycle, including a recursive call, counts zero.
      */
     fun count(
         file: SourceFile,
         checks: (SourceFile) -> List<Int>
-    ): Int = Counter(Graph(files(file)), checks).value(file, 0..file.code.length, emptySet())
+    ): Int = Counter(Graph(reached(file)), checks).value(file, 0..file.code.length, emptySet())
 
     private class Counter(
         private val graph: Graph,
@@ -171,6 +198,6 @@ class TestFunctions(
         language: LanguageAdapter
     ): SourceFile? =
         sources.getOrPut(path) {
-            read(path)?.takeIf { !Scanner.generated(it) }?.let { SourceFile(path, language, it) }
+            load(path, language)?.takeIf { !hasGeneratedHeader(it.text) }
         }
 }

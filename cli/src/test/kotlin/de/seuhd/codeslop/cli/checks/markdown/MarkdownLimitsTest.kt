@@ -7,7 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
 // runs compare
 class MarkdownLimitsTest {
     private fun limits(yaml: String): MarkdownLimits = MarkdownLimits.parse(yaml.trimIndent(), "limits.yml")
@@ -91,7 +91,7 @@ class MarkdownLimitsTest {
         val files = mapOf(TEMPLATE_PATH to TEMPLATE, "doc/adr/001-one.md" to adr(3), "doc/adr/003-three.md" to adr(4))
 
         assertThat(check(ADR_LIMITS, files)).containsExactly(
-            "doc/adr/003-three.md: the ADR considers 4 options, not 2 to 3 (adr limits).",
+            "doc/adr/003-three.md: the ADR has 4 considered options, not 2 to 3 (adr limits).",
             "doc/adr: the ADRs are numbered 001 to 003 without a gap or a duplicate."
         )
     }
@@ -122,7 +122,7 @@ class MarkdownLimitsTest {
     }
 
     @Test
-    fun `a limits file without lineLength allows 120 characters, as short-prose-lines says`() {
+    fun `a limits file without lineLength allows 120 characters, as short-prose-lines requires`() {
         val files = mapOf("a.md" to listOf("x".repeat(120), "y".repeat(121)))
 
         assertThat(limits("files:\n  - glob: \"*.md\"\n    source: \"test\"\n").check(files).map { it.line })

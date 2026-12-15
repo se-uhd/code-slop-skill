@@ -7,8 +7,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` compares the condition of an assertion, and not its message, in the `assert` of Python and
- * in the shell.
+ * `repeats-production-text` compares the condition of an assertion, not its message, in Python `assert` statements and
+ * in shell scripts.
  */
 class AssertionMessagesTest {
     @TempDir

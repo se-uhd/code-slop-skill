@@ -3,12 +3,12 @@ package de.seuhd.codeslop.models.statechart
 internal const val NO_SENTENCE = "(the view has no sentence for this rule)"
 
 /**
- * Writes the report of a model: the size of the model and of the chart, and whether each rule holds. It also writes
- * the shortest path to each broken rule in the words of the chart, and the steps that the chart does not draw.
+ * Writes the report of a model: the sizes of the state graph and the chart, and whether each rule holds. It also
+ * lists the shortest path to each broken rule with the labels of the chart, and the steps that the chart does not draw.
  *
  * @param name the name of the model
- * @param view the words of the chart
- * @param result the result of TLC
+ * @param view the labels of the chart
+ * @param result the TLC result
  * @param chart the chart
  * @return the report as plain text
  */

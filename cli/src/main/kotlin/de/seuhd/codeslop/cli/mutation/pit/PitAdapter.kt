@@ -9,8 +9,8 @@ import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * PIT: `mutations.xml` of the XML output format. With `fullMutationMatrix`, `killingTests` and `succeedingTests` list
- * every test of a mutant, separated by `|`. Without it, `killingTest` names the first killing test only.
+ * Reads `mutations.xml`, the XML report of PIT. With `fullMutationMatrix`, `killingTests` and `succeedingTests` list
+ * every test that ran on a mutant, separated by `|`. Without it, `killingTest` names only the first killing test.
  */
 class PitAdapter : MutationAdapter {
     override val tool = "pit"
@@ -74,7 +74,7 @@ class PitAdapter : MutationAdapter {
 
     private companion object {
         const val NO_MATRIX =
-            "the report has no succeedingTests, so PIT ran without fullMutationMatrix and names one killing test " +
-                "at most"
+            "the report has no succeedingTests, so PIT ran without fullMutationMatrix and names at most one killing " +
+                "test per mutant"
     }
 }

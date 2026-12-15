@@ -1,5 +1,5 @@
 {
-  "description": "The parts of a session of code-slop: the briefs and the reports of subagents and the replies, in a repository whose code-slop.toml switches them on in [session].",
+  "description": "The code-slop session checks of subagent briefs, subagent reports, and replies, for a repository that switches them on in [session] of its code-slop.toml.",
   "hooks": {
     "UserPromptSubmit": [
       {

@@ -7,10 +7,10 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
 /**
- * `repeats-production-text`: an asserted text that the production code spells out as well, so a change of the wording
- * fails the test. An asserted text is a string literal that an assertion compares, but not the name of a test, the
- * message of an assertion, or a text that the test expects to be absent. The assertion can compare a local value with
- * the literal by its name.
+ * `repeats-production-text`: an asserted text that the production code also spells out, so a change of the wording
+ * fails the test. An asserted text is a string literal that an assertion compares, other than a test name, an assertion
+ * message, or a text that the test expects to be absent. The assertion can also compare a local value that holds the
+ * literal, by its name.
  */
 class TextSpelledTwice : Detector {
     override val rule = "repeats-production-text"
@@ -37,8 +37,8 @@ class TextSpelledTwice : Detector {
 }
 
 /**
- * `compares-incidental-prose`: prose in an assertion that no production string contains, which may be incidental text.
- * A production string counts when it has at least as many words as the `min-words` of `repeats-production-text`.
+ * `compares-incidental-prose`: prose in an assertion that is not in a production string and may be incidental. A
+ * production string counts when it has at least as many words as the `min-words` of `repeats-production-text`.
  */
 class ProseInAssertion : Detector {
     override val rule = "compares-incidental-prose"

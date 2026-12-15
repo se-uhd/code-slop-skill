@@ -16,7 +16,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
-/** Every concrete detector and adapter in the classes of the CLI is a registered service. */
+/** Every concrete detector and adapter class of the CLI is registered as a service. */
 class RegistryTest {
     private val classes: Path =
         Path.of(

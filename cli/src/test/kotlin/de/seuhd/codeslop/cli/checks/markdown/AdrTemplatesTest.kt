@@ -6,8 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * The templates of Michael Nygard and of MADR, which `decision-record-follows-template` reads as it reads the template
- * of the consumers.
+ * The templates of Michael Nygard and of MADR, which `decision-record-follows-template` reads the same way as the
+ * template of a consumer.
  */
 class AdrTemplatesTest {
     private fun check(
@@ -120,7 +120,7 @@ class AdrTemplatesTest {
     }
 
     @Test
-    fun `a section that the template marks as optional in its heading needs no options`() {
+    fun `a section that the template marks as optional in its heading does not need options`() {
         val template =
             "# ADR-NNNN: {TITLE}\n\n## Status\n\n{STATUS}\n\n## Date\n\n{DATE}\n\n## Context\n\n" +
                 "## Considered Options (optional)\n\n## Decision\n"

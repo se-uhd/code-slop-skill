@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.vendored.Copies
+import de.seuhd.codeslop.cli.vendored.Layout
+import de.seuhd.codeslop.cli.vendored.Manifest
 
 internal class Findings(
     private val layout: Layout,
@@ -63,16 +66,18 @@ internal class Findings(
                 Violation(it, null, "is no longer part of code-slop $version. ${Vendor.RUN}")
             }
 
-    fun languages(contents: Contents): List<Violation> {
+    fun languages(
+        relevant: Set<String>,
+        tested: List<String>
+    ): List<Violation> {
         val recorded = manifest.languages
         val selects = Layout.PROFILES in layout.parts || Layout.MUTATION in layout.parts
         if (layout.languages != null || recorded == null || !selects) return emptyList()
-        val relevant = contents.relevant()
-        return contents.testLanguages().orEmpty().filter { it in relevant && it !in recorded }.map {
+        return tested.filter { it in relevant && it !in recorded }.map {
             Violation(
                 Layout.CATALOG,
                 null,
-                "has no profiles or mutation tools of $it, a language of the test files of the repository. " +
+                "has no profiles or mutation tools for $it, a language of the test files in the repository. " +
                     Vendor.RUN
             )
         }

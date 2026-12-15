@@ -8,42 +8,43 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The structure check of the trope catalog, with the white space and the line starts of `fetch_tropes.py` of ai-slop,
- * so that both accept the same texts. It also reads the local copies of `code-slop tropes --file` with the checks of a
- * download.
+ * Checks the structure of the trope catalog with the same white space and line starts as `fetch_tropes.py` in
+ * ai-slop, so that both accept the same texts. It also reads the local copies that `code-slop tropes --file` names, and
+ * checks them as it checks a download.
  */
 object TropesText {
-    /** The reason of a text that [looksLikeCatalog] refuses. */
+    /** The reason for a text that [looksLikeCatalog] rejects. */
     const val STRUCTURE = "has no valid catalog (expected an H1 and at least ${Tropes.MIN_HEADINGS} trope headings)"
 
-    // External: https://docs.python.org/3/library/stdtypes.html#str.isspace the white space of fetch_tropes.py
+    // External: https://docs.python.org/3/library/stdtypes.html#str.isspace the characters that Python and
+    // fetch_tropes.py count as white space
     private const val SPACE =
         "\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085        " +
             "         　"
     private const val HEADING = "## "
 
-    /** Whether [text] is structured like the catalog: a Markdown title first and at least five trope headings. */
+    /** Whether [text] has the structure of the catalog: a Markdown title first and at least five trope headings. */
     fun looksLikeCatalog(text: String?): Boolean =
         text != null && trimStart(text).startsWith("# ") && headings(text) >= Tropes.MIN_HEADINGS
 
-    /** The count of the lines of [text], split at `\n` only, that open with `## ` and a character, not a space. */
+    /** The number of lines in [text], split at `\n` only, that start with `## ` and a character other than space. */
     fun headings(text: String): Int =
         text.split('\n').count { line ->
             line.startsWith(HEADING) && line.length > HEADING.length && !isSpace(line[HEADING.length])
         }
 
-    /** Whether [text] holds nothing but the white space of Python. */
+    /** Whether [text] holds only characters that Python counts as white space. */
     fun isBlank(text: String): Boolean = text.all(::isSpace)
 
-    /** [text] without the white space of Python at its start. */
+    /** [text] without the leading characters that Python counts as white space. */
     fun trimStart(text: String): String = text.trimStart(::isSpace)
 
     private fun isSpace(char: Char): Boolean = char in SPACE
 
     /**
-     * The catalog in the local [files], concatenated in the order given, with the checks of a download and as UTF-8, so
-     * that [Tropes.describe] gives the hash of the bytes of the files. The message of a failure names the files and the
-     * reason.
+     * The catalog in the local [files], concatenated in the given order, checked as a download, and decoded as UTF-8.
+     * [Tropes.describe] then gives the hash of the bytes in the files. The message of a failure names the files and
+     * the reason.
      */
     fun read(files: List<Path>): Result<String> {
         val bytes = ByteArrayOutputStream()

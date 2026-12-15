@@ -1,9 +1,10 @@
 #!/bin/sh
-# Checks the message of a new commit with code-slop check-commit, built from this checkout. A merge is skipped, as in
-# the check of a revision range. Git runs the hook in the root of the worktree. mise install enables it with
-# `git config core.hooksPath .githooks`. Gradle builds the jar of the version in gradle.properties before each check,
-# so that an older jar in cli/build/libs cannot check the message with older rules.
+# Checks the message of a new commit with code-slop check-commit, built from this checkout. The hook skips a merge, as
+# check-commit does in a revision range. Git runs the hook in the root of the worktree, and mise install enables it
+# with `git config core.hooksPath .githooks`. Before each check, Gradle builds the jar for the version in
+# gradle.properties, so that an older jar in cli/build/libs cannot check the message with older rules. The plugin
+# runner runs the jar in cli/build/libs, as for the agent hooks, through a hard link that stays on this jar when a later
+# install replaces it.
 git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
 mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
-version=$(sed -n 's/^version=//p' gradle.properties)
-exec java -jar "cli/build/libs/code-slop-cli-$version.jar" check-commit --message-file "$1"
+CODE_SLOP_JAR=cli/build/libs exec sh plugins/code-slop/hooks/code-slop.sh check-commit --message-file "$1"

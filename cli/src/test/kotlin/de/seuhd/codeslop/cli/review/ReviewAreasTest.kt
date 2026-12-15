@@ -9,7 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Path
 
-/** The areas of the adversarial review that the changed files of a review need, by the kind of each file (ADR 016). */
+/** The adversarial review areas that the changed files of a review require, by the kind of each file (ADR 016). */
 class ReviewAreasTest {
     @TempDir
     lateinit var root: Path

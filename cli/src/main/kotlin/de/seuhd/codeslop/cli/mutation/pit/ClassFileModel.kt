@@ -3,8 +3,8 @@ package de.seuhd.codeslop.cli.mutation.pit
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 
-// External: https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html the parts of a class file that ClassIndex
-// reads, with the API of Java 17 (ADR 001)
+// External: https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html the class file structures that ClassIndex
+// reads, parsed with the Java 17 API only (ADR 001)
 internal class ClassFileModel(
     val access: Int,
     val name: String,
@@ -29,7 +29,7 @@ internal class ClassFileModel(
 
         fun parse(bytes: ByteArray): ClassFileModel {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            require(input.readInt() == MAGIC) { "The bytes are no class file." }
+            require(input.readInt() == MAGIC) { "The bytes are not a class file." }
             input.skipNBytes(VERSION_BYTES)
             val pool = ConstantPool.read(input)
             val access = input.readUnsignedShort()
@@ -148,7 +148,7 @@ private class ConstantPool(
                     else -> throw IllegalArgumentException("The constant $index has the unknown tag $tag.")
                 }
                 // External: https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html#jvms-4.4.5 a long or a
-                // double takes two entries of the pool
+                // double takes two entries in the constant pool
                 index += if (tag == LONG || tag == DOUBLE) 2 else 1
             }
             return ConstantPool(utf8, classes)

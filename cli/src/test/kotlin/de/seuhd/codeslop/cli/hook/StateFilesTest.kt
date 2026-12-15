@@ -9,7 +9,7 @@ import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
-/** The files of the state of the hooks, which the hooks of parallel calls share under a lock. */
+/** The hook state files, which hooks that run in parallel share under a lock. */
 class StateFilesTest {
     @TempDir
     lateinit var work: Path

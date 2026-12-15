@@ -91,9 +91,9 @@ internal object Assertj {
         )
 
     /**
-     * The calls whose names the imports resolve to AssertJ, such as `assertThat(x)` and `then(x)`. A name that no
-     * import binds counts after a star import of AssertJ, and a member such as `softly.assertThat(x)` after any import
-     * of it. A helper of the tests and `assertThat(actual, matcher)` of Hamcrest are no entries.
+     * The calls that the imports resolve to AssertJ, such as `assertThat(x)` and `then(x)`. An unimported name counts
+     * after a star import of AssertJ, and a member call such as `softly.assertThat(x)` after any AssertJ import. A test
+     * helper and the Hamcrest `assertThat(actual, matcher)` are not entries.
      */
     fun entries(file: SourceFile): List<Call> {
         val imported = IMPORT.containsMatchIn(file.code)
@@ -121,14 +121,15 @@ internal object Assertj {
         }
     }
 
-    /** Whether the entry is `assertThat`, or `then` of the BDD style, which takes the value that the checks compare. */
+    /** Whether [entry] is `assertThat` or the BDD `then`, which take the value that the checks compare. */
     fun comparesValue(entry: Call): Boolean = entry.name.substringAfterLast('.') == "assertThat" || entry.name in BDD
 
     fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
 
     /**
-     * The links after [entry] that may check, without the configuration and without the functions of Kotlin that pass
-     * the assertion on, such as `also { println(it) }`. A scope function counts when its lambda calls a check.
+     * The links after [entry] that may check the value, without configuration calls such as `as` and without Kotlin
+     * calls that check nothing, such as `toString` or `also { println(it) }`. A scope function counts if its lambda
+     * calls a check.
      */
     fun checks(entry: Call): List<Chain.Link> =
         entry.rest.filter { link ->
@@ -151,7 +152,7 @@ internal object Assertj {
         }
     }
 
-    /** The links of [entry] that compare its value, while each link before keeps the value as its subject. */
+    /** The `isEqualTo` and `isSameAs` links of [entry] before which every link keeps the value as the subject. */
     fun comparisons(entry: Call): List<Chain.Link> =
         entry.rest
             .takeWhile { KEEPS_SUBJECT.matches(it.name) || (it.name in CONFIGURATION && it.name.startsWith("using")) }
@@ -161,9 +162,9 @@ internal object Assertj {
 }
 
 /**
- * `assertion-without-check`: an assertion builder without a terminal call checks nothing, also when a function of
- * Kotlin such as `also` passes it on without a check. An assertion in an argument or in a variable that the test uses
- * again is no finding.
+ * `assertion-without-check`: an assertion builder without a terminal call checks nothing, also when a Kotlin function
+ * such as `also` passes it on unchecked. An assertion that the test returns, passes as an argument, or stores in a
+ * variable that it uses later is not a finding.
  */
 class AssertjAssertionWithoutCheck : Detector {
     override val rule = "assertion-without-check"
@@ -194,8 +195,8 @@ class AssertjAssertionWithoutCheck : Detector {
 }
 
 /**
- * `always-passing-test`: an assertion that compares a value with itself in any comparison of its chain that still
- * checks that value, or that checks a constant, such as `assertThat(1 + 1).isEqualTo(2)`.
+ * `always-passing-test`: an assertion that compares a value with itself in a comparison that still checks that value,
+ * or that compares a constant with constants, such as `assertThat(1 + 1).isEqualTo(2)`.
  */
 class AssertjTrivialAssertion : Detector {
     override val rule = "always-passing-test"
@@ -238,9 +239,9 @@ class AssertjTrivialAssertion : Detector {
 }
 
 /**
- * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure: a broad type in
- * `isInstanceOf`, `isInstanceOfAny`, or `assertThatExceptionOfType`, `assertThatException()`, and a throwable of
- * `catchThrowable` that the test only checks for null.
+ * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure. The detector
+ * reports a broad type in `isInstanceOf`, `isInstanceOfAny`, or `assertThatExceptionOfType`, a call of
+ * `assertThatException()`, and a result of `catchThrowable` that the test only checks for null.
  */
 class AssertjBroadException : Detector {
     override val rule = "broad-expected-failure"

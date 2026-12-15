@@ -10,10 +10,10 @@ import kotlin.io.path.readText
 
 /**
  * The words that a repository avoids in its prose, from the table `[vocabulary.avoid]` of `code-slop.toml`, each with
- * the text to use instead (rules `no-avoided-words-in-markdown` and `no-avoided-words-in-comments`). A word or a phrase
- * matches as a whole word in any case, the words of a phrase match across any space or hyphen, and a character of zero
- * width hides no word. Code spans, link targets, and URLs are not prose. Only an exemption comment exempts a line, and
- * `docs/design.md` describes the mechanism.
+ * the text to use instead (rules `no-avoided-words-in-markdown` and `no-avoided-words-in-comments`). A word or phrase
+ * matches as a whole word in any case, and the words of a phrase match across spaces and hyphens. A zero-width
+ * character does not hide a word. Code spans, link targets, and URLs are not prose. Only an exemption comment exempts a
+ * line, as described in `docs/design.md`.
  */
 class AvoidedWords(
     avoid: Map<String, String>
@@ -32,7 +32,7 @@ class AvoidedWords(
             pattern(word) to Use(word.trim(), instead.trim().trimEnd('.'))
         }
 
-    /** Whether the repository avoids no word, so that no check needs to read its files. */
+    /** Whether the list is empty, so that no check has to read the files of the repository. */
     val isEmpty: Boolean get() = entries.isEmpty()
 
     /** The avoided words that [text] uses, in their order, without a word inside a longer phrase that it also uses. */
@@ -40,7 +40,7 @@ class AvoidedWords(
 
     /**
      * The avoided words that [text] uses, each with the range of its match, in their order and without a word inside a
-     * longer phrase. A phrase matches across line breaks, and a space of a phrase matches a hyphen and the reverse.
+     * longer phrase. A phrase matches across line breaks, and a space in a phrase also matches a hyphen and vice versa.
      */
     fun findAt(text: String): List<Pair<IntRange, Use>> {
         val prose =
@@ -67,7 +67,7 @@ class AvoidedWords(
         private const val GLOSSARY_KEY = "[vocabulary] glossary"
         private const val WORD_CHARACTER = """[\p{L}\p{N}_]"""
 
-        /** The avoided words of the repository with [config]. */
+        /** Reads the avoided words from [config]. */
         fun from(config: Config): AvoidedWords =
             AvoidedWords(
                 (config.value("vocabulary.avoid") as? Map<*, *>).orEmpty().entries.associate {
@@ -76,8 +76,9 @@ class AvoidedWords(
             )
 
         /**
-         * The words of [from], and the rows of the glossary of `[vocabulary] glossary` below [root] with a scope that
-         * matches `[vocabulary] glossary-scope`, which avoid a word in every sense. A term is never avoided.
+         * The words of [from], plus the words of each row whose scope matches `[vocabulary] glossary-scope`, in the
+         * glossary that `[vocabulary] glossary` names below [root]. Such a row avoids a word in every sense, and a term
+         * of the glossary is never avoided.
          */
         fun forRepository(
             config: Config,
@@ -99,8 +100,8 @@ class AvoidedWords(
         }
 
         /**
-         * The path of the glossary of `[vocabulary] glossary` below [root], with the words of its table of vocabulary
-         * to avoid in lowercase, which the glossary defines and so names in its own text.
+         * The path of the glossary that `[vocabulary] glossary` names below [root], with the lowercase words of its
+         * table of avoided words. The glossary defines these words, so its own text names them.
          */
         fun glossaryWords(
             config: Config,

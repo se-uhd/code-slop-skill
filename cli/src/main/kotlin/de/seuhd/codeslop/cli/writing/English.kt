@@ -1,14 +1,13 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * Whether a text is in English, the language of the writing rules. A text is in another language when most of its
- * letters belong to another script than Latin. It is also in another language when it holds at least [MIN_WORDS]
- * words of another language and more of them than function words of English. Such a word is a function word of
- * German, French, Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a
- * letter such as `ß` or `é`. Code spans and quotations are no words of the text.
+ * Decides whether a text is in English, the language of the writing rules. A text is in another language when most of
+ * its letters are not Latin, or when it holds at least [MIN_WORDS] foreign words and more of them than English function
+ * words. A foreign word is a German, French, Spanish, Italian, Portuguese, or Dutch function word, a French elision as
+ * in `s'appelle`, or a word with a letter such as `ß` or `é`. Code spans and quotations do not count as words.
  */
 object English {
-    /** Whether the cleaned [lines] are in English, or null when they hold too few function words to tell. */
+    /** Whether the cleaned [lines] are in English, or null when they hold too few function words for a decision. */
     fun reads(lines: List<String>): Boolean? {
         val text = lines.joinToString(" ")
         val letters = text.codePoints().filter(Character::isLetter).toArray()

@@ -5,7 +5,7 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 internal object ApiPosts {
-    /** The texts that `gh api` or `glab api`, the [tool], writes in [run]. */
+    /** The texts that [run] sends with the `api` command of [tool], which is `gh` or `glab`. */
     fun api(
         run: ShellLine.Command,
         tool: String
@@ -38,7 +38,10 @@ internal object ApiPosts {
         return body.texts(target)
     }
 
-    /** The texts that `curl` writes to the API of GitHub or GitLab in [run], where the line [mentioned] a post. */
+    /**
+     * The texts that `curl` in [run] sends to the GitHub or GitLab API. When the line contains a posting tool
+     * ([mentioned]), a URL from an expansion counts as unreadable.
+     */
     fun curl(
         run: ShellLine.Command,
         mentioned: Boolean
@@ -164,7 +167,7 @@ internal object ApiPosts {
         private val documents = mutableListOf<Any?>()
         private var unreadable = Found()
 
-        /** The field [key] with [value], or null when code-slop cannot read its [source]. */
+        /** Adds the field [key] with [value], which is null when code-slop cannot read its [source]. */
         fun field(
             key: String,
             value: String?,
@@ -173,7 +176,7 @@ internal object ApiPosts {
             fields += Triple(key, value, source)
         }
 
-        /** The text of `-d`, `--data`, or `--json`: JSON for `--json` or a text that starts with `{`, else a form. */
+        /** Adds the text of `-d`, `--data`, or `--json`, as JSON for `--json` or a leading `{`, else as form fields. */
         fun data(
             option: String,
             text: String?,
@@ -195,7 +198,7 @@ internal object ApiPosts {
             }
         }
 
-        /** A JSON document of [option], or the reason why code-slop cannot read it. */
+        /** Adds the JSON document of [option], or the reason why code-slop cannot read it. */
         fun json(
             option: String,
             text: String?,

@@ -1,24 +1,25 @@
-# The writing rules that code-slop takes from ai-slop-skill, which stays their one source. `gradle syncWritingRules`
-# writes plugins/code-slop/rules/ai-slop/ from the files of the pinned commit, which Gradle downloads and verifies with
-# the checksums of gradle/verification-metadata.xml, and `gradle check` fails when the copy no longer matches the
-# selected rules of that commit. To update, change version and commit, and run
-# `gradle --write-verification-metadata sha256 syncWritingRules`. Keep only its changes to the components of
-# `se-uhd.ai-slop-skill` in the metadata, because it also rewrites the entries of other dependencies, and review the
-# diff of the copy. docs/design.md describes the sync. Each selected rule has the reason for its selection, which the
-# copy shows.
+# The writing rules that code-slop copies from ai-slop-skill, which remains their only source. `gradle syncWritingRules`
+# writes plugins/code-slop/rules/ai-slop/ from the files at the pinned commit. Gradle downloads these files and verifies
+# them with the checksums in gradle/verification-metadata.xml. `gradle check` fails when the copy no longer matches the
+# selected rules at that commit.
+#
+# To update, change version and commit, and run `gradle --write-verification-metadata sha256 syncWritingRules`. The
+# task also rewrites the entries of other dependencies, so keep only its changes to the `se-uhd.ai-slop-skill`
+# components in the metadata, and review the diff of the copy. The sync is described in docs/design.md. Each selected
+# rule has a reason for its selection, which the copy shows.
 
 [source]
 repository = "se-uhd/ai-slop-skill"
-version = "2026-12_rev3"
-commit = "010d37b31f53b01331a8f5045eaec3d2fd7e6f5a"
+version = "2026-12_rev5"
+commit = "bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652"
 target = "plugins/code-slop/rules/ai-slop"
 
 # The format of GLOSSARY.md, which the glossary skill and `code-slop glossary` follow.
 [[copy]]
 file = "plugins/ai-slop/shared/glossary-format.md"
 
-# The subset for the text that a reader of the code meets in the editor, the terminal, or the log of Git. The STE
-# layer applies to it, because these texts are short and read in passing.
+# The subset for text that a developer reads in the editor, the terminal, or the Git log. The STE layer applies to it,
+# because these texts are short and read in passing.
 [[subset]]
 name = "ste"
 title = "Writing rules for code comments, CLI and log messages, and commit messages"
@@ -60,7 +61,7 @@ reason = "A comment that starts with `It` or `This` often points at a line that 
 
 [[subset.rule]]
 id = "G.mark-requirements"
-reason = "A contract stated as a fact, as in `the caller closes the stream`, does not say that the caller must."
+reason = "A contract stated as a fact, as in `the caller closes the stream`, leaves open whether the caller must."
 
 [[subset.rule]]
 id = "G.em-dash-glyphs"
@@ -72,11 +73,11 @@ reason = "Comments and messages are read in passing, so a phrase such as `in ord
 
 [[subset.rule]]
 id = "G.be-concrete"
-reason = "A comment or a message that says `handles the edge cases` tells the reader nothing that the code does not."
+reason = "A comment or a message such as `handles the edge cases` does not add information to the code."
 
 [[subset.rule]]
 id = "G.hedge-from-evidence"
-reason = "A comment that says `might` or `should` without a reason leaves the reader unsure what the code guarantees."
+reason = "A comment with `might` or `should` and without a reason leaves the reader unsure what the code guarantees."
 
 [[subset.rule]]
 id = "G.plain-language"
@@ -104,7 +105,7 @@ reason = "A sentence of a comment or a message has one point, and a check fails 
 
 [[subset.rule]]
 id = "T.active-voice"
-reason = "A comment or a message that names the actor says which code, user, or tool does what."
+reason = "In a comment or a message that names the actor, the reader sees which code, user, or tool does what."
 
 [[subset.rule]]
 id = "T.verbs-not-nouns"
@@ -130,7 +131,7 @@ reason = "Identifiers, commands, and paths in code text stay exactly as the code
 id = "T.keep-original"
 reason = "A review of existing comments keeps a sentence that a rewrite would make less precise."
 
-# The subset for the documents of a repository, which readers read from the start to the end.
+# The subset for the documents of a repository, which readers read from start to end.
 [[subset]]
 name = "general"
 title = "Writing rules for Markdown documents, decision records, and READMEs"
@@ -165,7 +166,7 @@ reason = "Inflated words are the most frequent tell of a generated README."
 
 [[subset.rule]]
 id = "G.consequence-connectives"
-reason = "Design notes and decision records argue, and one connective for every consequence flattens the argument."
+reason = "Authors of design notes and decision records argue, and one connective per consequence flattens the argument."
 
 [[subset.rule]]
 id = "G.catalog-precedence"
@@ -201,7 +202,7 @@ reason = "Decision records compare options, and a bare `Both` or `Neither` leave
 
 [[subset.rule]]
 id = "G.summarizing-nouns"
-reason = "A document that says `these tools` after a passage that names none refers to nothing."
+reason = "`These tools` after a passage that does not name a tool refers to nothing."
 
 [[subset.rule]]
 id = "G.definite-article"
@@ -213,7 +214,7 @@ reason = "`The former` and `the latter` make a reader of a long document search 
 
 [[subset.rule]]
 id = "G.active-voice"
-reason = "A design document that names the actor says which component does what."
+reason = "In a design document that names the actor, the reader sees which component does what."
 
 [[subset.rule]]
 id = "G.consistent-tense"
@@ -241,7 +242,7 @@ reason = "`The repository's files` and `the config's keys` read as ownership whe
 
 [[subset.rule]]
 id = "G.no-plus-noun"
-reason = "A document that says `no explicit support` leaves open whether the support exists."
+reason = "The phrase `no explicit support` leaves open whether the support exists."
 
 [[subset.rule]]
 id = "G.em-dashes"
@@ -257,7 +258,7 @@ reason = "A colon in every other sentence is the form that a dash takes when das
 
 [[subset.rule]]
 id = "G.introducer-colon"
-reason = "Documents introduce lists often, and the colon tells the reader that the list completes the sentence."
+reason = "Documents introduce lists often, and the colon shows the reader that the list completes the sentence."
 
 [[subset.rule]]
 id = "G.semicolons"
@@ -285,7 +286,7 @@ reason = "Documents list options and steps, and the comma before `and` keeps the
 
 [[subset.rule]]
 id = "G.connected-prose"
-reason = "A design document argues from one paragraph to the next, which a list of claims does not."
+reason = "The author of a design document argues from one paragraph to the next, which a list of claims does not do."
 
 [[subset.rule]]
 id = "G.no-formulaic-openings"
@@ -305,7 +306,7 @@ reason = "A README that lists three adjectives for every feature lists them for 
 
 [[subset.rule]]
 id = "G.no-announced-counts"
-reason = "Documents announce the number of reasons or steps where the reader tracks no count."
+reason = "Authors announce the number of reasons or steps in documents where the reader does not track a count."
 
 [[subset.rule]]
 id = "G.short-enumerations"
@@ -353,15 +354,15 @@ reason = "A change to a document keeps the register of the rest of it."
 
 [[subset.rule]]
 id = "G.be-concrete"
-reason = "A document that names `a number of aspects` says less than one that names them."
+reason = "The phrase `a number of aspects` conveys less than a list of the aspects."
 
 [[subset.rule]]
 id = "G.hedge-from-evidence"
-reason = "A decision record that hedges every consequence states no consequence."
+reason = "When every consequence in a decision record is hedged, the record has no consequence."
 
 [[subset.rule]]
 id = "G.take-positions"
-reason = "A decision record decides, and artificial balance hides the decision."
+reason = "The authors of a decision record decide, and artificial balance hides the decision."
 
 [[subset.rule]]
 id = "G.no-metacommentary"

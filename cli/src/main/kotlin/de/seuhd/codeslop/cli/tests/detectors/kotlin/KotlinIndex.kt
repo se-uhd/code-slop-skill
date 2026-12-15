@@ -67,19 +67,19 @@ internal class KotlinIndex private constructor(
     fun file(path: String): SourceFile? =
         files.getOrPut(path) { context.read(path)?.let { SourceFile(path, adapter, it) } }
 
-    /** The named functions of [file] with a body, also those with a name in backticks. */
+    /** The named functions with a body in [file], including those with a name in backticks. */
     fun functions(file: SourceFile): List<DeclaredFunction> =
         functions.getOrPut(file.path) { KotlinClass.functions(file) }
 
-    /** The classes that [file] declares, in the order of the code. */
+    /** The classes that [file] declares, in source order. */
     fun classes(file: SourceFile): List<KotlinClass> = classes.getOrPut(file.path) { KotlinClass.of(file) }
 
-    /** The path of the file that declares [qualified], or the type that its leading segments name, or null. */
+    /** The path of the file that declares [qualified] or its longest declared prefix, such as a class, or null. */
     fun declaring(qualified: String): String? =
         generateSequence(qualified) { name -> name.substringBeforeLast('.', "").ifEmpty { null } }
             .firstNotNullOfOrNull { declarations[it] }
 
-    /** The path of the file that declares the name [name] as [file] uses it: imported, or in its own package. */
+    /** The path of the file that declares [name] as [file] uses it, through an import or in the package of [file]. */
     fun declaring(
         file: SourceFile,
         name: String
@@ -96,7 +96,7 @@ internal class KotlinIndex private constructor(
         }
     }
 
-    /** Whether [path] is a production file of the repository, also a Java file outside the tests. */
+    /** Whether [path] is a production file, including a Java file outside the test and support directories. */
     fun production(path: String): Boolean =
         productions.getOrPut(path) {
             context.testFiles.isProduction(path) ||
@@ -104,8 +104,8 @@ internal class KotlinIndex private constructor(
         }
 
     /**
-     * Whether the directory [directory] of a test file mirrors a directory of the production code, such as
-     * `data/src/test/kotlin/x/system` for `data/src/main/kotlin/x/system`. Its name then names a package and no level.
+     * Whether the test directory [directory] mirrors a production directory, such as `data/src/test/kotlin/x/system`
+     * for `data/src/main/kotlin/x/system`. Its name is then a package name, not a test level.
      */
     fun mirrorsProduction(directory: String): Boolean =
         SOURCE_SET.find(directory)?.let { set ->
@@ -113,8 +113,8 @@ internal class KotlinIndex private constructor(
         } == true
 
     /**
-     * Whether the file at [path] sends requests: It imports an HTTP client, or it imports a file of the repository that
-     * does, also in the production code.
+     * Whether the file at [path] sends requests because it imports an HTTP client, directly or through a test or
+     * production file of the repository that imports one.
      */
     fun sendsRequests(path: String): Boolean =
         http[path] ?: run {
@@ -128,7 +128,7 @@ internal class KotlinIndex private constructor(
 
     private fun imported(file: SourceFile): List<String> = importedNames(file).mapNotNull { declaring(it) }.distinct()
 
-    /** The qualified name of [name] in [file]: the import of its first segment, or the name in the package. */
+    /** The qualified name of [name] in [file], through the import of its first segment or else in the package. */
     fun qualify(
         file: SourceFile,
         name: String
@@ -198,7 +198,7 @@ internal class KotlinIndex private constructor(
                 .map { tokens.qualified(it + 1).joinToString(".") { index -> tokens[index].text } }
         }
 
-        /** The index of the repository of [context], once per scan. */
+        /** The index of the Kotlin and Java files of the repository, built once per scan of [context]. */
         fun of(context: ScanContext): KotlinIndex = context.shared("kotlin-index") { KotlinIndex(context) }
 
         /** The package that [file] declares, or null. */
@@ -220,7 +220,7 @@ internal class KotlinIndex private constructor(
                 .toSet()
         }
 
-        /** The index of the first token of the annotations and the modifiers before the keyword at [keyword]. */
+        /** The index of the first annotation or modifier token before the keyword at [keyword], or [keyword] itself. */
         fun declarationStart(
             tokens: Tokens,
             keyword: Int

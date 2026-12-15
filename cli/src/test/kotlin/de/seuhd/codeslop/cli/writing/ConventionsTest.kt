@@ -11,8 +11,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The rules that state a convention of ai-slop, such as sentence case, give candidates until the configuration of a
- * repository names them in `[writing] conventions`, and then they fail as the other deterministic rules do.
+ * Rules that state an ai-slop convention, such as sentence case, report candidates until the configuration of a
+ * repository lists them in `[writing] conventions`. From then on, they fail as the other deterministic rules do.
  */
 class ConventionsTest {
     @TempDir
@@ -60,7 +60,7 @@ class ConventionsTest {
     }
 
     @Test
-    fun `a convention that names no convention rule, an unknown rule, or no list is a problem`() {
+    fun `a conventions entry that is no convention rule, an unknown rule, and a value that is no list are problems`() {
         fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), dir).problems
 
         assertThat(problems("conventions = ['no-typographic-characters']\n")).singleElement().matches {

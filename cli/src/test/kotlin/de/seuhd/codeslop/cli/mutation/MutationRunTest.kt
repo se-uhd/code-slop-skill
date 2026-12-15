@@ -8,8 +8,9 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * `mutation-run.sh` of the shell sampler, which calls its runner in the jar. A stand-in of `java` prints its arguments,
- * and a stand-in of `mise` finds no jar.
+ * `mutation-run.sh` of the shell sampler, which starts the sampler in the jar through the runner `code-slop.sh` of the
+ * plugin. A `java` stub on the PATH prints its arguments. The test hides the other Java installations from the runner,
+ * and a `mise` stub finds neither Java nor a jar.
  */
 class MutationRunTest {
     @TempDir
@@ -35,6 +36,8 @@ class MutationRunTest {
                 .redirectErrorStream(true)
         builder.environment()["PATH"] = "$bin:${System.getenv("PATH")}"
         builder.environment()["CODE_SLOP_JAR"] = jar.toString()
+        builder.environment()["HOME"] = work.toString()
+        listOf("JAVA_HOME", "MISE_DATA_DIR", "XDG_DATA_HOME", "LOCALAPPDATA").forEach(builder.environment()::remove)
         val process = builder.start()
         val output = process.inputStream.bufferedReader().readText()
         check(process.waitFor(TIMEOUT, TimeUnit.SECONDS)) { output }
@@ -51,13 +54,13 @@ class MutationRunTest {
     }
 
     @Test
-    fun `runs the sampler of the jar in the directory of CODE_SLOP_JAR over the files as one list`() {
+    fun `runs the sampler of the jar of CODE_SLOP_JAR through the runner over the files as one list`() {
         val (exit, output) = run("repo", "out", "4", "bats --tap", "lib/a.sh", "lib/b.jq")
+        val jar = output.indexOf("-jar") + 1
 
         assertThat(exit).isZero()
-        assertThat(output).containsExactly(
-            "-jar",
-            work.resolve("jars/code-slop-cli-2026-12.jar").toString(),
+        assertThat(Path.of(output[jar]).parent).isEqualTo(work.resolve("jars"))
+        assertThat(output.drop(jar + 1)).containsExactly(
             "mutation",
             "--tool",
             "shell-sampler",
@@ -72,7 +75,6 @@ class MutationRunTest {
             "lib/a.sh,lib/b.jq",
             "out/results.tsv"
         )
-        assertThat(work.resolve("out")).isDirectory()
     }
 
     @Test

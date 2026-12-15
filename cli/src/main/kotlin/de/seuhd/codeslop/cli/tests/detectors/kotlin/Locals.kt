@@ -14,9 +14,9 @@ internal object Locals {
     private const val CALL = 3
 
     /**
-     * The tokens of each value that a local value gets at [earlier]: its declaration, a loop over it, a destructuring,
-     * and an assignment, `+=`, or `add` after a declaration. [earlier] holds the tokens of its name in the body of a
-     * function before the token to read.
+     * The tokens of each value that a local value gets at [earlier]: in its declaration, as a `for` loop variable, in a
+     * destructuring, and in an assignment, `+=`, or `add` after a declaration. [earlier] holds the indices of its name
+     * in a function body before the token to read.
      */
     fun of(
         tokens: Tokens,
@@ -41,7 +41,7 @@ internal object Locals {
         return if (declared.isEmpty()) emptyList() else declared + changes(tokens, earlier)
     }
 
-    /** The tokens of each value that an assignment, `+=`, or `add` at a token of [earlier] gives the name. */
+    /** The tokens of each value that an assignment, `+=`, or `add` at an index in [earlier] gives the name. */
     fun changes(
         tokens: Tokens,
         earlier: List<Int>
@@ -115,8 +115,8 @@ internal class Lambdas(
     private val parameters = mutableMapOf<Int, Set<String>>()
 
     /**
-     * The tokens before the call of the lambda around [at] that declares the parameter [name], also as `it`, or null
-     * without one: the receiver and its dot, such as `orders.all().` of `orders.all().forEach { it }`, or no tokens.
+     * The receiver and its dot before the call of the lambda around [at] that declares the parameter [name], also as
+     * `it`, such as `orders.all().` in `orders.all().forEach { it }`. Empty without receiver, null without the lambda.
      */
     fun receiver(
         at: Int,
@@ -166,8 +166,8 @@ internal class Values(
     ): List<Int> = words[name].orEmpty().filter { it in body && it < at }
 
     /**
-     * The tokens of each value of the local value [name] before the token at [at] in [body], or else of the receiver
-     * of the lambda that declares the parameter [name], unless the name is [called].
+     * The tokens of each value of the local value [name] before the token at [at] in [body]. Without such a value, and
+     * unless [called], the receiver of the lambda that declares the parameter [name].
      */
     fun of(
         body: IntRange,

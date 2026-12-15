@@ -8,9 +8,9 @@ import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * The reflogs of `refs/remotes/` in the common Git directory [common] of the worktree [root], as they are when the
- * object is created (ADR 016). It names each push after a given entry whose commits no review record covers, and it
- * reads the range of the push as `pre-push` reads it.
+ * A snapshot of the `refs/remotes/` reflogs in the common Git directory [common] of the worktree [root], taken when the
+ * object is created (ADR 016). Names each push after a given entry if no review record covers its commits, and reads
+ * the range of the push as `pre-push` does, from the refs and the objects in the clone.
  */
 class PushReflogs(
     private val root: Path,
@@ -19,20 +19,20 @@ class PushReflogs(
     private val logs: Path = common.resolve("logs").resolve(REMOTES)
     private val entries: Map<String, List<Entry>> = read()
 
-    // Without remotes, the list holds an empty name, which starts no path of a reflog
+    // ADR-016 without remotes, the list holds one empty name, which matches no reflog path
     private val remotes: List<String> by lazy { Git.run(root, "remote")?.lines().orEmpty() }
 
-    /** The last entry of each reflog, by its path below `logs/refs/remotes/`. */
+    /** The last entry of each reflog, by the name of its ref without `refs/remotes/`, such as `origin/main`. */
     val lasts: Map<String, Last> =
         entries.mapNotNull { (log, list) -> list.lastOrNull()?.let { log to Last(it.new, it.time) } }.toMap()
 
-    /** The last entry that a check has read of a reflog: its new commit and its time. */
+    /** The last reflog entry that a check has read: its new commit and its time. */
     data class Last(
         val commit: String,
         val time: Long
     )
 
-    /** A note for each push after the entries [read] that no review record covers, or whose range is unknown. */
+    /** Notes each push after the entries [read] that no review record covers or that could not be checked. */
     fun notes(read: Map<String, Last>): List<String> {
         val pushes = entries.flatMap { (log, list) -> after(list, read[log]).mapNotNull { push(log, it) } }
         return pushes.groupBy { it.remote to it.time }.values.flatMap(::audit)
@@ -55,7 +55,10 @@ class PushReflogs(
         val ref: String get() = "$REMOTES/$remote/$branch"
     }
 
-    private fun read(): Map<String, List<Entry>> {
+    private fun read(): Map<String, List<Entry>> =
+        if (Git.run(root, "rev-parse", "--show-ref-format") == REFTABLE) reftable(root) else files()
+
+    private fun files(): Map<String, List<Entry>> {
         if (!Files.isDirectory(logs)) return emptyMap()
         return Files.walk(logs).use { paths ->
             paths
@@ -78,7 +81,8 @@ class PushReflogs(
         }
     }
 
-    // ADR-016 a reflog that was deleted and created again lacks the last entry, so its entries from its time are new
+    // ADR-016 a reflog that was deleted and created again lacks the last entry, so every entry from that time on counts
+    // as new
     private fun after(
         list: List<Entry>,
         last: Last?
@@ -97,9 +101,10 @@ class PushReflogs(
         return Push(remote, log.removePrefix("$remote/"), entry.old, entry.new, entry.time)
     }
 
-    // ADR-016 the pushes of one remote at one time came from one push, before which the remote had advertised(batch)
+    // ADR-016 the entries of one remote with the same time come from one push, and advertised(batch) gives the remote
+    // refs before that push
     private fun audit(batch: List<Push>): List<String> {
-        val check = PushCheck(root)
+        val check = PushCheck(root, local = true)
         val refs = advertised(batch)
         return batch.mapNotNull { push ->
             val update = PushCheck.Update(push.ref, push.new, "refs/heads/${push.branch}", push.old)
@@ -115,7 +120,7 @@ class PushReflogs(
         result: CheckResult
     ): String? {
         val moved = "a push moved ${push.ref} to ${push.new.take(SHORT)}"
-        val skipped = "such as with git push --no-verify or from a script (ADR 016)"
+        val skipped = "for example through git push --no-verify or a script (ADR 016)"
         return when {
             result.violations.isNotEmpty() -> {
                 "code-slop: $moved without a review record that covers it, $skipped: " +
@@ -133,8 +138,8 @@ class PushReflogs(
         }
     }
 
-    // ADR-016 the refs of the remote before the push, as RemoteCommits reads them. These are the refs of refs/remotes/
-    // that the push did not move, the old commit of each ref that it moved, and HEAD by its target.
+    // ADR-016 the remote refs before the push, as RemoteCommits reads them: the unmoved refs below refs/remotes/, the
+    // old commit of each moved ref, and HEAD by its target
     private fun advertised(batch: List<Push>): Map<String, String> {
         val prefix = "$REMOTES/${batch.first().remote}/"
         val moved = batch.map { it.branch }.toSet()
@@ -152,7 +157,9 @@ class PushReflogs(
         val head =
             refs
                 .firstOrNull { (name, _, target) -> name == "$prefix$HEAD" && target.startsWith(prefix) }
-                ?.let { (_, _, target) -> branches["refs/heads/${target.removePrefix(prefix)}"] }
+                ?.last()
+                ?.removePrefix(prefix)
+                ?.let { branches["refs/heads/$it"] }
         return branches + listOfNotNull(head?.let { HEAD to it })
     }
 
@@ -165,5 +172,38 @@ class PushReflogs(
         const val MIN_FIELDS = 4
         const val REF_FIELDS = 3
         const val SHORT = 12
+        const val REFTABLE = "reftable"
+
+        // ADR-016 a line of `git log -g --date=unix --format=%H%x09%gD%x09%gs`: the new commit, the selector with the
+        // ref and the time of the entry, such as refs/remotes/origin/main@{1797052782}, and the message. %ct would give
+        // the time of the commit instead
+        val LOGGED = Regex("""(\p{XDigit}+)\t([^\t]*)@\{(\d+)}\t(.*)""")
+
+        // ADR-016 a reftable repository keeps no reflog files, so one Git process lists the entries of all refs, each
+        // ref newest first. Git prints no old commit, which is the new commit of the entry before, or zeros for the
+        // first entry. Without refs, git log would list the reflog of HEAD
+        fun reftable(root: Path): Map<String, List<Entry>> {
+            val refs = Git.run(root, "for-each-ref", "--format=%(refname)", "$REMOTES/")?.lines().orEmpty()
+            val listed = refs.filter { it.isNotBlank() }
+            val args = listOf("log", "-g", "--date=unix", "--format=%H%x09%gD%x09%gs", "--stdin", "--")
+            val output = if (listed.isEmpty()) null else Git.exec(root, args, listed.joinToString("") { "$it\n" })
+            val byRef =
+                output
+                    ?.takeIf { it.code == 0 }
+                    ?.text
+                    ?.lines()
+                    .orEmpty()
+                    .mapNotNull { LOGGED.matchEntire(it)?.destructured }
+                    .groupBy({ it.component2() }) { Triple(it.component1(), it.component3(), it.component4()) }
+            return listed.associate { ref ->
+                val logged = byRef[ref].orEmpty().reversed()
+                val entries =
+                    logged.mapIndexedNotNull { index, (new, time, message) ->
+                        val old = logged.getOrNull(index - 1)?.first ?: "0".repeat(new.length)
+                        time.toLongOrNull()?.let { Entry(old, new, it, message) }
+                    }
+                ref.removePrefix("$REMOTES/") to entries
+            }
+        }
     }
 }

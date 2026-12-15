@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -16,8 +17,9 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * What the detectors of one scan share: the root of the repository, the configuration of each rule, the profiles that
- * apply, and an index of the production files, which some detectors compare with the tests.
+ * The state that the detectors of one scan share: the repository root, the configuration of each rule, the profiles
+ * that apply, and an index of the production files, which some detectors compare with the tests. [leftOut] marks the
+ * vendored copies (GLOSSARY.md), which do not hold test functions.
  */
 class ScanContext(
     val root: Path,
@@ -25,15 +27,16 @@ class ScanContext(
     val testFiles: TestFiles,
     val profiles: List<Profile>,
     files: List<String>? = null,
-    private val languages: List<LanguageAdapter> = Languages.all
+    private val languages: List<LanguageAdapter> = Languages.all,
+    private val leftOut: (String) -> Boolean = { false }
 ) {
     /** Whether the root is outside a Git working tree or Git is missing, so that [repositoryFiles] come from disk. */
     var fromDisk = false
         private set
 
     /**
-     * The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them.
-     * Outside a Git working tree, or without Git, the files on disk without the generated ones.
+     * The files that Git tracks or that are new and not ignored, relative to the root, unless the caller passes them.
+     * Outside a Git working tree, or without Git, the files on disk except the generated ones.
      */
     val repositoryFiles: List<String> by lazy {
         files ?: Git
@@ -77,7 +80,7 @@ class ScanContext(
     }
     private val phrases = mutableMapOf<String, Set<Phrase>>()
 
-    /** The data files of the production code, whose values [productionPhrases] holds. */
+    /** The data files. Their values are part of [productionPhrases]. */
     val data: DataFiles by lazy { DataFiles(repositoryFiles, testFiles, config, ::read) }
 
     private val declaredProfiles: Set<String> by lazy {
@@ -94,15 +97,18 @@ class ScanContext(
             .toSet()
     }
 
-    /** The functions of the tests in the files of the repository on disk. */
-    val functions: TestFunctions by lazy { TestFunctions(testFiles, { repositoryFiles }, ::read) }
+    /** The test functions in the repository files on disk. */
+    val functions: TestFunctions by lazy { TestFunctions(testFiles, { repositoryFiles }, sources::of, leftOut) }
+
+    /** The source files of the scan, each lexed once, so that the rules share their tokens and shell commands. */
+    val sources = SourceFiles(::read)
 
     /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
     fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
 
     /**
-     * Whether the profile [id] applies to [file]: by a marker in the file, by a build file, or for the language. To a
-     * [support] file of the tests, which names no framework, each profile of its language applies.
+     * Whether the profile [id] applies to [file] through a marker in the file, a build file, or the language. Every
+     * profile of its language applies to a [support] file, which does not name a framework.
      */
     fun applies(
         id: String,
@@ -116,23 +122,41 @@ class ScanContext(
         return support || marked || profile.everyFile || profile.id in declaredProfiles
     }
 
-    /** The profiles of the tests that apply to [file], as [applies] decides. */
+    /** The test profiles that apply to [file], as [applies] decides. */
     fun testProfiles(file: SourceFile): List<Profile> = profiles.filter { applies(it.id, file) }
 
     /**
-     * The text of [path] relative to the root, or null when it cannot be read. A byte that is no UTF-8 becomes the
-     * replacement character, so that a file in another encoding is still scanned.
+     * The text of [path], relative to the root, or null when the file cannot be read, is over the size limit, or has a
+     * symbolic link on its path. With [strict], an unreadable or oversized file without a link on its path throws.
+     * Invalid UTF-8 bytes become the replacement character, so that the scan still reads a file in another encoding.
      */
-    fun read(path: String): String? {
+    fun read(
+        path: String,
+        strict: Boolean = false
+    ): String? {
         val file = root.resolve(path)
-        val readable = Files.isRegularFile(file) && Files.size(file) <= MAX_FILE_SIZE
-        return if (readable) runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull() else null
+        val regular = !link(path) && Files.isRegularFile(file)
+        val size = if (regular) Files.size(file) else 0L
+        val text =
+            if (regular && size <= RepositoryPaths.MAX_FILE_SIZE) {
+                runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull()
+            } else {
+                null
+            }
+        check(text != null || !regular || !strict) {
+            if (size > RepositoryPaths.MAX_FILE_SIZE) {
+                "it has $size bytes in the working tree, over the limit of ${RepositoryPaths.MAX_FILE_SIZE} bytes"
+            } else {
+                "it cannot be read in the working tree"
+            }
+        }
+        return text
     }
 
-    /** Whether [path] relative to the root is a symbolic link, which the scan skips. */
-    fun link(path: String): Boolean = Files.isSymbolicLink(root.resolve(path))
+    /** Whether [path] relative to the root has a symbolic link on its path, which the scan skips. */
+    fun link(path: String): Boolean = RepositoryPaths.link(root, path) != null
 
-    /** Whether [path] relative to the root exists, also as a symbolic link that leads nowhere. */
+    /** Whether [path] relative to the root exists, including as a broken symbolic link. */
     fun exists(path: String): Boolean = Files.exists(root.resolve(path), LinkOption.NOFOLLOW_LINKS)
 
     /** The production files of the language [language]. */
@@ -143,9 +167,9 @@ class ScanContext(
         }
 
     /**
-     * The normalized phrases of the string literals of the production files that a test of [language] runs, without
-     * documentation, and of the values of the data files that they name. These are the files of [language] and of each
-     * language that names it in `testedThrough`, such as the modules of jq for a test of the shell.
+     * The normalized phrases in the string literals, without documentation, of the production files that a test in
+     * [language] runs, and in the values of the data files that those files name. These are the files in [language] and
+     * in each language that lists it in `testedThrough`, such as jq modules for a shell test.
      */
     fun productionPhrases(language: String): Set<Phrase> =
         phrases.getOrPut(language) {
@@ -164,8 +188,8 @@ class ScanContext(
         }
 
     /**
-     * The value of [key] that [compute] gives once per scan, such as an index of the production files that the
-     * detectors of every test file read. A full scan thus stays linear in the size of the repository.
+     * The value for [key], which [compute] computes once per scan, such as an index of the production files that the
+     * detectors read for every test file. A full scan thus stays linear in the size of the repository.
      */
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> shared(
@@ -174,15 +198,11 @@ class ScanContext(
     ): T = values.getOrPut(key, compute) as T
 
     private val values = mutableMapOf<String, Any>()
-
-    private companion object {
-        const val MAX_FILE_SIZE = 2_000_000L
-    }
 }
 
 /**
- * The searches of a text of the profiles that apply to [file] and of `[tests.searches]` of the configuration, which
- * `repeats-production-text` reads for its checks of absence. The searches of the configuration apply to every test
+ * The searches of the profiles that apply to [file] and of `[tests.searches]` in the configuration, which
+ * `repeats-production-text` reads to find checks that a text is absent. The configured searches apply to every test
  * file.
  */
 fun ScanContext.searches(file: SourceFile): Profile.Searches =
@@ -190,9 +210,29 @@ fun ScanContext.searches(file: SourceFile): Profile.Searches =
         all + profile.searches
     }
 
+/** The source files of one scan, each lexed once for its path and language from the text that [read] gives. */
+class SourceFiles(
+    private val read: (String) -> String?
+) {
+    private val files = mutableMapOf<Pair<String, String>, SourceFile>()
+
+    /** The source file that the scan holds for [path] in [language], lexed from [text] on the first call for them. */
+    fun of(
+        path: String,
+        language: LanguageAdapter,
+        text: String
+    ): SourceFile = files.getOrPut(path to language.id) { SourceFile(path, language, text) }
+
+    /** The source file of [path] in [language], or null when [read] gives no text. */
+    fun of(
+        path: String,
+        language: LanguageAdapter
+    ): SourceFile? = files[path to language.id] ?: read(path)?.let { of(path, language, it) }
+}
+
 /**
- * The searches of a text of every profile of [language] and of `[tests.searches]`. They hold the profiles that do not
- * apply to a file as well, such as the queries of Testing Library in a test of `node:test`.
+ * The searches of every profile of [language] and of `[tests.searches]`. They include profiles that do not apply to a
+ * file, such as the Testing Library queries in a `node:test` test.
  */
 fun ScanContext.searchesOf(language: String): Profile.Searches =
     shared("searches:$language") {
@@ -201,6 +241,6 @@ fun ScanContext.searchesOf(language: String): Profile.Searches =
         }
     }
 
-/** The expectations of the test doubles of the profiles that apply to [file], whose texts are no test inputs. */
+/** The test double expectations of the profiles that apply to [file]. Their texts are not test inputs. */
 fun ScanContext.doubles(file: SourceFile): Profile.Doubles =
     testProfiles(file).fold(Profile.Doubles.NONE) { all, profile -> all + profile.doubles }

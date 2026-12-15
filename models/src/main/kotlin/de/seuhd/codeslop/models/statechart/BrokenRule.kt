@@ -13,7 +13,7 @@ class BrokenRule(
     val shortestPath: List<TraceStep>
 ) {
     companion object {
-        /** The name of the rule that a state without a step out breaks. */
+        /** The name of the rule that a state without an outgoing step breaks. */
         const val DEADLOCK = "NoDeadlock"
     }
 }

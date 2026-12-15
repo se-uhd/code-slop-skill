@@ -7,9 +7,9 @@ import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Path
 
 /**
- * Decides which files of the repository at [root] are tests, by the patterns of the language adapters, and skips the
- * files that an adapter declares as generated. The table `[tests]` of the configuration adds globs with `include` and
- * removes files with the entries of `exclude` that name a reason.
+ * Decides which files of the repository at [root] are tests, by the test patterns of the language adapters. It skips
+ * files that match a glob for the generated files of an adapter ([isGenerated]). In the configuration,
+ * `[tests] include` adds globs, and the entries of `[tests] exclude` that give a reason remove files.
  */
 class TestFiles(
     private val root: Path,
@@ -26,23 +26,24 @@ class TestFiles(
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
     private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
 
-    /** The language of [path] if it is a test file that the scanner reads, also by `include`, or null. */
+    /** The language of [path] if it is a test file that the scanner reads, including through `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
         val language = Languages.of(root, path, languages)?.takeIf { it.scanned } ?: return null
-        return language.takeIf { test(language, path) && !excluded(path) && !isGenerated(language, path) }
+        return language.takeIf { test(language, path) && !isExcluded(path) && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
     /** Whether [path] can be a stub script among the support files: a file without an extension in a test directory. */
     fun mayBeSupport(path: String): Boolean =
-        '.' !in path.substringAfterLast('/') && SUPPORT_DIRECTORY.containsMatchIn(path) && !excluded(path)
+        '.' !in path.substringAfterLast('/') && SUPPORT_DIRECTORY.containsMatchIn(path) && !isExcluded(path)
 
-    private fun excluded(path: String): Boolean = exclude.firstOrNull { it.matches(path) } != null
+    /** Whether an entry of `[tests] exclude` with a reason matches [path]. */
+    fun isExcluded(path: String): Boolean = exclude.firstOrNull { it.matches(path) } != null
 
     /**
-     * The language of [path] as a stub script among the support files of the tests, by the interpreter that the first
-     * line of its [text] names, or null. Such a script has no extension and lies in a directory of the tests.
+     * The language of the stub script [path], from the interpreter in the first line of its [text], or null. Such a
+     * script has no extension and lies in a test directory.
      */
     fun supportOf(
         path: String,
@@ -53,9 +54,9 @@ class TestFiles(
             ?.takeIf { it.scanned && mayBeSupport(path) && !isGenerated(it, path) }
 
     /**
-     * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
-     * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests. A
-     * directory whose name starts with a dot, such as `.github` or `.cursor`, holds tools and no production code.
+     * Whether [path] is a production file in a language that the scanner reads: a source file that is neither a test
+     * nor a support file. A fixture or a helper in a directory `test`, `e2e`, or `testdata` is a support file. A
+     * directory with a name that starts with a dot, such as `.github` or `.cursor`, holds tools, not production code.
      */
     fun isProduction(path: String): Boolean = production(path) != null
 
@@ -94,8 +95,8 @@ class TestFiles(
             }
 
         /**
-         * Whether a directory of [path] holds no production code: a directory of the tests, such as `test` or
-         * `fixtures`, or a directory of tools whose name starts with a dot, such as `.github`.
+         * Whether [path] lies in a directory without production code: a test directory, such as `test` or `fixtures`,
+         * or a tool directory with a name that starts with a dot, such as `.github`.
          */
         fun inSupportDirectory(path: String): Boolean =
             path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }

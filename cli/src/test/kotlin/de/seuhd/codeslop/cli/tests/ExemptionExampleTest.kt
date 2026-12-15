@@ -48,7 +48,7 @@ class ExemptionExampleTest {
     }
 
     @Test
-    fun `shows no form of an exemption comment after errors of other rules`() {
+    fun `does not show a form of an exemption comment after errors of other rules`() {
         val lines = plain.lines(root, listOf(error("a.kt", "fixed-sleep")))
 
         assertThat(lines)

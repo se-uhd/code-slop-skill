@@ -7,9 +7,9 @@ import de.seuhd.codeslop.cli.check.Violation
 /**
  * Checks the text of a repository against its glossary, as `rules/ai-slop/glossary-format.md` and the method of the
  * repository glossary of ai-slop describe it. A violation is an avoided word that is also a term, or a use of a word
- * that a row avoids in every sense, which [scope] tells from a row that names one sense. The notes list the uses of a
- * word avoided in one sense and the identifiers that contain an avoided word. They also list the most used phrases that
- * share the head noun of a term, the most used compounds without an entry, and the definitions that ISO 704 rejects.
+ * that a row avoids in every sense, which [scope] distinguishes from one sense. The notes list the uses of a word
+ * avoided in one sense and the identifiers with an avoided word. They also list the most used phrases that share the
+ * head noun of a term, the most used compounds without an entry, and the definitions that ISO 704 rejects.
  */
 class GlossaryCheck(
     private val glossary: Glossary,
@@ -17,7 +17,7 @@ class GlossaryCheck(
     private val scope: Regex = Regex(AvoidedWords.GLOSSARY_SCOPE),
     private val minUses: Int = DEFAULT_MIN_USES
 ) {
-    /** A compound of the words of identifiers with its uses in prose, its identifiers, and its status. */
+    /** A compound of identifier words, with its uses in prose, its identifiers, and its status. */
     data class Term(
         val term: String,
         val uses: Int,
@@ -100,7 +100,7 @@ class GlossaryCheck(
         )
     }
 
-    /** The compounds of the identifiers that the prose uses, and the terms of the glossary, by their uses in prose. */
+    /** The identifier compounds that the prose uses and the glossary terms, sorted by their uses in prose. */
     fun terms(): List<Term> {
         val compounds = compounds()
         val names =

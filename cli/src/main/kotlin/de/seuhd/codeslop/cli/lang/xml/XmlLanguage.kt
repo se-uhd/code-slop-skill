@@ -5,8 +5,8 @@ import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * XML, also a property list of Apple and a schema or a stylesheet of XML. A comment is a block between `<!--` and
- * `-->`, and a CDATA section is a string, in which `<!--` opens no comment. It has no test convention.
+ * XML, including Apple property lists, XML schemas, and XML stylesheets. A comment is a block between `<!--` and `-->`,
+ * and a CDATA section is a string, in which `<!--` does not open a comment. It has no test convention.
  */
 class XmlLanguage : LanguageAdapter {
     override val id = "xml"

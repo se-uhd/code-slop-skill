@@ -16,11 +16,10 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * Compares the checks under the configuration of coffee-kitty with the old checks of coffee-kitty on the same input.
- * `expected-old.txt` holds what `scripts/check-commit-message.sh` and the Markdown classes of `build-logic` printed for
- * the fixtures, and each key of the configuration changes the result when it is missing. The old Markdown check also
- * read the file `report.md`, which the fixture ignores, and `check-markdown` reads only the files that Git does not
- * ignore.
+ * Compares the checks under the coffee-kitty configuration with the old coffee-kitty checks on the same input.
+ * `expected-old.txt` holds what `scripts/check-commit-message.sh` and the Markdown classes in `build-logic` printed for
+ * the fixtures. Removing any key of the configuration changes the result. The old Markdown check also read
+ * `report.md`, which the fixture ignores, but `check-markdown` reads only the files that Git does not ignore.
  */
 class CoffeeKittyParityTest {
     @TempDir

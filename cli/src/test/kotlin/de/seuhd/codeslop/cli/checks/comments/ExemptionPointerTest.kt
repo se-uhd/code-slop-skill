@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The lines of a pointer with an exemption comment on its first line, for `short-pointer`. */
+/** How `short-pointer` counts the lines of a pointer that has an exemption comment on its first line. */
 class ExemptionPointerTest {
     @TempDir
     private lateinit var dir: Path

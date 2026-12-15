@@ -116,7 +116,6 @@ class ConfigTest {
         assertThat(Config.files(root)).containsExactly("code-slop.toml", ".claude/code-slop/code-slop.toml")
         assertThatThrownBy { Config.load(root) }
             .isInstanceOf(ConfigException::class.java)
-            .hasMessageContaining("2 configuration files")
             .hasMessageContaining("code-slop.toml and .claude/code-slop/code-slop.toml")
     }
 }

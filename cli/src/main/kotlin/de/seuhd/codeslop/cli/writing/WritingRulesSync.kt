@@ -14,9 +14,10 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * Copies the writing rules that `config/writing-rules.toml` selects from the files of ai-slop at its pinned version in
- * [source], which the build resolves with a checksum. Each subset becomes one Markdown file, with the reason for each
- * rule, and each copy is a whole file. [check] fails when a copy no longer matches what [render] makes of the source.
+ * Copies the writing rules that `config/writing-rules.toml` selects from ai-slop. [source] holds the files of ai-slop
+ * at the pinned commit, which the build downloads and verifies with checksums. Each subset becomes one Markdown file
+ * with the reason for each rule, and each `copy` entry copies a whole file. [check] fails when a generated file no
+ * longer matches what [render] makes of the source.
  */
 class WritingRulesSync(
     private val root: Path,
@@ -34,7 +35,7 @@ class WritingRulesSync(
         "$target/${subset.string("target") ?: "${subset.string("name")}.md"}"
     }
 
-    /** The generated files by their path relative to the root, and the problems of the selection. */
+    /** The generated files by their path relative to the root, and the problems in the selection. */
     fun render(): Pair<Map<String, String>, List<Violation>> {
         val problems = mutableListOf<Violation>()
         val label = config.string("source.version").orEmpty()

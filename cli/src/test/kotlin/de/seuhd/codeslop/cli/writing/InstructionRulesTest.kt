@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The cases of the rules of instructions and briefs that the examples of the catalog leave out. */
+/** Cases of the rules for instructions and briefs that the catalog examples do not cover. */
 class InstructionRulesTest {
     @TempDir
     private lateinit var dir: Path
@@ -55,7 +55,7 @@ class InstructionRulesTest {
     }
 
     @Test
-    fun `a word in capitals that is no abbreviation, an identifier, and a code span give no finding`() {
+    fun `a word in capitals that is no abbreviation, an identifier, and a code span do not give a finding`() {
         val text =
             "NEVER push, and never force. Each rule is an INVARIANT. Use FR-10, CC-BY-4.0, and UTF-8.\n\n" +
                 "Run `PIT` and the tool/XY path, and keep MY_VAR and $" + "HOME.\n\n> A quote with QQ.\n"
@@ -78,7 +78,7 @@ class InstructionRulesTest {
     }
 
     @Test
-    fun `a passive with its actor, a colon after a subject, and a light verb of a thing give no candidate`() {
+    fun `a passive with its actor, a colon after a subject, and a light verb of a thing do not give a candidate`() {
         assertThat(found("no-passive-without-actor", "The report is written by the skill.")).isEmpty()
         assertThat(found("no-passive-without-actor", "The report is written.")).containsExactly(1)
         assertThat(found("no-list-announcement", "The checks of the build are:\n\n- a\n- b\n")).isEmpty()
@@ -88,7 +88,7 @@ class InstructionRulesTest {
     }
 
     @Test
-    fun `a compound adjective after a form of be gives no candidate of a passive`() {
+    fun `a compound adjective after a form of be does not give a candidate of a passive`() {
         assertThat(found("no-passive-without-actor", "The review must be read-only.")).isEmpty()
         assertThat(found("no-passive-without-actor", "The parser is built-in.")).isEmpty()
         assertThat(found("no-passive-without-actor", "The report is read.")).containsExactly(1)

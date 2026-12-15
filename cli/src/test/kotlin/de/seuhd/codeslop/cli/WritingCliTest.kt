@@ -11,7 +11,11 @@ import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The subcommands of the writing rules: `writing`, `glossary`, `tropes`, and `writing-rules`. */
+/**
+ * The subcommands for the writing rules. `writing` reports the findings in files and commits, and `glossary` lists and
+ * checks the terms of a glossary. `tropes` prints the trope catalog, and `writing-rules` writes or checks the copy of
+ * the ai-slop rules.
+ */
 class WritingCliTest {
     @TempDir
     lateinit var work: Path
@@ -101,7 +105,7 @@ class WritingCliTest {
     }
 
     @Test
-    fun `tropes takes no argument but --file, and writing-rules needs the source`() {
+    fun `tropes does not take an argument but --file, and writing-rules needs the source`() {
         assertThat(run("tropes", "extra")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("code-slop tropes:")
         assertThat(run("writing-rules", "--root", work.toString())).isEqualTo(CheckResult.EXIT_FAILURE)

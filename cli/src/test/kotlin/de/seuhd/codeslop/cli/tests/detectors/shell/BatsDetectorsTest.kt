@@ -5,6 +5,8 @@ import de.seuhd.codeslop.cli.tests.detectors.Detection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Path
 
 class BatsDetectorsTest {
@@ -40,6 +42,49 @@ class BatsDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6)
+    }
+
+    @Test
+    fun `finds a check of a list over lines before a later command, and not one that ends the test with its list`() {
+        val later =
+            $$"@test \"checks over lines\" {\n    run deploy\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ] &&\n" +
+                "        echo checked\n    echo after\n}\n"
+        val last =
+            $$"@test \"checks at the end\" {\n    run deploy\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ] &&\n" +
+                "        echo checked\n}\n"
+
+        assertThat(lines(BatsCheckBeforeAnd(), later)).containsExactly(3)
+        assertThat(lines(BatsCheckBeforeAnd(), last)).isEmpty()
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ]; echo done | 3",
+            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ]\\n    echo done | 3",
+            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ] | ",
+            $$"if true; then\\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ]\\n    fi | ",
+            $$"if true; then\\n    ! [ \"$status\" -eq 1 ] && [ \"$output\" = x ]\\n    fi | ",
+            $$"if true; then\\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ]; echo done\\n    fi | 4"
+        ]
+    )
+    fun `finds a check before && by where its status goes, whatever the lines of the list`(
+        body: String,
+        line: Int?
+    ) {
+        val text = "@test \"checks\" {\n    run deploy\n    ${body.replace("\\n", "\n")}\n}\n"
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).isEqualTo(listOfNotNull(line))
+    }
+
+    @Test
+    fun `finds a check in a list that a closed subshell continues before a sibling command`() {
+        val text =
+            "@test \"checks in a subshell\" {\n    run deploy\n" +
+                $$"    ( [ \"$status\" -eq 0 ] && (cd out && true); echo after )\n    echo done\n}\n"
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(3)
     }
 
     @Test
@@ -203,5 +248,43 @@ class BatsDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(BatsSleep(), text)).containsExactly(2)
+    }
+
+    @Test
+    fun `finds a fixed sleep in a substitution over lines at the line of the sleep`() {
+        val text =
+            """
+            @test "the service starts" {
+                out=$(
+                    start_server
+                    sleep 2
+                )
+                now=$(
+                    sleep 1
+                )
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsSleep(), text)).containsExactly(4, 7)
+    }
+
+    @Test
+    fun `counts the call of a function that reads the output behind do or then as a read`() {
+        val text =
+            $$"""
+            output_has() {
+                [[ $output == *"$1"* ]]
+            }
+            @test "reads in a loop" {
+                run deploy
+                for name in alpha beta; do output_has "$name"; done
+            }
+            @test "reads in a branch" {
+                run deploy
+                if true; then output_has alpha; fi
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsUnreadRun(), text)).isEmpty()
     }
 }

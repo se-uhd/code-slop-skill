@@ -47,7 +47,7 @@ class LoopsTest {
     }
 
     @Test
-    fun `takes no member named for, while, or do for a loop, and no do loop with false for a repeated one`() {
+    fun `does not take a member named for, while, or do for a loop, or a do loop with false for a repeated one`() {
         val members = "const key = Symbol.for(\"launcher\")\nfirst()\nstream.do(log); second()\nx.while(y)\nthird()"
         val once = "do {\n  once()\n} while (false)\nfor (const x of xs) {\n  do {\n    nested()\n  } while (false)\n}"
         val membersFile = SourceFile("a.ts", TypeScriptLanguage(), members)

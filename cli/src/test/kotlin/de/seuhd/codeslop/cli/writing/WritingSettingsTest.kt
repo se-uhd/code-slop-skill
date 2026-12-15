@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The edges of the types of `[writing]`: the ends of the ranges, the words of a reason, and the elements of a list. */
+/** Edge cases of the types in `[writing]`: the ends of ranges, the words of a reason, and the elements of a list. */
 class WritingSettingsTest {
     private fun table(toml: String) = Config(Toml.parse("[writing]\n$toml")).table("writing")
 

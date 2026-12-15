@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` compares the tests of Python with the strings of the production code, but not with its
+ * `repeats-production-text` compares Python tests with the strings in the production code, but not with its
  * docstrings.
  */
 class DocstringsTest {

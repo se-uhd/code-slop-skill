@@ -10,7 +10,7 @@ class MarkdownSourcesTest {
         Sources.markdown("a.md", lines.toList()).map { Triple(it.line, it.role, it.lines) }
 
     @Test
-    fun `an HTML comment or a pre block over several lines ends the paragraph before it and holds no text`() {
+    fun `an HTML comment or a pre block over several lines ends the paragraph before it and does not hold text`() {
         assertThat(blocks("First", "<!--", "hidden", "-->", "second"))
             .containsExactly(
                 Triple(1, Passage.Role.TEXT, listOf("First")),

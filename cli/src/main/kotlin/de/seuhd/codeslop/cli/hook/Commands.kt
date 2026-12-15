@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.hook
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Finds the commits and the edited files of a tool call. */
+/** Finds where a tool call runs `git commit` and which files it edits or removes. */
 object Commands {
     private const val ARGUMENT_FORMS = """"[^"]*"|'[^']*'|[^\s;&|()]+"""
     private const val ARGUMENT = "(?:$ARGUMENT_FORMS)"
@@ -11,12 +11,15 @@ object Commands {
         Regex("""(?<![\w.-])git((?:\s+(?:-[Cc]\s+$ARGUMENT|-[-\w]+(?:=$ARGUMENT)?))*)\s+commit(?![\w-])""")
     private val directoryOption = Regex("""-C\s+($ARGUMENT_FORMS)""")
     private val cd = Regex("""(?:^|[;&|(\n])\s*cd\s+($ARGUMENT_FORMS)""")
+    private const val BLANK = """(?U:[\s&&[^\n\r]])*"""
+
+    // ADR-016 Codex reads a header of apply_patch after it trims Unicode whitespace from both ends of the line
     private val patchFile =
-        Regex("""^\*\*\* (Add File|Update File|Delete File|Move to): (.+?)\s*$""", RegexOption.MULTILINE)
+        Regex("""^$BLANK\*\*\* (Add File|Update File|Delete File|Move to): (.+?)$BLANK$""", RegexOption.MULTILINE)
 
     /**
-     * The directories in which [command] runs `git commit`: the working directory [cwd], changed by each `cd` before
-     * the commit and by the `-C` options of git.
+     * The directories in which [command] runs `git commit`, starting from [cwd] and following each `cd` before the
+     * commit and each `-C` option of git.
      */
     fun commitDirectories(
         command: String,
@@ -36,21 +39,38 @@ object Commands {
             }.distinct()
             .toList()
 
-    /** The files that a tool call edited, as absolute paths. A file that a patch deletes is left out. */
-    fun editedFiles(event: HookEvent): List<Path> =
+    /**
+     * The absolute paths of the files that a tool call edited, without the files that a patch deletes, with [home] as
+     * the directory of `~`.
+     */
+    fun editedFiles(
+        event: HookEvent,
+        home: String = Posts.home()
+    ): List<Path> =
         when (event.tool) {
-            "apply_patch" -> patchFiles(event.command.orEmpty(), event.cwd)
-            "edit", "write", "multiedit" -> listOfNotNull(event.file?.removePrefix("@")?.let { resolve(event.cwd, it) })
-            else -> emptyList()
+            "apply_patch" -> {
+                patchFiles(event.command.orEmpty(), event.cwd, home)
+            }
+
+            "edit", "write", "multiedit" -> {
+                listOfNotNull(event.file?.removePrefix("@")?.let { resolve(event.cwd, it, home) })
+            }
+
+            else -> {
+                emptyList()
+            }
         }
 
-    /** The files that a patch of Codex deletes or moves to another path, as absolute paths. */
-    fun removedFiles(event: HookEvent): List<Path> {
+    /** The absolute paths of the files that a Codex patch deletes or moves to another path, with [home] for `~`. */
+    fun removedFiles(
+        event: HookEvent,
+        home: String = Posts.home()
+    ): List<Path> {
         if (event.tool != "apply_patch") return emptyList()
         val files = linkedSetOf<Path>()
         var current: Path? = null
         for (match in patchFile.findAll(event.command.orEmpty())) {
-            val path = resolve(event.cwd, match.groupValues[2]) ?: continue
+            val path = resolve(event.cwd, match.groupValues[2], home) ?: continue
             when (match.groupValues[1]) {
                 "Delete File" -> files.add(path)
                 "Move to" -> current?.let(files::add)
@@ -62,12 +82,13 @@ object Commands {
 
     private fun patchFiles(
         patch: String,
-        cwd: Path
+        cwd: Path,
+        home: String
     ): List<Path> {
         val files = linkedSetOf<Path>()
         var current: Path? = null
         for (match in patchFile.findAll(patch)) {
-            val path = resolve(cwd, match.groupValues[2]) ?: continue
+            val path = resolve(cwd, match.groupValues[2], home) ?: continue
             when (match.groupValues[1]) {
                 "Delete File" -> {
                     files.remove(path).also { current = null }
@@ -89,7 +110,8 @@ object Commands {
 
     private fun resolve(
         directory: Path,
-        argument: String
+        argument: String,
+        home: String = Posts.home()
     ): Path? {
         val unquoted =
             if (argument.length > 1 && argument[0] in "\"'" && argument.last() == argument[0]) {
@@ -97,13 +119,6 @@ object Commands {
             } else {
                 argument
             }
-        val home = System.getProperty("user.home")
-        val expanded =
-            when {
-                unquoted == "~" -> home
-                unquoted.startsWith("~/") -> home + unquoted.substring(1)
-                else -> unquoted
-            }
-        return runCatching { directory.resolve(expanded).normalize() }.getOrNull()
+        return Posts.resolve(directory, unquoted, home)
     }
 }

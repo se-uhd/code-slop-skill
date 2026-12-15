@@ -8,8 +8,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
  * The exemption comments of a repository: `code-slop: allow <key>[,<key>...] <reason>` exempts its line from the rules
  * with these keys, and `code-slop: allow-file <key> <reason>` the whole file (ADR 005). An exemption comment needs
  * known rule keys on its first line and a reason of at least two words, which can continue on the next lines of the
- * comment. It starts the text of the line, or, after `[exemptions] after`, follows one of these patterns, such as
- * `// ADR-024 code-slop: allow skip-without-reason <reason>`. The marker `code-slop: follows` takes the same place.
+ * comment. It starts the text of its line, or follows a pattern of `[exemptions] after` when that is set, as in
+ * `// ADR-024 code-slop: allow skip-without-reason <reason>`. The marker `code-slop: follows` goes in the same place.
  */
 class ExemptionComment(
     private val after: List<Regex>,
@@ -20,7 +20,7 @@ class ExemptionComment(
         val prefix: String
     }
 
-    /** A valid exemption from [rules], for the whole file with [file]. */
+    /** A valid exemption from [rules], for the whole file when [file] is true. */
     data class Allow(
         override val prefix: String,
         val file: Boolean,
@@ -33,13 +33,13 @@ class ExemptionComment(
         override val prefix: String
     ) : Directive
 
-    /** An exemption comment that exempts nothing, with the [message] that says why. */
+    /** An exemption comment that exempts nothing, with the [message] that gives the reason. */
     data class Invalid(
         override val prefix: String,
         val message: String
     ) : Directive
 
-    /** The [directive] of a comment from its line [first] to its line [last], in the comment or in a file. */
+    /** A [directive] on the lines [first] to [last], counted in the comment or in the file. */
     data class Found(
         val first: Int,
         val last: Int,
@@ -52,7 +52,7 @@ class ExemptionComment(
     /**
      * The directives of [lines], the lines of one comment without their markers. An exemption comment continues on the
      * next lines, up to three lines in all, and stops at an empty line or a line with another directive. With
-     * [afterCode], code comes before the comment, so an exemption comment on the first line has only that line.
+     * [afterCode], code precedes the comment, so an exemption comment on its first line does not continue.
      */
     fun read(
         lines: List<String>,
@@ -162,9 +162,9 @@ class ExemptionComment(
 
     private val misplaced: String by lazy {
         if (after.isEmpty()) {
-            "An exemption comment starts its line: ${directive()}."
+            "An exemption comment must start its line: ${directive()}."
         } else {
-            "An exemption comment follows a form of [exemptions] after in code-slop.toml, as in '${directive()}'."
+            "An exemption comment must follow a pattern of [exemptions] after of code-slop.toml: '${directive()}'."
         }
     }
 
@@ -191,7 +191,7 @@ class ExemptionComment(
                 .trim()
         val unknown = rules - knownRules
         return when {
-            rules.isEmpty() -> Invalid(prefix, "The exemption comment names no rule: code-slop: allow <key> <reason>.")
+            rules.isEmpty() -> Invalid(prefix, NO_RULE)
             unknown.isNotEmpty() -> Invalid(prefix, "The exemption comment names an unknown rule: $unknown.")
             WORD.findAll(reason).count() < MIN_REASON_WORDS -> Invalid(prefix, NO_REASON)
             else -> Allow(prefix, file, rules, reason)
@@ -203,11 +203,12 @@ class ExemptionComment(
         private const val SHELL_COMMENT = "#"
         private const val MIN_REASON_WORDS = 2
         private const val MAX_LINES = 3
+        private const val NO_RULE = "The exemption comment does not name a rule: code-slop: allow <key> <reason>."
         private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <key> <reason>."
         private val DIRECTIVE = Regex("""code-slop:\s*(allow-file|allow|follows)\b\s*(.*)""")
 
         // ADR-005 a name is a key, or a word of letters and digits such as I5, which no rule has. The reason starts
-        // after the last name, because a word after a name without a comma is no name.
+        // after the last name, because a word that follows a name without a comma is not a name.
         private const val NAME = """(?:[a-z]+(?:-[a-z]+)+|[A-Za-z]+\d+[a-z]?)"""
         private val NAMES = Regex("""^$NAME(?:\s*,\s*$NAME)*""")
         private val FOLLOWS = Regex("""^\S+#\S""")
@@ -225,7 +226,7 @@ class ExemptionComment(
             val lines = if (syntax is Syntax.CLike) syntax.lineComments else listOf(SHELL_COMMENT)
             val open = (syntax as? Syntax.CLike)?.blockComment?.first
             val long = if ((syntax as? Syntax.CLike)?.longBrackets == true) """(?:\[=*\[)?""" else ""
-            // ADR-005 a marker counts repeated, as in a doc comment, and a block comment continues with its last mark
+            // ADR-005 a marker can repeat, as in a doc comment, and a block comment continues with its last character
             val alternatives =
                 lines.map { repeated(it) + long } +
                     listOfNotNull(open?.let(::repeated), open?.let { literal(it.last().toString()) + "+" })
@@ -237,7 +238,7 @@ class ExemptionComment(
         private fun literal(text: String): String =
             text.toCharArray().joinToString("") { if (it.isLetterOrDigit()) "$it" else "\\$it" }
 
-        /** The exemption comments of the repository with [config] and the known rule keys [knownRules]. */
+        /** Reads `[exemptions] after` from [config], with the known rule keys [knownRules]. */
         fun from(
             config: Config,
             knownRules: Set<String>

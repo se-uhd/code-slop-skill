@@ -33,9 +33,12 @@ style:
       - value: '\w -- \w'
         reason: 'An ASCII dash is still a dash. Use a period, a comma, or a colon.'
       # `no-filler-in-comments`: no filler phrase and no inflated word.
-      - value: '(?i)\b(utiliz|leverag|facilitat|foster|streamlin|encompass|delv|navigat)\w*|\b(meticulous|intricate|multifaceted|nuanced|transformative|landscape)\b'
+      - value: '(?i)\b(utiliz|leverag|facilitat|foster|streamlin|encompass|delv)\w*|\b(meticulous|intricate|multifaceted|nuanced|transformative|landscape)\b'
         reason: 'Use the plain word, such as use, enable, include, or complex.'
-      - value: '(?i)\b(quietly|remarkably|arguably|crucially|notably|importantly|interestingly|it''?s\s+worth\s+(noting|mentioning)|it\s+is\s+(worth|important\s+to)\s+(note|noting|mention)|keep\s+in\s+mind|bear\s+in\s+mind|as\s+can\s+be\s+seen|here''?s\s+(the|what|why|how)|let''?s\s+(break|unpack|explore|dive|walk)|in\s+summary|in\s+conclusion|to\s+sum\s+up)\b'
+      # `navigate` stays allowed for a literal move through a menu or a file tree.
+      - value: '(?i)\bnavigat\w*\s+(\w+\s+){0,2}(challenges?|complexit(y|ies)|difficult(y|ies)|trade-?offs?|pitfalls?|uncertaint(y|ies)|obstacles?|hurdles?|waters)\b'
+        reason: 'Write handle or deal with instead of navigate for a difficulty.'
+      - value: '(?i)\b(quietly|remarkably|arguably|importantly|interestingly|it''?s\s+worth\s+(noting|mentioning)|it\s+is\s+(worth|important\s+to)\s+(note|noting|mention)|keep\s+in\s+mind|bear\s+in\s+mind|as\s+can\s+be\s+seen|here''?s\s+(the|what|why|how)|let''?s\s+(break|unpack|explore|dive|walk)|in\s+summary|in\s+conclusion|to\s+sum\s+up)\b'
         reason: 'Delete the lead-in and state the point.'
       - value: '(^|[.!?]\s)Note\s+that\b'
         reason: 'Delete "Note that" and state the point.'

@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.catalog
 
 /**
- * Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, the syntax that
- * `change-weakens-test` compares in a change, the searches and the checks of doubles that `repeats-production-text`
- * reads, and its examples.
+ * Renders `docs/catalog/profiles.md`, which lists each profile with its markers, native tools, and examples. It also
+ * lists the syntax that `change-weakens-test` compares in a change, and the searches of a text and the expectation
+ * calls of test doubles that `repeats-production-text` reads.
  */
 class ProfileDocs(
     private val profiles: List<Profile>
@@ -134,7 +134,7 @@ class ProfileDocs(
 
     private fun applies(profile: Profile): String =
         if (profile.kind != Profile.TESTS) {
-            "The profile states how the rules of ${profile.kind} appear in ${profile.language}."
+            "The profile shows how the rules of ${profile.kind} appear in ${profile.language}."
         } else if (profile.everyFile) {
             "The profile applies to every test file of ${profile.language}."
         } else {

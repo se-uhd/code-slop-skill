@@ -101,7 +101,7 @@ class JarPinTest {
     }
 
     @Test
-    fun `finds no running jar in the tests, which load the classes from a directory`() {
+    fun `does not find a running jar in the tests, which load the classes from a directory`() {
         assertThat(JarPin.running()).isNull()
     }
 }

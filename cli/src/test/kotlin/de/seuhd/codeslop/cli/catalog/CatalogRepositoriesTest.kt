@@ -12,7 +12,7 @@ import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** `catalog --check` refuses the name of a repository of `[catalog] repositories` in a general rule. */
+/** `catalog --check` rejects a general rule that names a repository listed in `[catalog] repositories`. */
 class CatalogRepositoriesTest {
     @TempDir
     lateinit var work: Path

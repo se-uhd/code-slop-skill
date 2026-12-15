@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
-/** What the baseline needs from the history: the renamed files, and the path of the baseline at a revision. */
+/** Reads what the baseline needs from the Git history: the renamed files and the baseline path at a revision. */
 object Renames {
     /** The files that Git sees as renamed between [revision] and the working tree, as old path to new path. */
     fun since(
@@ -31,7 +31,7 @@ object Renames {
         return since(root, commit)
     }
 
-    /** The path of the baseline that the configuration at [revision] names, or the default path. */
+    /** The baseline path that the configuration at [revision] sets, or the default path. */
     fun baselinePathAt(
         root: Path,
         revision: String

@@ -25,16 +25,16 @@ import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
 
 /**
- * Fetches the AI trope catalog of tropes.fyi by ossama.is for the review skills, as `fetch_tropes.py` of ai-slop does.
- * The catalog has one source and no bundled copy, so a failed download is an error, and a skill reviews against a
- * local copy only with `--tropes=<path>`, which [TropesText.read] checks as a download. [extract] takes the catalog
- * from the data URI of the download link or from the block of the page. Both accept only a text that
- * [TropesText.looksLikeCatalog] accepts: a Markdown title as the first line and at least five trope headings.
+ * Downloads the AI trope catalog by ossama.is from tropes.fyi for the review skills, as `fetch_tropes.py` in ai-slop
+ * does. The plugin does not bundle a copy, so a failed download is an error. A skill reviews against a local copy only
+ * with `--tropes=<path>`, which [TropesText.read] checks as a download. [extract] takes the catalog from the data URI
+ * of the download link or from the `<pre>` block of the page. A download and a local copy both have to pass
+ * [TropesText.looksLikeCatalog]: a Markdown title first and at least five trope headings.
  */
 class Tropes(
     private val transport: (String) -> Response = ::http
 ) {
-    /** The answer of the site: a [Body], or the reason of a [Failure]. */
+    /** The response of the site: a [Body], or a [Failure] with its reason. */
     sealed interface Response {
         data class Body(
             val bytes: ByteArray
@@ -110,7 +110,10 @@ class Tropes(
                 "larr" to "\u2190"
             )
 
-        /** The catalog in [body]: the body itself, or the data URI of the download link or the block of a page. */
+        /**
+         * The catalog in [body]: the body itself, or, in an HTML page, the data URI of the download link or the `<pre>`
+         * block.
+         */
         fun extract(body: String): String? {
             if (TropesText.isBlank(body)) return null
             val head = TropesText.trimStart(body).take(HEAD).lowercase()
@@ -126,7 +129,7 @@ class Tropes(
             return candidates.firstOrNull(TropesText::looksLikeCatalog)
         }
 
-        /** The size, the count of trope headings, and the start of the SHA-256 of [catalog], for the log of a run. */
+        /** The size, the number of trope headings, and a SHA-256 prefix of [catalog], for the log of a run. */
         fun describe(catalog: String): String {
             val bytes = catalog.toByteArray(Charsets.UTF_8)
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -134,7 +137,7 @@ class Tropes(
             return "fetched ${bytes.size} bytes, $count trope heading(s), sha256 ${digest.take(SHORT_HASH)}"
         }
 
-        /** The text of a `data:` URI, in base64 or percent-encoded, or an empty text when it is malformed. */
+        /** The text of a `data:` URI, in base64 or percent-encoded, or an empty string when the URI is malformed. */
         fun dataUri(uri: String): String {
             val header = uri.substringBefore(',')
             val payload = uri.substringAfter(',', "")
@@ -283,13 +286,13 @@ internal class LimitedBody(
     }
 }
 
-/** The reason of a failed request, named as `fetch_tropes.py` names it: DNS, TLS, or the connection. */
+/** The reason for a failed request in the terms of `fetch_tropes.py`: DNS, TLS, or the connection. */
 fun requestFailure(e: IOException): String {
     val causes = generateSequence<Throwable>(e) { it.cause }
     val detail = causes.firstNotNullOfOrNull { it.message } ?: causes.last().javaClass.simpleName
     return when {
         causes.any { it is UnknownHostException || it is UnresolvedAddressException } -> {
-            "the name of the host does not resolve (DNS): $detail"
+            "the host name does not resolve (DNS): $detail"
         }
 
         causes.any { it is SSLException } -> {

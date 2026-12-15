@@ -5,8 +5,9 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * A Git repository in a temporary directory for the tests that run Git. Git runs without the global and the system
- * configuration, with an identity of the repository, so a test passes on a machine without a Git identity, as in CI.
+ * A Git repository in a temporary directory for tests that run Git. Git runs without the global and the system
+ * configuration and with an identity set in the repository, so a test passes on a machine without a Git identity, such
+ * as in CI.
  */
 class Repository(
     dir: Path

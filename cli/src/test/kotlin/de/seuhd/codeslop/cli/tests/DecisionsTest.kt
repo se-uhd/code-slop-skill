@@ -45,7 +45,7 @@ class DecisionsTest {
     }
 
     @Test
-    fun `refuses a key of tests conventions that names no rule of a convention`() {
+    fun `refuses a key of tests conventions that does not name a rule of a convention`() {
         val tests = mapOf("conventions" to listOf("controller-test-mocks-services", "fixed-sleep"))
 
         val decisions =
@@ -142,14 +142,14 @@ class DecisionsTest {
         val decisions = Decisions(work, Config(mapOf("tests" to mapOf("rules" to rules))), RULES)
 
         assertThat(decisions.violations).containsExactly(
-            "code-slop.toml: [tests.rules.I5] names no rule of the test scanner.",
-            "code-slop.toml: [tests.rules.define-abbreviations] names no rule of the test scanner."
+            "code-slop.toml: [tests.rules.I5] does not name a rule of the test scanner.",
+            "code-slop.toml: [tests.rules.define-abbreviations] does not name a rule of the test scanner."
         )
         assertThat(decisions.notes).singleElement().asString().contains("turns off fixed-sleep")
     }
 
     @Test
-    fun `refuses each glob of tests data that names no data file`() {
+    fun `refuses each glob of tests data that does not name a data file`() {
         val decisions = Decisions(work, Config.EMPTY, RULES, listOf("mac/*.tsv"))
 
         assertThat(decisions.violations).singleElement().asString().contains("[tests] data", "mac/*.tsv")

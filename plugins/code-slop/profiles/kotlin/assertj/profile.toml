@@ -52,7 +52,7 @@ assertThat(order.id).isEqualTo(OrderId(7))
 
 [[not-applicable]]
 id = "checks-calls-not-outcome"
-reason = "AssertJ has no test doubles, so it counts no calls."
+reason = "AssertJ has no test doubles, so it does not count calls."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
@@ -60,15 +60,15 @@ reason = "AssertJ does not capture the console."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
-reason = "AssertJ runs no tests, so the form of a test is a matter of the runner."
+reason = "AssertJ does not run tests, so the runner defines the form of a test."
 
 [[not-applicable]]
 id = "skip-without-reason"
-reason = "An assumption of AssertJ skips a test under a condition, and only a review can tell whether the condition always holds in the pipeline."
+reason = "An AssertJ assumption skips a test when its condition fails, and only a review can determine whether the condition always holds in the pipeline."
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "AssertJ runs no tests, so it retries none."
+reason = "AssertJ does not run tests, so it does not retry them."
 
 [diff]
 assertions = ['\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(', '\bassertSoftly\s*[({]']

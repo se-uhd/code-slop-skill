@@ -8,7 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The commits and the trees that the review records and the check of a push read from Git (ADR 016). */
+/** The commits and trees that the review records and the push check read from Git (ADR 016). */
 class TreesTest {
     @TempDir
     lateinit var work: Path
@@ -30,7 +30,7 @@ class TreesTest {
     }
 
     @Test
-    fun `tells whether a commit is an ancestor of another, and not the reverse`() {
+    fun `determines whether a commit is an ancestor of another, and not the reverse`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
 

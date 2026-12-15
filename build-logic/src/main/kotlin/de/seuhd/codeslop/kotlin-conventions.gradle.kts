@@ -7,7 +7,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
 
-// ADR-002 the Kotlin compiler, ktlint, detekt, and JaCoCo of every subproject
+// ADR-002 the Kotlin compiler, ktlint, detekt, and JaCoCo for every subproject
 plugins {
     kotlin("jvm")
     id("org.jlleitschuh.gradle.ktlint")
@@ -23,8 +23,8 @@ val libs = the<VersionCatalogsExtension>().named("libs")
 val javaVersion = libs.findVersion("java").get().requiredVersion
 val javaTarget = libs.findVersion("java-target").get().requiredVersion
 
-// ADR-001 the build runs on the JDK of the toolchain and writes class files for the JDK of java-target, which the
-// code of a jar may call. The tests run on the toolchain and may use its API.
+// ADR-001 the build runs on the toolchain JDK and writes class files for the java-target JDK, whose API the code in a
+// jar may call. The tests run on the toolchain and may use its API.
 kotlin {
     jvmToolchain(javaVersion.toInt())
     compilerOptions {
@@ -43,7 +43,7 @@ configure<KtlintExtension> {
     version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
 }
 
-// ADR-002 the result of ktlint names each file by its absolute path, so its cache key holds the checkout as well
+// ADR-002 the ktlint report names each file by its absolute path, so the cache key includes the checkout path
 tasks.withType<BaseKtLintCheckTask>().configureEach {
     inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }
@@ -70,17 +70,18 @@ detekt {
     config.from(rootProject.file("config/detekt/detekt.yml"))
 }
 
-// ADR-006 the comment rules of code-slop-detekt on the own code, as in coffee-kitty and campus-coffee-consumption
+// ADR-006 the comment rules of code-slop-detekt check this repository too, as in coffee-kitty and
+// campus-coffee-consumption
 dependencies {
     "detektPlugins"(project(":detekt"))
 }
 
-// ADR-002 all rules on the tests as well
+// ADR-002 all rules apply to the tests too
 tasks.named<Detekt>("detekt") {
     setSource(files("src/main/kotlin", "src/test/kotlin"))
 }
 
-// ADR-002 the rules of type-resolution.yml with type resolution, in check as well
+// ADR-002 the rules of type-resolution.yml run with type resolution, also in check
 val typeResolved = tasks.withType<Detekt>().matching { it.name in setOf("detektMain", "detektTest") }
 typeResolved.configureEach {
     config.setFrom(rootProject.file("config/detekt/type-resolution.yml"))
@@ -88,8 +89,8 @@ typeResolved.configureEach {
 }
 tasks.named("check") { dependsOn(typeResolved) }
 
-// ADR-002 detekt reads its friend paths, but no task dependency orders it after the tasks that write them. A jar
-// among them is read while it is written, as the jar of shadowJar was. gradle.properties keeps the jars out.
+// ADR-002 detekt reads its friend paths, but no task dependency orders it after the tasks that write them, so it can
+// read a jar among them while the jar is written, as happened with shadowJar. gradle.properties keeps jars out.
 tasks.withType<Detekt>().configureEach {
     val friends = friendPaths
     doFirst {
@@ -105,9 +106,9 @@ jacoco {
     toolVersion = libs.findVersion("jacoco").get().requiredVersion
 }
 
-// ADR-017 the test classes run in parallel JVMs, one for every second processor, so that a build on a shared machine
-// leaves processors to the others. -PtestForks=<n> sets the number. The tasks of the subprojects share one slot, since
-// Gradle would run them at the same time.
+// ADR-017 the test classes run in parallel JVMs, one per two processors, so that a build on a shared machine leaves
+// processors for other work. -PtestForks=<n> sets the number. The test tasks of the subprojects share one slot,
+// because Gradle would otherwise run them at the same time.
 val testSlot = gradle.sharedServices.registerIfAbsent("testSlot", TestSlot::class) { maxParallelUsages.set(1) }
 
 tasks.withType<Test>().configureEach {
@@ -136,7 +137,7 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     }
 }
 
-// ADR-007 the check of the coverage minimums of gradle.properties
+// ADR-007 the coverage check with the minimums in gradle.properties
 val coverageCheck =
     tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         dependsOn(tasks.named("test"))
@@ -163,10 +164,10 @@ val coverageCheck =
                     minimum = branches
                 }
             }
-            // ADR-011 a test runs a line of every function, as in Coffee Kitty
+            // ADR-011 the tests must run at least one line of every function, as in Coffee Kitty
             rule {
                 element = "METHOD"
-                // ADR-011 the methods that Kotlin generates for default arguments, which a full call skips
+                // ADR-011 the methods that Kotlin adds for default arguments, which a call with all arguments skips
                 excludes = listOf("*lambda*", $$"*$default(*", "*DefaultConstructorMarker*")
                 limit {
                     counter = "LINE"
@@ -178,7 +179,7 @@ val coverageCheck =
     }
 tasks.named("check") { dependsOn(coverageCheck) }
 
-// ADR-001 reproducible jars, so that a build of a commit has the checksum of its release
+// ADR-001 reproducible jars, so that building a commit gives the checksum of its release
 tasks.withType<AbstractArchiveTask>().configureEach {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true

@@ -11,8 +11,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The forms of a post that an agent writes, from the adversarial review of the hooks of the texts. The hook reads the
- * text of each form that the parser follows, and names what it cannot read in the others, which the hook refuses.
+ * The forms of a post that an agent writes, collected in the adversarial review of the text hooks. The hook reads the
+ * text of each form that the parser follows. For any other form, it names what it cannot read and refuses the post.
  */
 class PostFormsTest {
     @TempDir

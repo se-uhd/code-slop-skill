@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** `CheckedFiles` chooses the files of the checks of comments, of messages, and of the writing rules. */
+/** `CheckedFiles` chooses the files for the comment check, the message check, and the writing rules. */
 class CheckedFilesTest {
     @TempDir
     lateinit var dir: Path

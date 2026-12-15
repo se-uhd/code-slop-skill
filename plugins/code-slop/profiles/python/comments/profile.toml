@@ -1,5 +1,5 @@
-# How the comment rules show in Python. A docstring is a string, not a comment, so the lexer leaves it out, and the
-# rules on doc comments do not apply to it.
+# The comment rules for Python. A docstring is a string, not a comment, so the lexer skips it, and the rules for doc
+# comments do not apply to it.
 title = "Comments in Python"
 kind = "comments"
 doc-markers = []
@@ -17,9 +17,8 @@ tool = "check-comments"
 bad = "# Read the file.\ntext = open(path).read()"
 good = "# ADR-002 the export is UTF-8\ntext = open(path).read()"
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints, logs, or raises: the string literals in a call whose simple or qualified name
+# matches a pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
 [messages]
 calls = [
   'print', '[A-Z]\w*(?:Error|Exception|Warning)', '(?:\w+\.)*(?:logging|log|logger)\.(?:debug|info|warning|warn|error|critical|exception)',

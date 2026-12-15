@@ -4,13 +4,13 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
  * The declarations without a doc comment that `contract-has-doc-comment` reports in a language whose comment profile
- * names `contract-lead`. A library is a file without a shebang outside the tests of its language, which runs only in a
- * script that sources it. Each match of the pattern outside the function bodies of a library is a contract.
+ * names `contract-lead`. A library is a file outside the tests of its language and without a shebang, which runs only
+ * in a script that sources it. Each match of `contract-lead` outside the function bodies of a library is a contract.
  */
 class Contracts(
     private val syntax: CommentSyntax
 ) {
-    /** The line and the text of each contract of [file] without a doc comment of [groups] right above it. */
+    /** The line and text of each contract in [file] that has no doc comment of [groups] directly above it. */
     fun undocumented(
         file: SourceFile,
         groups: List<CommentGroup>

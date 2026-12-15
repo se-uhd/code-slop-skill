@@ -7,18 +7,18 @@ import java.nio.file.Path
 import java.security.MessageDigest
 
 /**
- * Compares the jar of code-slop that runs with the pin of `http:code-slop-cli` in the first mise configuration of the
- * root that pins it, in the order in which the runner `code-slop.sh` reads the files. mise checks the checksum only
+ * Compares the running code-slop jar with the `http:code-slop-cli` pin in the first mise configuration file of the
+ * root that has one, in the order in which the runner `code-slop.sh` reads these files. mise checks the checksum only
  * when it installs a version, so a jar that stays installed after the pin changed would differ from the jar that Gradle
  * resolves. A checksum never changes without a new version (`docs/release.md`).
  *
- * @param jar the jar that runs, or null when the classes come from a directory, as in the tests of code-slop
+ * @param jar the running jar, or null when the classes come from a directory, as in the code-slop tests
  */
 class JarPin(
     private val root: Path,
     private val jar: Path? = running()
 ) {
-    /** The violations of the running jar against the pin, or none when the repository pins no jar or none runs. */
+    /** How the running jar differs from the pin, or nothing when the repository does not pin a jar or no jar runs. */
     fun violations(version: String): List<Violation> {
         val running = jar?.takeIf { Files.isRegularFile(it) }
         val pin = running?.let { CONFIGS.firstNotNullOfOrNull(::pin) }
@@ -27,7 +27,7 @@ class JarPin(
         val message =
             when {
                 pin.problem != null -> {
-                    "cannot be read, so the pin of code-slop is unknown: ${pin.problem}"
+                    "cannot be read, so the code-slop pin is unknown: ${pin.problem}"
                 }
 
                 pin.version != version -> {

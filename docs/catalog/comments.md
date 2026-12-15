@@ -8,25 +8,25 @@ files instead.
 | comment-is-a-pointer | Point a comment outside a doc comment to a decision, a document, or an external constraint | deterministic | `check-comments`, `detekt:LineComment` |
 | short-pointer | Limit a pointer to three lines | deterministic | `check-comments`, `detekt:LineComment` |
 | short-doc-comment | Keep a doc comment short | deterministic | `check-comments`, `detekt:KDocLength` |
-| short-comment-lines | Keep a line with a comment within the line length of the repository | deterministic | `check-comments` |
+| short-comment-lines | Keep lines with comments within the configured line length | deterministic | `check-comments` |
 | no-private-doc-comment | Do not write a doc comment on a private declaration | deterministic | `detekt:PrivateKDoc`, `profiles` |
 | contract-has-doc-comment | Give each contract a doc comment | deterministic | `check-comments`, `detekt:UndocumentedContract`, `profiles` |
 | document-each-parameter | Document each parameter of a documented public function | deterministic | `detekt:UndocumentedFunctionParameter`, `profiles` |
-| short-generated-documentation | Keep the texts of the generated API documentation short | deterministic | `detekt:OpenApiTextLength`, `profiles` |
+| short-generated-documentation | Keep the texts in generated API documentation short | deterministic | `detekt:OpenApiTextLength`, `profiles` |
 | no-filler-in-comments | Do not use a filler phrase or an inflated word in a comment | deterministic | `profiles` |
 | typed-characters-in-comments | Use the typed form of dashes, arrows, and quotes in a comment | deterministic | `profiles` |
 | no-unfinished-work-marker | Do not mark unfinished work in a comment | deterministic | `profiles` |
 | no-narrating-comment | Do not narrate the code in a comment | judgment |  |
 | name-target-not-position | Name the target in a comment instead of a position | deterministic | `profiles` |
-| no-avoided-words-in-comments | Keep the words that the repository avoids out of a comment | deterministic | `check-comments` |
+| no-avoided-words-in-comments | Do not use the words that the repository avoids in a comment | deterministic | `check-comments` |
 
 ## Rules
 
 ### comment-is-a-pointer: Point a comment outside a doc comment to a decision, a document, or an external constraint
 
-A comment that is not a doc comment must be a pointer. It names a decision record and the part of it that applies, a
-section of a document, or an external constraint with a link and a reason. The writer must delete every other comment
-and move its content into a name, a type, a test, a check, or a decision record.
+A comment that is not a doc comment must be a pointer. A pointer names a decision record and the part of it that
+applies, a section of a document, or an external constraint with a link and a reason. Delete every other comment, and
+move its content into a name, a type, a test, a check, or a decision record.
 
 Why: A comment that explains what the code does repeats the code and goes stale when the code changes, because no build
 fails on it. A rule in a comment does not stop the next change from breaking it, while a type, a test, or a check does.
@@ -36,10 +36,10 @@ Fix: Delete a comment that restates the code. Turn a rule into a type, a test, o
 record, and point to the record with its number and the part that applies. Name an external constraint with a link and
 the reason why the code cannot change it.
 
-Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
-lists the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice
-is not a comment for this rule, `short-pointer`, and `short-doc-comment` either. A license notice is the first comment
-of a file with a copyright line, or a comment with an `SPDX-License-Identifier` line or the text of a license. Its
+Exemption: A tool directive, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists
+the directive prefixes of its language, and `[comments] directives` adds more for a repository. A license notice is not
+a comment for this rule, `short-pointer`, or `short-doc-comment`. A license notice is the first comment of a file if
+that comment has a copyright line, or any comment with an `SPDX-License-Identifier` line or the text of a license. Its
 authors wrote it, and the license requires that it stays.
 
 References:
@@ -53,14 +53,14 @@ References:
 A pointer to a decision or an external constraint must be at most three lines long. A longer explanation belongs in the
 record that the pointer names.
 
-Why: Three lines hold a link and a reason. More lines turn the pointer back into an explanation. The first rule of this
-catalog asks for an explanation in a decision record instead.
+Why: Three lines hold a link and a reason. A longer pointer turns back into an explanation, which belongs in a decision
+record (`comment-is-a-pointer`).
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
-Exemption: A license notice, as `comment-is-a-pointer` describes it. Where a pointer to a decision has one line, as with
-`pointer-lines = "one"`, a pointer with an exemption comment on its first line has up to three lines, for a long reason
-of the exemption.
+Exemption: A license notice, as `comment-is-a-pointer` defines it. Where a pointer to a decision is limited to one line,
+as with `pointer-lines = "one"`, a pointer with an exemption comment on its first line may have up to three lines for a
+long reason.
 
 References:
 
@@ -69,44 +69,45 @@ References:
 
 ### short-doc-comment: Keep a doc comment short
 
-A doc comment must state the contract of a declaration in a few lines, and in one line for each tag. The limits are in
-the configuration of a repository and should come from the distribution of its doc comments. Without limits, the rule
-checks no length.
+A doc comment must hold the contract of a declaration in a few lines, with one line for each tag. The repository
+configuration sets the limits, which should come from the length distribution of its doc comments. Without limits, the
+rule does not check the length.
 
 Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
-belongs in a decision record. The limits of two consumer repositories, 4 and 5 lines, are the 90th percentile of their
-doc comments. In third-party repositories, that percentile is between 3 and 10 lines. The longer doc comments mostly
-hold examples, lists, or notes of the contract, so the maintainers of each repository should measure its limits.
+belongs in a decision record. Two repositories that use code-slop set limits of 4 and 5 lines, the 90th percentile of
+their doc comments. In third-party repositories, that percentile is between 3 and 10 lines. The longer doc comments
+mostly hold examples, lists, or notes on the contract, so the maintainers should measure the limits for their own
+repository.
 
-Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
+Fix: Delete what the name, the types, or the code already show. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.
 
-Exemption: A repository may raise the limit for a kind of declaration in its configuration, with the measurement. A
-license notice that documents a package, as `comment-is-a-pointer` describes it, has no limit.
+Exemption: A repository may raise the limit for a kind of declaration in its configuration and record the measurement. A
+license notice that documents a package, as `comment-is-a-pointer` defines it, has no limit.
 
 References:
 
 - coffee-kitty, doc/adr/013-limits-for-text.md
 - pi-mail, ADR-024
 
-### short-comment-lines: Keep a line with a comment within the line length of the repository
+### short-comment-lines: Keep lines with comments within the configured line length
 
-A line that holds a comment must have at most the characters that the configuration of the repository sets, counted with
-the indentation and the code before the comment. A doc comment, a pointer, and a comment of a program in a string must
-follow the same maximum, because each is a line of the same file. Without a maximum, the rule checks no length.
+A line with a comment must not be longer than the repository configuration allows, counting the indentation and any code
+before the comment. The same maximum applies to a doc comment, a pointer, and a comment in a program embedded in a
+string, because each is a line of the same file. Without a maximum, the rule does not check the length.
 
-Why: A formatter of code leaves most comments as they are, and the formats of configuration files have no formatter that
-wraps a comment. A long line makes a diff scroll sideways and pushes the end of a comment out of a review, as a long
-line of prose does in a document.
+Why: A code formatter leaves most comments as they are, and configuration formats have no formatter that wraps comments.
+A long line makes a diff scroll sideways and pushes the end of the comment out of view in a review, as a long line of
+prose does in a document.
 
 Fix: Wrap the comment, and move a comment after code to a line of its own above the code.
 
-Exemption: A license notice passes, and so do a directive of a tool and a comment text of one word, also after code. A
-tool reads its directive on the line of the code. A comment of one word after code is often such a marker of a tool that
-no profile can list in full, such as a version or the exemption of a scanner. A link of one word passes only without
-code before it, because after code it can move above the code. The first line of a pointer to an external constraint
-that holds only the link and the first word of the reason, which `comment-is-a-pointer` requires on one line, passes as
-well without code before it. An exemption comment exempts a line that has to stay long, such as a table in a comment.
+Exemption: A license notice passes, and so do a tool directive and a one-word comment, also after code. A tool reads its
+directive on the line of the code. A one-word comment after code is often a tool marker that no profile can list in
+full, such as a version or a scanner exemption. A one-word link passes only without code before it, because after code
+it can move above the code. Without code before it, the first line of a pointer to an external constraint also passes
+when it holds only the link and the first word of the reason. `comment-is-a-pointer` requires these on one line. An
+exemption comment exempts a line that has to stay long, such as a table in a comment.
 
 References:
 
@@ -116,8 +117,8 @@ References:
 
 Only a contract may have a doc comment, and a private declaration is not a contract.
 
-Why: A doc comment on a private declaration documents an implementation detail, which the next change of the same file
-can break without a reader of the contract noticing.
+Why: A doc comment on a private declaration documents an implementation detail, which the next change to the file can
+make wrong without any reader of the contract noticing.
 
 Fix: Delete the doc comment, and move a reason into a decision record with a pointer.
 
@@ -129,13 +130,13 @@ References:
 
 - Not in `go`: An unexported declaration is the private declaration of Go, and its doc comment is the convention of
   gofmt and godoc.
-- Not in `shell`: The shell has no private declaration: a function or a variable of a file is global in every script
-  that sources the file, and a comment in the body of a function, also above a local variable, is no doc comment.
+- Not in `shell`: The shell has no private declarations. A function or variable of a file is global in every script that
+  sources the file, and a comment in a function body, even above a local variable, is not a doc comment.
 
 ### contract-has-doc-comment: Give each contract a doc comment
 
-The declarations that other modules implement or configure must have a doc comment: the interfaces of the ports of a
-hexagonal architecture, their functions, and the classes that bind configuration properties.
+Declarations that other modules implement or configure must have a doc comment: the port interfaces of a hexagonal
+architecture, their functions, and the classes that bind configuration properties.
 
 Why: An implementer of a port or an operator who sets a property reads the contract without the code behind it. The
 names alone do not state preconditions, units, or the meaning of an empty result.
@@ -150,27 +151,27 @@ References:
 
 ### document-each-parameter: Document each parameter of a documented public function
 
-When a public function has a doc comment, the comment must name each parameter with its tag. A tag for a property does
-not count.
+When a public function has a doc comment, the comment must document each parameter with a parameter tag. A tag for a
+property does not count.
 
-Why: A doc comment that names some parameters suggests that the others need no explanation, and a renamed parameter
-leaves a tag behind that names nothing.
+Why: A doc comment that documents only some parameters lets a reader assume that the others do not need an explanation,
+and a renamed parameter leaves behind a tag for a parameter that no longer exists.
 
 Fix: Add the tag for the parameter, or delete the doc comment when the function is not a contract.
 
-Exemption: A local function, an override, and a function without a doc comment are outside the rule.
+Exemption: The rule does not apply to a local function, an override, or a function without a doc comment.
 
 References:
 
 - coffee-kitty, detekt-rules UndocumentedFunctionParameter
 
-- Not in `shell`: A shell function has no named parameter and its doc comment no tag: the function reads its arguments
-  as `$1`, `$2`, or `$@`, so no check can tell which argument a doc comment leaves out.
+- Not in `shell`: A shell function has no named parameters, and its doc comment has no tags. The function reads its
+  arguments as `$1`, `$2`, or `$@`, so a check cannot determine which argument a doc comment leaves out.
 
-### short-generated-documentation: Keep the texts of the generated API documentation short
+### short-generated-documentation: Keep the texts in generated API documentation short
 
-A summary of an operation or a schema must be one sentence of at most 60 characters, a description at most 120, and the
-description of an operation or the whole API at most 360.
+A summary or a title must have at most 60 characters, and a summary must be one sentence. The description of an
+operation or of the whole API must have at most 360 characters, and any other description at most 120.
 
 Why: The generated documentation shows these texts in lists and tooltips. A long text there repeats the schema or the
 responses, which the documentation already shows.
@@ -183,17 +184,18 @@ References:
 
 - coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md
 
-- Not in `go`: No framework of the consumer repositories generates API documentation from Go annotations.
-- Not in `shell`: A shell script has no annotation of an API, such as an operation of OpenAPI, from which a tool
-  generates documentation.
+- Not in `go`: None of the repositories that use code-slop generates API documentation from Go annotations.
+- Not in `shell`: A shell script has no API annotations, such as OpenAPI operations, from which a tool generates
+  documentation.
 
 ### no-filler-in-comments: Do not use a filler phrase or an inflated word in a comment
 
-A comment must state its point without a lead-in such as "note that" or "it is worth noting" and without praise such as
-"powerful" or "seamless". It must use the plain word instead of an inflated one, such as `use` instead of `utilize`.
+The writer of a comment must state the point without a lead-in such as "note that" or "it is worth noting" and without
+praise such as "powerful" or "seamless". The writer must use the plain word instead of an inflated one, such as `use`
+instead of `utilize`.
 
-Why: These phrases add words and no information, and they mark text that an agent wrote without review. The list follows
-the general layer of the writing rules of ai-slop.
+Why: These phrases add words but no information, and they mark text that an agent wrote without review. The list follows
+the general rules of ai-slop.
 
 Fix: Delete the lead-in or the praise, and write the plain word.
 
@@ -205,12 +207,12 @@ References:
 
 ### typed-characters-in-comments: Use the typed form of dashes, arrows, and quotes in a comment
 
-A comment must use a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods,
-because these are the characters on a keyboard.
+A comment must use a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods for
+an ellipsis, because these are the characters on a keyboard.
 
 Why: Typographic characters in source code come from a generator, not from a person who typed the comment.
 
-Fix: Replace the character with its typed form, or restructure the sentence so that it needs no dash.
+Fix: Replace the character with its typed form, or restructure the sentence so that it does not need a dash.
 
 Exemption: A test of the characters themselves keeps them in a string, not in a comment.
 
@@ -220,10 +222,10 @@ References:
 
 ### no-unfinished-work-marker: Do not mark unfinished work in a comment
 
-A comment must not mark work for later, such as a to-do, a workaround, or a temporary fix. The work must happen in the
-change or go into an issue.
+A comment must not mark work for later, such as a to-do, a workaround, or a temporary fix. The work must be done in the
+same change or recorded in an issue.
 
-Why: A marker of unfinished work outlives the change that added it, because nothing fails until someone reads it.
+Why: A marker of unfinished work outlives the change that added it, because no build fails on it.
 
 Fix: Do the work in this change, or open an issue and delete the marker.
 
@@ -235,15 +237,15 @@ References:
 
 ### no-narrating-comment: Do not narrate the code in a comment
 
-A comment must not restate the next statement, the steps of a function, or the parts of a test, such as a label for each
-phase of a test with nothing more.
+A comment must not restate the next statement, the steps of a function, or the parts of a test, such as a bare label for
+each phase of a test.
 
-Why: Narration doubles the text that a reader scans and goes stale with the code. It is the most common comment that an
-agent writes.
+Why: Narration doubles the text that a reader scans and goes stale with the code. It is the most common kind of comment
+that agents write.
 
 Fix: Delete the comment. When the code is unclear, rename or extract a function instead.
 
-Exemption: None. A review judges each case, because a lexer cannot tell narration from a reason.
+Exemption: None. A reviewer judges each case, because a lexer cannot distinguish narration from a reason.
 
 References:
 
@@ -264,15 +266,15 @@ References:
 
 - coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)
 
-### no-avoided-words-in-comments: Keep the words that the repository avoids out of a comment
+### no-avoided-words-in-comments: Do not use the words that the repository avoids in a comment
 
-A comment must not use any of the words and phrases that the configuration of the repository lists as avoided, each with
-the term to use instead. A directive of a tool, a code span, and a URL are not prose.
+A comment must not use a word or phrase that the repository configuration lists as avoided, with the term to use
+instead. A tool directive, a code span, and a URL are not prose.
 
 Why: A glossary that lists a word to avoid does not stop the next agent from writing it in a comment, and a review finds
-a use only by chance. A check finds every use, and its message names the term to use instead.
+a use only by chance. A check finds every use, and its message holds the term to use instead.
 
-Fix: Rewrite the comment with the term that the message names, and put a quoted name in a code span.
+Fix: Rewrite the comment with the term from the message, and put a quoted name in a code span.
 
 Exemption: `code-slop: allow no-avoided-words-in-comments <reason>`
 

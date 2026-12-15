@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * The configuration of newsyslog, `newsyslog.conf` or a file in `newsyslog.d`: a `#` opens a comment to the end of the
- * line unless a backslash precedes it, as the manual newsyslog.conf(5) says. It has no test convention.
+ * line unless a backslash precedes it, according to the manual newsyslog.conf(5). It has no test convention.
  */
 class NewsyslogLanguage : LanguageAdapter {
     override val id = "newsyslog"

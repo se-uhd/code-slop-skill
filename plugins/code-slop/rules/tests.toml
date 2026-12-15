@@ -1,19 +1,20 @@
 # The general catalog of test smells: tests that cannot fail when the behavior breaks, tests that fail when only the
-# implementation changes, tests that never run, and flaky tests. A rule names no language, framework, or tool. The
-# profiles under profiles/ show each rule in a framework, and docs/catalog/tests.md is generated from both.
+# implementation changes, tests that never run, and flaky tests. A rule does not contain the name of a language, a
+# framework, or a tool. The profiles under profiles/ show each rule in a framework, and docs/catalog/tests.md is
+# generated from both.
 #
 # detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
-# them against the baseline when baseline is true), or "judgment" (only a review finds the cases). detection-reason says
-# why a rule has a weaker class than the first draft of the catalog gave it.
+# them against the baseline when baseline is true), or "judgment" (only a review finds the cases). The field
+# detection-reason holds what keeps the scanner from deciding a rule, or from reporting its candidates.
 # Every rule accepts the exemption comment "code-slop: allow <key> <reason>", and the field `exemption` holds a
-# stricter form. The field `evidence` of a group holds what a review shows for a finding of a rule of the group.
+# stricter form. The field `evidence` of a group holds what a review shows to support a finding in that group.
 
 [[group]]
 id = "tests-that-cannot-fail"
 title = "Tests that cannot fail"
 evidence = """
-A change of the production code that breaks the behavior that the test names, such as a deleted line or another \
-constant, while the test still passes.\
+A change to the production code, such as a deleted line or a different constant, that breaks the behavior that the \
+test names while the test still passes.\
 """
 
 [[group]]
@@ -29,25 +30,26 @@ test still passes or does not run.\
 id = "coupled-to-implementation-details"
 title = "Tests coupled to implementation details"
 evidence = """
-A change that keeps the behavior that the test names and makes the test fail. Examples are a refactoring, \
-another order of calls with the same outcome, a new wording of a text that no requirement fixes, and other timing.\
+A change that keeps the behavior that the test names but makes the test fail. Examples are a refactoring, a \
+different order of calls with the same outcome, a new wording of a text that no requirement specifies, and different \
+timing.\
 """
 
 [[group]]
 id = "flaky-tests"
 title = "Flaky tests"
 evidence = """
-The source of the nondeterminism in the test or its setup, such as the wall clock, a seed, the order of the tests, \
-a shared state, or an external resource. The finding also names a condition in which the test fails while the code \
-is correct.\
+The source of nondeterminism in the test or its setup, such as the wall clock, a seed, the test order, shared \
+state, or an external resource. The finding also gives a condition under which the test fails although the code is \
+correct.\
 """
 
 [[group]]
 id = "test-design"
-title = "Design of tests"
+title = "Test design"
 evidence = """
-The lines of the test and their concrete cost for a reader or for a later change. Examples are a name that states \
-another behavior than the assertion checks, and a second test of the same case.\
+The lines of the test and what they cost a reader or a later change. Examples are a name that states a behavior that \
+the assertion does not check, and a second test of the same case.\
 """
 
 [[group]]
@@ -55,7 +57,7 @@ id = "tests-at-wrong-level"
 title = "Tests at the wrong level"
 evidence = """
 The lines that set the level of the test, such as its name, its folder, or the start of the application. The finding \
-also names the line of the check, the action, the mock, or the started dependency that does not fit that level.\
+also gives the line with the check, the action, the mock, or the started dependency that does not fit that level.\
 """
 
 [[group]]
@@ -63,15 +65,15 @@ id = "changes-that-weaken-tests"
 title = "Changes that weaken tests"
 evidence = """
 The lines of the diff that remove or weaken a check, or an expected value that changes together with the code. The \
-finding also names the requirement that explains the change, or states that no requirement does.\
+finding also gives the requirement behind the change, or the fact that the change has none.\
 """
 
 [[group]]
 id = "missing-tests"
 title = "Missing tests"
 evidence = """
-The behavior that no test checks, the lines of the production code that implement it, and a change of these lines \
-that breaks the behavior while every test passes.\
+The behavior that no test checks, the lines of production code that implement it, and a change to these lines that \
+breaks the behavior while every test passes.\
 """
 
 [[group]]
@@ -98,7 +100,7 @@ group = "tests-that-cannot-fail"
 title = "The test sets a configuration value of the unit under test"
 detection = "deterministic"
 principle = '''The test assigns a timeout, a wait, or another setting of the unit under test, so the test never runs the unit with the value that production uses.'''
-rationale = '''Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed without the setting in the production code. The third sets a package variable that exists only for the tests (`reaches-into-internals`). None of the three was a false positive.'''
+rationale = '''Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test, and both still passed without the setting in the production code. The third sets a package variable that exists only for the tests (`reaches-into-internals`). All three were true positives.'''
 fix = '''Test the default of the production code, or inject a clock or a configuration through the public interface and assert the behavior that depends on it.'''
 references = []
 
@@ -107,7 +109,7 @@ id = "expected-from-code-under-test"
 group = "tests-that-cannot-fail"
 title = "The expected value comes from the code under test"
 detection = "heuristic"
-detection-reason = '''A detector finds an expected value that runs a function of the production code, but whether that function is the code under test needs a review, so the detectors report candidates.'''
+detection-reason = '''A detector finds an expected value that a function of the production code computes, but only a review can determine whether that function is the code under test, so the detectors report candidates.'''
 principle = '''The test computes its expected value with the code under test, or with a copy of its logic.'''
 rationale = '''A bug in the logic appears on both sides of the comparison, so the test passes.'''
 fix = '''Write the expected value as a literal that a person derived from the requirement.'''
@@ -116,11 +118,11 @@ references = ["swe-google-unit-testing"]
 [[rule]]
 id = "boundary-from-production-constant"
 group = "tests-that-cannot-fail"
-title = "The test takes a boundary value from the constant of the production check"
+title = "The test takes a boundary value from the constant that the production check uses"
 detection = "deterministic"
 principle = '''The test builds its boundary values from the same constant that the production check uses, such as the maximum length plus one.'''
-rationale = '''A wrong constant moves the check and the test together. A review changed three such constants, and every test still passed. Mutation testing does not find the case when the constant is inlined or an argument of an annotation.'''
-fix = '''Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is the single source, such as a test that a published definition shows it.'''
+rationale = '''A wrong constant moves the check and the test together. A review changed three such constants, and every test still passed. Mutation testing misses the case when the constant is inlined or is an argument of an annotation.'''
+fix = '''Write the boundary as a literal in the test. Keep the reference only where the test checks that the constant is the single source, such as a test that a published definition contains the constant.'''
 references = []
 
 [[rule]]
@@ -128,8 +130,8 @@ id = "always-passing-test"
 group = "tests-that-cannot-fail"
 title = "The test cannot fail"
 detection = "deterministic"
-principle = '''The test has no assertion, or only an assertion that the types already guarantee. Another such test asserts a literal or a value against itself, or it asserts in a loop over a collection that can be empty.'''
-rationale = '''Such a test passes whatever the code does, and it counts toward the coverage as if it checked something.'''
+principle = '''The test has no assertion, or only an assertion that the types already guarantee. The rule also covers a test that asserts a literal or a value against itself, or that asserts in a loop over a collection that can be empty.'''
+rationale = '''Such a test passes whatever the code does, and it counts toward coverage as if it checked something.'''
 fix = '''Assert the result of the code under test against an independent value. Before a loop with assertions, assert that the collection is not empty.'''
 references = ["testsmells"]
 
@@ -138,9 +140,9 @@ id = "ignores-input-request-status"
 group = "tests-that-cannot-fail"
 title = "The test ignores the status of the request that loads its input"
 detection = "judgment"
-principle = '''A test loads its input with a request and does not check its status. An error yields an empty document, and every assertion over it holds.'''
-rationale = '''A review found two tests of an API definition that passed for a missing definition.'''
-fix = '''Assert the status of every request whose response the test reads, in the helper that loads it.'''
+principle = '''A test loads its input with a request and does not check the response status. On an error, the test gets an empty document, and every assertion over it holds.'''
+rationale = '''A review found two tests of an API definition that passed when the definition was missing.'''
+fix = '''In the helper that loads the input, assert the status of every request whose response the test reads.'''
 references = []
 
 [[rule]]
@@ -158,8 +160,8 @@ id = "assertion-guarded-by-result"
 group = "tests-that-cannot-fail"
 title = "An assertion guarded by a condition on the result"
 detection = "heuristic"
-detection-reason = '''Whether the condition reads a value of the code under test depends on the flow of the data, so a scanner can only report candidates. No detector reports them yet.'''
-principle = '''An assertion sits inside a condition on a value of the code under test, so it runs only in the good case.'''
+detection-reason = '''Whether the condition reads a value from the code under test depends on the data flow, so a scanner can only report candidates. No detector reports them yet.'''
+principle = '''An assertion sits inside a condition on a value from the code under test, so it runs only in the good case.'''
 rationale = '''In the bad case the condition is false, and the test passes without checking anything.'''
 fix = '''Assert the condition itself first, then assert the value.'''
 references = []
@@ -169,8 +171,8 @@ id = "change-detector"
 group = "tests-that-cannot-fail"
 title = "A change detector"
 detection = "judgment"
-principle = '''The test asserts that a constant equals the same literal, without any behavior that uses the constant.'''
-rationale = '''The test fails on every intended change and on no bug.'''
+principle = '''The test asserts that a constant equals the literal in its definition, and it does not check any behavior that uses the constant.'''
+rationale = '''The test fails on every intended change and never on a bug.'''
 fix = '''Test the behavior that depends on the constant, or delete the test.'''
 references = []
 
@@ -189,7 +191,7 @@ id = "mocks-behavior-under-test"
 group = "tests-that-cannot-fail"
 title = "The test replaces the behavior that it claims to test"
 detection = "judgment"
-principle = '''The test mocks or spies on the unit under test and stubs the behavior that its name claims to test.'''
+principle = '''The test mocks or spies on the unit under test and stubs the behavior that it tests according to its name.'''
 rationale = '''The test checks the stub, not the unit.'''
 fix = '''Test the real unit, and replace only its collaborators.'''
 references = []
@@ -197,20 +199,20 @@ references = []
 [[rule]]
 id = "harness-copies-production-sequence"
 group = "tests-that-cannot-fail"
-title = "The harness drives a copy of the production sequence"
+title = "The test harness runs a copy of a production sequence"
 detection = "judgment"
-principle = '''The harness copies a loop or a sequence of the production code and drives the copy.'''
-rationale = '''Deleting a step from the production code passes, because the test runs its own copy.'''
-fix = '''Drive the production code through its public interface. Mutation testing confirms the gap.'''
+principle = '''The test harness copies a loop or a sequence of steps from the production code and runs the copy.'''
+rationale = '''The tests still pass after a step is deleted from the production code, because they run their own copy.'''
+fix = '''Run the production code through its public interface. A mutation testing run confirms the gap.'''
 references = []
 
 [[rule]]
 id = "tests-copied-production-function"
 group = "tests-that-cannot-fail"
-title = "The tests exercise a copy of a production function"
+title = "The tests run a copy of a production function"
 detection = "deterministic"
 principle = '''The tests run a copy of a production function written in the language of the tests, because the production function is hard to run in a test.'''
-rationale = '''A change to the real function passes. A review found such a copy of a helper of another language.'''
+rationale = '''A change to the real function does not fail the tests. A review found such a copy of a helper written in another language.'''
 fix = '''Name the production function in a comment "code-slop: follows <path>#<function>" with the hash of its source. The scan then fails when the function changes, until someone reviews the copy and records the new hash.'''
 references = []
 
@@ -220,7 +222,7 @@ group = "tests-that-cannot-fail"
 title = "The test rewrites its own expected output"
 detection = "heuristic"
 principle = '''The test writes its golden file or snapshot when the output differs, instead of failing.'''
-rationale = '''Every change of the output passes.'''
+rationale = '''Every change to the output passes.'''
 fix = '''Write the expected output only through an explicit command that a person runs, and fail the test on a difference.'''
 references = []
 
@@ -230,7 +232,7 @@ group = "tests-that-cannot-fail"
 title = "A race keeps the guard under test from running"
 detection = "judgment"
 principle = '''The test changes the state before the code reaches the guard that the test claims to check.'''
-rationale = '''Deleting the guard passed 30 of 30 runs in a review.'''
+rationale = '''In a review, the test passed 30 of 30 runs with the guard deleted.'''
 fix = '''Wait for an observable event, such as the first request, before the test changes the state.'''
 references = []
 
@@ -257,9 +259,9 @@ references = []
 [[rule]]
 id = "ignored-check-status"
 group = "tests-that-cannot-fail"
-title = "A check whose status the runner ignores"
+title = "The runner ignores the status of a check"
 detection = "deterministic"
-principle = '''A check is part of a command list whose status the runner ignores. Examples are a check before a logical and, and a check that fails the test only as the last command, because the shell ignores its status elsewhere.'''
+principle = '''A check sits in a place where the runner ignores its status, such as before a logical and. Some checks fail the test only as the last command, because the shell ignores their status in any other place.'''
 rationale = '''The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.'''
 fix = '''Put the check on a line of its own, in a form whose failure ends the test.'''
 references = []
@@ -267,9 +269,10 @@ references = []
 [[rule]]
 id = "caught-assertion-in-double"
 group = "tests-that-cannot-fail"
-title = "An assertion inside a double whose error the production code catches"
+title = "An assertion inside a double, caught by the production code"
 detection = "heuristic"
-principle = '''A double asserts its arguments, and the production code catches the failure of the assertion.'''
+detection-reason = '''Whether the production code catches the failure of the assertion depends on the code under test, so a scanner can only report the assertions inside a double as candidates. No detector reports them yet, and only a review finds the cases.'''
+principle = '''A double asserts on its arguments, and the production code catches the assertion failure.'''
 rationale = '''The failed assertion never reaches the runner.'''
 fix = '''Record the arguments in the double and assert them after the call, in the test.'''
 references = []
@@ -287,23 +290,23 @@ references = []
 [[rule]]
 id = "data-row-without-test"
 group = "missing-tests"
-title = "A row of a data file of the production code has no test"
+title = "A row of a data file has no test"
 detection = "judgment"
-detection-reason = '''A scanner cannot tell which value of a row identifies the row, or what a test of the row needs, such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six repositories. None of them was a row of a table without a test.'''
-principle = '''A row of a table that the production code reads has no test that exercises it, such as a program with the option that prints its version. A stub or a fixture that holds the values of one row instead of reading the table hides such a row.'''
-rationale = '''A new or changed row passes every test while the code fails on it, such as a program with an option that the stub does not answer.'''
-fix = '''Let the stubs and the fixtures read the table, or add a test or a fixture for each row.'''
+detection-reason = '''A scanner cannot determine which value identifies a row, or what a test of the row needs, such as a feed fixture. A rule that counted a row as tested when a test named one of its values reported 332 rows in six repositories, and all of them were false positives.'''
+principle = '''A row of a data file has no test that covers it, such as the row of a program with the option that prints its version. A stub or a fixture that copies the values of one row instead of reading the table hides such a row.'''
+rationale = '''A new or changed row passes every test while the code fails on it, such as a program with an option that the stub does not handle.'''
+fix = '''Make the stubs and the fixtures read the table, or add a test or a fixture for each row.'''
 references = []
 
 [[rule]]
 id = "repeats-production-text"
 group = "coupled-to-implementation-details"
-title = "The test spells out a text that the production code spells out as well"
+title = "The test repeats a text that the production code spells out"
 detection = "heuristic"
 baseline = true
 principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
-rationale = '''A change of the wording fails the test, because the test holds a second copy of the text, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
-fix = '''Assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose, and the exemption comment names the document.'''
+rationale = '''A new wording fails the test, because the test holds a second copy of the text, and a contract text then has two sources. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
+fix = '''Assert what the text means, such as an error code. A test may spell out a contract text that a document defines, with an exemption comment that names the document.'''
 exemption = '''code-slop: allow repeats-production-text <the document that defines the text>'''
 references = []
 
@@ -334,8 +337,8 @@ title = "The test checks calls, call counts, or call order where the outcome is 
 detection = "heuristic"
 baseline = true
 principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome, and a count of one is the plain verification, so neither is a finding.'''
-rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable needs judgment, so a repository keeps the findings in its baseline or only reports them, and an exemption comment names an interaction that is the requirement.'''
-fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the exemption comment.'''
+rationale = '''A refactoring that keeps the behavior, such as batching the calls, fails the test. Whether the outcome is observable needs judgment. A repository therefore keeps the findings in its baseline or only reports them, and an exemption comment marks an interaction that is itself the requirement.'''
+fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and give that reason in the exemption comment.'''
 references = ["fowler-mocks", "swe-google-test-doubles"]
 
 [[rule]]
@@ -361,7 +364,7 @@ references = []
 [[rule]]
 id = "searches-console-for-log-level"
 group = "coupled-to-implementation-details"
-title = "The test decides on a log level by searching the console text"
+title = "The test checks a log level by searching the console output"
 detection = "deterministic"
 principle = '''The test reads the console output and searches it for a level or a message.'''
 rationale = '''The test breaks when another line contains the word, or when the log pattern changes.'''
@@ -373,7 +376,7 @@ id = "checks-generated-artifact-identifier"
 group = "coupled-to-implementation-details"
 title = "The test checks an internal identifier of a generated artifact"
 detection = "judgment"
-principle = '''An assertion names an identifier of a generated artifact that never shows in the rendered output.'''
+principle = '''An assertion names an identifier of a generated artifact that never appears in the rendered output.'''
 rationale = '''Renaming the identifier keeps the output and fails the test.'''
 fix = '''Assert what the rendered output shows.'''
 references = []
@@ -403,7 +406,7 @@ id = "sensitive-equality"
 group = "coupled-to-implementation-details"
 title = "Sensitive equality"
 detection = "judgment"
-detection-reason = '''A string form is the contract where a test checks a rendering, so whether a comparison of string forms is sensitive needs a review.'''
+detection-reason = '''When a test checks a rendering, the string form is the contract, so only a review can determine whether a comparison of string forms is sensitive.'''
 principle = '''The test compares the string form of an object.'''
 rationale = '''A change of the string form fails the test while the values stay the same.'''
 fix = '''Compare the values.'''
@@ -414,9 +417,9 @@ id = "asserts-log-without-requirement"
 group = "coupled-to-implementation-details"
 title = "An assertion on log output that is not a requirement"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
-principle = '''The test asserts a log line that no requirement asks for.'''
-rationale = '''A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and not a case of this rule.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
+principle = '''The test asserts a log line that is not part of any requirement.'''
+rationale = '''A change to the logging fails the test while the behavior stays the same. An audit log is a requirement, so a test of it is not a case of this rule.'''
 fix = '''Assert the behavior, and leave the log to a review.'''
 references = []
 
@@ -425,9 +428,9 @@ id = "unread-large-snapshot"
 group = "coupled-to-implementation-details"
 title = "A large snapshot that nobody reads"
 detection = "heuristic"
-detection-reason = '''A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the detectors report candidates.'''
+detection-reason = '''The detectors find a large snapshot by its size, but only a review can determine whether anybody reads it, so they report candidates.'''
 principle = '''The test compares a large snapshot, such as a whole page.'''
-rationale = '''Reviewers accept every change of the snapshot, so it checks nothing and fails on every change.'''
+rationale = '''Reviewers accept every change to the snapshot, so it checks nothing and still fails on every change.'''
 fix = '''Assert the parts that the behavior defines.'''
 references = []
 
@@ -436,7 +439,7 @@ id = "double-instead-of-real-value"
 group = "coupled-to-implementation-details"
 title = "A double where a real value or a fake fits"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''The test mocks a value type, or a type that the project does not own, where a real value, a fake, or a container would test the real contract.'''
 rationale = '''The double encodes an assumption about the contract that nobody checks.'''
 fix = '''Use the real value, a fake that the project maintains, or the real dependency in a container.'''
@@ -447,7 +450,7 @@ id = "production-code-only-for-tests"
 group = "coupled-to-implementation-details"
 title = "Production code that exists only for tests"
 detection = "judgment"
-detection-reason = '''The cases are in the production code, which the scanner of the tests does not read.'''
+detection-reason = '''The cases are in the production code, which the test scanner does not read.'''
 principle = '''The production code has a flag, a hook, or a member that only the tests use.'''
 rationale = '''The tests check a path that production never takes.'''
 fix = '''Inject the dependency through the public interface instead.'''
@@ -466,7 +469,7 @@ references = []
 [[rule]]
 id = "proof-by-absent-log-line"
 group = "coupled-to-implementation-details"
-title = "Nothing changed, proven only by the absence of a log line"
+title = "The test proves that nothing changed only by a missing log line"
 detection = "heuristic"
 principle = '''The test proves that nothing changed by the absence of a word in the log.'''
 rationale = '''A rewording of the log passes the test while the state changes.'''
@@ -529,7 +532,7 @@ group = "never-run-or-pass-vacuously"
 title = "A focused test that turns off the others"
 detection = "deterministic"
 principle = '''A test is marked to run alone.'''
-rationale = '''Every other test of the file or the run stops running.'''
+rationale = '''Every other test in the file or the run stops running.'''
 fix = '''Remove the mark before the commit, and make the pipeline fail on a marked test.'''
 references = []
 
@@ -538,7 +541,7 @@ id = "callback-assertion-never-runs"
 group = "never-run-or-pass-vacuously"
 title = "An assertion in a callback that never runs"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''An assertion sits in a callback that may never run, such as the answer of a double, a loop over an empty list, or a listener that never fires.'''
 rationale = '''The test passes when the callback does not run.'''
 fix = '''Record the value in the callback and assert it after the call, or assert that the callback ran.'''
@@ -569,7 +572,7 @@ id = "expected-failure-around-several-statements"
 group = "never-run-or-pass-vacuously"
 title = "An expected failure around several statements"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''The block that expects a failure holds several statements, and an earlier one can throw the expected error.'''
 rationale = '''The test passes although the statement that it names never failed.'''
 fix = '''Move the setup out of the block, so that only the statement under test is in it.'''
@@ -580,7 +583,7 @@ id = "weak-assertion-of-known-value"
 group = "never-run-or-pass-vacuously"
 title = "A weak assertion where the exact value is known"
 detection = "heuristic"
-principle = '''The test asserts only that a value is present, not empty, or in a range, where it knows the exact value.'''
+principle = '''The test asserts only that a value is present, not empty, or in a range, although the exact value is known.'''
 rationale = '''A wrong value passes.'''
 fix = '''Assert the exact value.'''
 references = []
@@ -591,7 +594,8 @@ group = "flaky-tests"
 title = "A fixed wait"
 detection = "judgment"
 principle = """
-The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` leaves out.\
+The test waits a fixed time to show that something does not happen, or for a state to settle. `fixed-sleep` does not \
+cover these waits.\
 """
 rationale = '''A slower machine fails the test, and a faster one wastes the time.'''
 fix = '''Wait for an observable event, or prove the absence with a later event.'''
@@ -600,7 +604,7 @@ references = ["testsmells"]
 [[rule]]
 id = "uncontrolled-clock-or-locale"
 group = "flaky-tests"
-title = "The wall clock, the time zone, or the locale without control"
+title = "An uncontrolled wall clock, time zone, or locale"
 detection = "heuristic"
 principle = '''An assertion depends on the current time, the time zone, or the locale of the machine.'''
 rationale = '''The test fails at midnight, in another time zone, or on another machine.'''
@@ -612,7 +616,7 @@ id = "randomness-without-seed"
 group = "flaky-tests"
 title = "Randomness without a seed"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''An assertion depends on random data without a fixed seed.'''
 rationale = '''The test fails on some runs and cannot be reproduced.'''
 fix = '''Fix the seed, and print it on a failure.'''
@@ -624,10 +628,10 @@ group = "flaky-tests"
 title = "Order dependence between tests"
 detection = "heuristic"
 baseline = true
-detection-reason = '''A detector finds the files that replace a part of the runtime, such as the timers, with a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook before its tests starts a new double. One double for all tests of the file is no finding. Whether a test leaves state behind for a later double depends on the code under test, such as a timer that the test clears after the reset of its double. A repository therefore keeps the findings in its baseline or only reports them.'''
+detection-reason = '''A detector finds the files that replace a part of the runtime, such as the timers, with a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook before its tests starts a new double. One double for all tests in the file is not a finding. Whether a test leaves state behind for a later double depends on the code under test, such as a timer that the test clears after resetting its double. A repository therefore keeps the findings in its baseline or only reports them.'''
 principle = '''Tests share mutable state, depend on an order, or read data that an earlier test left behind.'''
 rationale = '''A test fails when it runs alone or in another order, and a failure of one test can fail a later test as well.'''
-fix = '''Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an object of an earlier test after its reset, such as a pending timer. Stop the code under test, so that it clears each timer, before the reset, and name the call that stops it in the exemption comment. All tests of the file can also share one double that the file resets only after its last test. Then a pending timer of an earlier test can fire in a later test, so each test clears its timers. A process of its own for each test keeps the tests apart as well.'''
+fix = '''Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an object from an earlier test after its reset, such as a pending timer. Before the reset, stop the code under test so that it clears each timer, and name the call that stops it in the exemption comment. Alternatively, all tests in the file can share one double that the file resets only after its last test. A pending timer from an earlier test can then fire in a later test, so each test clears its timers. Running each test in its own process also keeps the tests apart.'''
 exemption = '''code-slop: allow order-dependent-tests <how each test ends its state before the next test>'''
 references = []
 
@@ -636,10 +640,10 @@ id = "external-resource"
 group = "flaky-tests"
 title = "An external resource"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''The test depends on the network, on files outside the repository, on the home directory, or on the environment.'''
 rationale = '''The test fails on another machine or without a network.'''
-fix = '''Bring the resource into the repository or a container that the test starts.'''
+fix = '''Move the resource into the repository, or into a container that the test starts.'''
 references = ["testsmells"]
 
 [[rule]]
@@ -657,7 +661,7 @@ id = "parallel-tests-share-state"
 group = "flaky-tests"
 title = "Parallel tests that share state"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''Tests run in parallel and share mutable state.'''
 rationale = '''The tests fail at random.'''
 fix = '''Give each test its own state, or run the tests that share it one after another.'''
@@ -670,7 +674,7 @@ title = "Logic in a test that computes the expected value"
 detection = "judgment"
 principle = '''The test uses conditions or loops to compute its expected value.'''
 rationale = """
-The logic of the test can have the same bug as the code. This rule is related to `expected-from-code-under-test`.\
+The logic in the test can have the same bug as the code, as with `expected-from-code-under-test`.\
 """
 fix = '''Write straight-line tests with literal expected values.'''
 references = ["swe-google-unit-testing", "testsmells"]
@@ -681,7 +685,7 @@ group = "test-design"
 title = "An eager test"
 detection = "judgment"
 principle = '''One test checks many behaviors, or has many assertions without a message.'''
-rationale = '''The failure message does not name the behavior that broke.'''
+rationale = '''The failure message does not show which behavior broke.'''
 fix = '''Split the test into one test per behavior.'''
 references = ["testsmells"]
 
@@ -690,10 +694,10 @@ id = "name-does-not-match-assertion"
 group = "test-design"
 title = "A name that does not match the assertion"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
-principle = '''The name of the test says one thing and the assertion checks another, such as a name that says "rejects" on a test that asserts success.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
+principle = '''The name of the test refers to one behavior and the assertion checks another, such as a name with "rejects" on a test that asserts success.'''
 rationale = '''The reader trusts the name and misses the gap.'''
-fix = '''Rename the test, or assert what the name says.'''
+fix = '''Rename the test, or assert the behavior in its name.'''
 references = []
 
 [[rule]]
@@ -701,7 +705,7 @@ id = "duplicated-tests"
 group = "test-design"
 title = "Duplicated tests"
 detection = "judgment"
-detection-reason = '''Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A detector of copied code in the build finds them across files.'''
+detection-reason = '''Identical bodies are spread across the files of a suite, and the scanner checks one file at a time. A copy-paste detector in the build finds them across files.'''
 principle = '''Several tests have the same body.'''
 rationale = '''A change has to be made in each copy, and a copy that is missed tests the old behavior.'''
 fix = '''Merge the tests into one parameterized test.'''
@@ -713,17 +717,17 @@ group = "test-design"
 title = "A test of the language or the framework"
 detection = "judgment"
 principle = '''The test checks behavior that the language or the framework guarantees, such as the equality of a record type or the values of an enumeration.'''
-rationale = '''The test costs time and finds no bug of the project.'''
+rationale = '''The test costs time and does not find a bug of the project.'''
 fix = '''Delete the test, or test the behavior of the project that uses the feature.'''
 references = []
 
 [[rule]]
 id = "runs-code-without-checking"
 group = "test-design"
-title = "A test that executes code without checking its result"
+title = "A test that runs code without checking its result"
 detection = "judgment"
-principle = '''The test runs code to raise the coverage and checks nothing about its result.'''
-rationale = '''Mutation testing shows such a test as one that kills no mutant.'''
+principle = '''The test runs code to raise coverage and does not check its result.'''
+rationale = '''Mutation testing shows that such a test does not kill a mutant.'''
 fix = '''Assert the result, or delete the test.'''
 references = []
 
@@ -732,7 +736,7 @@ id = "expected-value-follows-code"
 group = "changes-that-weaken-tests"
 title = "An expected value that changes together with the code that it checks"
 detection = "judgment"
-detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
+detection-reason = '''No detector reports candidates for this rule yet, so only a review finds its cases.'''
 principle = '''A change edits an expected value of a test and the production code that computes it, without a requirement that explains the new value.'''
 rationale = '''The author may have copied the output of the code into the test.'''
 fix = '''Name the requirement that defines the new value, or restore the old one.'''
@@ -754,9 +758,9 @@ id = "comments-narrate-test-steps"
 group = "changes-that-weaken-tests"
 title = "Comments that narrate the steps of a test"
 detection = "judgment"
-principle = '''Comments repeat what the next line of a test does. The comment catalog defines the rule.'''
+principle = '''Comments repeat what the next line of a test does. The comment catalog defines this rule as `no-narrating-comment`.'''
 rationale = '''The comments add text and no information.'''
-fix = '''Delete the comments, and name the steps by helper functions where the test is long.'''
+fix = '''Delete the comments. Where the test is long, name its steps with helper functions.'''
 references = []
 
 [[rule]]
@@ -786,29 +790,29 @@ title = "A system test checks a result through a back door"
 detection = "deterministic"
 principle = """
 A system test checks a value that it reads from a component of the application or from a store, such as a \
-database, and not through the interface of the clients. A component is a port of the domain or of the data, or \
-another component of the production code that the framework injects. A system test lies in a folder `system` or \
-`systemtest`, or has a name that ends in `SystemTest` or `SystemTests` after the name of a production class. A test \
-without another level that starts the application on a port and sends requests is a system test as well. A call \
-that only prepares the state is no check, such as the seed data, and neither is a wait for a state.\
+database, instead of through the client interface. A component is a domain or data port, or another production \
+component that the framework injects. A system test is in a folder `system` or `systemtest`, or its name ends in \
+`SystemTest` or `SystemTests` after the name of a production class. A test without another level that starts the \
+application on a port and sends requests is also a system test. A call that only prepares the state, such as \
+loading seed data, is not a check, and neither is a wait for a state.\
 """
 rationale = """
-The back door reads the state that the code wrote, so a bug of the interface passes the test, such as a wrong mapping \
-of a response. A change of the internals fails the test while the behavior stays the same.\
+The back door reads the state that the code wrote, so a bug in the interface, such as a wrong response mapping, \
+passes the test. A change to the internals fails the test while the behavior stays the same.\
 """
 fix = """
 Read the result with a request, as a client does. Keep the back door only where no request can show the result, and \
-give the reason in the documentation comment of the test, which then names it a gray-box test.\
+give the reason in the doc comment of the test, which then declares it a gray-box test.\
 """
 exemption = """
-A documentation comment of the test or of its class that has the word gray-box and a reason before or after it. \
-Examples of a reason are a fault that a spy injects, a state or a race that no request can make, and startup code \
-without an interface. A comment that only names the back door, such as the component or the database, declares no \
+A doc comment on the test or its class with the word gray-box and a reason before or after it. Examples of a reason \
+are a fault that a spy injects, a state or a race that no request can produce, and startup code without an \
+interface. A comment that only names the back door, such as the component or the database, does not declare a \
 gray-box test.\
 """
 judgment = """
-Whether the reason of a gray-box test holds. A value that comes from a component and from a request, and a check \
-through a helper of another file, need a reader as well.\
+Whether the reason for a gray-box test holds. A value that comes both from a component and from a request, and a \
+check through a helper in another file, also need a reader.\
 """
 references = []
 
@@ -818,21 +822,21 @@ group = "tests-at-wrong-level"
 title = "A system test runs its action through a back door"
 detection = "deterministic"
 principle = """
-The action under test of a system test is a call of a component of the application and not a request, such as a \
-step of a scenario that calls a service of the domain. The scanner reports only a test that sends no request, and a \
-call of a component before the action prepares the state and is no finding.\
+A system test performs its action under test by calling a component of the application instead of sending a \
+request, such as a scenario step that calls a domain service. The scanner reports only a test that does not send a \
+request. A component call before the action only prepares the state and is not a finding.\
 """
 rationale = '''The test skips the interface, so a bug in the mapping, the validation, or the access rules of the endpoint passes the test.'''
 fix = """
 Send the request that a client sends. Keep the call only where no request can run the action, and give the reason in \
-the documentation comment of the test, which then names it a gray-box test.\
+the doc comment of the test, which then declares it a gray-box test.\
 """
 exemption = """
-A documentation comment of the test or of its class that has the word gray-box and a reason before or after it, \
-such as startup code without an interface.\
+A doc comment on the test or its class with the word gray-box and a reason before or after it, such as startup code \
+without an interface.\
 """
 judgment = """
-An action through a component after a request that prepares the state, and whether the reason of a gray-box test \
+An action through a component after a request that prepares the state, and whether the reason for a gray-box test \
 holds.\
 """
 references = []
@@ -843,21 +847,21 @@ group = "tests-at-wrong-level"
 title = "A unit test starts the application, a container, a database, or a server"
 detection = "deterministic"
 principle = """
-A unit test starts the framework of the application, a container, a database, or the application as a server on a \
-port, also through its superclass. A slice of the framework and an annotation that carries the start count too. A \
-unit test has `Unit` in its name or lies in a folder `unit`. A test without a marker of another level is a unit test \
-as well. A name that ends in `IntegrationTest` or `SystemTest` after the name of a production class is such a \
-marker. A folder or a source set such as `integration`, a tag, and the first sentence of the documentation comment \
-of the class are markers as well. A server with an HTTP client marks a test without another level as a system \
-test. A folder that mirrors a package of the production code names no level. A stub of a remote service that the \
-test serves itself is a double and no finding.\
+A unit test starts the application framework, a container, a database, or the application as a server on a port, \
+directly or through its superclass. A framework slice and an annotation that includes such a start count as well. A \
+unit test has `Unit` in its name or is in a folder `unit`, and a test without a marker of another level is also a \
+unit test. A name that ends in `IntegrationTest` or `SystemTest` after the name of a production class marks another \
+level. So do a folder or a source set such as `integration`, a tag, and the first sentence of the doc comment on the \
+class. A server with an HTTP client marks a test without another level as a system test. A folder that mirrors a \
+production package does not mark a level. A stub of a remote service that the test serves itself is a double, not a \
+finding.\
 """
 rationale = """
-The name hides a slow test that needs the infrastructure. A developer runs it as a unit test and waits, and a build \
-that runs the unit tests first gives no fast feedback.\
+The name hides a slow test that needs infrastructure. A developer runs it as a unit test and waits, and a build that \
+runs the unit tests first no longer gives fast feedback.\
 """
 fix = '''Replace the dependency with a double, or name the level of the test, such as `OrderRepositoryIntegrationTest`.'''
-judgment = '''A start through a helper of another file, such as a shared container that a class of utilities starts.'''
+judgment = '''A start through a helper in another file, such as a shared container that a utility class starts.'''
 references = []
 
 [[rule]]
@@ -866,8 +870,8 @@ group = "tests-at-wrong-level"
 title = "An integration test mocks the component that it integrates"
 detection = "deterministic"
 principle = """
-An integration test replaces the component that its name names with a mock, such as a mock of `OrderService` in \
-`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it lies in a \
+An integration test replaces the component that it is named after with a mock, such as a mock of `OrderService` in \
+`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it is in a \
 folder `integration`.\
 """
 rationale = '''The test checks the mock instead of the component, so it passes while the component is broken.'''
@@ -880,14 +884,14 @@ id = "controller-test-mocks-services"
 group = "tests-at-wrong-level"
 title = "A unit test of a controller with mocked services"
 detection = "deterministic"
-convention = "the test of a controller through a request to the running application, without mocked services"
+convention = "testing a controller through a request to the running application, without mocked services"
 principle = """
 A unit test runs a controller through a mock of the web layer, which handles the request without a server, and it \
-replaces the services of the production code with mocks.\
+replaces the production services with mocks.\
 """
 rationale = """
-The mocks repeat the assumptions of the test about the services, so the test misses the bugs between the web layer \
-and the services. A system test finds them.\
+The mocks repeat the assumptions that the test makes about the services, so the test misses the bugs between the web \
+layer and the services. A system test finds them.\
 """
 fix = '''Test the controller through a request to the running application, in a system test.'''
 references = []

@@ -1,23 +1,23 @@
 package de.seuhd.codeslop.cli.review
 
 /**
- * A chain of review records that `--previous` links (ADR 016). Its nodes are those of its records in order, and the
- * node where a record continues the one before it appears once. A finding blocks the nodes from its own node up to the
- * head node of the record that closed or accepted it, or up to the end while it is open. A record that opens it again
- * starts a new block, so that the last record that states the finding decides.
+ * A chain of review records linked by `--previous` (ADR 016). Its nodes are the nodes of its records in order, and the
+ * node where one record continues the previous record appears once. A finding blocks the nodes from its own node up to
+ * the head node of the record that closed or accepted it, or to the end while it is open. A record that reopens the
+ * finding starts a new block, so the state of the finding comes from the last record that lists it.
  */
 class RecordChain(
     val records: List<ReviewRecord>,
     private val trees: Trees
 ) {
-    /** A finding of the chain, the nodes [from] its node [until] the head of the record that [closed] it, if any. */
+    /** A finding that blocks the nodes [from] its node [until] the head of the record that [closed] it, if any. */
     class Block(
         val finding: RecordFinding,
         val from: Int,
         val until: Int,
         val closed: ReviewRecord?
     ) {
-        /** Whether the finding is still open, so that it blocks each node after its own. */
+        /** Whether the finding is still open, in which case it blocks every node after its own. */
         val open: Boolean get() = closed == null
     }
 
@@ -30,7 +30,7 @@ class RecordChain(
 
     private val blocks: List<Block> = last.findings.flatMap(::blocks)
 
-    /** The findings that the last record gives as open, each with the nodes that it blocks to the end. */
+    /** The findings that the last record lists as open, each with the nodes that it blocks up to the end. */
     val open: List<Block> get() = blocks.filter { it.open }
 
     private fun blocks(finding: RecordFinding): List<Block> {
@@ -68,13 +68,13 @@ class RecordChain(
     /** The ID of the last record. */
     val id: String get() = last.id
 
-    /** The blocks of the findings that hold the lines of the node [index]. */
+    /** The blocks that cover the node at [index]. */
     fun blocks(index: Int): List<Block> = blocks.filter { index >= it.from && index < it.until }
 
-    /** The index of the head node of [record], which is a record of this chain. */
+    /** The index of the head node of [record], which must belong to this chain. */
     fun head(record: ReviewRecord): Int = offsets.getValue(record.id) + record.nodes.lastIndex
 
-    /** Whether [tree] is the tree of [node], or of a reviewed working tree with some of its untracked files. */
+    /** Whether [tree] is the tree of [node], or a reviewed working tree of [node] plus some of its untracked files. */
     fun matches(
         node: Int,
         tree: String
@@ -85,7 +85,7 @@ class RecordChain(
     }
 
     companion object {
-        /** The chains of [records]: each path of `--previous` links from a record without a previous one. */
+        /** The chains in [records]: each path of `--previous` links from a record without a previous record. */
         fun of(
             records: List<ReviewRecord>,
             trees: Trees

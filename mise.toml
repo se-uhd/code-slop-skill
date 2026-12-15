@@ -1,28 +1,30 @@
 [tools]
-# Each tool has its exact version, so that every machine and CI build with the same tools
-# (scripts/check-toolchain-versions.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle for IntelliJ
-# and Qodana, which do not read mise.toml.
+# Each tool is pinned to an exact version, so that every machine and CI build with the same tools
+# (scripts/check-toolchain-versions.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle version for
+# IntelliJ and Qodana, which do not read mise.toml.
 java = 'temurin-25.0.5.1+2.0.LTS'
 gradle = '9.9.3'
 # Node runs the tests of the pi extension (PiExtensionTest), which pi loads as TypeScript.
-node = '24.22.3'
-# actionlint and zizmor check the workflows of .github/ in CI, and actionlint checks the shell of each `run:` with
-# shellcheck.
+node = '26.14.0'
+# actionlint and zizmor check the workflows in .github/ in CI, and actionlint runs shellcheck on each `run:` script.
 actionlint = '1.7.12'
 zizmor = '1.33.1'
-shellcheck = '0.11.0'
-# The last release of code-slop, whose check-review the Git hook .githooks/pre-push runs, so that the jar of this
-# checkout does not check its own push (ADR 016). docs/release.md moves the pin after each release.
-"http:code-slop-cli" = { version = "2026-12_rev3", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:97875fd18b3e992026984fa1bc6488f7c47a9b15c8aa59f4502674b8716bbf84" }
-# TLC, the model checker of TLA+, for the model of the Stop hook (scripts/check-models.sh). mise checks the jar against
-# the checksum.
+shellcheck = '0.12.0'
+# The latest code-slop release. The Git hook .githooks/pre-push runs check-review from this jar, so that the jar built
+# from this checkout does not check its own push (ADR 016). Move the pin after each release, as docs/release.md says.
+"http:code-slop-cli" = { version = "2026-12_rev4", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:27271ea242b20606ae7095c9fe9919d7bf050ceb0684e4093c79a852ffad416d" }
+# TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
+# against the checksum.
 "http:tla2tools" = { version = "1.7.4", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" }
 
 [hooks]
-# Enables the Git hooks of .githooks/, such as the check of a commit message, in every clone.
-postinstall = "git config core.hooksPath .githooks"
+# Enables the Git hooks in .githooks/, such as the commit message check, in every clone. Outside CI, which it detects
+# by an empty CI variable as the scripts in scripts/ do, it also builds the jar of this checkout in cli/build/libs,
+# which the agent hooks run. From the first tool call in a fresh clone, the hooks then check each change with the code
+# of that clone (docs/design.md, "Hooks in a code-slop checkout").
+postinstall = ["git config core.hooksPath .githooks", "[ -n \"${CI:-}\" ] || gradle --quiet :cli:shadowJar"]
 
 [env]
-# The hooks of this repository run the jar that `gradle :cli:shadowJar` builds
-# (plugins/code-slop/hooks/code-slop-hook.sh).
+# The folder with the jar that `gradle :cli:shadowJar` builds, for programs that mise starts and shells in which mise
+# is active. The launcher of the agent hooks of this checkout, .claude/hooks/code-slop-hook.sh, sets the same folder.
 CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"

@@ -9,12 +9,12 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
- * `order-dependent-tests`: a file that starts a mock of the timers of node:test two or more times in a run. A test or a
- * subtest starts one, a `beforeEach` or `afterEach` one per test of its scope, and a `before`, a group, or the file
- * one. A loop or the callback of `forEach`, `map`, or `flatMap` doubles the count, and a skipped test counts, as its
- * skip is temporary. A reset leaves each pending timer at its place in the queue, so a timer that is cleared after the
- * reset removes a timer of a later mock. The imports of node:test name `mock` and the tests, and `t.test` is a subtest
- * when `t` is the first parameter of the function of a test or a hook.
+ * `order-dependent-tests`: a file that enables the node:test mock timers two or more times per run. A test, a subtest,
+ * a `before`, a group, or the file enables them once, and a `beforeEach` or `afterEach` once per test in its scope. A
+ * loop or a `forEach`, `map`, or `flatMap` callback doubles the count, and a skipped test counts, as its skip is
+ * temporary. A reset keeps each pending timer in the queue, so clearing a timer after the reset removes a timer of a
+ * later mock. The imports from node:test identify `mock` and the test functions, and `t.test` is a subtest when `t` is
+ * the first parameter of a test or hook function.
  */
 class NodeTestMockTimers : Detector {
     override val rule = "order-dependent-tests"
@@ -35,11 +35,11 @@ class NodeTestMockTimers : Detector {
 
     private companion object {
         const val MESSAGE =
-            "The file starts a mock of the timers two or more times, in tests, groups, or hooks. A timer that is " +
-                "cleared after the reset of one mock removes a timer of a later mock. Stop the code under test, so " +
-                "that it clears each timer, before each reset, and name the call in an exemption comment. Otherwise " +
-                "share one mock of the file from before() to after() and let each test clear its timers, or give " +
-                "each test a file of its own."
+            "The file enables the mock timers two or more times, in tests, groups, or hooks. Clearing a timer after " +
+                "one mock is reset removes a timer of a later mock. Before each reset, stop the code under test so " +
+                "that it clears its timers, and name the call in an exemption comment. Otherwise, enable one mock " +
+                "for the file from before() to after() and let each test clear its timers, or move each test to a " +
+                "file of its own."
     }
 }
 
@@ -59,7 +59,7 @@ private class NodeTestCalls(
             }
         }
 
-    /** Whether [call] enables a mock of the timers: the `mock` of node:test under any name, or a member `mock`. */
+    /** Whether [call] is `mock.timers.enable` on the node:test `mock` under any import name, or on a member `mock`. */
     fun enables(call: Call): Boolean {
         val links =
             call.chain.links
@@ -70,7 +70,7 @@ private class NodeTestCalls(
         return links.takeLast(TIMERS.size) == TIMERS && mock == "mock"
     }
 
-    /** How often the enable at the token [index] runs in a run of the file, with two for each pass of a loop. */
+    /** How often the `enable` call at the token [index] runs in one run of the file, counting a loop as two passes. */
     fun runs(index: Int): Int {
         val owner = tokens.enclosings(index).firstOrNull { it in kinds }
         val runs = if (owner != null && kinds[owner] == Kind.EACH) scope(owner).sumOf(::passes) else 1

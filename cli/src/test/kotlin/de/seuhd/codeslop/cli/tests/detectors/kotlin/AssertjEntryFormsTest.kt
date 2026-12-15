@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The entries of AssertJ among the calls of a file, by their imports, a star import, and soft assertions. */
+/** The AssertJ entries among the calls of a file, found through their imports, a star import, and soft assertions. */
 class AssertjEntryFormsTest {
     private fun entries(text: String): List<String> {
         val file = SourceFile("src/test/kotlin/ATest.kt", Languages.byId("kotlin")!!, text)
@@ -34,7 +34,7 @@ class AssertjEntryFormsTest {
     }
 
     @Test
-    fun `takes no member of a variable in a file without AssertJ and no helper after a star import`() {
+    fun `does not take a member of a variable in a file without AssertJ or a helper after a star import`() {
         val plain = "softly.assertThat(d)\nassertThat(g)\n"
         val star = "import org.assertj.core.api.Assertions.*\n\nassertThatStatusIs(r)\nassertThat(g)\n"
 

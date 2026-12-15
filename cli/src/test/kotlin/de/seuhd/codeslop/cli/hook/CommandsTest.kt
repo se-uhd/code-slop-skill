@@ -77,7 +77,21 @@ class CommandsTest {
     }
 
     @Test
-    fun `reads no file from a tool that edits nothing`() {
+    fun `reads a header of a patch of Codex after Unicode whitespace at either end of its line, as Codex does`() {
+        val patch =
+            "*** Begin Patch\n *** Add File: a.md\n+x\n\t*** Update File: b.md\n@@\n *** Delete File: c.md\n" +
+                "*** Add File: d.md \n+x\n  *** Update File: e.md\n  *** Move to: f.md\n*** End Patch"
+        val event = event(tool = "apply_patch", command = patch)
+
+        val edited = Commands.editedFiles(event)
+        val removed = Commands.removedFiles(event)
+
+        assertThat(edited).containsExactly(*listOf("a.md", "b.md", "d.md", "f.md").map(work::resolve).toTypedArray())
+        assertThat(removed).containsExactly(work.resolve("c.md"), work.resolve("e.md"))
+    }
+
+    @Test
+    fun `does not read a file from a tool that edits nothing`() {
         assertThat(Commands.editedFiles(event(tool = "read", file = "a.md"))).isEmpty()
     }
 
@@ -93,8 +107,8 @@ class CommandsTest {
     }
 
     @Test
-    fun `expands the home directory in the directory of a commit`() {
-        val home = Path.of(System.getProperty("user.home"))
+    fun `expands the home directory of the environment in the directory of a commit`() {
+        val home = Path.of(Posts.home())
 
         assertThat(Commands.commitDirectories("cd ~ && git commit", work)).containsExactly(home.normalize())
         assertThat(Commands.commitDirectories("git -C ~/. commit", work)).containsExactly(home.normalize())

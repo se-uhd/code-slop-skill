@@ -22,8 +22,8 @@ import java.io.PrintStream
 import java.nio.file.Path
 
 /**
- * `short-comment-lines` reports each line with a comment that has more characters than `[comments] max-line-length`,
- * in the languages of `[comments] languages`, and nothing without a maximum.
+ * `short-comment-lines` reports each line with a comment that is longer than `[comments] max-line-length`, in the
+ * languages of `[comments] languages`. Without a maximum, it reports nothing.
  */
 class CommentLineLengthTest {
     @TempDir
@@ -248,7 +248,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `a table that names the rule needs a maximum, and a table that leaves the rule out reports no long line`() {
+    fun `a table that names the rule needs a maximum, and a table without the rule does not report a long line`() {
         val script = "#!/bin/sh\n# one two three four five six seven eight nine\nx=1\n"
         val named = result(LANGUAGES + "rules = [\"$RULE\"]\n", "a.sh" to script)
         val other = "rules = [\"no-avoided-words-in-comments\"]\n"

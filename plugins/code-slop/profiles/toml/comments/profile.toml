@@ -1,8 +1,8 @@
-# How the comment rules show in TOML. A doc comment is the comment block at the start of a file or directly above a
-# table or a key. It describes the key as a comment above an assignment describes a variable of a shell script. TOML
-# defines no doc comment, and the TOML files of the consumers, such as mise.toml and code-slop.toml, describe each
-# table and key in a comment above it and end the comment with a reference. A comment after a value, in a multi-line
-# array, or above a blank line is no doc comment.
+# The comment rules for TOML. A doc comment is the comment block at the start of a file or directly above a table or a
+# key. It describes the key as a comment above an assignment describes a variable in a shell script. TOML does not
+# define doc comments, but the repositories that use code-slop describe each table and key in their TOML files, such as
+# mise.toml and code-slop.toml. The comment is above the table or key and ends with a reference. A comment after a
+# value, in a multi-line array, or above a blank line is not a doc comment.
 title = "Comments in TOML"
 kind = "comments"
 doc-markers = []

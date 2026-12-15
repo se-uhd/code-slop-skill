@@ -94,7 +94,7 @@ class StopGuardTest {
                         ?.toInt()
                 }
 
-        // code-slop: allow boundary-from-production-constant the models of TLC have to cover the default limit of the
+        // code-slop: allow boundary-from-production-constant the TLC models must cover the default limit of the
         // production code
         assertThat(limits).contains(0, 1, StopGuard.DEFAULT_MAX_BLOCKS)
     }

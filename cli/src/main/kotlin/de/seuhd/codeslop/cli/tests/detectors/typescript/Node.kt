@@ -16,8 +16,8 @@ import kotlin.io.path.invariantSeparatorsPathString
 private const val NODE = "typescript/node"
 
 /**
- * `reaches-into-internals`: a double cast `as unknown as { ... }` whose object type declares the member that the call
- * after the cast names, such as `(runtime as unknown as { control(): void }).control()`, which calls a private method.
+ * `reaches-into-internals`: a double cast `as unknown as { ... }` to an object type that declares the member called
+ * right after the cast, such as `(runtime as unknown as { control(): void }).control()`, which calls a private method.
  */
 class NodeCastIntoInternals : Detector {
     override val rule = "reaches-into-internals"
@@ -57,8 +57,8 @@ class NodeCastIntoInternals : Detector {
 }
 
 /**
- * `double-discards-needed-data`: a parameter with a leading underscore in a member of a fake class that implements an
- * interface of the production code, such as `compact = (_instructions: string, done: () => void) => ...` in
+ * `double-discards-needed-data`: a parameter with a leading underscore in a member of a fake class that implements a
+ * production interface, such as `compact = (_instructions: string, done: () => void) => ...` in
  * `class FakeHost implements Host`. The fake drops a value that the code under test passes, so no test can check it.
  */
 class NodeFakeDiscards : SupportDetector {
@@ -108,11 +108,11 @@ class NodeFakeDiscards : SupportDetector {
 }
 
 /**
- * `boundary-from-production-constant`: the test reads a constant of a limit that it imports by name from a production
- * module of the repository as a boundary value (`BoundaryValues`), such as `MAX_FIELD_BYTES` from `../src/build.ts`.
- * A constant holds a word of a limit, such as `MAX` or `LIMIT`, or starts with a prefix of `prefixes`.
+ * `boundary-from-production-constant`: the test uses a limit constant that it imports by name from a production module
+ * of the repository as a boundary value (`BoundaryValues`), such as `MAX_FIELD_BYTES` from `../src/build.ts`. A limit
+ * constant has a limit word in its name, such as `MAX` or `LIMIT`, or starts with a prefix from the option `prefixes`.
  */
-class NodeConstraintConstant : Detector {
+class NodeBoundaryConstant : Detector {
     override val rule = "boundary-from-production-constant"
     override val profile = NODE
 

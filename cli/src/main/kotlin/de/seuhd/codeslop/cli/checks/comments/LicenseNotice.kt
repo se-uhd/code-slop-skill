@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 /**
- * The license notice of a source file, which its authors or a third party wrote and which no comment rule and no
- * writing rule changes. A comment group with the text of a license or an SPDX line is a notice anywhere in the file.
- * The first comment group with text is a notice also when it holds only a copyright line.
+ * The license notice of a source file, which its authors or a third party wrote and which neither the comment rules nor
+ * the writing rules check. A comment group with license text or an SPDX line is a notice anywhere in the file. The
+ * first comment group with text is a notice even when it holds only a copyright line.
  */
 object LicenseNotice {
     private val NOTICE =
@@ -32,7 +32,7 @@ object LicenseNotice {
             RegexOption.IGNORE_CASE
         )
 
-    /** Whether the [lines] of a comment group are a license notice, where [first] tells the first group with text. */
+    /** Whether the [lines] of a comment group are a license notice. [first] is true for the first group with text. */
     fun holds(
         lines: List<String>,
         first: Boolean

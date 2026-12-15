@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The comparison of [BaselineGuard] in a directory without Git, where no file counts as renamed. */
+/** The comparison that [BaselineGuard] makes in a directory without Git, where no file counts as renamed. */
 class BaselineGuardCheckTest {
     @TempDir
     lateinit var work: Path
@@ -44,7 +44,7 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `names no commit and no path to restore when a baseline without a commit rose in place`() {
+    fun `does not name a commit or a path to restore when a baseline without a commit rose in place`() {
         write(Baseline.DEFAULT_PATH, "# baseline\nalways-passing-test\tdeploy.bats\t1\n")
 
         val result = guard().check(BaselineGuard.State(null, Baseline.DEFAULT_PATH, null), "start")
@@ -140,7 +140,7 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `reads no baseline at a path outside the root`() {
+    fun `does not read a baseline at a path outside the root`() {
         Files.writeString(work.resolve("outside.tsv"), "fixed-sleep\ta.kt\t1\n")
         write("repo/code-slop.toml", "[tests]\nbaseline = \"../outside.tsv\"\n")
 

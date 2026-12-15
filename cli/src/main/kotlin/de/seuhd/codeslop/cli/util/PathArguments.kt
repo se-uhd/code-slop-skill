@@ -6,13 +6,13 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.streams.asSequence
 
 /**
- * The files that the path arguments of a command name. A file stays as it is. A folder stands for the files below it
- * that Git lists, tracked or untracked and not ignored, and outside a Git repository for every file below it.
+ * Expands the path arguments of a command into files. A file stays as it is. A folder becomes the files below it that
+ * Git lists as tracked or as untracked and not ignored, or every file below it outside a Git repository.
  */
 object PathArguments {
     /**
-     * The files of [paths], which are relative to [root] or absolute, or null without paths, which stands for the whole
-     * repository. A folder without files gives an empty list, which leaves nothing to check.
+     * The files that [paths] name, relative to [root] or absolute. Without paths, it returns null, which stands for the
+     * whole repository. A folder without files gives an empty list, which leaves nothing to check.
      */
     fun files(
         root: Path,

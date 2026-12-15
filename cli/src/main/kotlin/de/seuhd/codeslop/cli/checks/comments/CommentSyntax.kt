@@ -5,11 +5,11 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The comment conventions of a language from `profiles/<language>/comments/profile.toml`: the markers of a doc comment,
- * the patterns of a declaration that a lead comment documents, and the directives of tools. The pattern of the start
- * of a function matches in the code of the whole file, with `^` at the start of each line.
+ * The comment conventions of a language from `profiles/<language>/comments/profile.toml`: the doc comment markers, the
+ * patterns of the declarations that a comment above them documents, and the tool directives. [functionLead] matches in
+ * the code of the whole file, with `^` at the start of each line.
  *
- * @property docLead the first line of a declaration, so that the comment group right above it is its doc comment
+ * @property docLead the first line of a declaration, so that the comment group directly above it is its doc comment
  * @property docHeader whether the comment group at the start of a file, after a shebang and [prolog], is a doc comment
  * @property functionLead the start of a function, such as `\bfunc\b`, so that no comment in its body is a doc comment
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body

@@ -50,7 +50,7 @@ class SummaryTest {
     }
 
     @Test
-    fun `lists each test that kills no mutant once and in order`() {
+    fun `lists each test that does not kill a mutant once and in order`() {
         val summary =
             summary(
                 mutant(MutantStatus.KILLED, killingTests = listOf("b")),

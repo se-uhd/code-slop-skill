@@ -14,9 +14,9 @@ internal object BoundaryValues {
     private val CHECK = Regex("""^(?:assert\w*|expect\w*|verify|fail|should\w*)$""")
 
     /**
-     * Whether the reference from [start] to [end] is a boundary value: an operand of arithmetic, a compared value, or
-     * an argument of a call outside the expected value of a check. An action counts when a check of its block follows
-     * it before the next of [reads]. [expectedFirst] marks an assertion that takes its expected value first.
+     * Whether the reference from [start] to [end] is a boundary value: an arithmetic operand, a compared value, or an
+     * argument of a call other than the expected value of a check. In a call statement, it counts only when a check
+     * follows in its block before the next of [reads]. [expectedFirst] marks an assertion that expects its value first.
      */
     fun boundary(
         file: SourceFile,

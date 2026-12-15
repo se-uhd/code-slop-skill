@@ -1,11 +1,11 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * The quotations of a line in straight, single, or typographic quotes. A quote opens after a space, a bracket, or the
- * start of the line and before a character, and it closes an open quotation of its kind before a space, a mark, or the
- * end. So a quotation can hold another one, and neither the apostrophe of `it's` or `'90s` nor the mark of inches in
- * `12" wide` opens one, while `'...` does. A guillemet opens also before a space, as French writes it, and German
- * closes `„` with `“`.
+ * Finds the quotations in a line in straight double, straight single, or typographic quotes. A quote opens a quotation
+ * after a space, a bracket, or the line start and before a character. It closes an open quotation of its kind before a
+ * space, a punctuation mark, or the line end, so a quotation can hold another one. The apostrophe in `it's` or `'90s`
+ * and the inch mark in `12" wide` do not open one, but `'...` does. A guillemet also opens before a space, as in
+ * French, and German closes `„` with `“`.
  */
 object Quotations {
     /**
@@ -39,13 +39,10 @@ object Quotations {
         opener: Char
     ): Int = KINDS.firstOrNull { it.open == opener }?.let { scan(text, it).close } ?: -1
 
-    /**
-     * Whether [quote] is a typographic quote, which the replacement of a quotation keeps for
-     * `no-typographic-characters`.
-     */
+    /** Whether [quote] is a typographic quote, which [replace] keeps for `no-typographic-characters`. */
     fun typographic(quote: Char): Boolean = quote != '"' && quote != '\''
 
-    /** The mark that ends the quotation whose closing quote is at [close], as in `"the file is empty."`. */
+    /** The `.`, `!`, or `?` before the closing quote at [close], as in `"the file is empty."`, or an empty string. */
     fun end(
         text: String,
         close: Int

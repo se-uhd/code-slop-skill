@@ -20,7 +20,7 @@ data class Example(
     override fun toString(): String = "${detector.javaClass.simpleName} in ${profile.id}"
 
     companion object {
-        /** The entries of each detector: those of its profile, or for `*` those of every profile with its rule. */
+        /** The entries of each detector: those in its profile, or for `*`, those in every profile with its rule. */
         fun of(
             detectors: List<Detector>,
             profiles: List<Profile>
@@ -39,16 +39,16 @@ data class Example(
 }
 
 /**
- * Runs the examples of a profile through [Scanner] in a directory, as a test file at the example path of its language
- * adapter, after the header of the profile. The scanner then selects the profiles as it does in a repository, and the
- * configuration follows the convention of a rule that states one.
+ * Runs the examples of a profile through [Scanner] in a directory. Each example becomes a test file at the example path
+ * of its language adapter, after the profile header. The scanner then selects the profiles as it does in a repository,
+ * and the configuration follows the convention of a rule that states one.
  */
 class ExampleScan(
     private val profiles: List<Profile>,
     private val languages: List<LanguageAdapter>,
     private val catalog: Catalog
 ) {
-    /** The lines of the findings of the rule of [example] in its bad or good [kind], from its detector alone. */
+    /** The finding lines for the rule of [example] in its bad or good [kind], from its detector alone. */
     fun lines(
         dir: Path,
         example: Example,

@@ -180,7 +180,7 @@ class ProfileDocsTest {
     }
 
     @Test
-    fun `renders no section of other catalogs when every profile belongs to the tests`() {
+    fun `does not render a section of other catalogs when every profile belongs to the tests`() {
         write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit 5\"\n")
 
         assertThat(render().lines().filter { it.startsWith("## ") }).containsExactly("## kotlin/junit5: JUnit 5")

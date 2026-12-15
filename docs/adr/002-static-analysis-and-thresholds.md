@@ -17,32 +17,37 @@ Accepted
 
 ## Context
 
-The repositories that use code-slop fail their builds on a warning of the Kotlin compiler, on a finding of ktlint or
-detekt, and on a drop of coverage or of the mutation score (ADR 010 of Coffee Kitty, ADRs 075 and 082 of
-campus-coffee-consumption). The tool that checks their tests must meet the same rules.
+The repositories that use code-slop fail their builds on a Kotlin compiler warning, on a ktlint or detekt finding, and
+when coverage or the mutation score drops (ADR 010 of Coffee Kitty, ADRs 075 and 082 of campus-coffee-consumption). The
+tool that checks their tests must meet the same rules.
 
 ## Considered Options
 
-* Take over the rules and thresholds of Coffee Kitty.
-* Take over the rules, and measure each threshold on this repository.
+* Adopt the rules and thresholds of Coffee Kitty.
+* Adopt the rules, and measure each threshold on this repository.
 
 ## Decision(s)
 
-The second option, because a threshold without a measurement on this code cannot be checked.
+The second option, because nobody can check a threshold that was not measured on this code.
 
-* The Kotlin compiler fails on a warning in every compilation and in every Gradle script.
-* ktlint checks every Kotlin file and Gradle script in the official style with lines of at most 120 characters. ktlint
-  and the default of detekt leave out the lines inside a string, so `MaxLineLength` of detekt sets
-  `excludeRawStrings: false`, and the limit holds for strings as well.
-* detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject and,
-  in `detektBuildLogic`, to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules of
-  `config/detekt/type-resolution.yml` with type resolution. No baseline of detekt accepts an existing finding.
-* ktlint and detekt run on their own Kotlin compilers, `ktlint-kotlin` and `detekt-kotlin` of the version catalog.
-* Qodana leaves out its inspection `DestructuringDeclaration`, because it asks for more than the 3 entries that
-  `DestructuringDeclarationWithTooManyEntries` of detekt allows.
+* The Kotlin compiler treats warnings as errors in every compilation, Gradle scripts included.
+* ktlint checks every Kotlin file and Gradle script against the official style, with lines of at most 120 characters.
+  ktlint and detekt by default skip the lines inside a string, so detekt's `MaxLineLength` sets
+  `excludeRawStrings: false` to apply the limit to strings as well.
+* detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject, and
+  `detektBuildLogic` applies them to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the
+  rules of `config/detekt/type-resolution.yml` with type resolution. No detekt baseline accepts existing findings.
+* ktlint and detekt each run on their own Kotlin compiler, `ktlint-kotlin` and `detekt-kotlin` in the version catalog.
+* Qodana skips its inspection `DestructuringDeclaration`, which asks for more than the 3 entries that detekt's
+  `DestructuringDeclarationWithTooManyEntries` allows.
+  `config/detekt/detekt.yml` keeps that limit, which detekt 2.0.0-alpha.7 raises to 5 by default.
+* `StringShouldBeRawString`, which detekt 2.0.0-alpha.7 turns on by default, stays off. A raw string holds a line
+  break or a tab only as a literal one, and most of the 1950 strings that the rule reports are one-line records and
+  fixtures of the tests with `\n` or `\t`. With `ignoredCharacters`, which takes such escapes out of the count, it
+  still reports 570 strings, most of which also hold `\n`.
 
 ## Consequences
 
-* Code that the default rules of detekt reject, such as a class with more than 11 functions, is split.
-* The coverage minimums, the mutation thresholds, and the limit of the duplicate check follow from measurements that
-  ADR 007 and ADR 011 record.
+* Code that detekt's default rules reject, such as a class with more than 11 functions, has to be split.
+* The coverage minimums, the mutation thresholds, and the duplicate limit come from the measurements in ADR 007 and
+  ADR 011.

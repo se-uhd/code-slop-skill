@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * The unit files of systemd, by the suffixes of the unit types: a line that starts with `#` or `;` is a comment, and a
- * value holds no comment and no string literal. It has no test convention.
+ * value contains neither a comment nor a string literal. It has no test convention.
  */
 class SystemdLanguage : LanguageAdapter {
     override val id = "systemd"

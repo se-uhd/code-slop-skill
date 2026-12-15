@@ -27,10 +27,10 @@ private class Settings(
 
 /**
  * Runs [statecharts] with TLC from [tla2tools] and ends the JVM with exit code 1 when it reports a problem. The `main`
- * function of a repository calls it with the view of each of its models.
+ * function of a repository calls it with the views of its models.
  *
  * @param args the arguments of [statecharts]
- * @param views the view of each model with a chart, by the name of the model
+ * @param views the view of each model that has a chart, by model name
  */
 fun runStatecharts(
     args: Array<String>,
@@ -44,13 +44,13 @@ fun runStatecharts(
 }
 
 /**
- * Checks the model of each view with TLC and writes its report. The mode `write` writes the chart of each model as
- * PlantUML source and as SVG. The mode `check` reports each broken rule, each sentence of a view for a rule that the
- * configuration does not check, each chart that differs from its model, and each chart without a view.
+ * Checks the TLA+ model of each view with TLC and writes its report. The mode `write` writes each chart as PlantUML
+ * source and SVG. The mode `check` reports broken rules, view sentences for rules that the TLC configuration does not
+ * check, charts that differ from their models, and charts without a view.
  *
- * @param args the mode, the directories of the models, the charts, and the files of TLC, and `--write-command`
- * @param views the view of each model with a chart, by the name of the model
- * @param tlc creates the runner of TLC after the arguments are checked
+ * @param args the mode, the model, chart, and work directories, and `--write-command` or `--write-task`
+ * @param views the view of each model that has a chart, by model name
+ * @param tlc creates the TLC runner once [Arguments.parse] has accepted the arguments
  * @return the problems, or an empty list when each rule holds and each chart is current
  */
 fun statecharts(
@@ -60,14 +60,14 @@ fun statecharts(
 ): List<String> {
     val arguments = Arguments.parse(args, POSITIONAL, setOf(Arguments.WRITE_COMMAND, Arguments.WRITE_TASK), USAGE)
     val (models, charts, work) = arguments.positional.map { Path.of(it) }
-    val settings = Settings(arguments.mode, models, charts, work, arguments.writeAdvice())
+    val settings = Settings(arguments.mode, models, charts, work, arguments.writeInstruction())
     val runner = tlc()
     val problems = views.flatMap { (name, view) -> process(name, view, settings, runner) }
     if (settings.mode == "write") return problems
     val known = views.keys.flatMap { listOf(charts.resolve("$it.puml"), charts.resolve("$it.svg")) }
     return problems +
         unknownDiagrams(charts, known).map {
-            "$it is the chart of no model with a view. Delete it, or add the view of its model."
+            "$it does not belong to a model with a view. Delete it, or add a view for its model."
         }
 }
 
@@ -119,9 +119,9 @@ fun javaCommand(): String =
         .orElse("java")
 
 /**
- * Returns the path of tla2tools.jar: the environment variable `TLA2TOOLS`, the jar that mise installed for the version
- * of `http:tla2tools` in the nearest mise.toml, or the jar of `mise where http:tla2tools`. The second needs no mise on
- * the `PATH`, as in a build that an IDE starts.
+ * Returns the path of tla2tools.jar from the environment variable `TLA2TOOLS`, from the mise install of the version of
+ * `http:tla2tools` that the nearest mise.toml pins, or from `mise where http:tla2tools`. The second way works without
+ * mise on the `PATH`, as in a build that an IDE starts.
  */
 fun tla2tools(): Path = tla2tools(System.getenv(), Path.of("").toAbsolutePath())
 
@@ -169,7 +169,7 @@ private fun installedTla2tools(
         .firstOrNull { it.isRegularFile() }
 }
 
-// External: https://mise.jdx.dev/directories.html The data directory of mise, which holds the installed tools.
+// External: https://mise.jdx.dev/directories.html The mise data directory, which holds the installed tools.
 private fun miseDataDirectories(environment: Map<String, String>): List<Path> {
     val home = environment["HOME"] ?: System.getProperty("user.home")
     return listOfNotNull(

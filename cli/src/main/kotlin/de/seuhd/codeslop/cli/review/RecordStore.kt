@@ -9,14 +9,14 @@ import java.nio.file.StandardCopyOption
 import kotlin.io.path.listDirectoryEntries
 
 /**
- * The review records of a repository in `<git-common-dir>/code-slop/reviews/<id>/`, outside the worktrees, so that
- * `gradle clean`, `git clean`, and the next review keep them. Each folder holds `record.json` and the copy `report.md`
- * of the report, and the local ref `refs/code-slop/reviews/<id>` keeps the head of the review from `git gc`.
+ * Stores the review records of a repository in `<git-common-dir>/code-slop/reviews/<id>/`, outside the worktrees, so
+ * that `gradle clean`, `git clean`, and the next review keep them. Each folder holds `record.json` and `report.md`, a
+ * copy of the report. The local ref `refs/code-slop/reviews/<id>` keeps the reviewed head from `git gc`.
  */
 class RecordStore(
     private val trees: Trees
 ) {
-    /** The root of the worktree of the store. */
+    /** The root of the worktree in which the store runs Git. */
     val root: Path get() = trees.root
 
     private val dir: Path =
@@ -25,7 +25,7 @@ class RecordStore(
     /** A record as the store reads it. */
     sealed interface Loaded
 
-    /** A record whose report and content have the hashes of the record. */
+    /** A record with a content and a report that match the hashes in the record. */
     data class Valid(
         val record: ReviewRecord
     ) : Loaded
@@ -36,7 +36,7 @@ class RecordStore(
         val reason: String
     ) : Loaded
 
-    /** The records whose report and content have the hashes of the record, and the others with the reason. */
+    /** The [Valid] records, and each [Invalid] record with its reason. */
     fun all(): Pair<List<ReviewRecord>, List<Invalid>> {
         if (!Files.isDirectory(dir)) return emptyList<ReviewRecord>() to emptyList()
         val ids = dir.listDirectoryEntries().map { it.fileName.toString() }.sorted()
@@ -53,7 +53,7 @@ class RecordStore(
 
     /**
      * The IDs of the records that the store cannot use: each record that changed after `review-record` wrote it, and
-     * each ref of `refs/code-slop/reviews/` without a valid record, such as the ref of a deleted folder.
+     * each ref in `refs/code-slop/reviews/` without a valid record, such as the ref of a deleted folder.
      */
     fun unreadable(): List<String> {
         val (valid, invalid) = all()
@@ -82,7 +82,7 @@ class RecordStore(
         }
     }
 
-    /** A new ID from the trees of the base and the head, with a number after a second record of the same trees. */
+    /** A new ID `<base>-<head>` from the base and head trees, with `-2`, `-3`, and so on when the ID is taken. */
     fun newId(
         base: String,
         head: String
@@ -93,7 +93,7 @@ class RecordStore(
         }
     }
 
-    /** Writes [record] with the copy of [report], and the ref of its head. */
+    /** Writes [record] and a copy of [report], and points the ref of the record at [head]. */
     fun write(
         record: ReviewRecord,
         report: String,
@@ -123,7 +123,7 @@ class RecordStore(
     private fun hash(record: ReviewRecord): String = Witness.sha256(Json.write(record.json()))
 
     companion object {
-        /** The folder of the records in the state directory of code-slop, and the refs of their heads. */
+        /** The folder for the records in the code-slop state directory, and the prefix of the refs to their heads. */
         const val FOLDER = "reviews"
         const val REFS = "refs/code-slop/reviews/"
         private const val RECORD = "record.json"

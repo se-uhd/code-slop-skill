@@ -1,8 +1,8 @@
-# How the comment rules show in Swift. A doc comment starts with /** or ///.
+# The comment rules for Swift. A doc comment starts with /** or ///.
 title = "Comments in Swift"
 kind = "comments"
 doc-markers = ["/**", "///"]
-# The directives of SwiftLint, SwiftFormat, swift-format, Periphery, and Sourcery, and the marks of Xcode.
+# The directives of SwiftLint, SwiftFormat, swift-format, Periphery, and Sourcery, and the MARK comments of Xcode.
 directives = ['^/[/*]\s?(?:swiftlint:|swiftformat:|swift-format-ignore\b|periphery:ignore\b|sourcery:|MARK:)']
 
 [[rule]]
@@ -17,9 +17,8 @@ tool = "SwiftLint: todo"
 bad = "// TODO: remove the wait"
 good = "wait()"
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints or logs: the string literals in a call whose simple or qualified name matches a
+# pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
 [messages]
 calls = [
   'print', 'fatalError', 'preconditionFailure', 'assertionFailure', 'NSLog',

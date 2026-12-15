@@ -30,7 +30,7 @@ class BaselineFileTest {
     }
 
     @Test
-    fun `reads no counts from a missing file`() {
+    fun `does not read counts from a missing file`() {
         assertThat(Baseline.read(work.resolve("missing.tsv")).counts).isEmpty()
         assertThat(Baseline.read(work).counts).isEmpty()
     }

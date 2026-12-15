@@ -1,44 +1,45 @@
 ------------------------------ MODULE StopHook ------------------------------
 (***************************************************************************)
-(* The protocol of the Stop hook of code-slop (ADR 003). An agent works,   *)
+(* The protocol of the code-slop Stop hook (ADR 003). An agent works and   *)
 (* then tries to end the turn. The hook scans the tests that the agent     *)
-(* edited and compares the baseline with the start of the turn (ADR 012),  *)
-(* and either lets the turn end or blocks it, which makes the agent work   *)
-(* on with stop_hook_active set. The hook keeps a count and the            *)
-(* fingerprint of the findings of its last block. After the end, the user  *)
-(* starts a new turn, which clears stop_hook_active, or the run goes on    *)
-(* without the user: Another Stop hook of Claude Code or Codex blocked,    *)
-(* which sets stop_hook_active, or another extension of pi continues the   *)
-(* run, which keeps it. The agent may commit another limit stop-blocks of *)
-(* Limits at any time, and the hook reads the limit that the session       *)
-(* record holds from the last prompt, MaxBlocks at the start. The model    *)
-(* checks that the hook blocks at most that limit times between two        *)
-(* prompts of the user, never with a limit of 0, never ends a turn with    *)
-(* new findings below the limit of the prompt, and that every attempt to   *)
-(* end a turn ends it eventually, whatever the agent does with the         *)
-(* findings and the configuration. With review records required (ADR       *)
-(* 016), the hook may add a note for the user about the unpushed commits   *)
-(* and the pushes without a record, beside either decision. The note is    *)
-(* an output that no action reads, so it changes no state of the guard.    *)
+(* edited, compares the baseline with the start of the turn (ADR 012), and *)
+(* either lets the turn end or blocks it. A block makes the agent continue *)
+(* with stop_hook_active set. The hook keeps a count and the fingerprint   *)
+(* of the findings at its last block. After the turn ends, either the user *)
+(* starts a new turn, which clears stop_hook_active, or the run continues  *)
+(* without the user. This happens when another Stop hook of Claude Code or *)
+(* Codex blocked, which sets stop_hook_active, or when another pi          *)
+(* extension continues the run, which keeps it. At any time, the agent may *)
+(* commit another stop-blocks limit from Limits. The hook reads the limit  *)
+(* that the session record holds from the last prompt, which is MaxBlocks  *)
+(* at the start. The model checks that the hook blocks at most that many   *)
+(* times between two prompts of the user, and never with a limit of 0. It  *)
+(* also checks that the hook never ends a turn with new findings below the *)
+(* limit of the prompt. Every attempt to end a turn has to end it          *)
+(* eventually, whatever the agent does with the findings and the           *)
+(* configuration. When review records are required (ADR 016), the hook may *)
+(* add a note for the user about unpushed commits and pushes without a     *)
+(* record to either decision. No action reads the note, so it does not     *)
+(* change the state of the guard.                                          *)
 (***************************************************************************)
 EXTENDS Naturals
 
 CONSTANTS
     MaxBlocks,      \* the setting hook.stop-blocks at the start, where 0 turns the blocks off
     Limits,         \* the settings of hook.stop-blocks that a commit of the agent can set
-    Fingerprints    \* the fingerprints of the findings; 0 stands for no finding
+    Fingerprints    \* the fingerprints of the findings, where 0 stands for no finding
 
 VARIABLES
     phase,          \* "working", "stopping", or "ended"
-    findings,       \* the fingerprint of the findings of the edited tests
+    findings,       \* the fingerprint of the findings in the edited tests
     active,         \* stop_hook_active of the next Stop event
-    blocks,         \* the count in the state file of the hook
+    blocks,         \* the block count in the state file of the hook
     last,           \* the fingerprint in the state file of the hook
-    committed,      \* the setting in HEAD, which a commit of the agent changes
-    limit,          \* the setting of the session record, from the last prompt of the user
+    committed,      \* the setting in HEAD, which the agent can change by a commit
+    limit,          \* the setting that the session record holds from the last prompt of the user
     chain,          \* the blocks since the last prompt of the user, which the properties read
     early,          \* whether the hook ended a turn with new findings below the limit of the record
-    note            \* whether the last decision of the hook carried the note of ADR 016 in systemMessage
+    note            \* whether the last decision of the hook carried the ADR 016 note in systemMessage
 
 vars == <<phase, findings, active, blocks, last, committed, limit, chain, early, note>>
 
@@ -72,8 +73,8 @@ Init ==
 count == IF active THEN blocks ELSE 0
 previous == IF active THEN last ELSE 0
 
-\* The agent edits the tests, which may change the findings in any way, may commit another limit, and tries to end the
-\* turn.
+\* The agent edits the tests, which can change the findings in any way. It may commit another limit, and it tries to
+\* end the turn.
 Work ==
     /\ phase = "working"
     /\ findings' \in Fingerprints

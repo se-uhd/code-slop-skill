@@ -69,7 +69,7 @@ throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
 
 [[not-applicable]]
 id = "sets-unit-configuration"
-reason = "A wait or a limit of the unit is an option or an argument with the syntax of any other value, such as `pollMs: 20`, and only its default in the production code shows that the test changes it, which the review compares."
+reason = "A wait or a limit of the unit is an option or an argument with the same syntax as any other value, such as `pollMs: 20`. Only its default in the production code shows that the test changes it, so the review compares the two."
 
 [[rule]]
 id = "boundary-from-production-constant"
@@ -115,7 +115,7 @@ reason = "JavaScript has no command lists whose status the runner ignores."
 
 [[not-applicable]]
 id = "compares-error-by-text"
-reason = "Errors are compared by their class, and `broad-expected-failure` covers a matcher that accepts any error."
+reason = "A test compares an error by its class, and `broad-expected-failure` covers a matcher that accepts any error."
 
 [[rule]]
 id = "reaches-into-internals"
@@ -128,11 +128,11 @@ await runtime.handle({ action: 'status' })
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
-reason = "A test that reads the console output replaces the console, which the review judges."
+reason = "A test that reads the console output replaces the console, which a reviewer judges."
 
 [[not-applicable]]
 id = "searches-source-text"
-reason = "Reading the source text in a test is rare, and the review judges it."
+reason = "Tests rarely read the source text, and a reviewer judges a test that does."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
@@ -140,34 +140,35 @@ reason = "The runners run a test function whatever it returns."
 
 [[not-applicable]]
 id = "undiscovered-test"
-reason = "The configuration of the runner sets which files are tests, which the scanner does not read."
+reason = "The runner configuration selects the test files, and the scanner does not read it."
 
 [[not-applicable]]
 id = "swallowed-failure"
-reason = "An empty catch around an assertion is rare, and the review judges it."
+reason = "An empty catch around an assertion is rare, and a reviewer judges it."
 
 [[not-applicable]]
 id = "system-test-checks-back-door"
-reason = "A test imports the modules of the application without a framework that injects them, so the review judges whether a value comes through the interface."
+reason = "A test imports the modules of the application without a dependency injection framework, so a reviewer judges whether a value comes through the interface."
 
 [[not-applicable]]
 id = "system-test-calls-back-door"
-reason = "A test imports the modules of the application without a framework that injects them, so the review judges which call is the action."
+reason = "A test imports the modules of the application without a dependency injection framework, so a reviewer judges which call is the action."
 
 [[not-applicable]]
 id = "unit-test-starts-infrastructure"
-reason = "The configuration of the runner decides the level of a test, which the scanner does not read, and the review judges it."
+reason = "The runner configuration sets the level of a test, and the scanner does not read it, so a reviewer judges the level."
 
 [[not-applicable]]
 id = "integration-test-mocks-subject"
-reason = "A mock of a module replaces an import by its path, which the scanner does not resolve, and the review judges it."
+reason = "A mock of a module replaces an import by its path, which the scanner does not resolve, and a reviewer judges it."
 
 [[not-applicable]]
 id = "controller-test-mocks-services"
-reason = "A test of a handler follows the framework of the server, and the review judges whether the repository follows the convention."
+reason = "A handler test follows the server framework, and a reviewer judges whether the repository tests its controllers through requests to the running application."
 
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']
 build-files = ["package.json", ".nycrc*", "stryker.config.*", "codecov.yml", "codecov.yaml"]
-# The thresholds of nyc in `.nycrc` or under `nyc` in package.json, whose keys hold no word of a threshold.
+# The nyc thresholds in `.nycrc` or under `nyc` in package.json, whose keys contain none of the words threshold,
+# minimum, and coverage.
 thresholds = ['(?:nyc\.)?(?:lines|branches|functions|statements)']

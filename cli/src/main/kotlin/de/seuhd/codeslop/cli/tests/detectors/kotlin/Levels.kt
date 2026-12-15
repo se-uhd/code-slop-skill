@@ -134,14 +134,14 @@ internal class Levels private constructor(
                 .mapNotNull { at -> tokens.getOrNull(at + 2)?.takeIf { it.kind == Token.Kind.STRING }?.text }
         }
 
-        /** The levels of the tests of a scan, once per scan. */
+        /** The test levels for the scan of [context], built once per scan. */
         fun of(context: ScanContext): Levels =
             context.shared("kotlin-levels") {
                 val index = KotlinIndex.of(context)
                 Levels(index, Origins(index))
             }
 
-        /** The level that the name of a class or a file names, such as [Level.SYSTEM] for `OrderSystemTest`. */
+        /** The level in a class or file name, such as [Level.SYSTEM] for `OrderSystemTest`. */
         fun named(name: String): Level? {
             val stem = name.removeSuffix(".kt")
             return if (UNIT_WORD.containsMatchIn(stem)) {
@@ -151,7 +151,7 @@ internal class Levels private constructor(
             }
         }
 
-        /** The level that the name of a folder names, such as [Level.INTEGRATION] for `integrationTest`. */
+        /** The level in a folder name, such as [Level.INTEGRATION] for `integrationTest`. */
         fun folder(name: String): Level? {
             val bare = name.lowercase().replace("-", "").replace("_", "")
             return FOLDERS[bare.removePrefix("test").removeSuffix("tests").removeSuffix("test")]
@@ -196,9 +196,9 @@ internal object Tests {
     ): Boolean = annotations(file, function).any { it in TESTS }
 
     /**
-     * Whether [function] prepares or ends a test: a function of the setup, such as `@BeforeEach`, or a private helper
-     * that only such functions of [functions] call, also through a local function. A call belongs to the first of
-     * [functions] that holds it, which in the order of the code is the outermost one.
+     * Whether [function] prepares or ends a test: a setup or teardown function such as `@BeforeEach`, or a private
+     * helper that only such functions of [functions] call, also through a local function. A call belongs to the first
+     * function of [functions] that contains it, which in source order is the outermost one.
      */
     fun setup(
         file: SourceFile,
@@ -238,8 +238,8 @@ internal object Tests {
         call.simpleName in BLOCKS || call.simpleName in BLOCK_ASSERTIONS || call.rest.any { it.name == "isThrownBy" }
 
     /**
-     * The assertions of [file], each with the ranges of the tokens of the value that it checks. An assertion in a wait
-     * of Awaitility, such as `untilAsserted { ... }`, waits for a state and checks no result.
+     * The assertions in [file], each with the token ranges of the values that it checks. An assertion inside an
+     * Awaitility wait such as `untilAsserted { ... }` waits for a state and does not check a result, so it is left out.
      */
     fun checks(file: SourceFile): List<Pair<Call, List<IntRange>>> {
         val tokens = file.tokens
@@ -330,8 +330,8 @@ internal object GrayBox {
         )
 
     /**
-     * Whether the KDoc of [function] or of a class of [classes] around it declares a gray-box test: the word `gray-box`
-     * and a reason of at least two words, before or after the word.
+     * Whether the KDoc of [function], or of an enclosing class in [classes], marks a gray-box test with the word
+     * `gray-box` and a reason of at least two other words.
      */
     fun declared(
         file: SourceFile,
@@ -361,7 +361,7 @@ internal object Mocks {
     private val MOCK_CALLS = setOf("mock", "mockk", "mockkClass")
     private const val MOCKITO = "Mockito"
 
-    /** The mocks that [type] declares, each with the type as the code writes it and the line of the mock. */
+    /** The mocks that [type] declares, each with the mocked type as written in the code and the line of the mock. */
     fun of(type: KotlinClass): List<Pair<String, Int>> {
         val file = type.file
         val tokens = file.tokens
@@ -440,8 +440,8 @@ internal object Infrastructure {
         )
 
     /**
-     * What [type] starts and the token of the start: an annotation, also an annotation of the repository that carries
-     * one, such as `@SpringBootTest`, or a call, such as the constructor of a container.
+     * What [type] starts and the index of the token that starts it. That token is an annotation such as
+     * `@SpringBootTest`, also a repository annotation that carries one, or a call such as a container constructor.
      */
     fun of(
         type: KotlinClass,
@@ -464,7 +464,7 @@ internal object Infrastructure {
         ).minByOrNull { it.index }
     }
 
-    /** Whether the annotations of [type] start the server of the application on a port, such as `RANDOM_PORT`. */
+    /** Whether the annotations of [type] start the application server on a port, such as with `RANDOM_PORT`. */
     fun onPort(type: KotlinClass): Boolean =
         type.file.tokens.let { tokens -> type.head.any { tokens.isWord(it, *PORTS) } }
 

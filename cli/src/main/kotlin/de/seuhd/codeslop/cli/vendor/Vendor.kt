@@ -4,18 +4,26 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
+import de.seuhd.codeslop.cli.config.GitHooksPath
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.review.ReviewConfig
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.vendored.Copies
+import de.seuhd.codeslop.cli.vendored.Layout
+import de.seuhd.codeslop.cli.vendored.Manifest
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
 import java.nio.file.Path
 
 /**
- * Copies the skills, one shared copy of the catalogs that they read, the hook launcher, and the pi extension of the
- * plugin into a repository that does not install the plugin. A manifest records the SHA-256 of each copy.
- * [check] fails when a copy was edited, deleted, renamed, or added, or differs from this version. It also fails when
- * the jar that runs is not the one that `mise.toml` pins ([JarPin]), and when Git ignores a copy. With
- * `[review] required = true`, it also writes the hook `pre-push` ([PushHook]). [write] and [check] read and write only
- * the paths below the root that [Layout] manages, and never through a symbolic link.
+ * Copies the skills of the plugin, one shared copy of the catalogs that they read, the hook launcher, and the pi
+ * extension into a repository that does not install the plugin. A manifest records the SHA-256 of each copy. [check]
+ * fails when a copy was edited, deleted, renamed, or added, or differs from this version. It also fails when the
+ * running jar is not the one that `mise.toml` pins ([JarPin]), and when Git ignores a copy. With
+ * `[review] required = true`, `vendor` also writes the `pre-push` hook ([PushHook]). [write] and [check] read and write
+ * only the paths below the root that [Layout] manages, and never through a symbolic link.
  */
 class Vendor(
     root: Path,
@@ -26,20 +34,32 @@ class Vendor(
     private val jarPin: JarPin = JarPin(root)
 ) {
     private val root: Path = root.toRealPath()
-    private val required = config.bool("review.required") == true
-    private val hooks = config.string("hook.git-hooks-path") ?: DEFAULT_HOOKS
-    private val layout = Layout(config.table("vendor"), plugin, version, hooks.takeIf { required })
-    private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
-    private val copies = Copies(this.root)
-    private val pushHook = PushHook(copies, layout, hooks.takeIf { required })
-    private val hookDir = hooks.trimEnd('/').takeIf { RepositoryPaths.problem(it) == null }
+    private val required = config.bool(ReviewConfig.REQUIRED) == true
+    private val texts = VendoredTexts(this.root, config, plugin, version)
+    private val layout = texts.layout
+    private val contents = texts.contents
+    private val copies = texts.copies
+    private val testFiles = TestFiles(this.root, config)
+    private val pushHook = PushHook(copies, layout)
+    private val registrations =
+        layout.launcher?.let { Registrations(this.root, plugin, it, layout.registrations, config) }
+    private val hookDir = GitHooksPath.of(config).trimEnd('/').takeIf { RepositoryPaths.problem(it) == null }
 
     /**
-     * The files that this version writes, by their path relative to the root. Next to an own hook `pre-push` of the
-     * repository, the hook of code-slop is `code-slop-pre-push`, which the own hook calls. Without `[review] required`,
-     * it is a hook that exits 0 while the own hook calls it ([PushHook.calls]).
+     * The files that this version writes, by path relative to the root. Next to a `pre-push` hook of the repository,
+     * the code-slop hook is `code-slop-pre-push`, which the repository hook calls. Without `[review] required`, it is a
+     * stub that exits 0, written only while the repository hook names it ([PushHook.namesCopy]).
      */
-    fun files(): Map<String, String> = withOwnHook(contents.files(contents.languages()))
+    fun files(): Map<String, String> = withOwnHook(contents.files(languages()))
+
+    private fun languages(): List<String> =
+        layout.languages ?: testLanguages()?.ifEmpty { null } ?: Languages.all.map { it.id }
+
+    private fun testLanguages(): List<String>? =
+        Git
+            .paths(root, "ls-files", "-z")
+            ?.mapNotNull { testFiles.languageOf(it)?.id }
+            ?.distinct()
 
     private fun withOwnHook(files: Map<String, String>): Map<String, String> {
         val dir = hookDir ?: return files
@@ -51,16 +71,16 @@ class Vendor(
             when {
                 !own -> null
                 required -> files[hook]
-                PushHook.calls(copies.text(hook)) -> plugin.read(PUSH_STUB)
+                PushHook.namesCopy(copies.text(hook)) -> plugin.read(PUSH_STUB)
                 else -> null
             }
         return called?.let { (files - hook + ("$dir/${Layout.CALLED_PRE_PUSH}" to it)).toSortedMap() } ?: files
     }
 
     /**
-     * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and names
-     * each file that it writes or deletes, and each violation of [PushHook]. It refuses to replace an edited copy or,
-     * without `force`, a foreign file. A copy with the text of this version is no edit, as after a stopped run.
+     * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and notes
+     * each file that it writes or deletes and each violation of [PushHook] or [Registrations]. It refuses to replace an
+     * edited copy or, without `force`, a foreign file. A copy with the text of this version is no edit.
      */
     fun write(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
@@ -68,21 +88,23 @@ class Vendor(
         val files = files()
         val refusals = refusals(manifest, files)
         return if (refusals.isEmpty()) {
-            replace(manifest, files) + CheckResult(notes = pushHook.violations(files).map(Violation::toString))
+            val written = replace(manifest, files)
+            val violations = pushHook.violations(files) + registrations?.violations().orEmpty()
+            written + CheckResult(notes = violations.map(Violation::toString))
         } else {
             CheckResult(violations = refusals)
         }
     }
 
     /**
-     * Compares the copies and their directories with the manifest, and the manifest with this version. It also names
-     * each event of the launcher that `.claude/settings.json` or `.codex/hooks.json` does not register, because
-     * `vendor` does not rewrite these files.
+     * Compares the copies and their directories with the manifest, and the manifest with this version. It also reports
+     * each launcher event that `.claude/settings.json` or `.codex/hooks.json` does not register, because `vendor` does
+     * not rewrite these files.
      */
     fun check(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
-        val expected = withOwnHook(contents.files(layout.languages ?: manifest.languages ?: contents.languages()))
+        val expected = withOwnHook(contents.files(layout.languages ?: manifest.languages ?: languages()))
         val links =
             links(
                 buildSet {
@@ -106,27 +128,16 @@ class Vendor(
                 addAll(findings.copies(added, clear))
                 addAll(findings.outdated(expected))
                 addAll(added.keys.map { Violation(it, null, ADDED) })
-                addAll(findings.languages(contents))
+                addAll(findings.languages(contents.relevant(), testLanguages().orEmpty()))
                 addAll(ignored)
             }
-        val registrations =
-            layout.launcher
-                ?.let {
-                    Registrations(
-                        root,
-                        plugin,
-                        it,
-                        layout.registrations,
-                        config
-                    ).violations()
-                }.orEmpty()
         return CheckResult(
             violations =
                 buildList {
                     addAll(violations.distinctBy { it.path to it.line })
                     addAll(jarPin.violations(version))
                     addAll(pushHook.violations(expected))
-                    addAll(registrations)
+                    addAll(registrations?.violations().orEmpty())
                 }
         )
     }
@@ -140,7 +151,7 @@ class Vendor(
         val written = files.filterNot { (path, text) -> copies.isCurrent(path, text) }
         written.forEach { (path, text) -> copies.write(path, text) }
         val hashes = files.mapValues { Copies.sha256(it.value) }
-        copies.write(layout.manifest, Manifest.render(version, contents.languages(), hashes))
+        copies.write(layout.manifest, Manifest.render(version, languages(), hashes))
         val ignored =
             ignored(files.keys + layout.manifest).map { (rule, paths) ->
                 "Git ignores ${paths.first()} through $rule${more(paths)}. $IGNORED"
@@ -162,13 +173,6 @@ class Vendor(
             .entries
             .groupBy({ it.value }, { it.key })
             .mapValues { it.value.sorted() }
-
-    private fun more(paths: List<String>): String =
-        when (val others = paths.size - 1) {
-            0 -> ""
-            1 -> ", as is 1 more file of code-slop vendor"
-            else -> ", as are $others more files of code-slop vendor"
-        }
 
     private fun refusals(
         manifest: Manifest,
@@ -216,15 +220,28 @@ class Vendor(
 
     companion object {
         /**
-         * The directory of the shared copy of the catalogs, the manifest, and the configuration of a repository. Each
-         * copy of a skill names the path of the catalog relative to its directory ([Layout.skillText]).
+         * The [Vendor] of [version] for the configuration [config] of [root], or null when `vendor` refuses [config],
+         * such as for a value of the wrong type or a problem with the layout ([VendoredTexts.of]).
          */
-        const val DATA_DIR = ".claude/code-slop"
+        fun of(
+            root: Path,
+            config: Config,
+            version: String
+        ): Vendor? =
+            try {
+                Vendor(root, config, version = version).takeIf { it.layout.problems.isEmpty() }
+            } catch (_: ConfigException) {
+                null
+            }
 
-        /** The manifest of the vendored copies, unless `[vendor] manifest` names another path. */
-        const val MANIFEST = "$DATA_DIR/vendor.tsv"
+        private fun more(paths: List<String>): String =
+            when (val others = paths.size - 1) {
+                0 -> ""
+                1 -> ", as is 1 more file that code-slop vendor writes"
+                else -> ", as are $others more files that code-slop vendor writes"
+            }
+
         internal const val RUN = "Run code-slop vendor."
-        private const val DEFAULT_HOOKS = ".githooks"
         private const val PUSH_STUB = "hooks/pre-push-stub"
         internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
         private const val FOREIGN =

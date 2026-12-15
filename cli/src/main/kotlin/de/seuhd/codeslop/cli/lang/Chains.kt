@@ -298,9 +298,9 @@ class Call(
         }
 
         /**
-         * The calls of [file], in the order of the code. A reserved word starts no call, such as `assert` of Python,
-         * and in Kotlin `await` is a name, such as of Awaitility. A call through `this` or `super` keeps the word in
-         * its name, as in `this.host.notify`, and `this(x)` and `super(x)` of a constructor are no calls.
+         * The calls of [file], in the order of the code. A reserved word, such as `assert` in Python, does not start a
+         * call, but `await` in Kotlin is a name, as in Awaitility. A call through `this` or `super` keeps the word in
+         * its name, as in `this.host.notify`, and `this(x)` and `super(x)` of a constructor are not calls.
          */
         fun of(file: SourceFile): List<Call> {
             val tokens = file.tokens

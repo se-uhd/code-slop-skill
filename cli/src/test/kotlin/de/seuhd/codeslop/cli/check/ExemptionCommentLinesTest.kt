@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The exemption comments that continue on the next lines of their comment. */
+/** Exemption comments that continue on the following lines of the same comment. */
 class ExemptionCommentLinesTest {
     private val known = setOf("always-passing-test", "skip-without-reason")
     private val bare = ExemptionComment(emptyList(), known)

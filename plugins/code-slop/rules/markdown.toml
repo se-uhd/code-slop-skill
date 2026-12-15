@@ -1,28 +1,29 @@
-# The general catalog of the rules for Markdown files, which check-markdown applies with the limits file of a
-# repository. Agents load some of these files into their context on every turn, so their length has a cost, and a rule
-# in prose does not stop an agent from writing more prose. docs/catalog/markdown.md is generated from this file.
+# The general rules for Markdown files, which check-markdown applies with the limits file of a repository. Agents load
+# some of these files into their context on every turn, so their length has a cost, and a rule written as prose does
+# not stop an agent from adding more prose. docs/catalog/markdown.md is generated from this file.
 
 [[rule]]
 id = "markdown-file-has-limits"
-title = "Give every Markdown file an entry in the limits"
+title = "Give every Markdown file an entry in the limits file"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-Each Markdown file that the repository tracks must match an entry of the limits file, which names its source.\
+Each Markdown file that the repository tracks must match an entry in the limits file, and each entry must name the \
+source of its limits.\
 """
-rationale = "A new file without an entry escapes every limit, and an agent creates new files to avoid a limit."
-fix = "Add the text to a listed file, or add an entry with a source for the new kind of file."
+rationale = "A new file without an entry has no limits, so an agent can create a new file to get around a limit."
+fix = "Add the text to a file that has an entry, or add an entry with its source that matches the new file."
 exemption = "Files that the repository ignores are not checked."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 
 [[rule]]
 id = "short-prose-lines"
-title = "Keep a line of prose within the line length of the repository"
+title = "Keep prose lines within the configured line length"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A line of prose must have at most the line length of the limits file, 120 characters by default. Front matter, code \
-blocks, tables, and link reference definitions are not prose.\
+A prose line must not be longer than the line length in the limits file, 120 characters by default. Front matter, \
+code blocks, tables, and link reference definitions are not prose.\
 """
 rationale = "Short lines keep a diff readable and a review comment on one line."
 fix = "Wrap the line."
@@ -31,16 +32,16 @@ references = ["coffee-kitty, config/markdown/limits.yml"]
 
 [[rule]]
 id = "file-within-line-limit"
-title = "Keep a file within the lines of its entry"
+title = "Keep a file within the number of lines that its entry allows"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A file must have at most the number of lines of its entry. For a file that an agent loads on every turn, the count \
-includes the lines of the rule files that load with it.\
+A file must not have more lines than its entry allows. For a file that an agent loads on every turn, the count \
+includes the rule files without `paths` in their front matter, which load with it.\
 """
 rationale = """
-The instructions of an agent compete with the task for the context, and the documentation of the agents recommends \
-a target size for them.\
+Instructions take context that the agent needs for the task, and the documentation of the agents recommends a target \
+size for them.\
 """
 fix = """
 Move text verbatim into a path-scoped rule or a document, or delete text that a check already enforces. Never \
@@ -54,9 +55,9 @@ id = "section-within-line-limit"
 title = "Keep a section within the lines of its entry"
 detection = "deterministic"
 checked-by = ["check-markdown"]
-principle = "A section, from a heading to the next heading, must have at most the lines that its entry allows."
+principle = "A section, from a heading to the next heading, must not have more lines than its entry allows."
 rationale = "A long section hides its point, and a reader skips it."
-fix = "Split the section, or move its detail into a document that it names."
+fix = "Split the section, or move the details into another document and link to it."
 exemption = "None."
 references = ["coffee-kitty, config/markdown/limits.yml"]
 
@@ -66,14 +67,14 @@ title = "Write the changelog in the format of Keep a Changelog"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-The changelog must start with its title and have a heading for each version, with the newest version first. A version \
-must follow the pattern of its entry, by default SemVer or CalVer. The sections of a version must come from Added, \
-Changed, Deprecated, Removed, Fixed, and Security, in this order, each once and with a bullet. A bullet must have at \
-most the lines that the entry of the changelog in the limits file names.\
+The changelog must start with its title and have a heading for each version, newest first. Each version must match \
+the version pattern of the changelog entry, by default SemVer or CalVer. A version may only have the sections Added, \
+Changed, Deprecated, Removed, Fixed, and Security, in this order, each once and with at least one bullet. A bullet \
+must not have more lines than the changelog entry in the limits file allows.\
 """
 rationale = "A fixed structure lets a reader and a release tool find a change."
 fix = "Move the entry into its section, split a long bullet, and order the versions."
-exemption = "The releases up to a configured version keep their longer bullets, because a released entry is a record."
+exemption = "Releases up to a configured version may keep longer bullets, because a released entry is a record."
 references = ["Keep a Changelog 1.1.0, as coffee-kitty config/markdown/limits.yml cites it"]
 
 [[rule]]
@@ -82,15 +83,18 @@ title = "Give a decision record the structure of its template"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A decision record must have a file name with its number and one title. It must have the sections and the metadata \
-headings of its template in their order. Where the template has them, the record must have a status, a date, and the \
-people involved. The status must be a status of the template, with links to the records that amend or supersede it. \
-The record must have the number of considered options that its entry allows, and each section must stay within its \
-limit.\
+A decision record must have its number in the file name and exactly one title. It must have the sections and the \
+metadata headings of the template, in the same order. Where the template has them, the record must have a status, a \
+date, and the people involved. The status must be one that the template lists, with links to the records that amend \
+or supersede the record. The number of considered options and the length of each section must stay within the limits \
+of the entry.\
 """
-rationale = "One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors."
-fix = "Follow the template, and move details that do not fit into a document that the record links."
-exemption = "A record that holds measurements keeps only the structure, without the limits of its sections."
+rationale = """
+Michael Nygard proposed records of one or two pages that a reader can scan. A status with links to the records that \
+replace a record shows which decision holds.\
+"""
+fix = "Follow the template, and move details that do not fit into a separate document that the record links to."
+exemption = "A record that holds measurements only has to follow the structure, and the section limits do not apply."
 references = ["Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it"]
 
 [[rule]]
@@ -103,37 +107,36 @@ The numbers of the decision records in a folder must run from 1 to the highest w
 """
 rationale = "A pointer names a record by its number, so a duplicate makes the pointer ambiguous."
 fix = "Renumber the new record."
-exemption = "The entry of a folder of records named by their date has `numbered: false`."
+exemption = "A folder of records named by their date sets `numbered: false` in its entry."
 references = ["coffee-kitty, doc/adr/016-structure-of-an-adr.md"]
 
 [[rule]]
 id = "rule-lists-match-front-matter"
-title = "Make the lists of the rule files match their front matter"
+title = "Keep the generated lists of rule files in line with their front matter"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-The lists of the rule files of the agents, between the generated markers, must match the description and the paths in \
-the front matter of each rule file.\
+A list of rule files between the generated markers of an instruction file must match the `description` and the \
+`paths` in the front matter of each rule file.\
 """
-rationale = "A hand-edited list stops matching the rules that an agent loads when a rule file changes."
-fix = "Run the command that writes the lists, such as check-markdown --fix."
+rationale = "A list edited by hand no longer matches the rules that an agent loads once a rule file changes."
+fix = "Regenerate the lists, for example with `check-markdown --fix`."
 exemption = "None."
 references = ["campus-coffee-consumption, doc/adr/014-instructions-for-agents.md"]
 
 [[rule]]
 id = "no-avoided-words-in-markdown"
-title = "Keep the words that the repository avoids out of the prose"
+title = "Do not use the words that the repository avoids"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A line outside the front matter and the code blocks must not use any of the words and phrases that the configuration \
-of the repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not \
-prose.\
+Outside the front matter and code blocks, a line must not use a word or phrase that the repository configuration lists \
+as avoided, with the term to use instead. Code spans, link targets, and URLs are not prose.\
 """
 rationale = """
 A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only by \
-chance. A check finds every use, and its message names the term to use instead.\
+chance. A check finds every use, and its message holds the term to use instead.\
 """
-fix = "Rewrite the sentence with the term that the message names, and put a quoted name in a code span."
+fix = "Rewrite the sentence with the term from the message, and put a quoted name in a code span."
 exemption = "An exemption comment in an HTML comment, `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->`, on the line or above the paragraph."
 references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]

@@ -12,9 +12,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Compares `check-markdown` under the settings of pi-mail with `scripts/repo/check-markdown.mjs` of pi-mail on the same
- * files. `expected-old.txt` holds the file and the line of each violation that the old check printed, and each setting
- * changes the result when it is missing.
+ * Compares `check-markdown` under the pi-mail settings with `scripts/repo/check-markdown.mjs` of pi-mail on the same
+ * files. `expected-old.txt` holds the file and the line of each violation that the old check printed. Removing any
+ * setting changes the result.
  */
 class PiMailParityTest {
     @TempDir

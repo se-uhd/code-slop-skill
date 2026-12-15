@@ -12,9 +12,9 @@ import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The file `gradle/verification-metadata.xml` as an XML parser reads it, split into the components of code-slop and
- * the rest of the file (ADR 016). The comparison works on the nodes and not on the lines, so that the layout of the
- * lines cannot hide an element from it. Text that has only white space between two elements does not count.
+ * The file `gradle/verification-metadata.xml` as an XML parser reads it, split into the code-slop components and the
+ * rest of the file (ADR 016). The comparison works on XML nodes rather than lines, so that the line layout cannot hide
+ * an element. Whitespace-only text between two elements does not count.
  */
 class VerificationMetadata private constructor(
     private val rest: Document,
@@ -27,8 +27,8 @@ class VerificationMetadata private constructor(
     )
 
     /**
-     * Whether the change from this file to [new] does nothing but move components of code-slop to later versions, by
-     * the rules of the exempt changes in `docs/design.md`.
+     * Whether the change from this file to [new] only moves code-slop components to later versions, following the
+     * rules for exempt changes in `docs/design.md`.
      */
     fun moves(new: VerificationMetadata): Boolean {
         val old = keyed()
@@ -61,8 +61,8 @@ class VerificationMetadata private constructor(
         private const val DISALLOW_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl"
         private const val XML_SPACE = " \t\r\n"
 
-        // ADR-016 comments, sections of character data, processing instructions, and tags of well-formed XML, with
-        // possessive runs, so that a long tag does not use one frame of the stack for each character
+        // ADR-016 comments, CDATA sections, processing instructions, and tags of well-formed XML, with possessive
+        // quantifiers so that a long tag does not take one stack frame per character
         private val MARKUP =
             Regex(
                 """<!--.*?-->|<!\[CDATA\[.*?]]>|<\?.*?\?>|<(?:"[^"]*+"|'[^']*+'|[^'">]++)*+>""",
@@ -74,8 +74,8 @@ class VerificationMetadata private constructor(
             setOf("artifact", "md5", "sha1", "sha256", "sha512", "also-trust", "pgp", "ignored-keys", "ignored-key")
 
         /**
-         * The file with the text [text], or null when the text is not well-formed XML, declares a document type, or has
-         * a reference in the text of an element.
+         * The metadata in [text], or null when [text] is not well-formed XML, declares a document type, or has a
+         * reference in element text.
          */
         fun parse(text: String): VerificationMetadata? {
             val document = document(text) ?: return null
@@ -93,13 +93,13 @@ class VerificationMetadata private constructor(
             )
         }
 
-        // ADR-016 Gradle reads the text of an element in parts at each reference, and the last part counts
+        // ADR-016 Gradle reads element text in parts split at each reference, and only the last part counts
         private fun document(text: String): Document? {
             val factory = DocumentBuilderFactory.newInstance()
             factory.isNamespaceAware = true
             factory.setFeature(DISALLOW_DOCTYPE, true)
             val builder = factory.newDocumentBuilder()
-            // ADR-016 a fatal error ends the parse, as in the reader of Gradle, and the parser prints no error
+            // ADR-016 a fatal error ends the parse, as in the Gradle reader, and the parser does not print errors
             builder.setErrorHandler(DefaultHandler())
             val document =
                 try {

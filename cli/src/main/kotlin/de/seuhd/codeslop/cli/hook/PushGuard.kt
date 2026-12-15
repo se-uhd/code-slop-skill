@@ -1,22 +1,25 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.GitHooksPath
+import de.seuhd.codeslop.cli.hook.ShellCommands.Companion.GIT_PUSH
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The guard of a push before a shell command, in a repository that requires review records (ADR 016). It lets a push
- * run only in the form `git [-C <dir>] push <options> [<remote> <refspec>...]` and while Git runs the vendored hook
- * `pre-push` ([PushHooks]), which checks the records. It refuses a form that keeps Git from running the hook, and it
- * gives every other form of a push to the user. A push from a clone outside the project goes to [OutsidePush]. The
- * launcher makes the refusals that need no JVM. [configOf] gives the configuration of the turn in a worktree, [project]
- * holds the worktrees of the repository, and [root] is the worktree of the turn.
+ * Decides on the pushes in a line that [ShellGuard] has parsed (ADR 016). A push may run only as
+ * `git [-C <dir>] push <options> [<remote> <refspec>...]` and only while Git runs the vendored `pre-push` hook
+ * ([PushHooks]), which checks the review records. Refuses a form that keeps Git from running the hook, and asks the
+ * user about any other form and about a push from a clone outside the project to a project remote ([OutsidePush]).
+ * [configOf] gives the configuration of the turn in a worktree, [project] holds the worktrees, [root] is the worktree
+ * of the turn, and [home] is the directory of `~`.
  */
 class PushGuard(
     private val project: Worktrees,
     private val root: Path,
-    private val configOf: (Path) -> Config
+    private val configOf: (Path) -> Config,
+    private val home: String = Posts.home()
 ) {
     private data class Push(
         val git: GitCommand,
@@ -26,72 +29,74 @@ class PushGuard(
         val index: Int
     )
 
-    /** The decision on the shell command of [event], or null when it pushes nothing or pushes in the allowed form. */
-    fun decide(event: HookEvent): TextGuard.Decision? {
-        val command = event.command.orEmpty()
-        val line = ShellCommands.of(command) { Posts.read(event.cwd, it) }
-        val pushes = pushes(line.commands, event.cwd)
-        // ADR-016 a line that may push and that the parser cannot follow goes to the user, such as a script on stdin
-        val followed = line.unresolved.isEmpty() || !SHELL_PUSH.containsMatchIn(command)
-        return if (pushes.isEmpty() && followed) null else decision(event.client, line, pushes)
+    // ADR-016 a reason to ask about a push. form is true for a reason about the form of the push or of the line, and
+    // hooks is the hooks folder that git config core.hooksPath turns on, when Git looks for the hooks elsewhere
+    private data class Question(
+        val text: String,
+        val form: Boolean = true,
+        val hooks: String? = null
+    )
+
+    // ADR-016 the decision on the pushes of the line, whose commands run in the directories of places, or null when the
+    // line pushes nothing or pushes only in the allowed form
+    internal fun decision(
+        command: String,
+        line: ShellCommands.Result,
+        places: List<Path?>
+    ): TextGuard.Decision? {
+        val pushes = pushes(line.commands, places)
+        // ADR-016 a line that holds a git push and that the parser cannot follow, such as a script on stdin, goes to
+        // the user. ShellGuard asks about a part that the parser skipped, such as the string of env -S
+        val followed = line.unfollowed.isEmpty() || !GIT_PUSH.containsMatchIn(command)
+        return if (pushes.isEmpty() && followed) null else decision(line, pushes)
     }
 
     private fun decision(
-        client: String,
         line: ShellCommands.Result,
         pushes: List<Push>
     ): TextGuard.Decision? {
         val direct = pushes.filter { it.form == null }
         val refusals = direct.flatMap { refusals(it, environment(line.commands.take(it.index))) }.distinct()
-        val alone = line.commands.count { it.name !in INERT || it.writes } == 1
-        val outside = pushes.mapNotNull { outside(it, alone) }
-        val unresolved = line.unresolved.map { "the guard cannot follow the line: $it" }
+        val unfollowed = line.unfollowed.map { Question("the guard cannot follow the line: $it") }
         val questions =
             buildList {
                 pushes.flatMapTo(this, ::questions)
-                outside.flatMapTo(this) { it.questions }
-                addAll(unresolved)
+                pushes.mapNotNullTo(this, ::outside)
+                addAll(unfollowed)
             }.distinct()
-        val uncovered = outside.flatMap { it.refusals }
-        val notes = outside.flatMap { it.notes }
         return when {
             refusals.isNotEmpty() -> TextGuard.Decision.Deny(refusal(refusals))
-            uncovered.isNotEmpty() -> TextGuard.Decision.Deny(uncovered(uncovered))
-            questions.isNotEmpty() -> question(client, questions)
-            notes.isNotEmpty() -> TextGuard.Decision.Allow(notes.joinToString("\n"))
+            questions.isNotEmpty() -> TextGuard.Decision.Ask(reasons(questions))
             else -> null
         }
     }
 
     private fun pushes(
         commands: List<ShellLine.Command>,
-        cwd: Path
-    ): List<Push> {
-        val directories = ShellDirectories(cwd)
-        return commands.mapIndexedNotNull { index, run ->
-            val directory = directories.before(run)
+        places: List<Path?>
+    ): List<Push> =
+        commands.mapIndexedNotNull { index, run ->
+            val directory = places[index]
             val git = GitCommand.of(run.words)
-            val at = git?.directories?.fold(directory) { dir, path -> dir?.let { Posts.resolve(it, path) } }
-            val form = git?.let { form(it, at) }
-            form?.let { Push(git, run.environment, at, it.takeUnless { found -> found == PUSH }, index) }
+            val workDir = git?.directories?.fold(directory) { dir, path -> dir?.let { Posts.resolve(it, path, home) } }
+            val form = git?.let { form(it, workDir) }
+            form?.let { Push(git, run.environment, workDir, it.takeUnless { found -> found == PUSH }, index) }
         }
-    }
 
-    // ADR-016 the worktree of the project that a push runs in, also from its Git directory, by the common Git directory
+    // ADR-016 the project worktree that a push runs in, also from its Git directory, found by the common Git directory
     private fun worktree(directory: Path): Path? {
         val common = Git.commonDir(directory)
         val listed = Git.paths(directory, "worktree", "list", "--porcelain", "-z")?.firstOrNull()
         val main = listed?.removePrefix("worktree ")?.let(Path::of)
-        val ours = common != null && common == project.commonDir(root)
-        return if (ours) project.of(directory) ?: main else null
+        val inProject = common != null && common == project.commonDir(root)
+        return if (inProject) project.of(directory) ?: main else null
     }
 
-    private fun outside(
-        push: Push,
-        alone: Boolean
-    ): OutsidePush.Outcome? {
+    // ADR-016 a reason about a push from a clone outside the project is not about the form of the push
+    private fun outside(push: Push): Question? {
         val directory = push.directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
-        return directory?.takeIf { worktree(it) == null }?.let { OutsidePush(root).check(it, push.git, alone) }
+        val reason = directory?.takeIf { worktree(it) == null }?.let { OutsidePush(root).check(it, push.git) }
+        return reason?.let { Question(it, form = false) }
     }
 
     private fun form(
@@ -103,19 +108,36 @@ class PushGuard(
         return when {
             subcommand == null -> null
             subcommand == PUSH -> PUSH
-            subcommand in PLUMBING -> "git $subcommand, which pushes without the hook pre-push"
-            nested != null && SHELL_PUSH.containsMatchIn(nested) -> "git $subcommand runs the command $nested"
+            subcommand in PLUMBING -> "git $subcommand, which pushes without the pre-push hook"
+            nested != null && GIT_PUSH.containsMatchIn(nested) -> "git $subcommand runs the command $nested"
             directory == null || ShellLine.MARK in subcommand -> null
-            else -> alias(directory, subcommand, 0)?.let { "the alias $subcommand of git, which runs $it" }
+            else -> alias(directory, subcommand, 0)?.let { "the git alias $subcommand, which runs $it" }
         }
     }
+
+    private val aliases = mutableMapOf<Path, Map<String, String>>()
+
+    // ADR-016 the aliases of the configuration in directory, read once with one git process
+    private fun aliasValue(
+        directory: Path,
+        name: String
+    ): String? =
+        aliases
+            .getOrPut(directory) {
+                Git
+                    .run(directory, "config", "-z", "--get-regexp", "^alias\\.")
+                    ?.split('\u0000')
+                    ?.filter { it.isNotEmpty() }
+                    ?.associate { it.substringBefore('\n').removePrefix("alias.") to it.substringAfter('\n', "") }
+                    .orEmpty()
+            }[name.lowercase()]
 
     private fun alias(
         directory: Path,
         name: String,
         depth: Int
     ): String? {
-        val value = Git.run(directory, "config", "--get", "alias.$name")?.trim() ?: return null
+        val value = aliasValue(directory, name)?.trim() ?: return null
         val first =
             value
                 .removePrefix("!")
@@ -123,13 +145,13 @@ class PushGuard(
                 .split(Regex("""\s+"""))
                 .firstOrNull()
                 .orEmpty()
-        // ADR-016 an alias at the depth limit that names another alias goes to the user, since the guard does not
+        // ADR-016 an alias at the depth limit that expands to another alias goes to the user, since the guard does not
         // follow the chain to its end
         return when {
-            value.startsWith("!") -> value.takeIf { SHELL_PUSH.containsMatchIn(it) }
+            value.startsWith("!") -> value.takeIf { GIT_PUSH.containsMatchIn(it) }
             first == PUSH || first in PLUMBING -> value
             depth < MAX_ALIASES -> alias(directory, first, depth + 1)
-            else -> value.takeIf { Git.run(directory, "config", "--get", "alias.$first") != null }
+            else -> value.takeIf { aliasValue(directory, first) != null }
         }
     }
 
@@ -140,29 +162,26 @@ class PushGuard(
         val options = push.git.options
         return listOfNotNull(
             push.environment.takeIf { it.isNotEmpty() }?.let {
-                "the command sets the environment of git: ${it.joinToString(" ")}"
+                "the command sets environment variables for git: ${it.joinToString(" ")}"
             },
             changes.takeIf { it.isNotEmpty() }?.let {
-                "the line changes the environment of the shell before the push: ${it.joinToString("; ")}"
+                "the line changes the shell environment before the push: ${it.joinToString("; ")}"
             },
             push.git.globals.takeIf { it.isNotEmpty() }?.let {
                 "git has the global option ${it.joinToString(" ")}, which can change the configuration or the hooks"
             },
-            options.firstOrNull { prefix(it, NO_VERIFY, NO_VERIFY_MIN) }?.let { "$it skips the hook pre-push" },
+            options.firstOrNull { prefix(it, NO_VERIFY, NO_VERIFY_MIN) }?.let { "$it skips the pre-push hook" },
             options.firstOrNull { prefix(it, MIRROR, MIRROR_MIN) }?.let {
-                "$it pushes every ref, also the refs of the review records in refs/code-slop/"
+                "$it pushes every ref, including the refs of the review records in refs/code-slop/"
             },
             push.git.refspecs.firstOrNull(::local)?.let {
-                "$it names refs/code-slop/, whose refs keep the objects of the review records in this clone"
-            },
-            push.git.refspecs.firstOrNull(::tracking)?.let {
-                "$it writes refs/remotes/, from which the guard reads the rules and the hook of a push"
+                "$it names refs/code-slop/, which holds the refs that keep the review records in this clone"
             }
         )
     }
 
-    private fun questions(push: Push): List<String> {
-        // ADR-016 the subcommand of a push never holds the mark of an expansion, since form() takes no such subcommand
+    private fun questions(push: Push): List<Question> {
+        // ADR-016 the subcommand of a push never has an expansion mark, since form() returns null for such a subcommand
         val words =
             buildList {
                 addAll(push.git.directories)
@@ -175,24 +194,33 @@ class PushGuard(
             push.git.unknownOptions
                 .takeIf { push.form == null }
                 .orEmpty()
-        return listOfNotNull(
-            push.form,
-            EXPANDED.takeIf { words.any { ShellLine.MARK in it } },
-            UNFOLLOWED.takeIf { directory == null },
-            "the directory $directory of the push is no repository yet, such as a clone that the line makes"
-                .takeIf { directory != null && repository == null },
-            unknown.takeIf { it.isNotEmpty() }?.let { "git push has the options ${it.joinToString()}, which $UNKNOWN" },
-            repository?.let { hooks(it, push.git.remote) }
-        )
+        val options =
+            unknown.takeIf { it.isNotEmpty() }?.let { "git push has the options ${it.joinToString()}, which $UNKNOWN" }
+        val forms =
+            listOfNotNull(
+                push.form,
+                EXPANDED.takeIf { words.any { ShellLine.MARK in it } },
+                UNFOLLOWED.takeIf { directory == null },
+                "the push runs in $directory, which is not a repository yet, such as a clone that the line creates"
+                    .takeIf { directory != null && repository == null },
+                options
+            )
+        return forms.map(::Question) + listOfNotNull(repository?.let { hooks(it, push.git.remote) })
     }
 
+    // ADR-016 a reason about the hooks is not about the form of the push. Where Git looks for the hooks elsewhere,
+    // git config core.hooksPath with the hooks folder turns them on, and the guard lets that command run
     private fun hooks(
         directory: Path,
         remote: String?
-    ): String? {
-        val tree = worktree(directory)
-        val problem = tree?.let { PushHooks.problem(directory, it, configOf(it), remote) }
-        return problem?.let { "Git would not run the hook: $it" }
+    ): Question? {
+        val tree = worktree(directory) ?: return null
+        val config = configOf(tree)
+        return PushHooks.problem(directory, tree, config, remote)?.let { problem ->
+            val path = GitHooksPath.of(config).trimEnd('/')
+            val elsewhere = path.isNotEmpty() && GitHooks.folder(tree, path, directory) == null
+            Question("Git would not run the hook: $problem", form = false, hooks = path.takeIf { elsewhere })
+        }
     }
 
     private companion object {
@@ -219,96 +247,48 @@ class PushGuard(
             }
 
         private fun refusal(reasons: List<String>): String =
-            "code-slop refused this push, because ${reasons.joinToString("; ")}. Git checks the review records of " +
-                "a push in the hook pre-push (ADR 016), so the guard lets a push run only as git [-C <dir>] push " +
+            "code-slop refused this push, because ${reasons.joinToString("; ")}. The pre-push hook checks the " +
+                "review records of a push (ADR 016). The guard therefore lets a push run only as git [-C <dir>] push " +
                 "<options> [<remote> <refspec>...], without --no-verify, --mirror, refs/code-slop/, another global " +
-                "option, and a change of the environment. Push in this form."
+                "option, or a change to the environment. Push in this form."
 
-        private fun uncovered(reasons: List<String>): String =
-            "code-slop refused this push, because the review records of the project do not cover it (ADR 016). Git " +
-                "runs no hook of the project in a clone outside the project, so the guard checked the push before " +
-                "the call:\n" + reasons.joinToString("\n") { "- $it" } +
-                "\nRun the review in the project, or push from the project."
-
-        private fun reasons(reasons: List<String>): String =
-            "code-slop cannot tell whether Git checks this push with the hook pre-push, which checks the review " +
-                "records of the push (ADR 016), because ${reasons.joinToString("; ")}. "
-
-        private fun question(
-            client: String,
-            reasons: List<String>
-        ): TextGuard.Decision =
-            if (client == CODEX) {
-                TextGuard.Decision.Deny(reasons(reasons) + CODEX_TERMINAL)
-            } else {
-                TextGuard.Decision.Ask(reasons(reasons) + asked(client))
-            }
-
-        private fun asked(client: String): String =
-            if (client == PI) {
-                "pi asks the user whether the push may run."
-            } else {
-                "Claude Code asks the user whether the push may run. Where nobody can answer, as in claude -p, it " +
-                    "refuses the push. Push as git [-C <dir>] push <options> [<remote> <refspec>...] instead."
-            }
-
-        private fun nested(git: GitCommand): String? {
-            val args = git.arguments
-            val exec = args.indexOfFirst { it == "-x" || it == "--exec" }
-            return when (git.subcommand) {
-                "rebase" -> {
-                    if (exec >= 0) {
-                        args.getOrNull(exec + 1)
-                    } else {
-                        args.firstOrNull { it.startsWith("--exec=") }?.substringAfter('=')
-                    }
-                }
-
-                "bisect" -> {
-                    args.drop(1).joinToString(" ").takeIf { args.firstOrNull() == "run" }
-                }
-
-                "submodule" -> {
-                    args
-                        .dropWhile { it != "foreach" }
-                        .drop(1)
-                        .joinToString(" ")
-                        .takeIf { "foreach" in args }
-                }
-
-                else -> {
-                    null
-                }
-            }
+        // ADR-016 the text of a question holds the allowed form of a push only for a reason about the form, and the
+        // command that turns the hooks on for a hooks path elsewhere
+        private fun reasons(questions: List<Question>): String {
+            val reasons = questions.joinToString("; ") { it.text }
+            val enable = questions.mapNotNull { it.hooks }.distinct().map { "Enable the hooks with $ENABLE $it." }
+            val form = PUSH_FORM.takeIf { questions.any { it.form } }
+            val head =
+                "code-slop cannot tell whether the pre-push hook, which checks the review records (ADR 016), runs " +
+                    "for this push, because $reasons."
+            return buildList {
+                add(head)
+                addAll(enable)
+                if (form != null) add(form)
+            }.joinToString(" ")
         }
 
-        private fun tracking(refspec: String): Boolean {
-            val target = refspec.removePrefix("+").substringAfter(':', refspec.removePrefix("+"))
-            return target.removePrefix("refs/").startsWith("remotes/")
-        }
+        private fun nested(git: GitCommand): String? =
+            GitWrites.nested(git.subcommand, git.arguments)?.takeIf { it.isNotEmpty() }
 
         const val PUSH = "push"
-        const val CODEX = "codex"
-        const val PI = "pi"
         const val NO_VERIFY = "--no-verify"
         const val NO_VERIFY_MIN = 6
         const val MIRROR = "--mirror"
         const val MIRROR_MIN = 3
         const val MAX_ALIASES = 8
         private val PLUMBING = setOf("send-pack", "http-push")
-        private val INERT =
-            setOf("cd", "pushd", "popd", "echo", "printf", "true", ":", "tail", "head", "cat", "grep", "egrep", "rg") +
-                setOf("wc", "sort", "uniq", "tr", "cut", "column", "less", "more")
-        private val EXPORTS = setOf("export", "declare", "typeset", "local", "readonly", "unset", "source", ".")
+
+        // ADR-016 the commands that change the environment that a later push reads: the declarations, unset, which
+        // removes a variable, and source and ., which can set any variable from a file
+        private val EXPORTS = ShellCommands.DECLARATIONS + setOf("unset", "source", ".")
         const val REVIEW_REF = "refs/code-slop/reviews/x"
         const val EXPANDED = "a word of the push comes from an expansion"
         const val UNFOLLOWED =
-            "the directory of the push comes from an expansion or a change that the guard does not follow"
-        const val UNKNOWN = "the guard does not know"
-        private val SHELL_PUSH = Regex("""(?<![\w.-])(git-)?(push|send-pack|http-push)(?![\w.-])""")
-        const val CODEX_TERMINAL =
-            "Codex cannot ask the user, so code-slop refused it. Push as git [-C <dir>] push <options> [<remote> " +
-                "<refspec>...], or ask the user to run the command in a terminal."
+            "the push runs in a directory from an expansion or a directory change that the guard does not follow"
+        const val UNKNOWN = "the guard cannot interpret"
+        const val PUSH_FORM = "Push as git [-C <dir>] push <options> [<remote> <refspec>...] instead."
+        const val ENABLE = "git config core.hooksPath"
 
         fun prefix(
             option: String,

@@ -24,7 +24,7 @@ class UndocumentedContractTest {
     }
 
     @Test
-    fun `UndocumentedContract reports no class outside the ports and no documented port`() {
+    fun `UndocumentedContract does not report a class outside the ports or a documented port`() {
         val code =
             "package app.ports.api\n\n/** The users. */\ninterface UserService {\n    /** Returns all. */\n" +
                 "    fun getAll(): List<String>\n}\n\nclass Helper {\n    fun help() = 1\n}"

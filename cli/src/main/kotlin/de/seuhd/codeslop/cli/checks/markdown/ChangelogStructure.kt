@@ -3,11 +3,11 @@ package de.seuhd.codeslop.cli.checks.markdown
 import de.seuhd.codeslop.cli.check.Violation
 
 /**
- * The structure of a changelog after Keep a Changelog 1.1.0. Each release has a version heading, newest first in the
- * order of [Versions]. A version has the sections of [ChangelogSettings.sections] in their order, each once, and only
- * bullets in each section. A line indented by two spaces continues the bullet above it, also after a blank line. A
+ * The structure of a changelog as Keep a Changelog 1.1.0 defines it. Each release has a version heading, newest first
+ * in the order of [Versions]. A version has the sections of [ChangelogSettings.sections] in their order, each once, and
+ * only bullets in each section. A line indented by two spaces continues the bullet above it, even after a blank line. A
  * release up to `lastReleaseBeforeCap` may open with a paragraph, and the cap of `maxBulletLines` lines per bullet
- * applies only to the later releases, because the released entries are a record.
+ * applies only to later releases, because the entries of a published release stay as they are.
  */
 class ChangelogStructure(
     private val settings: ChangelogSettings,

@@ -12,4 +12,4 @@ plugins {
 
 rootProject.name = "code-slop-skill"
 
-include("cli", "models", "detekt")
+include("cli", "models", "detekt", "pit-lines")

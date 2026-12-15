@@ -11,8 +11,8 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 /**
- * `boundary-from-production-constant` of Bats: a test reads a constant of a limit of a production script that it
- * sources, as `tests/mac-agent.bats` of seuhd-infra read `CACHE_SECONDS` of `mac/agent.sh` on 2026-12-03.
+ * `boundary-from-production-constant` in Bats, where a test reads a limit constant of a production script that it
+ * sources. On 2026-12-03, `tests/mac-agent.bats` of seuhd-infra read `CACHE_SECONDS` of `mac/agent.sh` this way.
  */
 class BatsConstantsTest {
     @TempDir
@@ -50,6 +50,15 @@ class BatsConstantsTest {
             """.trimIndent()
 
         assertThat(lines(test)).containsExactly(7, 8, 9, 10, 11, 13)
+    }
+
+    @Test
+    fun `reads a constant on the line after a backslash as on the line of its command`() {
+        val run = "run agent \\\n    --limit"
+        val head = $$"@test \"t\" {\n  source \"$ROOT/mac/agent.sh\"\n  $$run \"$SEND_SECONDS\"\n"
+        val test = $$"$$head  echo \"$output\"\n  $$run \"$LOCK_SECONDS\"\n  [ \"$status\" -eq 0 ]\n}"
+
+        assertThat(lines(test)).containsExactly(7)
     }
 
     @Test
@@ -141,6 +150,56 @@ class BatsConstantsTest {
 
         assertThat(lines(test, mapOf("libexec/mac-receive" to receive, "tests/helper.bash" to helper)))
             .containsExactly(7)
+    }
+
+    @Test
+    fun `reads a source of a loaded helper from the directory of the test that loads it`() {
+        val helper = $$"source \"$BATS_TEST_DIRNAME/../lib/limits.sh\"\n"
+        val test = "setup() {\n    load helpers/common\n}\n\n@test \"x\" {\n    run x $((MAX_BYTES + 1))\n}\n"
+        val files =
+            mapOf(
+                "lib/limits.sh" to "#!/usr/bin/env bash\nMAX_BYTES=300\n",
+                "tests/helpers/common.bash" to helper,
+                "tests/lib/limits.sh" to "#!/usr/bin/env bash\nOTHER=1\n"
+            )
+
+        assertThat(lines(test, files)).containsExactly(6)
+    }
+
+    @Test
+    fun `reads a source in a helper of a subfolder from the directory of the test, also in the scan of the helper`() {
+        val helper =
+            $$"source \"$BATS_TEST_DIRNAME/../lib/cache.sh\"\n\nrun_after_cache() {\n" +
+                "    run fresh brew $((1000 + CACHE_SECONDS))\n}\n"
+        val test = "setup() {\n    load helpers/common\n}\n\n@test \"x\" {\n    run_after_cache\n}\n"
+        val files =
+            mapOf(
+                "lib/cache.sh" to "#!/usr/bin/env bash\nCACHE_SECONDS=21600\n",
+                "tests/helpers/common.bash" to helper,
+                "tests/mac-agent.bats" to test
+            )
+
+        val errors = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).errors.filter { it.rule == RULE }
+
+        assertThat(errors.map { it.path to it.line }).containsExactly("tests/helpers/common.bash" to 4)
+    }
+
+    @Test
+    fun `reads a source of a helper that a loaded helper loads from the directory of the test, scanning the helper`() {
+        val common =
+            "load asserts\n\nrun_after_cache() {\n" + "    run fresh brew $((1000 + CACHE_SECONDS))\n}\n"
+        val test = "setup() {\n    load helpers/common\n}\n\n@test \"x\" {\n    run_after_cache\n}\n"
+        val files =
+            mapOf(
+                "lib/cache.sh" to "#!/usr/bin/env bash\nCACHE_SECONDS=21600\n",
+                "tests/helpers/common.bash" to common,
+                "tests/asserts.bash" to $$"source \"$BATS_TEST_DIRNAME/../lib/cache.sh\"\n",
+                "tests/mac-agent.bats" to test
+            )
+
+        val errors = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).errors.filter { it.rule == RULE }
+
+        assertThat(errors.map { it.path to it.line }).containsExactly("tests/helpers/common.bash" to 4)
     }
 
     @Test

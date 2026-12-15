@@ -18,7 +18,7 @@ ktlint-plugin = "14.2.0"
 ktlint-tool = "1.8.0"
 ktlint-kotlin = "2.4.10"
 # detekt 2.0 alpha runs only on the Kotlin compiler that it was built with, `detekt-kotlin`.
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 detekt-kotlin = "2.4.10"
 jacoco = "0.8.16"
 # PIT, its JUnit plugin, and the Gradle plugin by solidsoft
@@ -28,7 +28,7 @@ pitest-plugin = "1.19.0"
 # Shadow builds the jar of the CLI with its dependencies, and relocates snakeyaml (ADR 009).
 shadow = "9.6.1"
 # PMD holds the copy-paste detector (CPD).
-pmd = "7.29.0"
+pmd = "7.30.0"
 # The MIT build of PlantUML and the Alloy Analyzer, against which the models library compiles. A repository that uses
 # the library declares both itself, so that it chooses their versions.
 plantuml = "1.2026.10"
@@ -49,6 +49,8 @@ kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", v
 ktlint-gradle-plugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlint-plugin" }
 detekt-gradle-plugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-plugin" }
+# The plugin interface of PIT, against which the filter of the changed lines in pit-lines compiles (ADR 021).
+pitest-entry = { module = "org.pitest:pitest-entry", version.ref = "pitest-tool" }
 # Declared only so that Dependabot checks these versions, which the build passes to the plugins.
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint-tool" }
 jacoco-agent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }

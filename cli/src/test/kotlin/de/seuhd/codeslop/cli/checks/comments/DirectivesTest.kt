@@ -16,7 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Path
 
-/** The directives of tools, which the comment profiles and `[comments] directives` name, are no comments. */
+/** Tool directives that the comment profiles and `[comments] directives` list do not count as comments. */
 class DirectivesTest {
     @TempDir
     private lateinit var dir: Path

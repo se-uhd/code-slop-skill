@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The forms of node:test and of the fakes of its tests that the review of pi-mattermost found. */
+/** The node:test forms and test fakes that the review of pi-mattermost found. */
 class NodeReviewTest {
     @TempDir
     lateinit var root: Path
@@ -79,7 +79,7 @@ class NodeReviewTest {
             """.trimIndent()
         val production = mapOf("src/build.ts" to "export const MAX_FIELD_BYTES = 65536\n", "test/cases.ts" to "")
 
-        assertThat(Detection(root, config).lines(NodeConstraintConstant(), "test/a.test.ts", text, production))
+        assertThat(Detection(root, config).lines(NodeBoundaryConstant(), "test/a.test.ts", text, production))
             .containsExactly(4, 5)
     }
 
@@ -130,9 +130,9 @@ class NodeReviewTest {
         val production = mapOf("src/build.ts" to "export const MAX_FIELD_BYTES = 65536\n")
         val library = mapOf("src/build.ts" to "export const MAX_ROWS = 10\n")
 
-        val findings = Detection(root).findings(NodeConstraintConstant(), "test/a.test.ts", text, production)
+        val findings = Detection(root).findings(NodeBoundaryConstant(), "test/a.test.ts", text, production)
         val absolute = "import { MAX_ROWS } from 'src/build.ts'\nf(MAX_ROWS)\n"
-        val top = Detection(root).lines(NodeConstraintConstant(), "a.test.ts", absolute, library)
+        val top = Detection(root).lines(NodeBoundaryConstant(), "a.test.ts", absolute, library)
 
         assertThat(findings.map { it.line }).containsExactly(5)
         assertThat(findings.single().message).contains("MAX_FIELD_BYTES")

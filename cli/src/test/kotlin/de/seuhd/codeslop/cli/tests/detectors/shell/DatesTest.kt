@@ -6,8 +6,9 @@ import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
-/** A call of `date` reads no clock and no time zone when it prints a fixed instant in UTC or as seconds. */
+/** A `date` call does not read the clock or the time zone when it prints a fixed instant in UTC or as seconds. */
 class DatesTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(
@@ -44,5 +45,33 @@ class DatesTest {
         val file = SourceFile("a.bats", ShellLanguage(), command)
 
         assertThat(Dates.uncontrolled(ShellCommands(file).commands(1).single())).isEqualTo(uncontrolled)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "date +%Y | date +%Y",
+            "command date +%Y | date +%Y",
+            "env TZ=UTC date -d @0 +%s | TZ=UTC date -d @0 +%s",
+            "TZ=UTC nohup date -d @0 +%s | TZ=UTC date -d @0 +%s",
+            "/usr/bin/env -u LC_ALL /bin/date +%s | /bin/date +%s"
+        ]
+    )
+    fun `reads the call of date behind a wrapper with the assignments before it`(
+        command: String,
+        called: String
+    ) {
+        val file = SourceFile("a.bats", ShellLanguage(), command)
+
+        assertThat(Dates.called(ShellCommands(file).commands(1).single())?.text).isEqualTo(called)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["echo date", "command -v date", "env -S date"])
+    fun `does not read a call of date from another command, a query, or a string of env`(command: String) {
+        val file = SourceFile("a.bats", ShellLanguage(), command)
+
+        assertThat(Dates.called(ShellCommands(file).commands(1).single())).isNull()
     }
 }

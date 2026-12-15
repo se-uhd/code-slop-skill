@@ -13,10 +13,10 @@ import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.Severity
 
 /**
- * `uncontrolled-clock-or-locale`: each read of the clock that [pattern] matches, except a read whose value only limits
- * a polling loop. Such a read stands in the condition of the loop or of a branch inside it. It can also set a local
- * variable, such as a deadline, that only such conditions read after the assignment. The time then sets how long the
- * test waits, not what it asserts.
+ * `uncontrolled-clock-or-locale`: each clock read that [pattern] matches, except a read that only limits a polling
+ * loop. Such a read is in the condition of the loop or of a branch inside it, or it sets a local variable, such as a
+ * deadline, that only such conditions read after the assignment. The time then sets how long the test waits, not what
+ * it asserts.
  */
 abstract class ClockDetector(
     profile: String,
@@ -36,7 +36,7 @@ internal object Deadlines {
     private val ASSIGNMENTS = setOf("=", ":=")
     private val TARGET_ENDS = ASSIGNMENTS + ":"
 
-    /** Whether the read of a clock at [offset] in [file] only limits a polling loop, as [ClockDetector] describes. */
+    /** Whether the clock read at [offset] in [file] only limits a polling loop, as [ClockDetector] describes. */
     fun limits(
         file: SourceFile,
         offset: Int

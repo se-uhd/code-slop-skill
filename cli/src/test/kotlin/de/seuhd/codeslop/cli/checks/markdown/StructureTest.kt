@@ -7,10 +7,10 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
-// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
 // runs compare
 
-/** The cases of `TextChecksTest` of coffee-kitty and campus-coffee-consumption for the changelog and the ADRs. */
+/** The cases of `TextChecksTest` in coffee-kitty and campus-coffee-consumption for the changelog and the ADRs. */
 class StructureTest {
     private fun changelog(
         vararg body: String,
@@ -155,8 +155,8 @@ class StructureTest {
 
         assertThat(check(adr("Approved", 2)).single()).startsWith("the status is one of Proposed/Rejected/Accepted")
         assertThat(check(missing).single()).endsWith("Each link names an existing ADR.")
-        assertThat(check(adr("Accepted", 1))).containsExactly("the ADR considers 1 options, not 2 to 5 (test).")
-        assertThat(check(adr("Accepted", 6))).containsExactly("the ADR considers 6 options, not 2 to 5 (test).")
+        assertThat(check(adr("Accepted", 1))).containsExactly("the ADR has 1 considered options, not 2 to 5 (test).")
+        assertThat(check(adr("Accepted", 6))).containsExactly("the ADR has 6 considered options, not 2 to 5 (test).")
     }
 
     @Test
@@ -164,7 +164,7 @@ class StructureTest {
         val open = AdrStructure(template, settings.copy(maxOptions = null), "test")
 
         assertThat(open.check("doc/adr/002-two.md", adr("Accepted", 1), adrs).map { it.message })
-            .containsExactly("the ADR considers 1 options, not at least 2 (test).")
+            .containsExactly("the ADR has 1 considered options, not at least 2 (test).")
     }
 
     @Test
@@ -218,7 +218,7 @@ class StructureTest {
         val stars = AdrStructure(template, settings.copy(bullets = listOf("* ")), "test")
 
         assertThat(stars.check("doc/adr/002-two.md", adr("Accepted", 2, bullet = "- "), adrs).map { it.message })
-            .containsExactly("Involved lists a person.", "the ADR considers 0 options, not 2 to 5 (test).")
+            .containsExactly("Involved lists a person.", "the ADR has 0 considered options, not 2 to 5 (test).")
     }
 
     @Test

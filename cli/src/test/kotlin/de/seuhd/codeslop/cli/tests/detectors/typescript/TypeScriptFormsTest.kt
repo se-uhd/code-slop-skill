@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of the second adversarial review that the TypeScript detectors find, each next to a form that passes. */
+/** The forms from the second adversarial review that the TypeScript detectors find, each next to a form that passes. */
 class TypeScriptFormsTest {
     @TempDir
     lateinit var root: Path

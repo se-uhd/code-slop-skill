@@ -4,10 +4,12 @@ import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 /**
- * The tests of Bats and the modules of jq that they run, as `tests/mac-agent.bats` of seuhd-infra runs
+ * Bats tests and the jq modules that they run, as `tests/mac-agent.bats` of seuhd-infra runs
  * `lib/mac-report.jq` with `jq -L "$SOURCE_DIR/lib" 'include "mac-report"; ...'` on 2026-12-03.
  */
 class BatsJqTest {
@@ -90,6 +92,31 @@ class BatsJqTest {
         assertThat(candidates("expected-from-code-under-test", test)).containsExactly(3, 4, 5, 6, 7)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = [$$"$BATS_TEST_DIRNAME/../lib", $$"${BATS_TEST_DIRNAME}/../lib"])
+    fun `finds a module in a directory of -L relative to the directory of the test`(library: String) {
+        val test =
+            "@test \"x\" {\n    run bin/mac-check\n" +
+                $$"    [ \"$output\" = \"$(jq -c -L \"$$library\" 'include \"mac-report\"; report' in.json)\" ]\n}\n"
+
+        assertThat(candidates("expected-from-code-under-test", test)).containsExactly(3)
+    }
+
+    @Test
+    fun `finds a module of -L relative to the directory of the test in a helper of a subfolder`() {
+        val helper =
+            $$"assert_report() {\n    [ \"$output\" = \"$(jq -c -L \"$BATS_TEST_DIRNAME/../lib\" " +
+                "'include \"mac-report\"; report' in.json)\" ]\n}\n"
+        val test =
+            "setup() {\n    load helpers/common\n}\n\n@test \"x\" {\n    run bin/mac-check\n    assert_report\n}\n"
+        val files = production + mapOf("tests/helpers/common.bash" to helper, "tests/mac-agent.bats" to test)
+
+        val found = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).candidates
+
+        assertThat(found.filter { it.rule == "expected-from-code-under-test" }.map { it.path to it.line })
+            .containsExactly("tests/helpers/common.bash" to 2)
+    }
+
     @Test
     fun `names the functions of the module that the expected value runs and the path of the module`() {
         val test =
@@ -107,7 +134,7 @@ class BatsJqTest {
     }
 
     @Test
-    fun `takes no actual value, no other module, and no unknown function of a module as an expected value`() {
+    fun `does not take an actual value, another module, or an unknown function of a module as an expected value`() {
         val test =
             $$"""
             @test "the VM accepts the report of the agent unchanged" {

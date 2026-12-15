@@ -8,12 +8,11 @@ import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
- * The parts of a session that a repository switches on in `[session]` of its `code-slop.toml`, which
- * `code-slop hook --session` runs. They check the briefs of subagents (`briefs`) and their reports (`reports`) before
- * they reach the other agent, and note the findings in the last reply of the agent at the next prompt (`replies`).
- * `deferred-work` asks the agent about each passage of a report or a reply that names a later time or open work before
- * the report goes back or the turn ends (ADR 018 and ADR 019). Each part is off by default, so that the hooks of the
- * plugin do nothing in other repositories.
+ * The session checks that `code-slop hook --session` runs and that a repository turns on in `[session]` of its
+ * `code-slop.toml`. `briefs` and `reports` check the briefs to subagents and their reports before the other agent gets
+ * them, and `replies` notes the findings in the agent's last reply at the next prompt. `deferred-work` asks the agent
+ * about each passage of a report or a reply with a later time or open work, before the report goes back or the turn
+ * ends (ADR 018 and ADR 019). Each check is off by default, so that the plugin hooks do nothing in other repositories.
  */
 class SessionHook(
     private val worktrees: Worktrees,
@@ -24,18 +23,18 @@ class SessionHook(
         return when {
             root == null -> CLEAN
             event.name == "UserPromptSubmit" -> prompt(root, worktrees.session(root, event.sessionId))
-            else -> parts(event, root)
+            else -> sessionChecks(event, root)
         }
     }
 
-    private fun parts(
+    private fun sessionChecks(
         event: HookEvent,
         root: Path
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
-        // ADR-012 the configuration of HEAD at the last prompt, which no change in the turn can switch off
+        // ADR-012 the configuration of HEAD at the last prompt, so that a change in the turn cannot turn a check off
         val config = session.read().config(root)
-        val on = { part: String -> config.bool("session.$part") == true }
+        val on = { check: String -> config.bool("session.$check") == true }
         return when (event.name) {
             "PreToolUse" -> beforeTool(event, root, config, session, on)
             "SubagentStop" -> if (on(REPORTS) || on(DEFERRED)) subagentStop(event, root, config, on) else CLEAN
@@ -58,8 +57,8 @@ class SessionHook(
         val found = texts.check(root, config, kind, listOf(text))
         val checked = if (report != null && !on(REPORTS)) TextFindings(failures = found.failures) else found
         val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
-        val decision = guard.decide(kind, listOf(text), checked, event.client, event.toolUseId)
-        // ADR-019 a report goes back only after the answer of the subagent, which a refusal of the handback asks for
+        val decision = guard.decide(kind, listOf(text), checked, event.client, event.toolUseId, canAsk = event.canAsk)
+        // ADR-019 a report goes back only after the subagent answers the question that the refused handback asks
         val asked = report?.let { ask(event, root, config, found, active = true) }
         return HookOutput.beforeTool(DeferredWorkQuestion.merged(decision, asked))
     }
@@ -102,7 +101,8 @@ class SessionHook(
 
     private fun agent(event: HookEvent): String = event.agentId ?: "agent"
 
-    // ADR-019 the question about the passages of a reply or a report that name work for later, with a state of its own
+    // ADR-019 the question about the passages of a reply or a report in which the agent names work for later, with a
+    // state file of its own
     private fun ask(
         event: HookEvent,
         root: Path,
@@ -129,18 +129,21 @@ class SessionHook(
         return if (json.isEmpty()) CLEAN else HookOutput(CheckResult.EXIT_CLEAN, Json.write(json))
     }
 
+    // ADR-001 the hook writes the record of the turn also without a session check. The launcher then reads the checks
+    // from the record and does not hand a later event of the turn to the CLI. Where HEAD holds no configuration, the
+    // hook only updates a record that exists
     private fun prompt(
         root: Path,
         session: Session
     ): HookOutput {
         Session.prune(Session.stateDir(worktrees.commonDir(root)))
         val heads = Git.worktreeHeads(root)
-        val file = Config.committedFile(root)
-        val record = session.read()
-        if (record == Session.Record() && record.started(root, heads, file).checks.none { it in PARTS }) return CLEAN
+        val file = ReviewRequirement.committedFile(root, "HEAD")
+        if (file == Session.Committed(null, null) && session.read() == Session.Record()) return CLEAN
         var findings = emptyList<String>()
-        session.update { current ->
-            val started = current.started(root, heads, file)
+        session.start { current ->
+            // ADR-016 the main hook of the prompt decides whether the push guard applies to the turn
+            val started = current.started(root, heads, Session.REVIEW_CHECK in current.checks, file)
             findings = if (started.config(root).bool("session.$REPLIES") == true) current.reply else emptyList()
             started.copy(reply = emptyList(), refusals = current.refusals - SESSION_KINDS, decisions = emptyMap())
         }
@@ -157,7 +160,7 @@ class SessionHook(
                 .joinToString("\n") { (finding, numbers) ->
                     "- $finding on line${if (numbers.size > 1) "s" else ""} ${numbers.distinct().joinToString(", ")}"
                 }
-        return "code-slop: The previous reply has ${findings.size} findings of the writing rules of this " +
+        return "code-slop: The previous reply has ${findings.size} findings from the writing rules of this " +
             "repository:\n$lines"
     }
 
@@ -172,7 +175,6 @@ class SessionHook(
         private const val REPORTS = "reports"
         private const val REPLIES = "replies"
         private const val DEFERRED = "deferred-work"
-        private val PARTS = Session.SESSION_PARTS
         private val SESSION_KINDS = setOf(SessionText.BRIEF.key, SessionText.REPORT.key)
         private val QUOTE = Regex(""""([^"]*)"""")
         private val WORD = Regex("""\S+""")

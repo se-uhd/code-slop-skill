@@ -50,7 +50,7 @@ internal class ProgramWords(
     }
 
     fun escape(at: Int) {
-        if (text.getOrNull(at + 1) == '\n') space() else char(at, at + 2)
+        if (text.getOrNull(at + 1) == '\n') space() else char(at, minOf(at + 2, text.length))
     }
 
     fun symbol(at: Int) {

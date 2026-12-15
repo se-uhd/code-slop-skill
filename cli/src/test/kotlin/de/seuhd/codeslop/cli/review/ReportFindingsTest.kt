@@ -7,9 +7,9 @@ import java.nio.file.Path
 import kotlin.io.path.readText
 
 /**
- * The findings of the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
- * of its fix a short review, and pass 2 of the SSH key scan of seuhd-infra a verification pass. The findings of the Mac
- * agent of seuhd-infra quote their evidence in fenced blocks.
+ * The findings in the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
+ * of its fix is a short review, and pass 2 of the SSH key scan in seuhd-infra is a verification pass. The findings
+ * about the Mac agent of seuhd-infra quote their evidence in fenced blocks.
  */
 class ReportFindingsTest {
     private fun report(name: String): ReportFindings =

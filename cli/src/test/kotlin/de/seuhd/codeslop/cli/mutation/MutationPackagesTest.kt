@@ -22,7 +22,7 @@ class MutationPackagesTest {
         }
 
     @Test
-    fun `the command line imports no mutation adapter, and no mutation package imports the command line`() {
+    fun `the command line does not import a mutation adapter, and no mutation package imports the command line`() {
         val mutation =
             Files.walk(sources.resolve("mutation")).use { paths ->
                 paths.filter { it.toString().endsWith(".kt") }.toList()

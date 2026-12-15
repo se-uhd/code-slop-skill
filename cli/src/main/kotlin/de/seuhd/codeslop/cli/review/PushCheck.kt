@@ -8,20 +8,24 @@ import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
- * The command `check-review` (ADR 016): For each ref of a push, it reads `[review]` from the commit of the remote that
- * [RemoteCommits] names. With `required = true`, it checks with [Coverage] that the review records cover each pushed
- * commit. A pushed commit is a commit that neither the ref, the default branch, nor a remote of `[review] remotes` has.
+ * The `check-review` command (ADR 016). For each ref of a push, it reads `[review]` from the remote commit that
+ * [RemoteCommits] names. With `required = true`, it uses [Coverage] to check that the review records cover each pushed
+ * commit. A pushed commit is a commit that is missing from the ref, the default branch, and every remote in
+ * `[review] remotes`. With [local], as for the hooks, it reads no object that the clone lacks, and the commits of
+ * `[review] remotes` from `refs/remotes/`.
  */
 class PushCheck(
-    private val root: Path
+    private val root: Path,
+    private val local: Boolean = false
 ) {
     private val trees = Trees(root)
     private val store = RecordStore(trees)
+    private val git = RemoteCommits.reader(root, fetch = !local)
 
-    /** The commits of the remotes of the push, from which the check reads. */
+    /** The remote commits from which the check reads `[review]`. */
     val remotes = RemoteCommits(trees)
 
-    /** A line of the standard input of `pre-push`: the local ref and commit, and the remote ref and commit. */
+    /** A line that `pre-push` reads on standard input: the local ref and commit, and the remote ref and commit. */
     data class Update(
         val localRef: String,
         val local: String,
@@ -29,7 +33,7 @@ class PushCheck(
         val remote: String
     ) {
         companion object {
-            /** The updates of the lines of `pre-push`. */
+            /** The updates in [text], the standard input of `pre-push`. */
             fun parse(text: String): List<Update> =
                 text
                     .lines()
@@ -47,21 +51,27 @@ class PushCheck(
         url: String
     ): CheckResult = updates.fold(CheckResult()) { sum, update -> sum + update(update) { remotes.source(update, url) } }
 
-    /** Checks [update] of a push to the remote [name], which had the refs [refs] by the name of each ref before it. */
+    /** Checks [update] of a push to the remote [name], given the commits of its [refs] before the push, by ref name. */
     fun check(
         update: Update,
         refs: Map<String, String>,
         name: String
     ): CheckResult = update(update) { remotes.source(update, refs, name) }
 
-    /** Checks the commits of the range `<base>..<head>`, with the configuration of the base. */
-    fun range(range: String): CheckResult {
+    /**
+     * Checks the commits in the range `<base>..<head>` with the configuration of the base. With the commits [also],
+     * such as the default branches for the reminder, it takes the stricter one of all.
+     */
+    fun range(
+        range: String,
+        also: List<String> = emptyList()
+    ): CheckResult {
         val local = trees.commit(range.substringAfter(".."))
         val remote = trees.commit(range.substringBefore(".."))
         return if (local == null || remote == null) {
-            CheckResult(failures = listOf("$range names no two commits of $root."))
+            CheckResult(failures = listOf("$range does not name two commits in $root."))
         } else {
-            check(Update(range, local, range, remote), RemoteCommits.Source(listOf(remote)))
+            check(Update(range, local, range, remote), RemoteCommits.Source(listOf(remote)), also)
         }
     }
 
@@ -86,23 +96,28 @@ class PushCheck(
         }
     }
 
+    // ADR-016 the commits [also] add their configuration, but not their commits to those that the push excludes
     private fun check(
         update: Update,
-        source: RemoteCommits.Source
+        source: RemoteCommits.Source,
+        also: List<String> = emptyList()
     ): CheckResult {
         val commits =
-            source.commits.ifEmpty {
-                listOfNotNull(
-                    revList(update.local, emptyList()).firstOrNull(::configured)
-                )
-            }
-        val configs = commits.map { Config.committed(root, it) }
+            (
+                source.commits.ifEmpty {
+                    listOfNotNull(
+                        revList(update.local, emptyList()).firstOrNull(::configured)
+                    )
+                } + also
+            ).distinct()
+        val configs = commits.map { Config.committed(root, it, git) }
         val review =
-            runCatching { configs.map { ReviewConfig(it) }.reduceOrNull(ReviewConfig::stricter) }.getOrElse { e ->
-                if (e !is ConfigException) throw e
-                return CheckResult(failures = listOf("${commits.joinToString { it.take(SHORT) }}: ${e.message}"))
-            } ?: ReviewConfig(Config.EMPTY)
-        val excluded = source.commits + review.remotes.flatMap { remotes.advertised(it).values.filter(trees::exists) }
+            runCatching { commits.zip(configs).map { (commit, config) -> review(commit, config) } }
+                .getOrElse { e ->
+                    if (e !is ConfigException) throw e
+                    return CheckResult(failures = listOfNotNull(e.message))
+                }.reduceOrNull(ReviewConfig::stricter) ?: ReviewConfig(Config.EMPTY)
+        val excluded = source.commits + review.remotes.flatMap { refs(it).values.filter(trees::exists) }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
         return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, configs, review)
     }
@@ -125,7 +140,7 @@ class PushCheck(
                     update.local,
                     excluded,
                     boundary = true
-                ) + listOfNotNull(known(update.remote))
+                ) + listOfNotNull(update.remote.takeUnless(::zero)?.takeIf(trees::exists))
             ).distinct()
         val roots = pushed.any { trees.parents(it).isEmpty() }
         val starts = boundary.mapNotNull(trees::tree).toSet() + listOfNotNull(trees.emptyTree.takeIf { roots })
@@ -135,14 +150,33 @@ class PushCheck(
         return PushReport(trees, update.remoteRef, review, chained).report(pushed, result) +
             CheckResult(
                 notes =
-                    invalid.map { "The review record ${it.id.take(SHORT)} ${it.reason}, so the check leaves it out." } +
+                    invalid.map { "The review record ${it.id.take(SHORT)} ${it.reason}, so check-review ignores it." } +
                         over.takeIf { result.uncovered.isNotEmpty() }.orEmpty()
             )
     }
 
-    private fun configured(commit: String): Boolean = Config.committed(root, commit).value(ReviewConfig.TABLE) != null
+    // ADR-016 the [review] of the configuration [config] of [commit]. A configuration that Git cannot read or that is
+    // not TOML throws, as one with a value of the wrong type does, so that the check stops and names the commit
+    private fun review(
+        commit: String,
+        config: Config
+    ): ReviewConfig {
+        val short = commit.take(SHORT)
+        if (config === Config.UNREADABLE || config === Config.INVALID) {
+            throw ConfigException("$short: ${if (config === Config.UNREADABLE) UNREADABLE else INVALID}")
+        }
+        return runCatching { ReviewConfig(config) }.getOrElse { e ->
+            throw if (e is ConfigException) ConfigException("$short: ${e.message}") else e
+        }
+    }
 
-    private fun known(commit: String): String? = commit.takeUnless(::zero)?.takeIf(trees::exists)
+    // ADR-016 the commits of a remote of [review] remotes, by ref name: from the clone for the hooks, which read no
+    // remote
+    private fun refs(remote: String): Map<String, String> =
+        if (local) RemoteCommits.tracking(root, remote) else remotes.advertised(remote).orEmpty()
+
+    private fun configured(commit: String): Boolean =
+        Config.committed(root, commit, git).value(ReviewConfig.TABLE) != null
 
     private fun revList(
         local: String,
@@ -174,8 +208,14 @@ class PushCheck(
     private companion object {
         const val SHORT = 12
         const val LOCAL_PREFIX = "refs/code-slop/"
-        const val LOCAL_REFS = "refs/code-slop/ holds the refs of the review records, which stay in this clone."
+        const val LOCAL_REFS =
+            "refs/code-slop/ holds the refs of the review records, which belong to this clone and must not be pushed."
         const val OVER =
-            "covers no commit, because its chain since the last full review has [review] short-lines or more lines."
+            "does not cover any commit, because its chain since the last full review has [review] short-lines or " +
+                "more changed lines."
+        const val UNREADABLE =
+            "Git cannot read the configuration of this commit in this clone, so [review] is unknown. Run git fetch, " +
+                "and check again."
+        const val INVALID = "the configuration of this commit is not TOML, so [review] is unknown."
     }
 }

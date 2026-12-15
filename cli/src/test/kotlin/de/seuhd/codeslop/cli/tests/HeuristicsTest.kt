@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `[tests] heuristics`: whether the errors of a heuristic rule, such as `repeats-production-text` and
+ * `[tests] heuristics` sets whether the errors of a heuristic rule, such as `repeats-production-text` and
  * `checks-calls-not-outcome`, count or are only reported.
  */
 class HeuristicsTest {

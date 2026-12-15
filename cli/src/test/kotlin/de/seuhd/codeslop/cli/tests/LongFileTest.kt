@@ -12,7 +12,7 @@ import java.time.Duration
 
 /**
  * A test file of 50,000 lines scans in less than 5 seconds of CPU time, so that a hook that scans a changed file
- * synchronously ends before a client gives up on it. Each case is a form that took quadratic time in the second
+ * synchronously finishes before the client times out. Each case is a form that took quadratic time in the second
  * adversarial review.
  */
 class LongFileTest {
@@ -85,6 +85,18 @@ class LongFileTest {
                     "tests/big.bats",
                     listOf("#!/usr/bin/env bats", "", "@test \"big\" {"),
                     listOf("  run true", $$"  [ \"$status\" -eq 0 ]"),
+                    listOf("}")
+                ),
+                Form(
+                    "tests/arrays.bats",
+                    listOf("#!/usr/bin/env bats", "", "@test \"arrays\" {"),
+                    listOf("  a=(", "", "", "", ""),
+                    listOf("}")
+                ),
+                Form(
+                    "tests/parameters.bats",
+                    listOf("#!/usr/bin/env bats", "", "@test \"parameters\" {"),
+                    listOf($$"  n=$(echo ${y%%(*})", "", "", "", ""),
                     listOf("}")
                 ),
                 Form(

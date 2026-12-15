@@ -8,16 +8,19 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Scans test files with the detectors of the profiles that apply to each file, and applies the exemptions and the
- * baseline. It splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
- * the heuristic rules that it only reports.
+ * Scans test files with the detectors of the profiles that apply to each file, then applies the exemptions and the
+ * baseline. It splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, findings of
+ * heuristic rules that it reports without failing the scan.
  */
 class Scanner(
     private val root: Path,
@@ -26,15 +29,16 @@ class Scanner(
     profiles: List<Profile> = Profile.bundled,
     private val detectors: List<Detector> = Detectors.all,
     languages: List<LanguageAdapter> = Languages.all,
-    /** The files of the repository relative to the root, or null for those that Git tracks or would track. */
+    /** The repository files relative to the root, or null for the tracked files and the new, not ignored files. */
     files: List<String>? = null
 ) {
+    private val vendor by lazy { VendoredTexts.of(root, config, BuildVersion.CURRENT) }
     private val testFiles = TestFiles(root, config, languages)
     private val noTests =
         languages.map { it.names.first() }.let { names ->
-            "The scan found no test file, so it checked no test. It reads the tests of " +
-                names.dropLast(1).joinToString() + ", and " + names.last() + ". `[tests] include` adds a file of " +
-                "these languages."
+            "The scan did not find a test file, so it did not check a test. It reads tests in " +
+                names.dropLast(1).joinToString() + ", and " + names.last() + ". Add other files in these " +
+                "languages with `[tests] include`."
         }
     private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
     private val testRules =
@@ -47,11 +51,12 @@ class Scanner(
             .filter { it.catalog == TESTS_CATALOG && it.config.string(CONVENTION) != null }
             .map { it.id }
             .toSet()
-    private val conventions = config.strings(CONVENTIONS).orEmpty().toSet()
-    private val context = ScanContext(root, config, testFiles, profiles, files, languages)
+    private val conventions = config.strings(Decisions.CONVENTIONS).orEmpty().toSet()
+    private val context =
+        ScanContext(root, config, testFiles, profiles, files, languages) { vendor?.isCopy(it) == true }
     private val support = SupportFiles(testFiles, context)
 
-    /** The files that the scan reads, which `scan-tests --list` and the hooks name. */
+    /** The files that the scan reads, which `scan-tests --list` prints and the hooks use. */
     val files = ScanFiles(context, testFiles, support, languages)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
@@ -59,10 +64,10 @@ class Scanner(
     /** The path of the baseline, relative to the root. */
     val baselinePath: String = Baseline.path(config)
 
-    /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
+    /** The baseline file. Throws [UnsafePathException] when [baselinePath] points outside the root. */
     fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")
 
-    /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
+    /** The baseline at [file], with each file renamed since the last commit of the baseline under its new path. */
     fun baseline(file: Path = baselineFile()): Baseline {
         val baseline = Baseline.read(file)
         val vanished = baseline.counts.keys.any { !Files.exists(root.resolve(it.path)) }
@@ -70,9 +75,9 @@ class Scanner(
     }
 
     /**
-     * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
-     * or against the file of the baseline when [given] is null. A root that is no directory or a baseline path out of
-     * the root is then a failure, and the scan uses an empty baseline.
+     * Scans [paths], relative to the root, or all test files when [paths] is null, against [given] or, when [given] is
+     * null, against the baseline file. If the root is not a directory or the baseline path points outside the root, the
+     * scan reports a failure and uses an empty baseline.
      */
     fun scan(
         paths: List<String>?,
@@ -85,8 +90,8 @@ class Scanner(
         val links = listed.filter(context::link)
         val scanned = mutableListOf<SourceFile>()
         for (path in listed - links.toSet()) {
-            read(path, paths != null, failures)?.takeIf { !generated(it) }?.let {
-                val file = SourceFile(path, testFiles.languageOf(path)!!, it)
+            read(path, paths != null, failures)?.takeIf { !hasGeneratedHeader(it) }?.let {
+                val file = context.sources.of(path, testFiles.languageOf(path)!!, it)
                 scanned += file
                 findings += scanFile(file)
             }
@@ -127,7 +132,7 @@ class Scanner(
                 addAll(ExemptionExample(config).lines(root, failing))
                 addAll(listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }))
                 addAll(listOfNotNull(noTests.takeIf { full && listed.isEmpty() }))
-                addAll(links.map { "$it is a symbolic link, which the scan skips." })
+                addAll(links.map { "$it has a symbolic link on its path, which the scan skips." })
                 addAll(decisions.notes.takeIf { full }.orEmpty())
             },
             decisions.violations
@@ -140,7 +145,7 @@ class Scanner(
         failures: MutableList<String>
     ): String? =
         context.read(path).also { text ->
-            if (text == null && (named || context.exists(path))) failures += "$path: cannot read the file"
+            if (text == null && (named || context.exists(path))) failures += "$path: $UNREADABLE"
         }
 
     private fun reportsOnly(rule: String): Boolean =
@@ -159,7 +164,7 @@ class Scanner(
             Baseline(emptyMap())
         }
 
-    /** The current count of errors per rule and file, before the baseline, for [paths] or the whole repository. */
+    /** The error counts per rule and file for [paths], or for the whole repository, without the baseline. */
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
@@ -196,7 +201,6 @@ class Scanner(
         val findings =
             active
                 .flatMap { detector ->
-                    // ADR-005 a rule that the detectors of two profiles find on a line counts once there
                     detector
                         .detect(file, context)
                         .filter {
@@ -229,32 +233,18 @@ class Scanner(
         /** The rule key of a finding about an exemption comment itself. */
         const val EXEMPTION_COMMENT = "exemption-comment"
 
+        /** The failure of a test file that the scan cannot read, after its path and a colon. */
+        const val UNREADABLE = "cannot read the file"
+
         private const val TESTS_CATALOG = "tests"
         private const val CONVENTION = "convention"
 
-        /** The key of the rules of the conventions that the repository follows, such as a test of a controller. */
-        const val CONVENTIONS = "tests.conventions"
         private val STAND_INS = setOf("fixed-sleep", "uncontrolled-clock-or-locale")
 
         /**
-         * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
-         * as Go marks a generated file, or `@generated` in a comment of the first lines. Nobody can fix it in the file.
-         */
-        fun generated(text: String): Boolean {
-            val head = text.lineSequence().take(HEAD_LINES).toList()
-            val header = head.takeWhile { it.isBlank() || COMMENT.containsMatchIn(it) }
-            return header.any { GO_GENERATED.containsMatchIn(it) } ||
-                head.any { COMMENT.containsMatchIn(it) && GENERATED.containsMatchIn(it) }
-        }
-
-        private const val HEAD_LINES = 10
-        private val COMMENT = Regex("""^\s*(?://|#|/\*|\*)""")
-        private val GO_GENERATED = Regex("""^\s*(?://|#)\s*Code generated .* DO NOT EDIT\.\s*$""")
-        private val GENERATED = Regex("""(?<![\w@])@generated\b""")
-
-        /**
-         * The values of `[tests] heuristics`. The errors of a heuristic rule, such as `repeats-production-text`, count
-         * with `baseline` and are only reported with `report`.
+         * The values of `[tests] heuristics`. With `baseline`, errors of heuristic rules such as
+         * `repeats-production-text` fail the scan unless the baseline allows them. With `report`, the scan only
+         * reports them.
          */
         const val BASELINE = "baseline"
         const val REPORT = "report"

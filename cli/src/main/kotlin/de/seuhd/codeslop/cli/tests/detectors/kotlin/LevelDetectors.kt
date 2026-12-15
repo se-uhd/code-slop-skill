@@ -13,7 +13,7 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 
 private const val PROFILE = "kotlin/jvm"
 
-/** A detector of a rule of the system tests, which reads only a file that holds a system test. */
+/** A detector of a system test rule that reads only files with a system test. */
 abstract class SystemTestDetector : Detector {
     final override val profile = PROFILE
 
@@ -32,11 +32,11 @@ abstract class SystemTestDetector : Detector {
 }
 
 /**
- * `system-test-checks-back-door`: an assertion of a system test that checks a value from a component of the
- * application or from the database and from no request. The value can pass a local value or a helper of the class or
- * its superclasses. A component is a property that Spring injects, also through a spy, whose type the production code
- * declares, and the database is a JDBC type or `DriverManager`. The setup passes, such as `@BeforeEach`, and so does a
- * test whose KDoc or the KDoc of its class has the word `gray-box` with a reason of two words or more after it.
+ * `system-test-checks-back-door`: a system test assertion that checks a value from an application component or the
+ * database and not from a request. The value may pass through a local value or a helper of the class or its
+ * superclasses. A component is a property that Spring injects, also as a spy, with a type that the production code
+ * declares. The database is a JDBC type or `DriverManager`. Setup functions such as `@BeforeEach` pass, and so does a
+ * test with `gray-box` and a reason of at least two words in its KDoc or the KDoc of its class.
  */
 class JvmSystemCheckThroughBackDoor : SystemTestDetector() {
     override val rule = "system-test-checks-back-door"
@@ -68,10 +68,10 @@ class JvmSystemCheckThroughBackDoor : SystemTestDetector() {
 }
 
 /**
- * `system-test-calls-back-door`: a test of a system test whose action calls a component of the application,
- * also through a helper. The action is the last statement before the last assertion, or the last statement of a test
- * without one, and the test sends no request. A step `@When` of Cucumber is a test as well,
- * next to a configuration of the context of Cucumber that starts the application on a port.
+ * `system-test-calls-back-door`: a system test that does not send a request and whose action calls an application
+ * component, also through a helper. The action is the last statement before the last assertion, or the last statement
+ * of a test without assertions. A Cucumber `@When` step counts as a test too, next to a Cucumber context configuration
+ * that starts the application on a port.
  */
 class JvmSystemActionThroughBackDoor : SystemTestDetector() {
     override val rule = "system-test-calls-back-door"
@@ -135,10 +135,10 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
 
 /**
  * `unit-test-starts-infrastructure`: a unit test that starts Spring, also with a server on a port, Testcontainers, or a
- * database, also through its superclass. A unit test has `Unit` in its name or lies in a folder `unit`. A test is one
- * as well when no name of its class and no folder names a level, such as `system`. A folder that mirrors a package of
- * the production code names none. A stub server that the test serves is a double, and `controller-test-mocks-services`
- * covers a slice of the web layer, such as `@WebMvcTest`.
+ * database, directly or through its superclass. A test is a unit test if its name has `Unit` or it is in a folder
+ * `unit`, or if no class name and no folder gives a level such as `system`. A folder that mirrors a production package
+ * does not give a level. A stub server that the test serves is a double, and `controller-test-mocks-services` covers a
+ * web layer slice such as `@WebMvcTest`.
  */
 class JvmUnitTestStartsInfrastructure : Detector {
     override val rule = "unit-test-starts-infrastructure"
@@ -178,8 +178,8 @@ class JvmUnitTestStartsInfrastructure : Detector {
 }
 
 /**
- * `integration-test-mocks-subject`: an integration test that mocks the class that its name names, such as a mock of
- * `OrderService` in `OrderServiceIntegrationTest`, also its implementation with the suffix `Impl`. A mock is a property
+ * `integration-test-mocks-subject`: an integration test that mocks the class in its own name, or the implementation of
+ * that class with the suffix `Impl`, such as `OrderService` in `OrderServiceIntegrationTest`. A mock is a property
  * with `@MockitoBean`, `@MockBean`, `@MockkBean`, `@Mock`, or `@MockK`, or a call of `mock` or `mockk`.
  */
 class JvmIntegrationTestMocksSubject : Detector {
@@ -203,7 +203,8 @@ class JvmIntegrationTestMocksSubject : Detector {
                     .map { (mocked, line) ->
                         Finding(
                             line,
-                            "The integration test mocks $mocked, which its name says that it integrates. $FIX"
+                            "The integration test mocks $mocked, the class that it integrates according to " +
+                                "its name. $FIX"
                         )
                     }
             }
@@ -217,7 +218,7 @@ class JvmIntegrationTestMocksSubject : Detector {
 
 /**
  * `controller-test-mocks-services`: a unit test that runs a controller through MockMvc with a mock of a service. The
- * rule states a convention, so the scanner reports it only in a repository that names it in `[tests] conventions`.
+ * rule sets a convention, so the scanner reports it only in a repository that lists it in `[tests] conventions`.
  */
 class JvmControllerTestMocksServices : Detector {
     override val rule = "controller-test-mocks-services"

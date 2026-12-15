@@ -103,7 +103,7 @@ class RecordWriterTest {
     }
 
     @Test
-    fun `plans no review from a base or to a head that is no commit`() {
+    fun `does not plan a review from a base or to a head that is no commit`() {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val recorder = Recorder(reviews.root)
 
@@ -116,7 +116,7 @@ class RecordWriterTest {
     }
 
     @Test
-    fun `refuses a verification pass whose report gives no state of a finding of the previous record`() {
+    fun `refuses a verification pass whose report does not give a state of a finding of the previous record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))

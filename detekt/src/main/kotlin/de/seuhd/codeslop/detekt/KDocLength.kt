@@ -34,13 +34,13 @@ class KDocLength(
             report(Finding(Entity.from(dcl), "The KDoc has $description lines of description, more than $max. $ADVICE"))
         }
         val wrapped = lines.drop(description).count { !it.startsWith("@") }
-        if (wrapped > 0) report(Finding(Entity.from(dcl), "A tag of the KDoc takes more than one line. $ADVICE"))
+        if (wrapped > 0) report(Finding(Entity.from(dcl), "A KDoc tag takes more than one line. $ADVICE"))
     }
 
     private companion object {
         const val MAX_TYPE_LINES = 6
         const val MAX_MEMBER_LINES = 3
         const val ADVICE =
-            "Delete what the code or the name already says, and move a decision into an ADR."
+            "Delete what the code or the name already shows, and move a decision into an ADR."
     }
 }

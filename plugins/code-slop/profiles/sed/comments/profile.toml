@@ -1,6 +1,6 @@
-# How the comment rules show in sed, in a file and in a script in the argument of sed in a shell script. A comment is a
-# line that starts with #. A doc comment is the comment block before the first command of a file. A comment in a
-# script of a shell script never documents the script.
+# The comment rules for sed, in a sed file and in a script that a shell script passes to sed as an argument. A comment
+# is a line that starts with #. A doc comment is the comment block before the first command of a file. A comment in a
+# sed script inside a shell script never documents the shell script.
 title = "Comments in sed"
 kind = "comments"
 doc-markers = []

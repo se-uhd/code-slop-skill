@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.vendor.JarPin
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -20,8 +20,8 @@ import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
 
 /**
- * The command lines of `review-record` and `check-review`, with the lines that Git gives the hook `pre-push`. A record
- * comes from a session of pi, so that it is unwitnessed.
+ * The command lines of `review-record` and `check-review`, with the lines that Git passes to the `pre-push` hook. Each
+ * record comes from a pi session, so it is unwitnessed.
  */
 class ReviewCommandsTest {
     @TempDir
@@ -152,7 +152,7 @@ class ReviewCommandsTest {
     @Test
     fun `takes the jar that the configuration of each ref pins, not the one of the first ref`() {
         val bare = reviews.remote()
-        val current = pin("0".repeat(64), Cli.VERSION)
+        val current = pin("0".repeat(64), BuildVersion.CURRENT)
         reviews.repository.git("push", "-q", "origin", "main")
         reviews.repository.git("switch", "-q", "-c", "release")
         val pinned = pin("1".repeat(64))
@@ -184,7 +184,7 @@ class ReviewCommandsTest {
         }
 
     @Test
-    fun `reads the refs of a push on stdin, and refuses arguments that name no range`() {
+    fun `reads the refs of a push on stdin, and refuses arguments that do not name a range`() {
         val bare = reviews.remote()
         val head = reviews.head()
 

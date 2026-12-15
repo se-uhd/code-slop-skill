@@ -5,14 +5,15 @@ tools of the Stryker family write as well.
 
 ## Run
 
-Add the `json` reporter, and set `coverageAnalysis` to `perTest` so that the report names the tests of each mutant:
+Add the `json` reporter, and set `coverageAnalysis` to `perTest` so that the report lists the tests of each mutant:
 
 ```sh
 npx stryker run --reporters json,html --coverageAnalysis perTest
 ```
 
-The report is `reports/mutation/mutation.json`. Stryker is a dependency of the repository, so a review must not add it
-without asking.
+The report is `reports/mutation/mutation.json`. Stryker is a dependency of the repository. An agent must not add
+Stryker to a repository, or to a copy of a repository, before the user agrees. Without that agreement, the agent must
+skip the mutation step and state the reason.
 
 ## Read
 
@@ -20,6 +21,6 @@ without asking.
 code-slop mutation --tool stryker reports/mutation/mutation.json
 ```
 
-The adapter reads `killedBy` and `coveredBy` of each mutant and the test names of `testFiles`. With the test runner of
-Node.js, Stryker runs the whole suite per mutant and has no data per test. When a killed mutant has no `killedBy` or the
-report has no `testFiles`, the summary reports the tests that kill no mutant as unknown.
+The adapter reads `killedBy` and `coveredBy` of each mutant and the test names in `testFiles`. With the test runner of
+Node.js, Stryker runs the whole suite for each mutant and has no data per test. When a killed mutant has no `killedBy`
+or the report has no `testFiles`, the summary prints `Tests that do not kill a mutant: unknown`.

@@ -1,11 +1,11 @@
-"""Updates a repository that uses code-slop to the jars of a release directory and vendors the new copies.
+"""Updates a repository that uses code-slop to the jars in a release directory and vendors the new copies.
 
     python3 scripts/update-consumer.py <repository> <release directory> [--no-vendor]
 
 The release directory holds <version>/code-slop-<name>-<version>.jar, as `gradle localRelease` writes it to
-build/release or as the assets of a GitHub release are downloaded into it. The script sets the checksums of the jars in
-mise.toml and gradle/verification-metadata.xml of the repository for the version that its mise.toml pins, and then runs
-`code-slop vendor` of that jar in the repository. docs/consumers.md describes the update.
+build/release or as the assets of a GitHub release are downloaded into it. For the version that mise.toml of the
+repository pins, the script sets the checksums of the jars in mise.toml and gradle/verification-metadata.xml. It then
+runs `code-slop vendor` from that jar in the repository. docs/consumers.md describes the update.
 """
 import hashlib
 import pathlib

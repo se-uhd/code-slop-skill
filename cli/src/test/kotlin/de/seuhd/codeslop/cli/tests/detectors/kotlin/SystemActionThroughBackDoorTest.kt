@@ -8,7 +8,8 @@ import java.nio.file.Path
 
 /**
  * `system-test-calls-back-door` reads the action of a system test as the last statement before its last assertion,
- * or as a block that an assertion runs. It reports an action that calls a component when the test sends no request.
+ * or as a block that an assertion runs. It reports an action that calls a component when the test does not send a
+ * request.
  */
 class SystemActionThroughBackDoorTest {
     @TempDir

@@ -6,10 +6,10 @@ import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * jq: `#` comments, which go on in the next line after an odd number of backslashes, and strings in double quotes with
- * interpolations in `\(...)`, also over several lines. The first argument of a command of jq that is no option is its
- * filter, unless `-f` names the file of the filter. It has no test convention, and the tests of the shell run its
- * modules through `jq`.
+ * jq: `#` comments, which continue on the next line after an odd number of backslashes, and strings in double quotes
+ * with interpolations in `\(...)`, also over several lines. The first argument of a jq command that is not an option is
+ * its filter, unless `-f` names a filter file. It has no test convention, and shell tests run its modules through
+ * `jq`.
  */
 class JqLanguage : LanguageAdapter {
     override val id = "jq"

@@ -9,8 +9,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `[tests.searches]` takes the keys `calls` and `present` of `[searches]` of a profile. A scan fails on another key, on
- * a value that is no array of strings, and on a pattern that is no regular expression, and it reads no search then.
+ * `[tests.searches]` accepts the keys `calls` and `present`, as `[searches]` in a profile does. A scan fails on any
+ * other key, on a value that is not an array of strings, and on a pattern that is not a regular expression, and it then
+ * does not read a search.
  */
 class SearchSettingsTest {
     @TempDir

@@ -3,15 +3,16 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.catalog.Resources
 
 /**
- * The briefs of `references/briefs.md` of the skill `adversarial-review` (ADR 016): a role for each section `## Brief
- * of ...` with a text block, and the line of the run that `adversarial-review-diff` adds to each brief. A brief fills a
- * role when it holds the text of the block outside the parts in angle brackets, in the same order. The part of the
- * areas gives the areas of a reviewer, and the line of the run gives the run ID and the range of the review.
+ * The briefs in `references/briefs.md` of the `adversarial-review` skill (ADR 016): one role for each section
+ * `## Brief of ...` with a text block, and the run line (`## Line of the run`) that `adversarial-review-diff` adds to
+ * each brief. A brief fills a role when it contains the text of the block outside the placeholders in angle brackets,
+ * in the same order. The areas placeholder gives the areas of a reviewer, and the run line gives the run ID and the
+ * range of the review.
  */
 class Briefs(
     markdown: String
 ) {
-    /** The run that the line of the run of a brief names: the run ID, the base or `empty`, and the target. */
+    /** The run that the run line of a brief names: the run ID, the base or `empty`, and the target. */
     data class Run(
         val id: String,
         val base: String,
@@ -33,7 +34,7 @@ class Briefs(
 
     private val line: Regex? = LINE.find(markdown)?.let { pattern(it.groupValues[1]) }
 
-    /** The roles that [brief] fills, each with the text of its part of the areas, or an empty text without one. */
+    /** The roles that [brief] fills, each with the text in its areas placeholder, or an empty text if it has none. */
     fun roles(brief: String): Map<String, String> {
         val text = normalize(brief)
         return templates
@@ -48,7 +49,7 @@ class Briefs(
             }.toMap()
     }
 
-    /** The run that the line of the run in [brief] names, or null when the brief names no run or two runs. */
+    /** The run that the run line in [brief] names, or null unless the brief names exactly one run. */
     fun run(brief: String): Run? =
         line
             ?.findAll(normalize(brief))
@@ -76,7 +77,7 @@ class Briefs(
         const val DISPROVER = "disprover"
         const val VERIFIER = "verifier"
 
-        /** The briefs of the skills in the running jar, with the line of the run of `adversarial-review-diff`. */
+        /** The briefs of the skills bundled in the running jar, with the run line of `adversarial-review-diff`. */
         fun bundled(): Briefs {
             val resources = Resources.bundled()
             return Briefs(FILES.joinToString("\n") { resources.read("skills/$it/references/briefs.md") })

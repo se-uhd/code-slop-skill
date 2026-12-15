@@ -17,7 +17,7 @@ import java.time.Duration
 
 /**
  * The text that a post carries when the shell builds it from redirections, process substitutions, heredocs, and
- * expansions, which is the text that the hook refuses or lets through.
+ * expansions. The hook refuses the post or lets it through by this text.
  */
 class PostTextsTest {
     @TempDir

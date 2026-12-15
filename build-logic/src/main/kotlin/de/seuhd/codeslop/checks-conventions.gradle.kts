@@ -22,7 +22,7 @@ configure<KtlintExtension> {
     version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
 }
 
-// ADR-002 the result of ktlint names each file by its absolute path, so its cache key holds the checkout as well
+// ADR-002 the ktlint report names each file by its absolute path, so the cache key includes the checkout path
 tasks.withType<BaseKtLintCheckTask>().configureEach {
     inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }
@@ -43,7 +43,7 @@ configurations.matching { it.name.startsWith("detekt") }.configureEach {
     }
 }
 
-// ADR-006 the comment rules of code-slop-detekt, which config/detekt/detekt.yml activates, for build-logic as well
+// ADR-006 the comment rules of code-slop-detekt, which config/detekt/detekt.yml enables, also check build-logic
 dependencies {
     "detektPlugins"(project(":detekt"))
 }
@@ -52,22 +52,27 @@ dependencies {
 val detektBuildLogic =
     tasks.register<Detekt>("detektBuildLogic") {
         group = "verification"
-        description = "Applies detekt with config/detekt/detekt.yml to build-logic and the Gradle scripts."
+        description = "Runs detekt with config/detekt/detekt.yml on build-logic and the Gradle scripts."
         setSource(
             listOf(
                 fileTree(repository.dir("build-logic")) {
                     include("**/*.kt", "**/*.kts")
                     exclude("**/build/**", "**/.gradle/**")
                 },
-                fileTree(repository) { include("*.kts", "cli/*.kts", "models/*.kts") }
+                fileTree(repository) { include("*.kts", "cli/*.kts", "models/*.kts", "pit-lines/*.kts") }
             )
         )
         config.setFrom(repository.file("config/detekt/detekt.yml"))
         buildUponDefaultConfig.set(true)
     }
 
-// ADR-007 the copy-paste detector of PMD over the production code, with the limit that ADR 007 measured
-val cpdClasspath = configurations.create("cpd") { isCanBeConsumed = false }
+// ADR-007 the PMD copy-paste detector on the production code, with the limit that ADR 007 measured
+val cpdClasspath =
+    configurations.create("cpd") {
+        isCanBeConsumed = false
+        // ADR-007 CPD does not need the PMD designer, which pulls JavaFX libraries into pmd-cli 7.30
+        exclude(group = "net.sourceforge.pmd", module = "pmd-designer")
+    }
 dependencies {
     cpdClasspath(libs.findLibrary("pmd-cli").get())
     cpdClasspath(libs.findLibrary("pmd-kotlin").get())
@@ -80,7 +85,7 @@ val cpd =
         classpath = cpdClasspath
         mainClass.set("net.sourceforge.pmd.cli.PmdCli")
         val sources =
-            listOf("cli", "models", "detekt")
+            listOf("cli", "models", "detekt", "pit-lines")
                 .map { repository.dir("$it/src/main/kotlin").asFile }
                 .filter { it.isDirectory }
         args(

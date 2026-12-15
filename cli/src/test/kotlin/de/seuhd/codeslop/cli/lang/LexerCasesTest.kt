@@ -277,7 +277,7 @@ class LexerCasesTest {
     }
 
     @Test
-    fun `reads no regular expression in a language without them`() {
+    fun `does not read a regular expression in a language without them`() {
         assertThat(lex("x = /a/ + \"b\"", kotlin).strings).containsExactly("b")
     }
 

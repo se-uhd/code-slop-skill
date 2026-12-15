@@ -1,6 +1,6 @@
-# How the comment rules show in Go. A doc comment is the comment group directly before a declaration outside a
-# function body, as go/ast attaches it. check-comments finds it by these patterns, and the function bodies by the
-# braces after the keyword func, past a result type with struct{} or interface{}.
+# The comment rules for Go. A doc comment is the comment group directly before a declaration outside a function body,
+# as go/ast attaches it. check-comments finds doc comments with these patterns. It finds a function body by the braces
+# after the keyword func and skips the braces of a struct{} or interface{} result type.
 title = "Comments in Go"
 kind = "comments"
 doc-markers = []
@@ -11,9 +11,9 @@ type-braces = ["struct", "interface"]
 # A comment after a field or a spec outside a function body documents it, except after an import path.
 trailing-doc = true
 trailing-doc-except = '^\s*(import\s+)?([A-Za-z_.][A-Za-z0-9_]*\s+)?"'
-# A directive of Go is `//line `, `//export `, `//extern `, or `//` with a name, a colon, and a letter or digit, as
-# go/ast defines it, such as `//go:build` and `//nolint:errcheck`. The old build constraint `// +build` and `#nosec` of
-# gosec are directives as well.
+# A Go directive is `//line `, `//export `, `//extern `, or `//` followed by a name, a colon, and a letter or digit, as
+# go/ast defines it, such as `//go:build` and `//nolint:errcheck`. The old build constraint `// +build` and the
+# `#nosec` of gosec are directives too.
 directives = ['^//(?:[a-z0-9]+:[a-z0-9]|nolint\b|line |export |extern )', '^//\s?\+build\b', '^//\s?#nosec\b']
 
 [[rule]]
@@ -40,11 +40,10 @@ reason = "An unexported declaration is the private declaration of Go, and its do
 
 [[not-applicable]]
 id = "short-generated-documentation"
-reason = "No framework of the consumer repositories generates API documentation from Go annotations."
+reason = "None of the repositories that use code-slop generates API documentation from Go annotations."
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints or logs: the string literals in a call whose simple or qualified name matches a
+# pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
 [messages]
 calls = [
   'fmt\.(?:Errorf|Print\w*|Fprint\w*)', 'errors\.New', 'log\.\w+', 'slog\.\w+', 'panic',

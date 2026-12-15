@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
 import de.seuhd.codeslop.cli.lang.ShellCommands
+import de.seuhd.codeslop.cli.lang.ShellHeads
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -12,24 +13,34 @@ import de.seuhd.codeslop.cli.tests.detectors.common.Deadlines
 private const val PROFILE = "shell/bats"
 
 internal object BatsBodies {
-    private val CLOSERS = setOf("fi", "done", "esac", "}", ";;")
     private val TERMINATORS = setOf(";;", ";&", ";;&")
+    private val LISTS = setOf("&&", "||", "|")
 
-    /** The commands of each test and each function of [file], each body as a list of its lines and commands. */
+    /** The commands of each test and each function in [file], one list of line and command pairs per body. */
     fun of(file: SourceFile): List<List<Pair<Int, ShellCommands.Command>>> {
-        val commands = ShellCommands(file)
+        val commands = file.shellCommands
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
         return bodies.sortedBy { it.lines.firstOrNull() }.map { body ->
             body.lines.flatMap { line -> BatsTests.commands(commands, body, line).map { line to it } }
         }
     }
 
-    /** The index of the last command of [body] that is no keyword that closes a block, such as `fi`, or -1. */
-    fun last(body: List<Pair<Int, ShellCommands.Command>>): Int = body.indexOfLast { it.second.name !in CLOSERS }
+    /** The index of the last command in [body] that is not a keyword that closes a block, such as `fi`, or -1. */
+    fun last(body: List<ShellCommands.Command>): Int = body.indexOfLast { it.name !in ShellHeads.CLOSERS }
 
     /**
-     * Whether [command] ends a clause of a `case` statement that ends its body, so that its status is that of the
-     * body. Of [after], the commands after it, only the later clauses of the statement and of those around it follow.
+     * Whether the list with the command at [index] in [body] ends the body. Only `&&`, `||`, and `|` then join the
+     * command to the [last] command, so that the status of the list is the status of the body.
+     */
+    fun endsBody(
+        body: List<ShellCommands.Command>,
+        index: Int,
+        last: Int
+    ): Boolean = (index until last).all { body[it].operator in LISTS }
+
+    /**
+     * Whether [command] ends a clause of a `case` statement that ends its body, so that the body returns its status.
+     * [after] holds the commands after it, and only later clauses of this `case` and of enclosing ones may follow.
      */
     fun endsCase(
         command: ShellCommands.Command,
@@ -45,15 +56,12 @@ internal object BatsBodies {
         val rest = after.drop(close + 1)
         return ends && close >= 0 && (rest.isEmpty() || endsCase(after[close], rest))
     }
-
-    /** Whether [command] negates its status with `!`, as in `! grep -q error log`, without `run`. */
-    fun negated(command: ShellCommands.Command): Boolean = command.words.firstOrNull() == "!"
 }
 
 /**
- * `ignored-check-status`: bats ignores the status of a negated command, such as `! grep -q error log`, unless it is
- * the last command of the test or the function, so the negation never fails it. The last command of a clause of a
- * `case` statement that ends the test or the function counts as its last command.
+ * `ignored-check-status`: bats ignores the status of a negated command, such as `! grep -q error log`, unless its list
+ * ends the test or the function ([BatsBodies.endsBody]), so the negation never fails the test. The last command of a
+ * `case` clause that ends the test or the function counts as last, and `|| false` after the command fails the test.
  */
 class BatsIgnoredNegation : Detector {
     override val rule = "ignored-check-status"
@@ -67,11 +75,36 @@ class BatsIgnoredNegation : Detector {
             .of(file)
             .flatMap { body ->
                 val commands = body.map { it.second }
-                body.take(BatsBodies.last(body).coerceAtLeast(0)).filterIndexed { index, (_, command) ->
-                    BatsBodies.negated(command) && !BatsBodies.endsCase(command, commands.drop(index + 1))
-                }
+                val last = BatsBodies.last(commands)
+                body.filterIndexed { index, _ -> ignored(commands, index, last) }
             }.map { Finding(it.first, MESSAGE) }
             .distinct()
+
+    private fun ignored(
+        commands: List<ShellCommands.Command>,
+        index: Int,
+        last: Int
+    ): Boolean {
+        val command = commands[index]
+        return command.negated && !command.condition && !counted(commands, index, last)
+    }
+
+    private fun counted(
+        commands: List<ShellCommands.Command>,
+        index: Int,
+        last: Int
+    ): Boolean =
+        BatsBodies.endsBody(commands, index, last) ||
+            BatsBodies.endsCase(commands[index], commands.subList(index + 1, commands.size)) ||
+            failed(commands, index)
+
+    private fun failed(
+        commands: List<ShellCommands.Command>,
+        index: Int
+    ): Boolean {
+        val next = commands.getOrNull(index + 1)
+        return commands[index].operator == "||" && next?.running == listOf("false") && next.operator != "||"
+    }
 
     private companion object {
         const val MESSAGE =
@@ -81,7 +114,7 @@ class BatsIgnoredNegation : Detector {
 }
 
 /**
- * `ignored-check-status`: `local`, `export`, `readonly`, or `declare` with a command substitution in a value, such as
+ * `ignored-check-status`: `local`, `export`, `readonly`, or `declare` with a command substitution in the value, such as
  * `local out=$(render)`, which returns the status of the declaration and hides the status of the command.
  */
 class BatsMaskedStatus : Detector {
@@ -103,7 +136,7 @@ class BatsMaskedStatus : Detector {
         file: SourceFile,
         command: ShellCommands.Command
     ): Boolean {
-        val assignment = command.arguments.indexOfFirst { ASSIGNMENT.containsMatchIn(it) }
+        val assignment = command.arguments.indexOfFirst(ShellHeads.ASSIGNMENT::matches)
         val start = command.argumentSpans.getOrNull(assignment)?.first
         return command.name in DECLARATIONS &&
             start != null &&
@@ -112,7 +145,6 @@ class BatsMaskedStatus : Detector {
 
     private companion object {
         private val DECLARATIONS = setOf("local", "export", "readonly", "declare", "typeset")
-        private val ASSIGNMENT = Regex("""^[A-Za-z_]\w*=""")
         private val SUBSTITUTION = Regex("""\$\((?!\()|`""")
         const val MESSAGE =
             "The declaration returns its own status and hides the status of the command substitution, so a failed " +
@@ -132,7 +164,7 @@ class BatsSwallowedCheck : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val commands = ShellCommands(file)
+        val commands = file.shellCommands
         return BatsTests.tests(file).flatMap { test ->
             test.lines
                 .filter { line ->
@@ -144,17 +176,21 @@ class BatsSwallowedCheck : Detector {
     }
 
     private fun check(command: ShellCommands.Command): Boolean {
-        val name = command.name
+        val words = command.running
+        val name = words.firstOrNull().orEmpty()
         return name in setOf("[", "test") || name.startsWith("[[") || name.startsWith("((") ||
             name.startsWith("assert") || name.startsWith("refute") ||
-            (name == "grep" && command.arguments.any { quiet(it) })
+            (name == "grep" && words.drop(1).any { quiet(it) })
     }
 
     private fun quiet(argument: String): Boolean =
         argument == "--quiet" || argument == "--silent" || (SHORT_OPTIONS.matches(argument) && 'q' in argument)
 
-    private fun swallows(command: ShellCommands.Command): Boolean =
-        command.name == "true" || command.name == ":" || (command.name == "return" && command.arguments == listOf("0"))
+    private fun swallows(command: ShellCommands.Command): Boolean {
+        val running = command.running
+        val words = running.take(1) + ShellCommands.operands(running, 1).map(running::get)
+        return words == listOf("true") || words == listOf(":") || words == listOf("return", "0")
+    }
 
     private companion object {
         private val SHORT_OPTIONS = Regex("""^-[A-Za-z]+$""")
@@ -163,8 +199,8 @@ class BatsSwallowedCheck : Detector {
 }
 
 /**
- * `broad-expected-failure`: `run ! grep`, and `! grep` as the last command of a test or a function. Both pass also
- * when grep fails with the status 2 of an error, such as a missing file, where `run -1 grep` accepts only no match.
+ * `broad-expected-failure`: `run ! grep`, and `! grep` as the last command of a test or a function. Both forms also
+ * pass when grep fails with status 2 on an error, such as a missing file, while `run -1 grep` passes only on no match.
  */
 class BatsNegatedGrep : Detector {
     override val rule = "broad-expected-failure"
@@ -177,30 +213,30 @@ class BatsNegatedGrep : Detector {
         BatsBodies
             .of(file)
             .flatMap { body ->
-                val last = BatsBodies.last(body)
+                val last = BatsBodies.last(body.map { it.second })
                 body.filterIndexed { index, (_, command) ->
                     val run = command.name == "run" && command.arguments.take(2) == listOf("!", "grep")
-                    run || (index == last && BatsBodies.negated(command) && command.name == "grep")
+                    run || (index == last && command.negated && command.running.firstOrNull() == "grep")
                 }
             }.map { Finding(it.first, MESSAGE) }
             .distinct()
 
     private companion object {
         const val MESSAGE =
-            "The negation passes also when grep fails with the status 2 of an error, such as a missing file. " +
+            "The negation also passes when grep fails with status 2 on an error, such as a missing file. " +
                 "Use run -1 grep, which passes only when no line matches."
     }
 }
 
 /**
  * `uncontrolled-clock-or-locale`: a check that reads `SECONDS`, the seconds since the start of the shell, such as
- * `((SECONDS < 10))`, also as the condition of `if` or `while`, so its result depends on the time of the run. A read
- * that only limits a polling loop passes ([Deadlines]).
+ * `((SECONDS < 10))`, also as the condition of `if` or `while`, so its result depends on how long the run takes. A
+ * read that only limits a polling loop does not count ([Deadlines]).
  */
 class BatsElapsedSeconds :
     CommandDetector(
         "uncontrolled-clock-or-locale",
-        "The check reads SECONDS, the time that the test ran, so a slow machine fails it."
+        "The check reads SECONDS, the seconds since the shell started, so it fails on a slow machine."
     ) {
     override val severity = Severity.CANDIDATE
 
@@ -208,7 +244,7 @@ class BatsElapsedSeconds :
         file: SourceFile,
         command: ShellCommands.Command
     ): Boolean {
-        val name = command.words.firstOrNull { it !in KEYWORDS }.orEmpty()
+        val name = command.running.firstOrNull().orEmpty()
         val check = name in setOf("[", "test") || name.startsWith("[[") || name.startsWith("((")
         val read = SECONDS.find(file.text.substring(command.offset, command.end))?.range?.first
         return check && read != null && !Deadlines.limits(file, command.offset + read)
@@ -216,13 +252,12 @@ class BatsElapsedSeconds :
 
     private companion object {
         private val SECONDS = Regex("""\bSECONDS\b""")
-        private val KEYWORDS = setOf("if", "elif", "while", "until", "!")
     }
 }
 
 /**
  * `proof-by-absent-log-line`: a check that the output of `run` lacks a text that the production code spells out with
- * at least three words, such as `[[ $output != *"the import stopped"* ]]`. A new wording of the log passes it.
+ * at least three words, such as `[[ $output != *"the import stopped"* ]]`. A reworded log message passes the check.
  */
 class BatsAbsentLogLine : Detector {
     override val rule = "proof-by-absent-log-line"
@@ -233,7 +268,7 @@ class BatsAbsentLogLine : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val commands = ShellCommands(file)
+        val commands = file.shellCommands
         val production by lazy { context.phraseIndex(file.language.id, MIN_WORDS) }
         return commands.lines.indices
             .filter { index ->

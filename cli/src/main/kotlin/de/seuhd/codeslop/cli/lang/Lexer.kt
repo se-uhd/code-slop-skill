@@ -1,19 +1,19 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * Blanks out the comments and the contents of the string literals of a source file by the [Syntax] of its language.
- * It does not parse anything else, so a rule that needs the structure of the code matches brackets in the result. The
- * code of an interpolation of a template stays code, and each literal part of the template is a string literal. In a
- * file with an extension that `jsx` lists, a `<` and a name where an expression starts open a JSX element. Its text is
- * blanked, the strings of its attributes are string literals, and its expressions in braces are code. A `<` that opens
- * no valid element, such as the generic `<T,>(x) =>` or text with `>` or `}`, stays a symbol.
+ * Blanks the comments and the contents of string literals in a source file, following the [Syntax] of its language. It
+ * parses nothing else, so a rule that needs the structure of the code matches brackets in the result. An interpolation
+ * in a template stays code, and each literal part of the template is a string literal. In a file with an extension in
+ * `jsx`, a `<` and a name where an expression starts open a JSX element. Its text is blanked, its attribute strings are
+ * string literals, and its expressions in braces are code. A `<` that does not open a valid element, such as the
+ * generic `<T,>(x) =>` or text with `>` or `}`, stays a symbol.
  */
 object Lexer {
     /**
-     * The output of the lexer. [unquoted] holds the string literals that no quote opens, such as the bodies of the
-     * heredocs of a shell script, each a string token of its whole text. [patterns] holds the patterns of the clauses
-     * of the `case` statements of a shell script, each with its `)`, after which a command starts. A bracket of a
-     * pattern is no bracket of the code, so [code] blanks it. [programs] holds the programs of other languages in the
+     * The output of the lexer. [unquoted] holds the string literals without an opening quote, such as the heredoc
+     * bodies in a shell script, each a string token of its whole text. [patterns] holds the clause patterns of `case`
+     * statements in a shell script, each with its `)`, after which a command starts. [code] blanks the brackets in a
+     * pattern, because they are not brackets of the code. [programs] holds the programs in other languages in the
      * strings and heredocs of a shell script.
      */
     class Result(
@@ -39,9 +39,9 @@ object Lexer {
 }
 
 /**
- * A literal part of a string template with interpolations, such as `"a ${` and `} b"` of `"a ${x} b"`. [token] spans
- * the part with the delimiters that its string token holds, and [content] its text. The parts of one template share
- * [template], the text of the template between its quotes.
+ * A literal part of a string template with interpolations, such as `"a ${` and `} b"` in `"a ${x} b"`. [token] spans
+ * the part with the delimiters in its string token, and [content] spans its text. The parts of one template share
+ * [template], the template text between its quotes.
  */
 data class TemplatePart(
     val token: Span,
@@ -67,10 +67,10 @@ private abstract class BaseLexer(
     private val parts = mutableListOf<TemplatePart>()
     var pos = 0
 
-    /** The end of the text that the lexer reads, such as the end of the heredoc body whose substitutions it reads. */
+    /** The offset where the lexer stops reading, such as the end of a heredoc body whose substitutions it reads. */
     var limit = text.length
 
-    /** Blanks the text from [start] to [end], such as the text of a JSX element, which is no string literal. */
+    /** Blanks the text from [start] to [end], such as the text of a JSX element, which is not a string literal. */
     fun hide(
         start: Int,
         end: Int
@@ -78,7 +78,7 @@ private abstract class BaseLexer(
         for (i in start until end) if (code[i] != '\n') code[i] = ' '
     }
 
-    /** Runs [read], and when it fails, undoes what it read and goes on after the first character. */
+    /** Runs [read]. When it fails, undoes what it read and continues after the first character. */
     fun attempt(read: () -> Boolean) {
         val start = pos
         val counts = Triple(comments.size, strings.size, parts.size)
@@ -101,9 +101,9 @@ private abstract class BaseLexer(
     }
 
     /**
-     * Records the literal that opens at [open], with its text from [contentStart] to [contentEnd] and its last
+     * Records the literal that opens at [open], with its text from [contentStart] to [contentEnd] and its closing
      * delimiter up to [tokenEnd]. Between its [interpolations], each literal part is a string of its own, and the code
-     * of an interpolation stays code. The delimiters of an interpolation are blanked as part of the string.
+     * of an interpolation stays code. The delimiters of an interpolation are blanked with the string.
      */
     fun literal(
         open: Int,
@@ -385,7 +385,7 @@ private class FormatFields(
 ) {
     private val text = lexer.text
 
-    /** Reads a doubled bracket, a field, or an escape at the position as a format string does, or gives false. */
+    /** Reads a doubled bracket, a field, or an escape at the position, as a format string does, or returns false. */
     fun read(
         form: StringForm,
         interpolation: Pair<String, String>,
@@ -495,7 +495,7 @@ private class JsxElements(
 ) {
     private val text = lexer.text
 
-    /** Reads the element at the position of the lexer, or only its `<` when it is none. */
+    /** Reads the JSX element at the lexer position, or only the `<` when no element starts there. */
     fun read() = lexer.attempt(::element)
 
     private fun element(): Boolean {
@@ -745,8 +745,8 @@ private class Heredocs(
     val bodies = mutableListOf<Span>()
 
     /**
-     * Opens the heredoc of `<<WORD` at [at], and gives the position after it, or after a here-string `<<<`. Gives null
-     * where neither starts. Without [substitutions], each body is a string, as in a Dockerfile.
+     * Opens the heredoc of `<<WORD` at [at] and returns the position after the operator, or after a here-string `<<<`.
+     * Returns null when neither starts at [at]. Without [substitutions], each body is a string, as in a Dockerfile.
      */
     fun open(at: Int): Int? {
         val match = HEREDOC.matchAt(text, at)
@@ -766,7 +766,7 @@ private class Heredocs(
         }
     }
 
-    /** Opens the heredoc of the operator that [match] of [HEREDOC] found, and gives it. */
+    /** Opens the heredoc for the [HEREDOC] operator in [match] and returns it. */
     fun open(match: MatchResult): Heredoc {
         val delimiter = match.groups["delimiter"]?.value.orEmpty()
         val expands = match.groups["escape"]?.value == "" && match.groups["quote"]?.value == ""
@@ -774,8 +774,8 @@ private class Heredocs(
     }
 
     /**
-     * Reads a heredoc operator, or the bodies of the heredocs that its line opened at the line break, where the lexer
-     * of a language with C-like comments stands, and gives whether it read one.
+     * Reads, at the position of a lexer for C-like comments, a heredoc operator or, at a line break, the bodies of the
+     * heredocs that the line opened. Returns whether it read one.
      */
     fun token(): Boolean {
         val at = lexer.pos
@@ -787,7 +787,7 @@ private class Heredocs(
         return true
     }
 
-    /** Reads the bodies of the heredocs that the line before opened, from the line break at the position. */
+    /** Reads the bodies of the heredocs that the previous line opened, from the line break at the lexer position. */
     fun read() {
         lexer.pos++
         while (pending.isNotEmpty()) {
@@ -840,8 +840,8 @@ private class CaseStatements(
     private var depth = 0
 
     /**
-     * Reads `case` where a command starts, `in`, `esac`, or the `;;`, `;&`, or `;;&` after a clause, and gives whether
-     * it read one. It also reads and blanks the `(` and `)` of a pattern, which ends at a `)` outside brackets.
+     * Reads `case` at the start of a command, `in`, `esac`, or the `;;`, `;&`, or `;;&` after a clause, and returns
+     * whether it read one. It also reads and blanks the `(` and `)` of a pattern, which ends at a `)` outside brackets.
      */
     fun read(): Boolean =
         when (open.lastOrNull()) {

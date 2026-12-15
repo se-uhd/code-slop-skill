@@ -7,8 +7,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 import java.nio.file.Path
 
 /**
- * The example of an exemption comment that a scan with errors shows, in the comment form of the repository: after the
- * text that `[exemptions] after` requires, such as `// ADR-NNN code-slop: allow checks-calls-not-outcome <reason>`.
+ * The example exemption comment that a scan with errors prints, in the form that the repository requires: after the
+ * text that `[exemptions] after` requires, as in `// ADR-NNN code-slop: allow checks-calls-not-outcome <reason>`.
  */
 class ExemptionExample(
     config: Config
@@ -16,9 +16,9 @@ class ExemptionExample(
     private val exemptionComment = ExemptionComment.from(config, emptySet())
 
     /**
-     * The lines for the files of [errors] relative to [root], per comment marker. One shows an exemption comment for
-     * the rule of the first error that is no [Scanner.EXEMPTION_COMMENT], and one the form of an exemption comment
-     * after such an error.
+     * The notes for [errors], with paths relative to [root], per comment marker. One shows an exemption comment
+     * for the first error of a rule other than [Scanner.EXEMPTION_COMMENT]. Another shows the correct form of an
+     * exemption comment after an error of [Scanner.EXEMPTION_COMMENT].
      */
     fun lines(
         root: Path,
@@ -28,13 +28,13 @@ class ExemptionExample(
             val rule = findings.firstOrNull { it.rule != Scanner.EXEMPTION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {
-                    "Where a case is justified, write `$marker ${directive(it)}` on its line or on the line above. " +
+                    "If a finding is justified, write `$marker ${directive(it)}` on its line or on the line above. " +
                         "On the line above, the reason can continue on two more lines of the same comment."
                 },
                 (
-                    "Correct each exemption comment of an exemption-comment error to the form " +
-                        "`$marker ${directive()}`, with the key of a rule of the catalog in place of <key> and a " +
-                        "reason of at least two words, or delete it when it covers no finding."
+                    "Correct each exemption comment with an exemption-comment error to the form " +
+                        "`$marker ${directive()}`, with a rule key from the catalog in place of <key> and a reason " +
+                        "of at least two words. Delete the comment if it does not cover a finding."
                 ).takeIf { findings.any { it.rule == Scanner.EXEMPTION_COMMENT } }
             )
         }

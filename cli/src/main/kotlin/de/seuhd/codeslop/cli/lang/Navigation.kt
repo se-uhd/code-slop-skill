@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.lang
 
-/** The range from the bracket at [index] to its partner, or null when the token is no bracket with a partner. */
+/** The range from the bracket at [index] to its partner, or null when the token is not a bracket with a partner. */
 fun Tokens.pair(index: Int): IntRange? {
     val other = partner(index)
     return if (other < 0) null else minOf(index, other)..maxOf(index, other)

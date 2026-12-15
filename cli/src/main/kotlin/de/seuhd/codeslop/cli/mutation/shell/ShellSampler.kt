@@ -16,12 +16,11 @@ import java.util.concurrent.TimeUnit
 import kotlin.io.path.isRegularFile
 
 /**
- * The runner of the shell sampler. It mutates shell scripts and jq modules ([SamplerOperators]) one mutation at a time,
- * in worktrees of HEAD in the directory of the report. It runs the test files of the mutated file ([SamplerTests]) with
- * [command]. The command runs in the worktree with the test files as its arguments and prints
- * TAP. Each test file must pass without a mutation first. A run that takes longer than [timeout], or three times the
- * runs without a mutation plus 30 seconds, stops. The runner writes `results.tsv` and `tests.tsv` for
- * [ShellSamplerAdapter], and the output of each run.
+ * Runs the shell sampler. It applies one mutation at a time to shell scripts and jq modules ([SamplerOperators]), in
+ * worktrees of HEAD in the report directory. It runs [command] in a worktree with the test files of the mutated file as
+ * arguments ([SamplerTests]), and the command must print TAP. Each test file must first pass without a mutation. A run
+ * stops after [timeout], or else after three times the duration of the unmutated runs plus 30 seconds. The runner
+ * writes the output of each run, and `results.tsv` and `tests.tsv` for [ShellSamplerAdapter].
  */
 class ShellSampler(
     private val root: Path,
@@ -63,7 +62,7 @@ class ShellSampler(
             val targets =
                 files.map { path ->
                     sources.firstOrNull { it.path == path }
-                        ?: throw MutationModeException("$path is no shell script or jq module that Git tracks at HEAD")
+                        ?: throw MutationModeException("$path is not a shell script or jq module in HEAD")
                 }
             val selection = SamplerTests(sources) { path -> test(sources, path) }
             val jobs =
@@ -126,15 +125,15 @@ class ShellSampler(
                 when {
                     tap.failures.isNotEmpty() -> {
                         throw MutationModeException(
-                            "the tests of $file fail without a mutant, so a failure would not show a kill. Fix them " +
-                                "first: ${tap.failures.joinToString()}"
+                            "the tests in $file fail without a mutation, so a failure would not show a kill. Fix " +
+                                "them first: ${tap.failures.joinToString()}"
                         )
                     }
 
                     execution.exit != 0 || tap.tests.isEmpty() -> {
                         throw MutationModeException(
-                            "without a mutant, the test command exits with ${execution.exit} for $file or reports no " +
-                                "test, so no run can show a kill"
+                            "without a mutation, the test command exits with ${execution.exit} for $file or reports " +
+                                "no tests, so a run cannot show a kill"
                         )
                     }
 

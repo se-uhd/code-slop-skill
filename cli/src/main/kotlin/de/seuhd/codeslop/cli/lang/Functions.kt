@@ -67,8 +67,8 @@ object Functions {
     ): IntRange? = start.takeIf { it < tokens.size }?.let { tokens[it].start until tokens[tokens.statementEnd(it)].end }
 
     /**
-     * The calls in [file] of the functions [names], each with the name and the offset of the name. A call is a command
-     * of the shell, or a call in another language without an object or on the current one, such as `this.check(x)`.
+     * The calls in [file] of the functions [names], each with the name and its offset. A call is a shell command, or,
+     * in another language, a call without an object or on the current object, such as `this.check(x)`.
      */
     fun calls(
         file: SourceFile,
@@ -77,7 +77,7 @@ object Functions {
         val declared = file.functions.map { it.offset }.toSet()
         val calls =
             if (file.language.syntax == Syntax.Shell) {
-                val commands = ShellCommands(file)
+                val commands = file.shellCommands
                 commands.lines.indices
                     .flatMap { commands.commands(it + 1) }
                     .filter { it.name in names }

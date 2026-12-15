@@ -3,12 +3,14 @@ package de.seuhd.codeslop.cli.lang.shell
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.LoadPaths
 import de.seuhd.codeslop.cli.lang.ShellCommands
+import de.seuhd.codeslop.cli.lang.ShellHeads
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * POSIX shell, Bash, and bats: `.bats` files and shell scripts named like tests. A function is `name()` or
- * `function name`, and a file loads another with `load` of bats, `source` or `.`, or `bats_load_library`.
+ * The adapter for POSIX shell, Bash, Zsh, and bats. A test is a `.bats` file or a shell script with a test name, such
+ * as `test_x.sh` or `x_test.sh`. A function is `name()` or `function name`, and a file loads another with the bats
+ * `load`, with `source` or `.`, or with `bats_load_library`.
  */
 class ShellLanguage : LanguageAdapter {
     override val id = "shell"
@@ -19,52 +21,107 @@ class ShellLanguage : LanguageAdapter {
     override val exampleTestPath = "example.bats"
     override val syntax = Syntax.Shell
     override val functions =
-        Regex("""^[ \t]*(?:function[ \t]+|(?=$NAME[ \t]*\([ \t]*\)))(?<name>$NAME)""", RegexOption.MULTILINE)
+        Regex(
+            """^[ \t]*(?:function[ \t]+|(?=${ShellHeads.NAME}${ShellHeads.PARENTHESES}))(?<name>${ShellHeads.NAME})""",
+            RegexOption.MULTILINE
+        )
 
     /**
-     * The files of `load`, `source`, `.`, and `bats_load_library`. `load` takes a path relative to the directory of the
-     * test, also after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` ends in any directory, and
-     * an expansion in it matches any name, such as `"$ROOT/mac/$1"`. A library is in any directory of `BATS_LIB_PATH`.
+     * The patterns of the files that the [LOADERS] commands in [file] load when a test runs in [testDirectory]. A
+     * command counts by its [ShellCommands.Command.name]. [load] resolves the file of `load`, and [sourcePattern] the
+     * files of `source` and `.`.
      */
-    override fun loads(file: SourceFile): List<Regex> {
-        val commands = ShellCommands(file)
-        val directory = LoadPaths.directory(file.path)
-        return commands.lines.indices
-            .flatMap { commands.commands(it + 1) }
-            .mapNotNull { command ->
-                command.arguments.firstOrNull()?.filterNot { it == '"' || it == '\'' }?.let { word ->
-                    when (command.name) {
-                        "load" -> load(directory, word)
-                        "source", "." -> anywhere(word)
-                        "bats_load_library" -> word.takeIf { PLAIN.matches(it) }?.let(::library)
-                        else -> null
-                    }
-                }
-            }
-    }
+    override fun loads(
+        file: SourceFile,
+        testDirectory: String
+    ): List<Regex> = loads(file, testDirectory, file.shellCommands.logical)
 
-    private fun load(
-        directory: String,
-        word: String
-    ): Regex? =
-        TEST_DIRECTORY
-            .replace(word, "")
-            .takeIf { PLAIN.matches(it) && !it.startsWith("/") }
-            ?.let { LoadPaths.resolve(directory, it) }
-            ?.let { Regex(Regex.escape(it) + "(?:\\.bash)?") }
+    /** The patterns of the files that the [LOADERS] commands among [commands] load, as in [loads]. */
+    fun loads(
+        file: SourceFile,
+        testDirectory: String,
+        commands: List<ShellCommands.Command>
+    ): List<Regex> {
+        val directory = LoadPaths.directory(file.path)
+        return commands.mapNotNull { command ->
+            val word = pathIndex(command)?.let(command.words::getOrNull) ?: return@mapNotNull null
+            val path = ShellCommands.unquoted(word).takeIf { it.isNotEmpty() }
+            when (command.name) {
+                "load" -> path?.let { load(it, directory, testDirectory) }
+                "bats_load_library" -> path?.takeIf { PLAIN.matches(it) }?.let(::library)
+                else -> path?.let { sourcePattern(word, directory, testDirectory) }
+            }
+        }
+    }
 
     private fun library(name: String): Regex = Regex(LoadPaths.ending(name).pattern + "(?:\\.bash|/load\\.bash|/load)?")
 
     companion object {
-        /**
-         * The pattern of the paths that the unquoted shell [word] names in any directory, with each expansion as any
-         * name, such as `"$ROOT/mac/$1"`.
-         */
-        fun anywhere(word: String): Regex = LoadPaths.anywhere(word.split('/').map { EXPANSION.replace(it, "*") })
+        /** The commands that load the file in their first argument, which [loads] reads. */
+        val LOADERS = setOf("load", "source", ".", "bats_load_library")
 
-        private const val NAME = """[A-Za-z_][\w:-]*"""
-        private val TEST_DIRECTORY = Regex("""^\$\{?BATS_TEST_DIRNAME}?/""")
-        private val EXPANSION = Regex("""\$\{[^}]*}|\$\([^)]*\)|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?$!-]|`[^`]*`""")
+        private fun pathIndex(command: ShellCommands.Command): Int? {
+            if (command.name !in LOADERS) return null
+            val first = command.head + 1
+            val skips = command.name in setOf("source", ".") && command.words.getOrNull(first) == "--"
+            return if (skips) first + 1 else first
+        }
+
+        private fun load(
+            word: String,
+            directory: String,
+            testDirectory: String
+        ): Regex? {
+            val start = ShellStart.of(word)
+            val rest = start?.let { word.substring(it.end).trimStart('/') } ?: word
+            val folder = start?.folder(testDirectory, directory) ?: testDirectory
+            val unknown = start == null && (ShellExpansions.end(word, 0) ?: 0) > 0
+            val resolved = LoadPaths.resolve(folder, rest)?.takeIf { it.isNotEmpty() }
+            return when {
+                rest.startsWith("/") || rest.substringAfterLast('/') in DIRECTORIES -> null
+                PLAIN.matches(rest) -> resolved?.let { LoadPaths.exactly(listOf("$it.bash", it)) }
+                else -> loadPattern(rest, folder.takeUnless { unknown }, directory)
+            }
+        }
+
+        private fun loadPattern(
+            rest: String,
+            folder: String?,
+            directory: String
+        ): Regex? =
+            segments(rest)
+                ?.let {
+                    if (folder == null) {
+                        LoadPaths.anywhere(it, directory)
+                    } else {
+                        LoadPaths.relative(folder, it)
+                    }
+                }?.let { Regex(it.pattern + BASH) }
+
+        /**
+         * The pattern of the paths that [word], with its quotes, names in a shell file in [directory] for a test in
+         * [testDirectory]. The paths are relative to the directory at the start of the word ([ShellStart]), or else in
+         * any folder ([LoadPaths.anywhere]). Null when an expansion does not close.
+         */
+        fun sourcePattern(
+            word: String,
+            directory: String,
+            testDirectory: String
+        ): Regex? {
+            val path = ShellCommands.unquoted(word)
+            val start = ShellStart.of(path)
+            val segments = segments(start?.let { path.substring(it.end) } ?: path)
+            return when {
+                segments == null -> null
+                start != null -> LoadPaths.relative(start.folder(testDirectory, directory), segments)
+                else -> LoadPaths.anywhere(segments, directory)
+            }
+        }
+
+        private fun segments(word: String): List<String>? = ShellExpansions.globbed(word)?.split('/')
+
+        private const val BASH = """(?:\.bash)?"""
+        private val DIRECTORIES = setOf("", ".", "..")
         private val PLAIN = Regex("""[\w./@+-]+""")
     }
 }

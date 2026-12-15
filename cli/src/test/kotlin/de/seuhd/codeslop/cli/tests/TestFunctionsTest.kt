@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
 /**
- * The functions of the tests that a test file declares or loads, and which of them check a result. A count of the
- * checks of a test file puts each call in place of the checks of the body that it calls.
+ * The test functions that a test file declares or loads, and which of them check a result. When the checks of a test
+ * file are counted, each call counts as the checks in the body that it calls.
  */
 class TestFunctionsTest {
     private val helper =
@@ -42,7 +42,11 @@ class TestFunctionsTest {
 
     private fun functions(extra: Map<String, String> = emptyMap()): TestFunctions {
         val all = files + extra
-        return TestFunctions(TestFiles(Path.of("/nonexistent"), Config.EMPTY), { all.keys.toList() }, all::get)
+        return TestFunctions(
+            TestFiles(Path.of("/nonexistent"), Config.EMPTY),
+            { all.keys.toList() },
+            { path, language -> all[path]?.let { SourceFile(path, language, it) } }
+        ) { false }
     }
 
     private fun test(text: String) = SourceFile("tests/deploy.bats", Languages.byId("shell")!!, text)
@@ -56,8 +60,8 @@ class TestFunctionsTest {
         val test = test("load helper\nsource ../lib/common.sh\nload generated\nload missing\n")
         val functions = functions()
 
-        assertThat(functions.loaded(test)).containsExactly("tests/helper.bash", "tests/generated.bash")
-        assertThat(functions.files(test).map { it.path })
+        assertThat(functions.loaded(test, "tests")).containsExactly("tests/helper.bash", "tests/generated.bash")
+        assertThat(functions.files(test, "tests").map { it.path })
             .containsExactly("tests/deploy.bats", "tests/helper.bash", "tests/stubs.bash")
     }
 
@@ -145,10 +149,10 @@ class TestFunctionsTest {
     }
 
     @Test
-    fun `loads no test file, no stub script, and no file of another extension, also for a source of any file`() {
+    fun `does not load a test file, a stub script, or a file of another extension, also for a source of any file`() {
         val more = mapOf("tests/other.bats" to "@test \"x\" {\n  true\n}\n", "tests/notes.txt" to "x\n")
 
-        val loaded = functions(more).loaded(test($$"source \"$1\"\n"))
+        val loaded = functions(more).loaded(test($$"source \"$1\"\n"), "tests")
 
         assertThat(loaded).containsExactly("tests/helper.bash", "tests/stubs.bash", "tests/generated.bash")
     }
@@ -167,5 +171,42 @@ class TestFunctionsTest {
 
         assertThat(functions().count(test(cycle), ::checks)).isEqualTo(1)
         assertThat(calls).isEqualTo(3)
+    }
+
+    @Test
+    fun `reaches the files that a helper in a subfolder loads from the directory of its test`() {
+        val more =
+            mapOf(
+                "tests/a.bats" to "load helpers/h\n",
+                "tests/helpers/h.bash" to "load other\nuse() {\n    checked_other x\n}\n",
+                "tests/other.bash" to $$"checked_other() {\n    [[ -n $1 ]]\n}\n"
+            )
+        val helper =
+            SourceFile("tests/helpers/h.bash", Languages.byId("shell")!!, more.getValue("tests/helpers/h.bash"))
+
+        val checking =
+            functions(
+                more
+            ).checking(helper) { source, function -> checks(source).any { it in function.body } }
+
+        assertThat(checking).contains("checked_other", "use")
+    }
+
+    @Test
+    fun `takes the directory of each test that loads a file once, and of the file itself when no test loads it`() {
+        val more =
+            mapOf(
+                "tests/a.bats" to "load helper\n",
+                "tests/b.bats" to "load helper\n",
+                "tests/unit/c.bats" to "load ../helper\n",
+                "tests/lone.bash" to "lone() { :; }\n"
+            )
+        val functions = functions(more)
+        val shell = Languages.byId("shell")!!
+
+        assertThat(functions.testDirectories(SourceFile("tests/helper.bash", shell, helper)))
+            .containsExactly("tests", "tests/unit")
+        assertThat(functions.testDirectories(SourceFile("tests/lone.bash", shell, "lone() { :; }\n")))
+            .containsExactly("tests")
     }
 }

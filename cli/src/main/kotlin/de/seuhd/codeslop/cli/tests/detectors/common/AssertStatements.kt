@@ -8,8 +8,8 @@ internal object AssertStatements {
     private const val KEYWORD = "assert"
 
     /**
-     * The conditions of the `assert` statements of [file], in a language whose reserved words include `assert`, such
-     * as Python. A condition ends with its statement or at the comma before the message of the statement.
+     * The conditions of the `assert` statements in [file], for a language that reserves the word `assert`, such as
+     * Python. A condition ends at the end of its statement or at the comma before the message.
      */
     fun conditions(file: SourceFile): List<IntRange> {
         val tokens = file.tokens
@@ -22,7 +22,7 @@ internal object AssertStatements {
             }.filter { !it.isEmpty() }
     }
 
-    /** The `assert` statements of [file], each from its keyword to its end, with its message. */
+    /** The `assert` statements in [file], each from the keyword to the end of the statement, message included. */
     fun statements(file: SourceFile): List<IntRange> {
         val tokens = file.tokens
         val statements = KEYWORD in file.language.reserved

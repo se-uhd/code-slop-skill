@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The head noun of the subject of each verb of a person (rule `no-personification`), and the list of that noun. */
+/** For each verb of a person (rule `no-personification`), the head noun of its subject and the list with that noun. */
 class PersonificationTest {
     @TempDir
     private lateinit var dir: Path
@@ -93,7 +93,14 @@ class PersonificationTest {
             "The setting says `enabled`.",
             "The record knows config/code.toml.",
             "The call knows the host.",
-            "The footer of 1 names the price."
+            "The footer of 1 names the price.",
+            "The update names the owner.",
+            "The decision record says that the hook blocks the push.",
+            "The review record told the reader the result.",
+            "Each record names its owner.",
+            "The document says that the hook blocks the push.",
+            "The paper argues that the tests are flaky.",
+            "Keep the owners that the documents name in the list."
         ]
     )
     fun `a listed subject that cannot do the act of a verb of the mind, of a choice, or of speech gives a finding`(
@@ -111,7 +118,12 @@ class PersonificationTest {
             "The parser names the file.",
             "The daemon decides the order.",
             "The run decides the order.",
-            "The update names the owner.",
+            "The hook says that the push is blocked.",
+            "The run tells the reader the result.",
+            "The record lists the commits, and the document shows the order.",
+            "The paper has six pages.",
+            "Document the names of the queues.",
+            "Keep the document names short.",
             "The file names are long.",
             "Read the reader names of the queue.",
             "Disk names, queue names, and model names stay.",
@@ -236,7 +248,7 @@ class PersonificationTest {
         val speech = Writing(listOf(rule)).findings(doc("The footer names the price.")).single().message
         val mind = Writing(listOf(rule)).findings(doc("The cache knows the size.")).single().message
 
-        assertThat(speech).contains("\"footer\"", "\"names\"", "a text", "a program")
+        assertThat(speech).contains("\"footer\"", "\"names\"", "a program").doesNotContain("a text")
         assertThat(mind).doesNotContain("a text", "a program")
     }
 
@@ -251,7 +263,7 @@ class PersonificationTest {
     @Test
     fun `the nouns of a repository join the classes of the rule`() {
         val settings =
-            Config(Toml.parse("[writing]\nthings = ['Widget']\nprograms = ['footer']\ntexts = ['setting']\n"))
+            Config(Toml.parse("[writing]\nthings = ['Widget']\nprograms = ['footer']\ntexts = ['notice']\n"))
         val context = WritingContext.of(settings, null)
 
         assertThat(found(doc("The footer decides the total price."), context)).isEmpty()
@@ -259,7 +271,9 @@ class PersonificationTest {
         assertThat(found(doc("The footer knows the total price."), context)).containsExactly(1 to false)
         assertThat(found(doc("The widget knows the queues."), context)).containsExactly(1 to false)
         assertThat(found(doc("The widget knows the queues."))).isEmpty()
-        assertThat(found(doc("A setting says enabled."), context)).isEmpty()
+        assertThat(found(doc("The footer names the price."), context)).isEmpty()
+        assertThat(found(doc("The notice names the reader."), context)).containsExactly(1 to false)
+        assertThat(found(doc("The notice names the reader."))).isEmpty()
         assertThat(WritingSettings.problems(settings.table("writing"), 35)).isEmpty()
         assertThat(WritingSettings.problems(Config(Toml.parse("[writing]\nthings = 'binding'\n")).table("writing"), 35))
             .hasSize(1)

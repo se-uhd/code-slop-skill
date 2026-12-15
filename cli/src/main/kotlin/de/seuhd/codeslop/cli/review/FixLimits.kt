@@ -5,10 +5,11 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.TestFiles
 
 /**
- * The limits of the cheap reviews (ADR 016): A short review covers fewer than `[review] short-lines` changed lines over
- * its chain since the last full review, in whatever order the records were written. A verification pass changes only
- * the tests, the test data, and the production files that an open finding names, by at most `[review] verify-lines`
- * lines since the last full review. The changelog and the files in `docs/` count as part of a fix without their lines.
+ * The limits of short reviews and verification passes (ADR 016). A short review must cover fewer than
+ * `[review] short-lines` changed lines over its chain since the last full review, in whatever order the records were
+ * written. A verification pass may change only tests, test data, and the production files that an open finding names,
+ * and at most `[review] verify-lines` lines since the last full review. A fix may also change the changelog and the
+ * files in `docs/`, and their lines do not count.
  */
 class FixLimits(
     private val trees: Trees,
@@ -35,8 +36,8 @@ class FixLimits(
     ): Boolean = record.lines + since(record.base.tree, records) < limits.shortLines
 
     /**
-     * The changed lines of the short reviews and verification passes of [records] that lead to [tree] since the last
-     * full review, on the path with the most lines.
+     * The changed lines of the short reviews and verification passes in [records] that lead to [tree] since the last
+     * full review, counted on the path with the most lines.
      */
     fun since(
         tree: String,

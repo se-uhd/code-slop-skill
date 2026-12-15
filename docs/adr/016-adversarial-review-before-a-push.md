@@ -18,70 +18,83 @@ Accepted
 
 ## Context
 
-On 2026-12-04, the maintainer asked that code-slop enforce an adversarial review before changes are pushed, in each
-repository that uses code-slop: "a diff should be adversarially reviewed before pushing. which means we should push
+On 2026-12-04, the maintainer asked code-slop to enforce an adversarial review before each push, in every repository
+that uses code-slop: "a diff should be adversarially reviewed before pushing. which means we should push
 infrequently, remind the user from time to time to push and suggesting an adversarial review before pushing".
 
-In seuhd-infra, `mise run check` passed on every change of that day, and only reviews by a fresh subagent found the
-defects: a key comment of 1 MB that stopped all reports of a Mac, a key type read from the `.pub` file of another key,
-an old file of a refused message that silenced every later failure message of its unit, and an install that stopped
-when `pmset -a autorestart 1` failed. The same day, the review of the change for code-slop 2026-12_rev3 found a major
-defect and eight minor ones after CI and the mutation tests had passed, and three later reviews found 7 more in the
-fixes. The skills `adversarial-review` and `adversarial-review-diff` exist, but nothing records that a review ran, and
-nothing stops a push without one. The reviews took 6 to 23 minutes each, so a repository pushes rarely, in batches.
+In seuhd-infra, `mise run check` passed on every change of that day, and only reviews by a fresh subagent found these
+defects:
 
-An adversarial review of the first draft of this record found 26 defects (13 major). This version takes the fixes of
-that review: The agent could write the evidence and close the findings itself, several kinds of push skipped both
-guards, the coverage by the patch id of each commit was bound to neither the range nor the tree, and each fix started a
-full review again. A verification pass of the revision closed 14 of the 26 defects and 12 in part, and found 18 new
-ones (8 major), most of them ways around the check for an agent that attacks it.
+* a key comment of 1 MB that stopped all reports from a Mac;
+* a key type read from the `.pub` file of another key;
+* an old file of a refused message that silenced every later failure message of its unit;
+* an install that stopped when `pmset -a autorestart 1` failed.
+
+The same day, the review of the change for code-slop 2026-12_rev3 found one major and eight minor defects after CI and
+the mutation tests had passed, and three later reviews found 7 more in the fixes. The skills `adversarial-review` and
+`adversarial-review-diff` exist, but nothing records that a review ran, and nothing stops a push without one. Each
+review took 6 to 23 minutes, so a repository pushes rarely, in batches.
+
+An adversarial review of the first draft of this record found 26 defects (13 major), and this version addresses them.
+In the draft, the agent could write the evidence and close the findings itself, several kinds of push skipped both
+guards, the coverage by the patch id of each commit was bound to neither the range nor the tree, and each fix started
+a full review again. A verification pass of the revision closed 14 of the 26 defects fully and 12 in part. It also
+found 18 new ones (8 major), most of them ways around the check for an agent that attacks it.
 
 ### Threat model
 
-The check guards against an agent that skips the review by default, under the pressure of a long task, or by a
-shortcut, and against a person who forgets it. It does not guard against an agent that attacks the check: An agent
-that runs commands under the account of the user can write any file of that account, also the hooks, the records, and
-the jar of code-slop, and no local check can prevent that. Against such an agent, the check makes a push without a
-review visible to the user afterwards. The guard refuses the forms of a push and of a change of the check that it can
-read, and it names the others to the user.
+The check guards against an agent that skips the review by default, under the pressure of a long task, or by a shortcut,
+and against a person who forgets it. It does not guard against an agent that attacks the check. An agent that runs
+commands under the account of the user can write any file of that account, including the hooks, the records, and the
+code-slop jar, and no local check can prevent that. Against such an agent, the check makes a push without a review
+visible to the user afterwards. The guard refuses the forms of a push, and of a change to the check, that an agent
+writes in its work, and it asks the user about the forms that it cannot decide. On 2026-12-11, after the reviews c12 to
+c23, the maintainer confirmed this boundary ([details](../review-before-a-push.md#threat-model)).
 
 ## Considered Options
 
-* A review in CI after the push. CI needs a key of a model and pays for each push, and the defects are public before
-  the review.
-* A trailer in the commit message that names the review. The review runs after the commits, so a trailer needs a
-  rewrite of the history, and anybody can type it.
-* A record per reviewed commit, by its patch id (the first draft). A rebase keeps the patch ids under a tree that no
-  review saw, and merges, empty commits, squashes, and reviews of the working tree have none.
-* A record per reviewed change of the tree, from a base tree to a head tree, which the hooks of the session witness,
-  and a check of each push in the `pre-push` hook of Git, with a guard of the agent that keeps Git from skipping it.
+* A review in CI after the push. CI needs an API key for a model and pays for each push, and the defects are public
+  before the review.
+* A trailer in the commit message that names the review. The review runs after the commits, so adding a trailer
+  rewrites the history, and anybody can type one.
+* A record per reviewed commit, keyed by its patch id (the first draft). A rebase keeps the patch ids under a tree that
+  no review saw, and merges, empty commits, squashes, and reviews of the working tree have no patch id.
+* A record per reviewed change of the tree, from a base tree to a head tree, which the session hooks witness, and a
+  check of each push in the Git `pre-push` hook, with a guard on the commands of the agent that keeps Git from
+  skipping the hook.
 
 ## Decision(s)
 
-The last option. The evidence is bound to the trees that the reviewers saw, the hooks of the agent witness that the
-reviewers ran, and Git gives the `pre-push` hook the exact range of each push.
+The last option. The evidence is bound to the trees that the reviewers saw, the agent hooks witness that the reviewers
+ran, and Git gives the `pre-push` hook the exact range of each push.
 
-The parts of the decision, from the record of a review to the review skills, are in
-[review-before-a-push.md](../review-before-a-push.md).
+[review-before-a-push.md](../review-before-a-push.md) describes the decision in detail, from the review record to the
+review skills.
 
 ## Consequences
 
-* A repository turns the check on with `[review] required = true`. The next update of each consumer sets it, except in
-  Coffee Kitty, whose students must notice nothing (ADR 013, K1). The maintainer decided this on 2026-12-05. Coffee
-  Kitty keeps the review skills.
-* Each push of reviewed work costs one review, and each fix a verification pass. The record shows the cost of each,
-  and the reminder makes larger batches the default.
-* Only Claude Code witnesses a review. Codex sends the brief of a subagent encrypted, and pi passes no result of a
-  subagent to its extension, so a review in Codex or pi gives an `unwitnessed` record, which `[review] witnessed = true`
-  refuses.
-* A record is local to its clone. A push from another clone of the same trees needs its own review, or a copy of the
-  folder of the records.
-* An agent that pushes with the tools of the session cannot push without a review. A script, a task of mise or make,
-  and a person with `git push --no-verify` can, and the check of the reflogs names such a push in the next turn where
-  it updated a remote-tracking ref of this clone. A push to a URL and a push from another clone leave no such entry.
-* The report template gets ids in the headings of section 3, which `review-record` reads, and sections 6 ("Questions")
-  and 8 ("Outside the diff") hold no findings.
-* The tests use four review reports, each converted to the template, as data: the review of code-slop 2026-12_rev3
-  as a full review, the review of 2026-12-05 of a fix for a test in a loop as a short review, pass 2 of the SSH key
-  scan of seuhd-infra as a verification pass, and the findings of the Mac agent of seuhd-infra of 2026-12-04, whose
-  evidence is in fenced code blocks (`cli/src/test/resources/variants/review/`).
+* A repository turns the check on with `[review] required = true`. On 2026-12-05, the maintainer decided that the next
+  update of each consumer sets it, except in Coffee Kitty, where the students must notice nothing (ADR 013, K1).
+  Coffee Kitty keeps the review skills.
+* Each push of reviewed work costs one review, and each fix costs a verification pass. The record shows the cost of
+  each, and the reminder makes larger batches the default.
+* Only Claude Code witnesses a review. Codex sends the brief of a subagent in encrypted form, and pi does not pass the
+  result of a subagent to its extension. A review in Codex or pi therefore gives an `unwitnessed` record, which
+  `[review] witnessed = true` refuses.
+* A record is local to its clone. A push of the same trees from another clone needs its own review, or a copy of the
+  records folder.
+* Where the prompt of a turn decides that a repository requires review records, the CLI parses every shell command of
+  the turn before it runs, which adds 0.3 to 0.6 seconds to each command. Until 2026-12-11, the launcher refused some
+  forms itself with a second parser in awk, and each full review of the guard found commands that the two parsers read
+  differently. On that day, the maintainer chose a single parser.
+* With the built-in shell and edit tools of a session that starts in a tree with the vendored hooks, an agent cannot
+  push without a review in a form that the guard reads ([limits](../review-before-a-push.md#threat-model)). After a
+  switch to a branch without the launcher, while `<git-common-dir>/code-slop/guard` exists, the registered command or
+  the pi extension asks the user about each such call, or refuses it in Codex and in pi without a UI. A shell tool of an
+  MCP server, a script that the guard cannot read, a mise or make task, another session or tool, and a person with
+  `git push --no-verify` can push without a review. The reflog check names such a push after the next shell command, at
+  the end of the turn, or at the next prompt, if the push left an entry in a reflog of `refs/remotes/` of this clone,
+  which a push to a URL or from another clone does not.
+* The headings in section 3 of the report template get ids, which `review-record` reads, and sections 6 ("Questions")
+  and 8 ("Outside the diff") do not hold findings. The tests use four review reports as data
+  ([details](../review-before-a-push.md#record)).

@@ -7,8 +7,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `sets-unit-configuration` finds an exported timing field of an unexported field of the unit, whatever the unexported
- * field is called.
+ * `sets-unit-configuration` finds an exported timing field inside an unexported field of the unit, whatever the name of
+ * the unexported field.
  */
 class TimingThroughFieldTest {
     @TempDir

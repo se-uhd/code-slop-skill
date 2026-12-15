@@ -1,15 +1,15 @@
-# How the comment rules show in YAML. A doc comment is the comment block at the start of a file or directly above a
-# key, which can start an entry of a sequence, such as a step of a workflow. YAML defines no doc comment, but helm-docs
-# reads a comment with `# --` above a key of values.yaml as the description of the key. The workflows, the Compose
-# files, and the settings of Spring of the consumers describe a key in a comment above it. A comment after a value,
-# above an entry without a key, or above a blank line is no doc comment.
+# The comment rules for YAML. A doc comment is the comment block at the start of a file or directly above a key, which
+# can start a sequence entry, such as a step of a workflow. YAML does not define doc comments, but helm-docs reads a
+# comment with `# --` above a key in values.yaml as the description of the key. The workflows, Compose files, and
+# Spring settings of the repositories that use code-slop describe a key in a comment above it. A comment after a value,
+# above an entry without a key, or above a blank line is not a doc comment.
 title = "Comments in YAML"
 kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '''^\s*(?:-\s+)*(?:"[^"]*"|'[^']*'|[^\s#'"\[\]{}|>&!*%@`,?:-][^#]*?)\s*:(?:\s|$)'''
-# The schema of the language server of YAML, the switches of yamllint, the exemptions of zizmor, and the version after
-# the commit of a pinned action, such as `# v7.0.1`. Dependabot reads and updates the version on the line of the commit.
+# The schema line of the YAML language server, the yamllint switches, the zizmor exemptions, and the version comment
+# after the commit of a pinned action, such as `# v7.0.1`, which Dependabot reads and updates.
 directives = [
   '^#\s?yaml-language-server:', '^#\s?yamllint (?:disable|enable)', '^#\s?zizmor:', '^#\s?v?\d+(?:\.\d+)+\s*$',
 ]

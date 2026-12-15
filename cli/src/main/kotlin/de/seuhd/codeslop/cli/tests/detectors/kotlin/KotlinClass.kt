@@ -21,7 +21,7 @@ internal class KotlinClass(
     val name: String,
     val keyword: Int,
     private val open: Int?,
-    /** The name of the superclass as the header writes it, such as `AbstractSystemTest`, or null. */
+    /** The superclass name as written in the class header, such as `AbstractSystemTest`, or null. */
     val superclass: String?,
     val parameters: List<Member>
 ) {
@@ -33,13 +33,13 @@ internal class KotlinClass(
     /** The tokens of the annotations and the modifiers before `class`. */
     val head: IntRange = KotlinIndex.declarationStart(tokens, keyword) until keyword
 
-    /** The simple names of the annotations of the class. */
+    /** The simple names of the class annotations. */
     val annotations: Set<String> by lazy { KotlinIndex.annotationsBefore(file, keyword) }
 
     /** The KDoc right above the class, or null. */
     val kdoc: String? by lazy { kdoc(file, head.first) }
 
-    /** The properties of the body, outside its functions and nested classes. */
+    /** The properties declared directly in the body, not in its functions or nested classes. */
     val properties: List<Member> by lazy {
         body.filter { tokens.isWord(it, "val", "var") && tokens.word(it + 1) != null && direct(it) }.map { keyword ->
             val name = keyword + 1
@@ -55,7 +55,7 @@ internal class KotlinClass(
         }
     }
 
-    /** The functions of the body, outside its nested classes. */
+    /** The functions declared directly in the body, not in its nested classes. */
     val functions: List<DeclaredFunction> by lazy {
         functions(file).filter { function -> tokens.indexAt(function.offset).let { it in body && direct(it) } }
     }
@@ -68,7 +68,7 @@ internal class KotlinClass(
     companion object {
         private val CONSTRUCTOR = setOf("constructor", "public", "internal", "private", "protected")
 
-        /** The classes of [file], in the order of the code. */
+        /** The classes in [file], in source order. */
         fun of(file: SourceFile): List<KotlinClass> {
             val tokens = file.tokens
             return tokens.indices
@@ -77,8 +77,8 @@ internal class KotlinClass(
         }
 
         /**
-         * The named functions of [file] with a body, in the order of the code, also a function with a name in
-         * backticks, which the pattern of the language adapter does not match.
+         * The named functions with a body in [file], in source order, including a function with a name in backticks,
+         * which the pattern of the language adapter does not match.
          */
         fun functions(file: SourceFile): List<DeclaredFunction> {
             val tokens = file.tokens

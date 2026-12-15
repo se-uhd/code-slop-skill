@@ -24,8 +24,8 @@ internal object LocalValues {
     private val CALLS = setOf("(", "[")
 
     /**
-     * The local values of [file] that start with a string literal and that [reads] of the same test compare by name.
-     * Each has the reads up to the next assignment of the name, and the other uses of the name before the last read.
+     * The local values in [file] that are assigned a string literal and that [reads] in the same test compare by name.
+     * Each holds its reads up to the next assignment of the name, and its other uses before the last read.
      */
     fun of(
         file: SourceFile,
@@ -60,7 +60,7 @@ internal object LocalValues {
         index: Int
     ): Boolean = tokens.getOrNull(index)?.takeIf { it.kind == Token.Kind.SYMBOL }?.text in ASSIGNMENTS
 
-    /** The offsets of the reads of the variable [name] in [file]: its words, or its expansions in the shell. */
+    /** The offsets where [file] reads the variable [name]: each word [name], or each `$name` in a shell file. */
     fun uses(
         file: SourceFile,
         name: String

@@ -99,11 +99,11 @@ describe('the projects', () => {
 
 [[not-applicable]]
 id = "assertion-without-check"
-reason = "An assertion of node:assert checks when it is called, so it has no builder that needs a final call."
+reason = "A node:assert assertion checks when it is called, so it has no builder that needs a final call."
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "The runner reruns failed tests only with the option --test-rerun-failures of the command line, which the scanner does not read."
+reason = "The runner reruns failed tests only with the command-line option --test-rerun-failures, which the scanner does not read."
 
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']

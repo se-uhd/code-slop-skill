@@ -10,8 +10,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * `tests-copied-production-function` hashes the body of a Python function by its indented block, so another function of
- * the file changes nothing.
+ * `tests-copied-production-function` hashes the body of a Python function by its indented block, so another function in
+ * the file does not change the hash.
  */
 class IndentedBodyTest {
     @TempDir

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 
-/** The comparison of two versions of `gradle/verification-metadata.xml` by their elements (ADR 016). */
+/** Compares two versions of `gradle/verification-metadata.xml` element by element (ADR 016). */
 class VerificationMetadataTest {
     private fun file(
         configuration: String,
@@ -85,7 +85,7 @@ class VerificationMetadataTest {
     }
 
     @Test
-    fun `reads no text with a reference in the text of an element, and accepts one in an attribute`() {
+    fun `does not read a text with a reference in the text of an element, and accepts one in an attribute`() {
         val trust = "      <trusted-artifacts><trust group=\"a>b &amp; c\"/></trusted-artifacts>\n"
 
         val quoted =
@@ -101,7 +101,7 @@ class VerificationMetadataTest {
     }
 
     @Test
-    fun `reads no text that is not well-formed or that declares a document type, and writes no error`() {
+    fun `does not read a text that is not well-formed or that declares a document type, and does not write an error`() {
         val standardError = System.err
         val written = ByteArrayOutputStream()
         System.setErr(PrintStream(written, true, Charsets.UTF_8))

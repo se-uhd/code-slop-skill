@@ -46,7 +46,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `writes nothing where the configuration of HEAD requires no review`() {
+    fun `writes nothing where neither the configuration of HEAD nor that of a remote ref requires a review`() {
         val plain = Reviews(work.resolve("plain"), config = "[commit]\n")
         val head = plain.commit("src/app.sh", "echo two\n")
 
@@ -54,6 +54,23 @@ class RecorderTest {
 
         assertThat(outcome.id).isNull()
         assertThat(outcome.result.notes.single()).contains("[review] required")
+    }
+
+    @Test
+    fun `writes the record on a branch without the configuration while the default branch of a remote requires it`() {
+        val old = Reviews(work.resolve("old"), config = "[commit]\n").apply { remote() }
+        old.repository.git("push", "-q", "-u", "origin", "main")
+        old.repository.git("checkout", "-q", "-b", "feature")
+        val base = old.head()
+        val head = old.commit("src/app.sh", "echo two\n")
+        old.repository.git("checkout", "-q", "main")
+        old.commit("code-slop.toml", "[review]\nrequired = true\n")
+        old.repository.git("push", "-q", "origin", "main")
+        old.repository.git("checkout", "-q", "feature")
+
+        val outcome = old.record(base, head)
+
+        assertThat(outcome.id).isNotNull()
     }
 
     @Test
@@ -123,7 +140,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `refuses a report with other findings than the disprovers confirmed, and reuses no subagent`() {
+    fun `refuses a report with other findings than the disprovers confirmed, and does not reuse a subagent`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         reviews.witness(
@@ -280,7 +297,7 @@ class RecorderTest {
         val full = reviews.record(base, head, env = session)
         val other = reviews.record(base, head, ReviewRecord.SHORT, env = mapOf(WitnessCheck.CLAUDE_SESSION to "s-2"))
 
-        assertThat(full.result.violations.map { it.message }).anyMatch { "reviewer of each of the areas" in it }
+        assertThat(full.result.violations.map { it.message }).anyMatch { "reviewer for each of the areas" in it }
         assertThat(other.result.violations.map { it.message }).anyMatch { "needs a reviewer" in it }
     }
 
@@ -298,7 +315,7 @@ class RecorderTest {
 
         val full = reviews.record(base, head, report = reviews.report("full"), env = session)
 
-        assertThat(other.result.violations.map { it.message }).anyMatch { "none of documentation" in it }
+        assertThat(other.result.violations.map { it.message }).anyMatch { "no reviewer for documentation" in it }
         assertThat(stored(full.id).let { it.kind to it.lines }).isEqualTo(ReviewRecord.FULL to 40)
         assertThat(
             Recorder(reviews.root).plan(base, head).lines
@@ -466,7 +483,7 @@ class RecorderTest {
         )
         val other = reviews.record(head, fix, ReviewRecord.VERIFY, accepted, full.id, session, rerun.id)
 
-        assertThat(unstated.result.violations.map { it.message }).anyMatch { "no verdict of F2" in it }
+        assertThat(unstated.result.violations.map { it.message }).anyMatch { "a verdict for F2" in it }
         assertThat(other.result.violations.map { it.message }).anyMatch { "other states than the verifier" in it }
     }
 
@@ -516,7 +533,10 @@ class RecorderTest {
                 full.id
             )
         val recorder = Recorder(reviews.root, emptyMap())
-        val agents = WitnessCheck.SESSIONS.map { Recorder(reviews.root, mapOf(it to "s-1")) }
+        val agents =
+            WitnessCheck.SESSIONS.flatMap { name ->
+                listOf("s-1", "").map { Recorder(reviews.root, mapOf(name to it)) }
+            }
 
         val refused = recorder.accept(pass.id!!, "F2", "the cost is too high")
         val short = recorder.accept(pass.id, "F1", "cost")

@@ -1,4 +1,4 @@
-package de.seuhd.codeslop.cli.vendor
+package de.seuhd.codeslop.cli.vendored
 
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import org.assertj.core.api.Assertions.assertThat

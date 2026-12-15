@@ -15,7 +15,7 @@ class Detection(
     private val root: Path,
     private val config: Config = Config.EMPTY
 ) {
-    /** The lines of the findings of [detector] in the test file [path] with [text]. */
+    /** The lines of the findings that [detector] reports in the test file [path] with [text]. */
     fun lines(
         detector: Detector,
         path: String,

@@ -23,8 +23,8 @@ private const val PROFILE = "kotlin/junit5"
 private val JUNIT = arrayOf("org.junit.", "kotlin.test.")
 
 /**
- * `runner-skips-test-form`: JUnit runs no test function that returns a value, such as an expression body that ends with
- * an AssertJ chain, no private test function, and no test of an inner class without `@Nested`.
+ * `runner-skips-test-form`: JUnit skips a test function that returns a value, such as an expression body that ends with
+ * an AssertJ chain. It also skips a private test function and the tests of an inner class without `@Nested`.
  */
 class Junit5RejectedTest : Detector {
     override val rule = "runner-skips-test-form"
@@ -90,8 +90,8 @@ class Junit5RejectedTest : Detector {
 }
 
 /**
- * `runner-skips-test-form` as a candidate: a test function whose expression body ends with a call of an unknown type,
- * such as a helper of the tests. JUnit runs the test only when the call returns Unit.
+ * `runner-skips-test-form` as a candidate: a test function with an expression body that ends with a call of unknown
+ * return type, such as a test helper. JUnit runs the test only if the call returns Unit.
  */
 class Junit5UnknownReturn : Detector {
     override val rule = "runner-skips-test-form"
@@ -116,7 +116,7 @@ class Junit5UnknownReturn : Detector {
 internal object TestFunctions {
     val TESTS = setOf("Test", "ParameterizedTest", "RepeatedTest")
 
-    /** The test functions of JUnit and kotlin.test, each with the first of its test annotations. */
+    /** The JUnit and kotlin.test test functions in [file], each with its first test annotation. */
     fun of(
         file: SourceFile,
         annotations: List<Annotation>
@@ -168,8 +168,8 @@ internal object TestReturns {
     private val PARAMETERS = setOf(",", ":", "(", "->")
 
     /**
-     * The return type of the function at [function]: the type that it declares, or the type of its expression body. It
-     * is null when the function has no parameter list.
+     * The kind of return type of the function at [function], from its declared type or its expression body, or null if
+     * the function has no parameter list.
      */
     fun of(
         file: SourceFile,
@@ -267,9 +267,9 @@ internal object TestReturns {
 }
 
 /**
- * `skip-without-reason`: a disabled test without a reason of at least two words, as an exemption comment needs. A test
- * that skips itself without such a reason counts too, such as `assumeTrue(false)`, `Assumptions.abort()`, or a
- * `TestAbortedException`.
+ * `skip-without-reason`: a disabled test without a reason of at least two words, as an exemption comment requires. A
+ * test that always skips itself without such a reason also counts, such as `assumeTrue(false)`, `Assumptions.abort()`,
+ * or `throw TestAbortedException()`.
  */
 class Junit5DisabledWithoutReason : Detector {
     override val rule = "skip-without-reason"
@@ -360,8 +360,8 @@ class Junit5CatchesAssertionError : Detector {
 }
 
 /**
- * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure, also
- * `runCatching { }.isFailure` in `assertTrue`, which holds for any throwable.
+ * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure. `assertFails`
+ * counts, and so does `runCatching { }.isFailure` in `assertTrue`, which holds for any throwable.
  */
 class Junit5BroadException :
     CallDetector(

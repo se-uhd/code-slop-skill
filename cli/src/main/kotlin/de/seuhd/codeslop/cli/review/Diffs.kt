@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.util.Git
 
-/** The diffs, the files, and the authors of the lines of the commits of [trees]. */
+/** Reads diffs, file contents, and `git blame` output in the repository of [trees]. */
 class Diffs(
     private val trees: Trees
 ) {
@@ -10,8 +10,8 @@ class Diffs(
     private val emptyTree get() = trees.emptyTree
 
     /**
-     * The texts of the lines that a diff removes from a file and adds to it. [mode] is true when the diff changes the
-     * mode of the file, or when the file has a mode other than 100644.
+     * The lines that a diff removes from one file and adds to it. [mode] is true when the diff changes the file mode,
+     * or when the file has a mode other than 100644.
      */
     data class Change(
         val removed: List<String>,
@@ -19,7 +19,7 @@ class Diffs(
         val mode: Boolean
     )
 
-    /** The changed lines of each file from the tree [from] to the tree [to]: the added and the removed lines. */
+    /** The number of added and removed lines per file from the tree [from] to the tree [to]. A binary file counts 1. */
     fun changedLines(
         from: String,
         to: String
@@ -36,9 +36,9 @@ class Diffs(
             .orEmpty()
 
     /**
-     * The lines of [path] that the diff from [from] to [to] removes and adds, with the bytes of a binary file as text.
-     * A changed line is in a hunk, so that the header of a file does not count. A line ends at a line feed, as in Git,
-     * and loses the carriage return before it. A carriage return in the line stays in its text.
+     * The lines of [path] that the diff from [from] to [to] removes and adds, with a binary file diffed as text. Only
+     * lines in a hunk count, which leaves out the file header. A line ends at a line feed, as in Git, and drops the
+     * carriage return before it but keeps one inside it.
      */
     fun change(
         from: String,
@@ -65,7 +65,7 @@ class Diffs(
         return Change(removed, added, mode)
     }
 
-    /** The text of [path] in [revision], or null when it has no such file. */
+    /** The text of [path] in [revision], or null when [path] is not in [revision]. */
     fun text(
         revision: String,
         path: String
@@ -78,7 +78,7 @@ class Diffs(
             Git.exec(root, listOf("show", "$revision:$path"))?.takeIf { it.code == 0 }?.text
         }
 
-    /** The object of [path] in [revision], or null when it has no such file. */
+    /** The object ID of [path] in [revision], or null when [path] is not in [revision]. */
     fun blob(
         revision: String,
         path: String
@@ -87,7 +87,7 @@ class Diffs(
     /** The object ID that Git gives [text] as a file. */
     fun hash(text: String): String? = Git.exec(root, listOf("hash-object", "--stdin"), input = text)?.text
 
-    /** The commits that last changed the lines [start] to [end] of [path] in [commit], or in the working tree. */
+    /** The commits that last changed lines [start] to [end] of [path] in [commit], or in the working tree if null. */
     fun blame(
         commit: String?,
         path: String,
@@ -110,15 +110,16 @@ class Diffs(
     private companion object {
         const val NUMSTAT_FIELDS = 3
 
-        // ADR-016 the diff of the whole tree that Git writes without the external program, the colors, the text
-        // conversion, and the submodules that the configuration of the user or .gitmodules leaves out
+        // ADR-016 a diff of the whole tree without an external diff program, colors, or text conversion, and with the
+        // submodules that the user configuration or .gitmodules ignores
         private val PLAIN =
             arrayOf("--no-ext-diff", "--no-color", "--no-textconv", "--ignore-submodules=none", "--no-relative")
 
-        // ADR-016 the lines of one file, with the bytes of a binary file as text and a submodule as its commits
+        // ADR-016 the changed lines of one file without context, with a binary file diffed as text and a submodule
+        // shown as its commits
         private val SINGLE = arrayOf("--text", "--submodule=short", "--no-renames", "-U0")
 
-        // ADR-016 a line of the header of a file that changes its mode, or that gives a mode other than 100644
+        // ADR-016 a file header line that changes the mode, or that gives a mode other than 100644
         private val MODE =
             Regex("""^(?:old mode|new mode) .*|^(?:new|deleted) file mode (?!100644$).*|^index \S+ (?!100644$)\d+$""")
 

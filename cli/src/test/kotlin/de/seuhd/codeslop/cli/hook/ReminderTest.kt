@@ -13,13 +13,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 
 /**
  * The note at the end of a turn that the branch waits for a review and a push (ADR 016), with the Stop events of Claude
- * Code and Codex. It goes only into `systemMessage`, also beside a block of the Stop guard.
+ * Code and Codex. The note goes only into `systemMessage`, also next to a block of the Stop guard.
  */
 class ReminderTest {
     @TempDir
@@ -95,6 +96,98 @@ class ReminderTest {
         val note = stop("claude")
 
         assertThat(note["systemMessage"].toString()).contains("5 commits", "adversarial-review-diff")
+    }
+
+    @Test
+    fun `notes the unpushed commits of a branch without the configuration while the default branch requires records`() {
+        reviews.repository.git("checkout", "-q", "-b", "plain")
+        reviews.repository.git("rm", "-q", "code-slop.toml")
+        reviews.repository.commit("chore: drop the configuration\n\n- Drop the configuration")
+        commits(4)
+
+        val note = stop("claude")
+
+        assertThat(note["systemMessage"].toString()).contains("5 commits", "adversarial-review-diff")
+    }
+
+    @Test
+    fun `names the review that the push check needs on a branch older than the records, by the limits of the turn`() {
+        val old = Reviews(work.resolve("old"), PAUSED).apply { remote() }
+        old.repository.git("push", "-q", "-u", "origin", "main")
+        old.repository.git("checkout", "-q", "-b", "feature")
+        old.commit("src/b.sh", "echo b\n")
+        old.repository.git("push", "-q", "-u", "origin", "feature")
+        old.repository.git("checkout", "-q", "main")
+        old.commit("code-slop.toml", "[review]\nrequired = true\nremind-commits = 1\n")
+        old.repository.git("push", "-q", "origin", "main")
+        old.repository.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        old.repository.git("checkout", "-q", "feature")
+        val stop = { Dispatcher(old.root).handle(Events.parse("claude", "stop", old.root)).stdout }
+        old.commit("src/c.sh", "echo c\n")
+        val below = stop()
+        repeat(4) { old.commit("src/c.sh", "echo $it\n") }
+
+        val note = stop()
+
+        assertThat(below).isEmpty()
+        assertThat(note).contains("5 commits", "adversarial-review-diff").doesNotContain("cover them")
+    }
+
+    @Test
+    fun `notes the unpushed commits where review required has a value of the wrong type, with the default limits`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = \"true\"\nremind-commits = 1\n")
+        reviews.repository.commit("chore: require reviews\n\n- Require the reviews")
+        reviews.repository.git("push", "-q", "origin", "main")
+        commits(4)
+        val below = stop("claude")
+        commits(1)
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(below).isEmpty()
+        assertThat(note).contains("5 commits", "[review] required").doesNotContain("cover them")
+    }
+
+    @Test
+    fun `names a configuration that the clone lacks instead of the coverage, without a fetch`() {
+        val early = Reviews(work.resolve("early"), "[review]\nrequired = true\nremind-commits = 1\n").apply { remote() }
+        early.repository.git("push", "-q", "-u", "origin", "main")
+        val fetched = work.resolve("fetched")
+        val clone =
+            early.partialClone(work.resolve("clone"), fetched) {
+                early.commit("code-slop.toml", "[review]\nrequired = true\nremind-commits = 2\n")
+                early.repository.git("push", "-q", "origin", "main")
+            }
+        Files.writeString(clone.resolve("src/app.sh"), "echo clone\n")
+        early.git(clone, "commit", "-q", "--no-verify", "-am", "feat: change the clone\n\n- Change the clone")
+
+        val note = Dispatcher(clone).handle(Events.parse("claude", "stop", clone)).stdout
+
+        assertThat(note).contains("1 commit that", early.head().take(12)).doesNotContain("cover them", "adversarial")
+        assertThat(fetched).doesNotExist()
+    }
+
+    @Test
+    fun `names the base of a branch without an upstream whose configuration the clone lacks, without a fetch`() {
+        val early = Reviews(work.resolve("early"), "[review]\nrequired = true\nremind-commits = 1\n").apply { remote() }
+        early.repository.git("push", "-q", "-u", "origin", "main")
+        val fetched = work.resolve("fetched")
+        val clone =
+            early.partialClone(work.resolve("clone"), fetched) {
+                early.repository.git("checkout", "-q", "-b", "side")
+                early.commit("code-slop.toml", "[review]\nrequired = true\nremind-commits = 2\n")
+                early.repository.git("push", "-q", "origin", "side")
+            }
+        val base = early.head()
+        // ADR-016 a commit on origin/side with the index of main, without the checkout of side, which fetches the blob
+        early.git(clone, "branch", "-q", "--no-track", "topic", "origin/side")
+        early.git(clone, "symbolic-ref", "HEAD", "refs/heads/topic")
+        early.git(clone, "commit", "-q", "--no-verify", "-m", "feat: change the clone\n\n- Change the clone")
+
+        val note = Dispatcher(clone).handle(Events.parse("claude", "stop", clone)).stdout
+
+        assertThat(note).contains("1 commit that", base.take(12)).doesNotContain("cover them", "adversarial")
+        assertThat(fetched).doesNotExist()
     }
 
     @Test
@@ -226,7 +319,7 @@ class ReminderTest {
     }
 
     @Test
-    fun `tells the user to push the unpushed commits that the review records cover`() {
+    fun `reminds the user to push the unpushed commits that the review records cover`() {
         val base = reviews.head()
         commits(5)
         reviews.record(base, reviews.head())
@@ -264,10 +357,11 @@ class ReminderTest {
 
     private companion object {
         const val HOURS = 25L
+        const val PAUSED = "[review]\nrequired = false\n"
     }
 
     @Test
-    fun `After-N3 adds no second period after a failure that ends with one`() {
+    fun `After-N3 does not add a second period after a failure that ends with one`() {
         reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nshort-lines = \"thirty\"\n")
         reviews.repository.commit("chore: set short lines\n\n- Set the short lines")
         reviews.repository.git("push", "-q", "origin", "main")

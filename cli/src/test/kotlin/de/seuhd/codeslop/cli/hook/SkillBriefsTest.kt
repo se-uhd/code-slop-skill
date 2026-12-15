@@ -10,9 +10,9 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.readText
 
 /**
- * The briefs that a skill gives to its subagents pass the rules that block a brief. The briefs are the text blocks of
- * `references/briefs.md`, which the checks of the instructions leave out as code blocks. Without this test, the hook of
- * the briefs could refuse a brief of a skill in a repository that switches the hook on.
+ * The briefs that a skill gives its subagents pass the rules that block a brief. The briefs are the text blocks in
+ * `references/briefs.md`, which the instruction checks skip as code blocks. Without this test, the brief hook could
+ * refuse a brief of a skill in a repository that switches that hook on.
  */
 class SkillBriefsTest {
     @TempDir
@@ -50,6 +50,7 @@ class SkillBriefsTest {
         assertThat(briefs.keys).contains(
             "adversarial-review/references/briefs.md: Brief of a reviewer",
             "adversarial-review-diff/references/briefs.md: Addition to the brief of a reviewer of a change",
+            "adversarial-review-diff/references/briefs.md: Addition for the area documentation",
             "adversarial-review-diff/references/briefs.md: Line of the run",
             "adversarial-review/references/briefs.md: Brief of the disproving pass",
             "adversarial-review/references/briefs.md: Brief of the verification pass"

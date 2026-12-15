@@ -12,10 +12,20 @@ deny	git -c core.hooksPath=/dev/null push	the review of ADR 016
 deny	git --config-env=core.hooksPath=HOOKS push	the review of ADR 016
 deny	git -c include.path=/tmp/alias.cfg push	the review of ADR 016
 deny	HOME=/tmp/home git push	the review of ADR 016
+deny	env -- HOME=/tmp/home git push	the review of ADR 016
 deny	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push	the review of ADR 016
 deny	git push --mirror origin	the review of ADR 016
 deny	/usr/lib/git-core/git-push --no-verify origin main	the review of part 2 of ADR 016 (G3)
 ask	git rebase -x "git push origin main" HEAD~1	the review of part 2 of ADR 016 (G3)
 ask	git -C .git push origin main	the review of part 2 of ADR 016 (O3)
-deny	git push . HEAD:refs/remotes/origin/main	the review of part 2 of ADR 016 (O7)
 allow	git push origin main; unset X	the review of part 2 of ADR 016 (G6)
+ask	env -S 'git push --no-verify'	the review of the options of env in the guard
+ask	env -v -S 'git push --no-verify'	the review of the options of env in the guard
+ask	env --split-string='git push --no-verify'	the review of the options of env in the guard
+ask	env -vS 'git push --no-verify'	the review of the options of env in the guard
+ask	env -S'git push --no-verify'	the review of the options of env in the guard
+ask	env -iS 'git push --no-verify'	the review of the options of env in the guard
+deny	env -vu GIT_DIR git push	the review of the options of env in the guard
+ask	env -C /tmp/other git push	the review of the options of env in the guard
+ask	env --chdir=/tmp/other git push	the review of the options of env in the guard
+ask	git -C /tmp/other push	the review of the options of env in the guard

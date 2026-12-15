@@ -17,10 +17,10 @@ Accepted
 
 ## Context
 
-The test catalog has to grow by languages, frameworks, mutation tools, and patterns. The reviews of five repositories
-found the same smells in Kotlin, Go, TypeScript, Swift, and shell, each in the form of its framework. A rule that
-names a framework cannot be applied to the next one, and a scanner that hard-codes its languages changes with each new
-one.
+The test catalog has to grow with new languages, frameworks, mutation tools, and patterns. Reviews of five
+repositories found the same test smells in Kotlin, Go, TypeScript, Swift, and shell, each in the idiom of its
+framework. A rule written for one framework does not carry over to the next framework, and a scanner that hard-codes its
+languages has to change for each new language.
 
 ## Considered Options
 
@@ -31,21 +31,25 @@ one.
 
 The second option (`docs/design.md`, Layers).
 
-* `plugins/code-slop/rules/` holds the general catalogs as TOML. A general rule names no language, framework, or tool.
-* `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule in a framework with a bad and a good
-  example, the rules that do not apply with the reason, and the native tool that checks a rule. Its `[diff]` names the
-  syntax of the assertions, the skips, and the build files that `change-weakens-test` compares in a change.
-* Language adapters, detectors, and mutation adapters are services of `java.util.ServiceLoader`, so that a new one adds
-  a class and a line in its service file.
-* The data files are inside the plugin directory, because a client installs only that directory and a skill reads them
-  relative to its own directory. The jar holds the plugin directory under `code-slop/`.
-* `code-slop catalog --check` in `gradle check` keeps the layers apart: every reference names an existing rule, every
-  deterministic rule has a detector, a reason, or for `change-weakens-test` the syntax of `[diff]` in each profile, no
-  general rule names a language or a tool, and `docs/catalog/` is current. A test runs every bad and good example
-  through the scanner and its selection of the profiles.
+* `plugins/code-slop/rules/` holds the general catalogs as TOML. A general rule does not contain the name of a language,
+  a framework, or a tool.
+* `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule in one framework with a bad and a
+  good example. It lists the rules that do not apply, each with a reason, and the native tool that checks a rule. Its
+  `[diff]` table names the assertion and skip syntax and the build files that `change-weakens-test` compares in a
+  change.
+* Language adapters, detectors, and mutation adapters are `java.util.ServiceLoader` services, so a new one takes a
+  class and a line in its service file.
+* The data files are in the plugin directory, because a client installs only that directory, and a skill reads them by
+  paths relative to its own directory. The jar holds the plugin directory under `code-slop/`.
+* `code-slop catalog --check` runs in `gradle check` and keeps the layers apart. It checks that every reference names an
+  existing rule, that no general rule contains the name of a language or a tool, and that `docs/catalog/` is current. In
+  each profile, every deterministic rule needs a detector, a reason, or, for a rule that `diff` checks, such as
+  `change-weakens-test`, the syntax in `[diff]`. A test runs every bad and good example through the scanner, including
+  its selection of the profiles.
 
 ## Consequences
 
-* A detector needs an entry with examples in its profile, so the examples document and test it at once.
-* A rule that is deterministic in one framework and judgment in another is deterministic in the catalog and declared
-  not applicable, with the reason, in the other profile. An entry of a profile without markers holds for its language.
+* A detector needs an entry with examples in its profile, so the examples both document and test the detector.
+* A rule that a detector decides in one framework but that needs judgment in another is deterministic in the catalog,
+  and the other profile declares it not applicable, with the reason. In a profile without markers, an entry holds for
+  the whole language.

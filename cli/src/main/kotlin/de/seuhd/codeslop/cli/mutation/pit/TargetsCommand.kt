@@ -7,10 +7,10 @@ import java.nio.file.Path
 
 /**
  * The modes `--targets`, `--list-unmutated`, and `--list-shard` of `mutation --tool pit`. `--targets` prints the
- * classes of a change that PIT mutates ([PitTargets]): a list for `-PpitTargets`, `none`, or `all` with the reason on
- * stderr. With `--shard <index>/<count>`, it prints the classes of that shard instead ([ShardSplit]).
- * `--list-unmutated` prints the classes of the group without a mutant in the report of a full run, and `--list-shard`
- * the classes of a shard.
+ * classes that PIT mutates after a change ([PitTargets]): a list for `-PpitTargets`, `none`, or `all` with the reason
+ * on stderr. With `--shard <index>/<count>`, it prints only the classes in that shard ([ShardSplit]).
+ * `--list-unmutated` prints the classes of the group that have no mutant in the report of a full run, and
+ * `--list-shard` prints the classes of a shard.
  */
 object TargetsCommand {
     private val OPTIONS =
@@ -72,7 +72,7 @@ object TargetsCommand {
         val changes = PitTargets.changes(root, since)
         val decision =
             if (changes != null && !PitTargets.descends(root, since, base)) {
-                PitTargets.Decision.All("the commit of the full run is no ancestor of $base")
+                PitTargets.Decision.All("the commit of the full run is not an ancestor of $base")
             } else {
                 selection.decide(parsed, changes, list(values, "--include"), list(values, "--exclude"), unmutated)
             }
@@ -114,11 +114,11 @@ object TargetsCommand {
         request.out.println(classes.joinToString(",").ifEmpty { "none" })
     }
 
-    // ADR-011 a shard of 1 is the whole group, so the choice keeps its answer all
+    // ADR-011 one shard is the whole group, so with --shard 1/1 the answer all stays all instead of a list of classes
     private fun shard(values: Map<String, String>): Shard? =
         values["--shard"]
             ?.let {
-                Shard.parse(it) ?: throw MutationModeException("--shard names <index>/<count>, such as 2/3, not $it")
+                Shard.parse(it) ?: throw MutationModeException("--shard takes <index>/<count>, such as 2/3, not $it")
             }?.takeIf { it.count > 1 }
 
     private fun group(
@@ -141,7 +141,7 @@ object TargetsCommand {
         val root = root(request)
         val parsed =
             runCatching { PitAdapter().parse(request.report) }.getOrElse {
-                throw MutationModeException("${request.report} is no report of pit that can be read: $it", it)
+                throw MutationModeException("cannot read ${request.report} as a report of pit: $it", it)
             }
         PitTargets
             .forProject(root, request.values["--project"].orEmpty())
@@ -150,7 +150,7 @@ object TargetsCommand {
     }
 
     private fun root(request: MutationMode.Request): Path =
-        request.root("the modes of PIT run in a Git repository, or with --root")
+        request.root("the PIT modes need a Git repository or --root")
 
     private fun list(
         values: Map<String, String>,

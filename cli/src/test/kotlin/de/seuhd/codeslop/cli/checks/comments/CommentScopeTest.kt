@@ -147,7 +147,7 @@ class CommentScopeTest {
     }
 
     @Test
-    fun `without the languages of the comment table and without comments in the kinds, the check says so`() {
+    fun `without the languages of the comment table and without comments in the kinds, the check reports this`() {
         val result = result(mapOf("src/a.ts" to "// The cache — the copy.\nconst a = 1;\n"), DOC_ONLY)
 
         assertThat(result.violations).isEmpty()

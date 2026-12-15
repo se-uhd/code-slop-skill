@@ -56,8 +56,9 @@ internal object CallInputs {
         )
 
     /**
-     * The arguments of the calls inside [values] of [file] that give the code under test a value, without a label. A
-     * search of [library], a builder of a value, and a call in a matcher of a chain of [assertions] give none.
+     * The arguments, without labels, of the calls inside [values] of [file] that pass a value to the code under test.
+     * The arguments of a search of [library], of a value builder such as `listOf`, and of a call in the matcher of an
+     * assertion chain of [assertions] do not count.
      */
     fun of(
         file: SourceFile,
@@ -82,13 +83,17 @@ internal object CallInputs {
             .flatMap { call -> call.arguments.map { unlabeled(file.tokens, it) } }
     }
 
-    /** The arguments of the commands of the command substitutions inside [values], without a search or a builder. */
+    /**
+     * The arguments of the commands in the command substitutions inside [values], except commands that search or print,
+     * such as `grep` and `echo`.
+     */
     fun shell(
         commands: ShellCommands,
         values: List<IntRange>
     ): List<IntRange> =
         values
             .flatMap(commands::substitutions)
+            .flatMap { it.commands }
             .filter { it.name !in SHELL_VALUES }
             .flatMap { it.argumentSpans }
 
@@ -98,7 +103,7 @@ internal object CallInputs {
         arguments: List<IntRange>
     ): List<IntRange> = arguments.filter { file.text[it.first] in QUOTES }
 
-    /** The names of the arguments of a shell file [file] that expand one variable, such as `"$x"` or `${x}`. */
+    /** The variable names of the arguments in the shell file [file] that expand one variable, such as `"$x"`. */
     fun expansions(
         file: SourceFile,
         arguments: List<IntRange>
@@ -107,7 +112,7 @@ internal object CallInputs {
             EXPANSION.matchEntire(file.text.substring(span))?.let { Read(it.groupValues[1], span.first) }
         }
 
-    /** The names among [ranges] of tokens that are one word each. */
+    /** The words of the ranges among [ranges] that hold one word token each. */
     fun names(
         tokens: Tokens,
         ranges: List<IntRange>

@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.review
 
-/** A place of a finding: a file, and the first and the last line, or none for the whole file. */
+/**
+ * A place that a finding names: a file, and its first and last line, or no lines for the whole file. A review record
+ * stores it in the form that [toString] gives, `path`, `path:start`, or `path:start-end`, and [stored] reads that form.
+ */
 data class Place(
     val path: String,
     val start: Int? = null,
@@ -14,9 +17,21 @@ data class Place(
         }
 
     companion object {
+        /** The place that [toString] wrote as [text], so that its [toString] gives [text] again. */
+        fun stored(text: String): Place {
+            val match = STORED.matchEntire(text)
+            val place =
+                match?.let {
+                    val start = it.groupValues[2].toInt()
+                    Place(it.groupValues[1], start, it.groupValues[3].toIntOrNull() ?: start)
+                }
+            return place?.takeIf { it.toString() == text } ?: Place(text)
+        }
+
         /**
-         * The places of a line `Files:`, such as `` `a.kt:12`, `b/c.sh:3-5`, `Makefile:7`, and `d.md` ``. A word in a
-         * code span is a path, and a word outside one only with a line, a dot, or a slash.
+         * The places in the line `Files:` of a report, such as `` `a.kt:12`, `b/c.sh:3-5`, `Makefile:7`, and `d.md` ``.
+         * A word in a code span is a path. A word outside a code span is a path only with a line number, a dot, or a
+         * slash. [stored] reads the places of a review record, because this parser drops a stored path such as `loads`.
          */
         fun parse(text: String): List<Place> =
             SPAN.findAll(text).flatMap { places(it.groupValues[1], true) }.toList() +
@@ -35,14 +50,15 @@ data class Place(
                     Place(path, start, end).takeIf { span || start != null || '.' in path || '/' in path }
                 }.toList()
 
+        private val STORED = Regex("""(.*):(\d{1,9})(?:-(\d{1,9}))?""", RegexOption.DOT_MATCHES_ALL)
         private val SPAN = Regex("""`([^`]+)`""")
         private val PLACE = Regex("""([A-Za-z0-9_@+~.][A-Za-z0-9_@+~./-]*)(?::(\d+)(?:-(\d+))?)?""")
     }
 }
 
 /**
- * A finding of a review report: its ID `F<n>`, title, severity, places, and state, and the [ids] that the reviewers
- * gave it, such as `robustness-1`, which the disproving pass judged.
+ * A finding in a review report: its ID `F<n>`, title, severity, places, and state, and the [ids] that the reviewers
+ * gave it, such as `robustness-1`, which the disprovers judged.
  */
 data class Finding(
     val id: String,
@@ -54,9 +70,9 @@ data class Finding(
 )
 
 /**
- * The findings of a review report: the headings `### F<n>. <title>` of its section 3, each with the first lines
- * `Severity:`, `Files:`, and `Status:`, and the IDs of the reviewers in the line `Areas:`. A fenced code block, such as
- * quoted output, holds no heading and no line. Sections 6 and 8 hold no findings. [problems] names each finding that
+ * The findings of a review report: the headings `### F<n>. <title>` in its section 3, each followed by the lines
+ * `Severity:`, `Files:`, and `Status:`, and the reviewer IDs in the line `Areas:`. Headings and lines in a fenced code
+ * block, such as quoted output, do not count. Sections 6 and 8 do not hold findings. [problems] names each finding that
  * lacks a line or has a value that this format does not define.
  */
 class ReportFindings private constructor(
@@ -71,7 +87,7 @@ class ReportFindings private constructor(
         const val ACCEPTED = "accepted"
         val STATES = listOf(OPEN, CLOSED, CLOSED_IN_PART, ACCEPTED)
 
-        /** The findings of section 3 of the report [markdown]. */
+        /** The findings in section 3 of the report [markdown]. */
         fun ofReport(markdown: String): ReportFindings {
             val section =
                 SECTION_3.find(withoutFences(markdown)) ?: return ReportFindings(emptyList(), listOf(NO_SECTION))
@@ -110,15 +126,15 @@ class ReportFindings private constructor(
                     }
 
                     places.isEmpty() -> {
-                        problems += "$id names no file in its line Files: ${fields["files"]}"
+                        problems += "$id does not name a file in its Files line: ${fields["files"]}"
                     }
 
                     severity !in SEVERITIES -> {
-                        problems += "$id has the severity \"$severity\", which is none of ${SEVERITIES.joinToString()}"
+                        problems += "$id has the severity \"$severity\", not one of ${SEVERITIES.joinToString()}"
                     }
 
                     state !in STATES -> {
-                        problems += "$id has the status \"$state\", which is none of ${STATES.joinToString()}"
+                        problems += "$id has the status \"$state\", not one of ${STATES.joinToString()}"
                     }
 
                     findings.any { it.id == id } -> {

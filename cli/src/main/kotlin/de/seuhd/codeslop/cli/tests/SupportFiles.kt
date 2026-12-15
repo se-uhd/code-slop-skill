@@ -1,35 +1,37 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.LoadPaths
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 
 /**
- * The support files of the tests in the repository: each stub script that [TestFiles.supportOf] takes, and each file
- * that a test loads ([TestFunctions.loaded]). A loaded file is a module that a test of TypeScript imports by a relative
- * path, such as `test/fake-tmux.ts`, or the helper of `load helper` in bats. It has the language of the test and is
- * neither a test nor production code. A generated file is no support file.
+ * The support files in the repository: each stub script that [TestFiles.supportOf] accepts, and each file that a test
+ * loads ([TestFunctions.loaded]) and that no glob of `[tests] exclude` matches. A loaded file is a module that a
+ * TypeScript test imports by a relative path, such as `test/fake-tmux.ts`, or the file of `load helper` in bats. It is
+ * in the language of the test and is not a test, production code, a generated file, or an unchanged copy from `vendor`.
  */
 class SupportFiles(
     private val testFiles: TestFiles,
     private val context: ScanContext
 ) {
-    /** A file that tests load, with the [loaders], the test files of the repository that load it. */
+    /** A file that tests load, with its [loaders], the test files that load it. */
     data class Loaded(
         val file: SourceFile,
         val loaders: List<SourceFile>
     )
 
-    /** The stub scripts among [paths], or among the files of the repository when [paths] is null. */
+    /** The stub scripts among [paths], or among all repository files when [paths] is null. */
     fun stubs(paths: List<String>?): List<SourceFile> =
         (paths ?: context.repositoryFiles)
             .filter { testFiles.mayBeSupport(it) && !context.link(it) }
             .mapNotNull { path ->
-                context.read(path)?.takeIf { !Scanner.generated(it) }?.let { text ->
+                context.read(path)?.takeIf { !hasGeneratedHeader(it) }?.let { text ->
                     testFiles.supportOf(path, text)?.let { SourceFile(path, it, text) }
                 }
             }
 
-    /** The files that [tests] load, and the files among [paths] that a test of the repository loads. */
+    /** The files that [tests] load, and the files among [paths] that any test in the repository loads. */
     fun loaded(
         paths: List<String>?,
         tests: List<SourceFile>
@@ -39,18 +41,18 @@ class SupportFiles(
         val candidates =
             tests.flatMap { test ->
                 context.functions
-                    .files(test)
+                    .files(test, LoadPaths.directory(test.path))
                     .drop(1)
                     .map { it.path to it.language }
             } +
                 named.mapNotNull { path -> Languages.of(context.root, path)?.let { path to it } }
         return candidates
             .distinctBy { it.first }
-            .filter { (path, _) -> !context.link(path) }
+            .filter { (path, _) -> !context.link(path) && !testFiles.isExcluded(path) }
             .mapNotNull { (path, language) ->
                 val loaders = context.functions.loaders(path, language)
-                val text = context.read(path)?.takeIf { loaders.isNotEmpty() && !Scanner.generated(it) }
-                text?.let { Loaded(SourceFile(path, language, it), loaders) }
+                val file = if (loaders.isEmpty()) null else context.sources.of(path, language)
+                file?.takeIf { !hasGeneratedHeader(it.text) }?.let { Loaded(it, loaders) }
             }
     }
 }

@@ -14,9 +14,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The subcommand `scan-tests`. Without an option, it scans the given test files, or every test file, and prints the
- * errors. The options print the candidates, the test files, or the data files of the production code, maintain the
- * baseline, or update the hashes of `code-slop: follows`.
+ * The subcommand `scan-tests`. Without options, it scans the given test files, or all test files, and prints the
+ * errors. `--candidates` also prints the candidates, and `--list` and `--list-data` print the test files and the data
+ * files. The baseline options create, update, or check the baseline, and `--update-follows` updates the hashes in
+ * `code-slop: follows` comments.
  */
 class ScanTestsCommand(
     private val root: Path,
@@ -87,7 +88,7 @@ class ScanTestsCommand(
     }
 
     private fun foreignBaseline(): Int {
-        err.println("${scanner.baselinePath} is not a baseline of code-slop scan-tests, so it stays as it is.")
+        err.println("${scanner.baselinePath} lacks the header that scan-tests writes, so it stays unchanged.")
         return CheckResult.EXIT_FAILURE
     }
 
@@ -104,7 +105,7 @@ class ScanTestsCommand(
             raised.forEach { (key, count) ->
                 err.println("${key.path}: [${key.rule}] $count errors, the baseline allows ${old.allowed(key)}.")
             }
-            err.println("The baseline only falls. Fix the new errors, or allow each one with a reason.")
+            err.println("The baseline counts only go down. Fix the new errors, or exempt each one with a reason.")
             return CheckResult.EXIT_VIOLATIONS
         }
         Baseline(old.counts.mapValues { (key, _) -> counts[key] ?: 0 }).write(baselineFile)
@@ -118,15 +119,15 @@ class ScanTestsCommand(
     ): Int {
         val commit = Git.run(root, "rev-parse", "--verify", "--quiet", "$revision^{commit}")
         if (commit == null) {
-            err.println("$revision is no commit of this repository. Fetch it, such as with fetch-depth: 0 in CI.")
+            err.println("$revision is not a commit in this repository. Fetch it, such as with fetch-depth: 0 in CI.")
             return CheckResult.EXIT_FAILURE
         }
-        // ADR-012 the baseline of the revision is at the path that the configuration of the revision names
+        // ADR-012 the revision keeps its baseline at the path that its own configuration sets
         val path = Renames.baselinePathAt(root, commit)
         val text = Git.run(root, "show", "$commit:$path")
         val working = Baseline.read(baselineFile)
         working.problems(scanner.baselinePath).forEach(err::println)
-        // ADR-012 the commit that adopts code-slop adds its first baseline, and at its parent no check of code-slop ran
+        // ADR-012 code-slop checked nothing before the commit that sets it up, so that commit may add any baseline
         val adopted = text != null || BaselineGuard.setUp(root, commit)
         state(adopted, text, path)?.let { out.println("$revision $it") }
         val before = Baseline.parse(text.orEmpty())
@@ -151,7 +152,7 @@ class ScanTestsCommand(
     ): String? =
         when {
             !adopted -> "has no baseline, configuration, or vendored copy: The change adopts code-slop."
-            text == null -> "sets up code-slop without $path, so its baseline allows no error."
+            text == null -> "sets up code-slop without $path, so its baseline does not allow an error."
             else -> null
         }
 

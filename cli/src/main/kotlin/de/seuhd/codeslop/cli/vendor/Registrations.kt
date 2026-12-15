@@ -5,7 +5,10 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.PostTool
 import de.seuhd.codeslop.cli.hook.Session
+import de.seuhd.codeslop.cli.hook.ShellGuard
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.review.ReviewConfig
+import de.seuhd.codeslop.cli.vendored.Layout
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -16,7 +19,7 @@ internal class Registrations(
     private val agents: List<String>,
     private val config: Config = Config.EMPTY
 ) {
-    private val required = config.bool("review.required") == true
+    private val required = config.bool(ReviewConfig.REQUIRED) == true
 
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
@@ -40,28 +43,65 @@ internal class Registrations(
         return entries(actual).filter { (_, entry) -> commands(entry).any { launcher in it } }
     }
 
+    // ADR-016 each group of the template that the configuration needs must be registered with the command of the
+    // template. Every command that runs the launcher must be one that the template uses for its event and mode. Only
+    // those commands exit 0, or ask before a call that the push guard checks, where the checked-out branch lacks the
+    // launcher, as a branch from before code-slop does
     private fun compare(
         path: String,
         template: Map<*, *>?,
         ours: List<Pair<String, Map<*, *>>>
     ): List<Violation> {
-        val needed = entries(template).filter { (event, entry) -> needs(event, entry) }
+        val groups = entries(template)
         val missing =
-            needed.filter { (event, entry) ->
-                ours.none { (e, it) ->
-                    e == event && covers(matcher(it), matcher(entry)) && session(entry) in modes(it)
-                }
+            groups.filter { (event, entry) ->
+                needs(event, entry) &&
+                    ours.none { (e, it) ->
+                        e == event && covers(matcher(it), matcher(entry)) && commands(it).containsAll(commands(entry))
+                    }
             }
-        val known = entries(template).map { it.first }.toSet()
+        val known = groups.map { it.first }.toSet()
         val extra = ours.map { it.first }.distinct().filter { it !in known }
-        return missing.map { (event, entry) ->
-            Violation(
-                path,
-                null,
-                "registers no $event hook that runs $launcher. Add to hooks.$event: ${Json.write(entry)}"
-            )
-        } + extra.map { event -> Violation(path, null, "registers $launcher for $event, which it does not handle.") }
+        return buildList {
+            missing.mapTo(this) { (event, entry) ->
+                Violation(
+                    path,
+                    null,
+                    "registers no $event hook that runs $launcher. Add to hooks.$event: ${Json.write(entry)}"
+                )
+            }
+            ours.flatMapTo(this) { (event, entry) -> others(path, groups, event, entry) }
+            extra.mapTo(this) { event ->
+                Violation(path, null, "registers $launcher for $event, which it does not handle.")
+            }
+        }
     }
+
+    // ADR-016 a violation for each command of the group [entry] at [event] that runs the launcher, where none of the
+    // [groups] of the template for the same event and mode uses that command. It names the group of the template that
+    // shares a tool with [entry]
+    private fun others(
+        path: String,
+        groups: List<Pair<String, Map<*, *>>>,
+        event: String,
+        entry: Map<*, *>
+    ): List<Violation> =
+        commands(entry).filter { launcher in it }.mapNotNull { command ->
+            val same = groups.filter { (e, it) -> e == event && session(it) == command.endsWith(SESSION_FLAG) }
+            val tools = matcher(entry)
+            val group =
+                same.firstOrNull { (_, it) -> tools == null || matcher(it)?.any(tools::contains) != false }
+                    ?: same.firstOrNull()
+            group?.takeIf { same.none { (_, it) -> command in commands(it) } }?.let { (_, used) ->
+                val calls = entry["matcher"]?.let { " for calls of $it" }.orEmpty()
+                Violation(
+                    path,
+                    null,
+                    "runs $launcher at $event$calls with a command that the template does not use there. Use in " +
+                        "hooks.$event: ${Json.write(used)}"
+                )
+            }
+        }
 
     private fun postTools(
         path: String,
@@ -79,7 +119,7 @@ internal class Registrations(
                 Violation(
                     path,
                     null,
-                    "registers $launcher before no call of the tool $it of [[hook.post-tools]]. Add to " +
+                    "does not run $launcher before calls of $it, a tool in [[hook.post-tools]]. Add to " +
                         "hooks.PreToolUse: ${Json.write(snippet)}"
                 )
             }
@@ -91,7 +131,7 @@ internal class Registrations(
     ): Boolean =
         when {
             session(entry) -> {
-                Session.SESSION_PARTS.any { config.bool("session.$it") == true }
+                Session.SESSION_CHECKS.any { config.bool("session.$it") == true }
             }
 
             // ADR-016 the start and the end of a subagent, which the witness of a review record needs
@@ -99,8 +139,9 @@ internal class Registrations(
                 required
             }
 
-            // ADR-016 the guard of a push and of the review records before a shell command and an edit tool
-            event == "PreToolUse" && matcher(entry).orEmpty().any { it in EDIT_TOOLS } -> {
+            // ADR-016 the guards of pushes and review records, which run before a shell command or an edit tool. The
+            // edit tools are those of the guard, which names them in lowercase
+            event == "PreToolUse" && matcher(entry).orEmpty().any { it.lowercase() in ShellGuard.EDITS } -> {
                 required
             }
 
@@ -114,8 +155,6 @@ internal class Registrations(
         }
 
     private fun session(entry: Map<*, *>): Boolean = commands(entry).any { it.endsWith(SESSION_FLAG) }
-
-    private fun modes(entry: Map<*, *>): Set<Boolean> = commands(entry).map { it.endsWith(SESSION_FLAG) }.toSet()
 
     private fun entries(settings: Any?): List<Pair<String, Map<*, *>>> =
         ((settings as? Map<*, *>)?.get("hooks") as? Map<*, *>).orEmpty().flatMap { (event, list) ->
@@ -140,7 +179,6 @@ internal class Registrations(
     private companion object {
         private const val SESSION_FLAG = "--session"
         private val WITNESS_TOOLS = setOf("Agent", "SendMessage", "SubagentHandback")
-        private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "apply_patch")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),

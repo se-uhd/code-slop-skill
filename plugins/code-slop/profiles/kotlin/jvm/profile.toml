@@ -345,7 +345,7 @@ interface OrderService {
 
 [[not-applicable]]
 id = "sets-unit-configuration"
-reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and the review judges it."
+reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and a reviewer judges it."
 
 [[not-applicable]]
 id = "logs-instead-of-failing"
@@ -360,15 +360,15 @@ reason = "Kotlin has no command lists whose status the runner ignores."
 
 [[not-applicable]]
 id = "compares-error-by-text"
-reason = "Exceptions are compared by their type, and `broad-expected-failure` covers a type that is too broad."
+reason = "A test compares an exception by its type, and `broad-expected-failure` covers a type that is too broad."
 
 [[not-applicable]]
 id = "undiscovered-test"
-reason = "The runners find a test by its annotation, and the build decides which source sets run, which a review checks."
+reason = "The runners find a test by its annotation, and the build selects the source sets that run, which a review checks."
 
 [[not-applicable]]
 id = "assertion-not-awaited"
-reason = "The assertions of the profiles are synchronous, and coroutine tests run in runTest."
+reason = "The assertions of the Kotlin profiles are synchronous, and coroutine tests run in runTest."
 
 [[not-applicable]]
 id = "focused-test"

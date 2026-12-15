@@ -1,6 +1,6 @@
-# How the comment rules show in the rc file of ShellCheck. A doc comment is the comment block at the start of the file,
-# which states what the file sets. A comment above or after a key is no doc comment, because the manual of ShellCheck
-# documents each key, as the manual of systemd documents each setting of a unit.
+# The comment rules for .shellcheckrc files. A doc comment is the comment block at the start of the file, which states
+# what the file sets. A comment above or after a key is not a doc comment, because the ShellCheck manual documents each
+# key, just as the systemd manual documents each setting of a unit.
 title = "Comments in shellcheckrc files"
 kind = "comments"
 doc-markers = []

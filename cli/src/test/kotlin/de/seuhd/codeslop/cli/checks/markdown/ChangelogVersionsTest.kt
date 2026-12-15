@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
-/** The versions of a changelog in other schemes than SemVer, such as the CalVer of code-slop, and their order. */
+/** Changelog versions in schemes other than SemVer, such as the CalVer of code-slop, and their order. */
 class ChangelogVersionsTest {
     private fun check(
         headings: List<String>,
@@ -167,7 +167,7 @@ class ChangelogVersionsTest {
     }
 
     @Test
-    fun `a heading that the check cannot read caps no bullet below it`() {
+    fun `a heading that the check cannot read does not cap a bullet below it`() {
         val lines = listOf("# Changelog", "", "## 2.0.0", "", "### Added", "", "- a", "  b", "  c")
         val yaml =
             "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +

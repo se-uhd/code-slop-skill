@@ -14,10 +14,10 @@ import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 
 /**
- * The hooks of the texts with the recorded events of the three clients. The cases are the posts before a tool call,
- * the briefs and the reports of subagents, the replies, and the texts of the files that a turn edited. The rules here
- * find a typed dash, which blocks, the word `gate`, which only adds a note, and each line with the word `later`, which
- * `no-deferred-work` quotes, as a reason with `waits for`. `WritingTextsTest` covers the rules.
+ * The text hooks with the recorded events of Claude Code, Codex, and pi: posts before a tool call, briefs and reports
+ * of subagents, replies, and the files that a turn edited. The fake rules of this test find a typed dash, which blocks,
+ * and the word `gate`, which only adds a note. `no-deferred-work` quotes each line with the word `later`, and a quoted
+ * line with `waits for` holds a reason. `WritingTextsTest` covers the real rules.
  */
 class TextHooksTest {
     @TempDir
@@ -182,13 +182,14 @@ class TextHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `checks no post in a repository that does not switch the posts on, and keeps no record`(client: String) {
+    fun `does not check a post or keep a record in a repository that does not switch the posts on`(client: String) {
         configure("[hook]\nstop-blocks = 3\n")
+        val folder = repository.root.resolve(".git/code-slop").toFile()
 
         val hook = dispatcher().handle(post(client, "A $DASH B"))
 
         assertThat(hook).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
-        assertThat(repository.root.resolve(".git/code-slop")).doesNotExist()
+        assertThat(folder.list().orEmpty()).noneMatch { it.endsWith(".json") }
     }
 
     @ParameterizedTest
@@ -411,7 +412,7 @@ class TextHooksTest {
     }
 
     @Test
-    fun `tells the user when the report of a Codex subagent passes at the limit with findings`() {
+    fun `notifies the user when the report of a Codex subagent passes at the limit with findings`() {
         configure("[hook]\nstop-blocks = 1\n[session]\nreports = true\n")
         val stop = { text: String, active: Boolean ->
             val event = Events.parse("codex", "subagent-stop", repository.root, text = text, active = active)
@@ -427,7 +428,7 @@ class TextHooksTest {
     }
 
     @Test
-    fun `keeps no long quote of a reply and no decision past the next prompt in the session record`() {
+    fun `does not keep a long quote of a reply or a decision past the next prompt in the session record`() {
         configure("[hook]\nposts = true\n[session]\nreplies = true\n")
         val heading =
             Violation(
@@ -466,7 +467,7 @@ class TextHooksTest {
     }
 
     @Test
-    fun `lets a Claude Code subagent stop, whose event carries no report`() {
+    fun `lets a Claude Code subagent stop, whose event does not carry a report`() {
         configure("[session]\nreports = true\n")
 
         val hook = dispatcher(session = true).handle(Events.parse("claude", "subagent-stop", repository.root))
@@ -516,7 +517,21 @@ class TextHooksTest {
         val hooks = events.map { dispatcher(session = true).handle(it) }
 
         assertThat(hooks).containsOnly(HookOutput(CheckResult.EXIT_CLEAN))
-        if (config.isEmpty()) assertThat(repository.root.resolve(".git/code-slop")).doesNotExist()
+    }
+
+    @Test
+    fun `writes the record of the turn at a prompt also without a session check, and none without a configuration`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        prompt()
+        val without = Files.exists(repository.root.resolve(".git/code-slop"))
+        configure("[hook]\nposts = true\n")
+
+        prompt()
+        val record = Worktrees(repository.root).session(repository.root, "s-claude").read()
+
+        assertThat(without).isFalse()
+        assertThat(record.checks).containsExactly("posts")
     }
 
     @ParameterizedTest
@@ -570,7 +585,7 @@ class TextHooksTest {
     }
 
     @Test
-    fun `lets a brief through with a note when stop-blocks allows no refusal`() {
+    fun `lets a brief through with a note when stop-blocks does not allow a refusal`() {
         configure("[session]\nbriefs = true\n[hook]\nstop-blocks = 0\n")
         val brief = Events.parse("claude", "pre-tool-use-agent", repository.root, text = "Fix it $DASH now.", id = "a")
 
@@ -738,7 +753,8 @@ class TextHooksTest {
         const val LATER = "later"
         const val REASON = "waits for"
 
-        // The ends of the question of a reply and of a report, and their names at the limit, which ADR 019 defines.
+        // ADR-019 the last words of the question about a reply and about a report, and the words that name the reply
+        // and the report in the note to the user at the limit
         const val REPLY_END = "say so in one line, and end the turn"
         const val REPORT_END = "give the whole report again"
         const val REPLY_LIMIT = "the reply of the agent"

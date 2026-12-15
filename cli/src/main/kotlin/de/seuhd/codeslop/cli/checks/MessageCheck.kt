@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
-import de.seuhd.codeslop.cli.tests.Scanner
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 import de.seuhd.codeslop.cli.writing.MessageSettings
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
@@ -19,11 +19,11 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * Checks the messages that the code prints or logs against the deterministic writing rules, in a repository whose
- * `[writing] kinds` names `message`. A message is a string literal in a call or after a command that the comment
- * profile of its language or `[messages]` of `code-slop.toml` names ([MessageSettings]). The languages are those of
- * `[messages] languages`, or of `[comments] languages`, and test files and the files that a generator marks have no
- * messages. An exemption comment with the key of a rule covers its line, or the next statement and its block.
+ * Checks the messages that the code prints or logs against the deterministic writing rules when `[writing] kinds`
+ * names `message`. A message is a string literal in a call or after a command that the comment profile of its language
+ * or `[messages]` in `code-slop.toml` names ([MessageSettings]). The check reads the languages of `[messages]
+ * languages`, or else of `[comments] languages`, and skips test files and files with a generated header. An exemption
+ * comment with the key of a rule covers its line, or the next statement and its block.
  */
 class MessageCheck : Check {
     override val name = "check-messages"
@@ -64,12 +64,12 @@ class MessageCheck : Check {
                 val language = Languages.of(request.root, path, languages)
                 val file = request.root.resolve(path)
                 val source =
-                    if (language != null && message(path, language) && file.isRegularFile()) {
+                    if (language != null && holdsMessages(path, language) && file.isRegularFile()) {
                         SourceFile(path, language, file.readText())
                     } else {
                         null
                     }
-                if (source == null || Scanner.generated(source.text)) {
+                if (source == null || hasGeneratedHeader(source.text)) {
                     emptyList()
                 } else {
                     val allowances = Allowances(source, exemptionComment)
@@ -79,14 +79,14 @@ class MessageCheck : Check {
         return CheckResult(violations)
     }
 
-    private fun message(
+    private fun holdsMessages(
         path: String,
         language: LanguageAdapter
     ): Boolean = language.testPatterns.none { it.containsMatchIn(path) }
 
     private companion object {
         const val NOTHING =
-            "check-messages checks nothing, because code-slop.toml names no languages in [messages] languages or " +
-                "[comments] languages."
+            "check-messages checks nothing, because code-slop.toml does not name a language in [messages] languages " +
+                "or [comments] languages."
     }
 }

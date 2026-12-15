@@ -19,6 +19,14 @@ dependencies {
     implementation(libs.ktlint.gradle.plugin)
     implementation(libs.detekt.gradle.plugin)
     implementation(libs.pitest.gradle.plugin)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj.core)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 ktlint {
@@ -28,7 +36,7 @@ ktlint {
     }
 }
 
-// ADR-002 the result of ktlint names each file by its absolute path, so its cache key holds the checkout as well
+// ADR-002 the ktlint report names each file by its absolute path, so the cache key includes the checkout path
 tasks.withType<org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask>().configureEach {
     inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }

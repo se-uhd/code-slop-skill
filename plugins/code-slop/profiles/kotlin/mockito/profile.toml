@@ -31,7 +31,7 @@ verify(repository).save(order)
 
 [[not-applicable]]
 id = "always-passing-test"
-reason = "Mockito verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
+reason = "Mockito verifies calls, not values, so it cannot assert a literal or compare a value with itself."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
@@ -39,7 +39,7 @@ reason = "Mockito does not capture the console."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
-reason = "Mockito runs no tests, so the form of a test is a matter of the runner."
+reason = "Mockito does not run tests, so the runner defines the form of a test."
 
 [[not-applicable]]
 id = "skip-without-reason"
@@ -51,14 +51,14 @@ reason = "Mockito does not expect failures. The assertions of the runner and of 
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "Mockito runs no tests, so it retries none."
+reason = "Mockito does not run tests, so it does not retry them."
 
 [diff]
 assertions = ['\bverify\w*\s*(?:<[^>\n]*>)?\s*\(']
 
-# A stub or a verification of Mockito matches the calls of the code under test with its arguments, or with those of the
-# call after `verify(mock)` or `should()`. `repeats-production-text` therefore reads no text in them as a test input. A
-# call such as `thenReturn` gives the stub its result, which is a test input.
+# A Mockito stub or verification matches the calls of the code under test against its arguments, or against those of
+# the call after `verify(mock)` or `should()`. `repeats-production-text` therefore does not read a text in them as a
+# test input. A call such as `thenReturn` sets the result of the stub, which is a test input.
 [doubles]
 checks = ['verify\w*', "whenever", "given", "should"]
 results = ['then[A-Z]\w*', 'will[A-Z]\w*']

@@ -5,24 +5,25 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.RepositoryPaths
-import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier
- * [State], a new entry, or a baseline at another path, by the comparison of `scan-tests --check-baseline-against`.
- * [Loosening] adds a configuration that checks less. [config] is the configuration that the hook reads, and the
- * baseline of the working tree is at the path of its own configuration. A state before the adoption of code-slop has
- * no baseline that a change can raise.
+ * Checks the baseline of the worktree [root] for `change-weakens-test` in the hooks (ADR 012), as
+ * `scan-tests --check-baseline-against` does. It reports a count above an earlier [State], a new entry, or a moved
+ * baseline, and [Loosening] reports a configuration that checks less. The working tree sets its baseline path in its
+ * own configuration file, and [config], which the hook reads, is the fallback. A state from before code-slop was set up
+ * has no baseline that a change can raise.
  */
 class BaselineGuard(
     private val root: Path,
     private val config: Config
 ) {
     /**
-     * A baseline at one point: the [commit] that renames count from, its [path], and its [text], null without one.
-     * [adopted] tells whether code-slop was set up there, by a baseline, a configuration file, or a vendored manifest.
+     * The baseline at a commit or in the working tree: the [commit] from which renames count, the baseline [path], and
+     * the [text], null without a baseline. [adopted] is true when a baseline, a configuration file, or a vendored
+     * manifest sets up code-slop there.
      */
     data class State(
         val commit: String?,
@@ -31,7 +32,7 @@ class BaselineGuard(
         val adopted: Boolean = true
     )
 
-    /** The baseline of the commit [revision] at the path of its configuration, or null when it does not resolve. */
+    /** The baseline of [revision] at the path that its configuration sets, or null when [revision] is not a commit. */
     fun at(revision: String): State? {
         val commit = Git.run(root, "rev-parse", "-q", "--verify", "$revision^{commit}") ?: return null
         val path = runCatching { Renames.baselinePathAt(root, commit) }.getOrDefault(Baseline.DEFAULT_PATH)
@@ -40,8 +41,8 @@ class BaselineGuard(
     }
 
     /**
-     * The baseline of the working tree at the path that the configuration of the working tree names, which a commit
-     * would take, or at the path of [config] when the hook cannot read that configuration.
+     * The baseline in the working tree, which a commit would take, at the path that the configuration in the working
+     * tree sets. When that configuration cannot be read, the path comes from [config].
      */
     fun working(): State {
         val path = workingPath()
@@ -58,8 +59,8 @@ class BaselineGuard(
         runCatching { Baseline.path(Config.load(root)) }.getOrElse { Baseline.path(config) }
 
     /**
-     * Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a configuration
-     * file.
+     * Whether [paths], relative to the root, include the baseline of [base], the baseline in the working tree, or a
+     * configuration file.
      */
     fun concerns(
         paths: List<String>,
@@ -70,21 +71,21 @@ class BaselineGuard(
     }
 
     /**
-     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`. The notes say
-     * how to restore the baseline and how to fix each error or allow it in the comment form of the repository.
-     * Without [base], as in a repository without a commit, nothing came before. A base before the adoption passes.
+     * Reports what the baseline in the working tree allows beyond [base], which [label] names, such as `HEAD`. A null
+     * [base], as in a repository without commits, is an empty baseline, and a base without code-slop always passes. The
+     * notes give the steps to restore the baseline and show the exemption comment in the form that the repository uses.
      */
     fun check(
         base: State?,
         label: String
     ): CheckResult {
-        // ADR-012 the commit that adopts code-slop adds its first baseline, and at its parent no check of code-slop ran
+        // ADR-012 code-slop checked nothing before the commit that sets it up, so that commit may add any baseline
         if (base?.adopted == false) return CheckResult()
         val current = working()
         val before = base ?: State(null, current.path, null)
         val renames = before.commit?.let { Renames.since(root, it) }.orEmpty()
         val raises = Baseline.parse(current.text.orEmpty()).raisesOver(Baseline.parse(before.text.orEmpty()), renames)
-        // ADR-012 a deleted baseline allows nothing, which only makes the scan stricter, so it passes
+        // ADR-012 a deleted baseline does not allow errors, which only makes the scan stricter, so the check passes
         val violations =
             listOfNotNull(
                 Violation(before.path, null, "[$RULE] The change moves the baseline to ${current.path}.")
@@ -131,13 +132,13 @@ class BaselineGuard(
         val errors = raises.map { ScanFinding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
         val restore =
             if (before.text == null) {
-                "At $label, the scan allowed no error, since it had no baseline. Delete ${current.path}$path, then " +
-                    "fix each new error of the tests."
+                "At $label, the scan did not allow errors because there was no baseline. Delete " +
+                    "${current.path}$path, then fix each new error in the tests."
             } else {
-                "Restore ${before.path} as it was at $label$command$path, then fix each new error of the tests."
+                "Restore ${before.path} as it was at $label$command$path, then fix each new error in the tests."
             }
         return listOf(
-            "The baseline only falls: The command scan-tests --update-baseline lowers a count and never raises it, " +
+            "The baseline counts only go down: scan-tests --update-baseline lowers a count and never raises it, " +
                 "and CI fails on a baseline that allows more than the base of the change. $restore"
         ) + ExemptionExample(config).lines(root, errors)
     }
@@ -145,9 +146,9 @@ class BaselineGuard(
     companion object {
         const val RULE = "change-weakens-test"
         private const val SHORT = 12
-        private val SETUP = Config.FILE_NAMES + Vendor.MANIFEST
+        private val SETUP = Config.FILE_NAMES + VendoredTexts.MANIFEST
 
-        /** Whether the [commit] of [root] has a configuration file of code-slop or a manifest of vendored copies. */
+        /** Whether [commit] in [root] has a code-slop configuration file or the manifest of a vendored copy. */
         fun setUp(
             root: Path,
             commit: String

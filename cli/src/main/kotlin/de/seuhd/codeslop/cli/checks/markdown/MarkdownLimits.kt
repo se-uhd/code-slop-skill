@@ -13,7 +13,7 @@ import java.util.TimeZone
  *
  * @property name the path of the limits file, which the messages name
  * @property maxLinesAdvice the advice after the message of a file with too many lines
- * @property rules the folder of the rule files, whose files without `paths` an entry with `includeUnscopedRules` counts
+ * @property rules the folder of rule files, whose files without `paths` an entry with `includeUnscopedRules` counts
  */
 class MarkdownLimits(
     val lineLength: Int,
@@ -67,7 +67,7 @@ class MarkdownLimits(
     /** Whether an entry with `includeUnscopedRules` lists [path]. */
     fun includesUnscopedRules(path: String): Boolean = entryFor(path)?.includeUnscopedRules == true
 
-    /** The ADR template of the entry that lists [path], or null when the entry checks no ADR. */
+    /** The ADR template of the entry that lists [path], or null when the entry does not check an ADR. */
     fun templateOf(path: String): String? = entryFor(path)?.adr?.template
 
     private fun entryFor(path: String): MarkdownEntry? = entries.firstOrNull { it.matches(path) }
@@ -146,7 +146,7 @@ class MarkdownLimits(
          * with `maxBulletLines` and `lastReleaseBeforeCap`.
          *
          * @param text the YAML of the limits file
-         * @throws IllegalArgumentException for a file that is no YAML, or a key that is missing or has the wrong type
+         * @throws IllegalArgumentException for a file that is not YAML, or a key that is missing or has the wrong type
          */
         fun parse(
             text: String,
@@ -293,9 +293,9 @@ class MarkdownLimits(
 }
 
 /**
- * The settings of `[markdown]` that keep the behavior of a repository whose old check differed from the defaults. They
- * cover a blank line that ends a bullet of the changelog, the bullet markers of an ADR, and the message of an invalid
- * status. They also cover the lines before the first heading as a section, and long lines of a single word.
+ * The settings of `[markdown]` that keep the behavior of the old check of a repository where it differed from the
+ * defaults. They cover a blank line that ends a changelog bullet, the bullet markers of an ADR, and the message of an
+ * invalid status. They also cover the lines before the first heading as a section, and long lines of a single word.
  */
 data class Compatibility(
     val blankLineEndsBullet: Boolean = false,

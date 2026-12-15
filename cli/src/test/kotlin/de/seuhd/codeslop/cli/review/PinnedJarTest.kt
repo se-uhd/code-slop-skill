@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.vendor.JarPin
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,7 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The jar that the commit of a remote pins, in the data directory of mise, for the check of a push (ADR 016). */
+/** The jar that a commit on the remote pins, found in the mise data directory, for the push check (ADR 016). */
 class PinnedJarTest {
     @TempDir
     lateinit var work: Path
@@ -46,7 +46,7 @@ class PinnedJarTest {
     }
 
     @Test
-    fun `reads a pin of a version alone, which needs no checksum`() {
+    fun `reads a pin of a version alone, which does not need a checksum`() {
         val jar = install("2027-02")
         val commit = reviews.commit(".mise.toml", "[tools]\n\"http:code-slop-cli\" = \"2027-02\"\n")
 
@@ -62,8 +62,8 @@ class PinnedJarTest {
         val running = install("running")
         val jars = PinnedJar(reviews.root, emptyMap(), running)
 
-        assertThat(jars.runs(PinnedJar.Pin(Cli.VERSION, JarPin.sha256(running)))).isTrue()
-        assertThat(jars.runs(PinnedJar.Pin(Cli.VERSION, "0".repeat(64)))).isFalse()
+        assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, JarPin.sha256(running)))).isTrue()
+        assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, "0".repeat(64)))).isFalse()
         assertThat(jars.runs(PinnedJar.Pin("2027-01", JarPin.sha256(running)))).isFalse()
         assertThat(
             listOf("2026-12_rev2", "2026-12_rev3", "2026-12_rev4", "2027-01").map {
@@ -107,7 +107,7 @@ class PinnedJarTest {
     }
 
     @Test
-    fun `finds no jar in the folder of a version that holds no jar of code-slop-cli`() {
+    fun `does not find a jar in the folder of a version that does not hold a jar of code-slop-cli`() {
         val dir = Files.createDirectories(data.resolve("installs/http-code-slop-cli/2099-05"))
         Files.writeString(dir.resolve("code-slop-cli-2099-05.jar.part"), "part")
         Files.writeString(dir.resolve("other.jar"), "other")

@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The conditions of the `assert` statements of Python, each up to the comma before its message. */
+/** The conditions of Python `assert` statements, each up to the comma before the message. */
 class AssertStatementsTest {
     private fun conditions(
         path: String,
@@ -24,7 +24,7 @@ class AssertStatementsTest {
     }
 
     @Test
-    fun `reads no condition in a language whose assert is a function`() {
+    fun `does not read a condition in a language whose assert is a function`() {
         assertThat(conditions("src/test/kotlin/ATest.kt", "assert(ok) { \"the message\" }\n")).isEmpty()
     }
 }

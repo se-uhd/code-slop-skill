@@ -1,21 +1,21 @@
-# How the comment rules show in shell scripts. A doc comment is the comment block after the shebang, directly above a
-# function, or directly above an assignment at the start of a line, such as NAME=value, declare, readonly, export, or
-# typeset. check-comments finds the body of a function or of a test of Bats by its braces, or by the parentheses of a
-# subshell, also on a later line. A comment in a body is no doc comment, also above a function that the body defines.
+# The comment rules for shell scripts. A doc comment is the comment block after the shebang, directly above a function,
+# or directly above an assignment at the start of a line, such as NAME=value, declare, readonly, export, or typeset.
+# check-comments finds the body of a function or a Bats test by its braces or by the parentheses of a subshell, which
+# can start on a later line. A comment in a body is not a doc comment, even above a function that the body defines.
 title = "Comments in shell scripts"
 kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))|^(?:[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=|(?:declare|typeset|readonly|export)\s)'
-# The start of a function up to its body, which can follow on a later line: the name with its parentheses, or a test of
-# Bats with its name.
+# The start of a function before its body, which can follow on a later line: the name with its parentheses, or @test
+# with the name of a Bats test.
 function-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*(?:\s*\(\s*\))?|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\)|@test\s)\s*'
 body-brackets = ["{", "("]
-# A library is a shell file without a shebang outside the tests, which runs only in a script that sources it, such as
-# lib/common.sh with `# shellcheck shell=bash`. Its functions outside the function bodies are the contract of the
-# scripts that call them (contract-has-doc-comment).
+# A library is a shell file outside the tests without a shebang, which runs only in a script that sources it, such as
+# lib/common.sh with `# shellcheck shell=bash`. Its top-level functions are the contract of the scripts that call them
+# (contract-has-doc-comment).
 contract-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
-# The directives of ShellCheck and of the tags of bats, and a modeline of Vim.
+# The directives of ShellCheck, the tag lines of Bats, and Vim modelines.
 directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vim?:']
 
 [[rule]]
@@ -38,18 +38,17 @@ good = "# shellcheck shell=bash\n\n# warn MESSAGE...: logs MESSAGE with the pref
 
 [[not-applicable]]
 id = "no-private-doc-comment"
-reason = "The shell has no private declaration: a function or a variable of a file is global in every script that sources the file, and a comment in the body of a function, also above a local variable, is no doc comment."
+reason = "The shell has no private declarations. A function or variable of a file is global in every script that sources the file, and a comment in a function body, even above a local variable, is not a doc comment."
 
 [[not-applicable]]
 id = "document-each-parameter"
-reason = "A shell function has no named parameter and its doc comment no tag: the function reads its arguments as `$1`, `$2`, or `$@`, so no check can tell which argument a doc comment leaves out."
+reason = "A shell function has no named parameters, and its doc comment has no tags. The function reads its arguments as `$1`, `$2`, or `$@`, so a check cannot determine which argument a doc comment leaves out."
 
 [[not-applicable]]
 id = "short-generated-documentation"
-reason = "A shell script has no annotation of an API, such as an operation of OpenAPI, from which a tool generates documentation."
+reason = "A shell script has no API annotations, such as OpenAPI operations, from which a tool generates documentation."
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a script prints: the string literals after a command in `commands`. check-messages applies the
+# writing rules of rules/writing.toml to them.
 [messages]
 commands = ["echo", "printf"]

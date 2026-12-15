@@ -28,11 +28,13 @@ object Git {
         input: String?
     ): String? = exec(dir, args, input, timeout = timeout)?.takeIf { it.code == 0 }?.text
 
-    /** The exit code and the standard output of a run of Git, without the final newline. */
-    data class Output(
+    /** The exit code and the output [bytes] of a Git run, and the output [text] without the final line feeds. */
+    class Output(
         val code: Int,
-        val text: String
-    )
+        val bytes: ByteArray
+    ) {
+        val text: String get() = String(bytes).trimEnd('\n')
+    }
 
     /**
      * Runs `git -C dir args` with [input] on its standard input and the variables [env] added to its environment, and
@@ -59,7 +61,7 @@ object Git {
             runCatching { process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } } }
             val finished = process?.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS) == true
             if (!finished) process?.destroyForcibly()
-            if (finished) Output(process.exitValue(), String(Files.readAllBytes(output)).trimEnd('\n')) else null
+            if (finished) Output(process.exitValue(), Files.readAllBytes(output)) else null
         } finally {
             Files.deleteIfExists(output)
         }
@@ -78,7 +80,7 @@ object Git {
         relative: String
     ): Boolean = run(root, "check-ignore", "-q", "--", relative) != null
 
-    /** The paths among [relative], relative to the worktree [root], that Git ignores, with one Git process for all. */
+    /** The paths in [relative], relative to the worktree [root], that Git ignores. One Git process checks them all. */
     fun ignored(
         root: Path,
         relative: Collection<String>
@@ -94,8 +96,8 @@ object Git {
     }
 
     /**
-     * The rule that ignores each path among [relative] that Git ignores, as `<file>:<line>: <pattern>`, such as
-     * `.gitignore:2: .claude/`. A tracked file is never ignored.
+     * For each path in [relative] that Git ignores, the rule that ignores it as `<file>:<line>: <pattern>`, such as
+     * `.gitignore:2: .claude/`. Git never ignores a tracked file.
      */
     fun ignoreRules(
         root: Path,
@@ -119,7 +121,7 @@ object Git {
         vararg args: String
     ): List<String>? = run(dir, *args)?.split('\u0000')?.filter { it.isNotEmpty() }
 
-    /** The commit at HEAD of each worktree of the repository of [dir], by the real path of the root of the worktree. */
+    /** The HEAD commit of each worktree of the repository that holds [dir], by the real path of the worktree root. */
     fun worktreeHeads(dir: Path): Map<String, String> {
         val heads = mutableMapOf<String, String>()
         var worktree: String? = null
@@ -139,7 +141,7 @@ object Git {
     }
 
     /**
-     * The files that the commit [revision] adds or changes, or deletes with [filter] `D`, relative to the root of the
+     * The files that the commit [revision] adds or changes, or with [filter] `D` deletes, as paths relative to the
      * worktree [root].
      */
     fun commitFiles(

@@ -1,14 +1,15 @@
-# How the comment rules show in a Dockerfile. A doc comment is the comment block at the start of a file, after the
-# parser directives, or directly above FROM, which starts a stage that COPY --from and --target name. Docker defines no
-# doc comment, and the Dockerfiles of the consumers state in their first comment what the image holds. A comment above
-# another instruction is in the body of a stage, as a comment in a function body is, so it is no doc comment.
+# The comment rules for Dockerfiles. A doc comment is the comment block at the start of a file after the parser
+# directives, or the block directly above FROM, which starts a stage that COPY --from and --target refer to. Docker does
+# not define doc comments, but the Dockerfiles of the repositories that use code-slop state in their first comment what
+# the image holds. A comment above any other instruction is in the body of a stage, so it is not a doc comment, just as
+# a comment in a function body is not.
 title = "Comments in Dockerfiles"
 kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '(?i)^\s*FROM\s'
 prolog = '(?i)^#\s*(?:syntax|escape|check)\s*='
-# The parser directives of Docker, which only the first lines of a file hold, and the exemptions of hadolint.
+# The parser directives of Docker, which can only appear in the first lines of a file, and the hadolint exemptions.
 directives = ['(?i)^#\s*(?:syntax|escape|check)\s*=', '^#\s?hadolint\s']
 
 [[rule]]

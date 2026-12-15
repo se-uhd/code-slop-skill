@@ -9,11 +9,10 @@ import java.nio.file.Path
 
 /**
  * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
- * the configuration of a base revision. Each change is a rule, a test file, a data file, or a form of the exemption
- * comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes findings, a
- * convention of `[tests] conventions` that the repository no longer follows, or a hook that no longer runs. A value of
- * the wrong type in the base is absent, as [Config.lenient] reads it. `scan-tests --check-baseline-against` and the
- * hooks report it.
+ * that of a base revision. A change can stop the scan from checking a rule, a test file, a data file, or a form of the
+ * exemption comment. It can also add a search to `[tests.searches]` that removes findings, drop a convention of
+ * `[tests] conventions`, or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent.
+ * `scan-tests --check-baseline-against` and the hooks report the changes.
  */
 class Loosening(
     base: Config,
@@ -44,7 +43,7 @@ class Loosening(
             addAll(added.map { "adds $it to [tests] exclude" })
             addAll(dropped(INCLUDE).map { "drops $it from [tests] include" })
             addAll(dropped(DataFiles.KEY).map { "drops $it from [tests] data" })
-            addAll(dropped(Scanner.CONVENTIONS).map { "drops $it from [tests] conventions" })
+            addAll(dropped(Decisions.CONVENTIONS).map { "drops $it from [tests] conventions" })
         }
     }
 
@@ -114,8 +113,8 @@ class Loosening(
         }
     }
 
-    // ADR-005 a first pattern changes the form of the exemption comment, and it loosens it when it also accepts the
-    // plain form, which comes without a prefix
+    // ADR-005 the first pattern of [exemptions] after sets a prefix for the exemption comment, and it weakens the check
+    // only when it also matches an empty prefix, because the plain comment then still counts
     private fun plain(pattern: String): Boolean = runCatching { Regex(pattern).matches("") }.getOrDefault(true)
 
     private fun bash(): List<String> {
@@ -150,7 +149,7 @@ class Loosening(
     companion object {
         const val RULE = "change-weakens-test"
 
-        /** The word that starts the message of each loosening after the rule, before the name of the revision. */
+        /** The first word of each message after the rule key and before the revision, which [BaselineGuard] finds. */
         const val AGAINST = "Against"
         private const val INCLUDE = "tests.include"
         private const val HEURISTICS = "tests.heuristics"
@@ -173,9 +172,9 @@ class Loosening(
         }
 
         /**
-         * The [RULE] violations of the configuration of the worktree [root], or of [current], against each
-         * configuration file of [commit], which [label] names, or against the defaults without a commit. A
-         * configuration that cannot be read, such as one in two files, is a violation of its own, so a hook blocks.
+         * The [RULE] violations of [current], or of the configuration in the worktree [root], against each
+         * configuration file at [commit], which [label] names, or against the defaults when [commit] is null. A
+         * configuration that cannot be read, such as one in two files at once, is a violation itself, so a hook blocks.
          */
         fun violations(
             root: Path,

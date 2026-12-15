@@ -51,7 +51,7 @@ class HookEventTest {
     }
 
     @Test
-    fun `reads no event from text that is no JSON object`() {
+    fun `does not read an event from text that is not a JSON object`() {
         assertThat(HookEvent.parse("[1]", work)).isNull()
         assertThat(HookEvent.parse("not json", work)).isNull()
     }
@@ -76,12 +76,30 @@ class HookEventTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `tells the client apart`(client: String) {
+    fun `distinguishes the clients`(client: String) {
         val event = Events.parse(client, "pre-tool-use-bash", work, command = "gh pr create --body x", id = "t-9")
 
         assertThat(event.client).isEqualTo(client)
         assertThat(event.toolUseId).isEqualTo("t-9")
         assertThat(event.input["command"]).isEqualTo("gh pr create --body x")
+    }
+
+    @Test
+    fun `reads whether the client can ask the user, which Codex and pi without a UI cannot`() {
+        val text = Events.text("pi", "pre-tool-use-bash", work, command = "git config core.fsmonitor x")
+        val headless = checkNotNull(HookEvent.parse(text.replace("\"has_ui\":true", "\"has_ui\":false"), work))
+        val events = listOf("claude", "codex", "pi").map { Events.parse(it, "pre-tool-use-bash", work) } + headless
+
+        val answers = events.map { Answers.ask(it.client, listOf("git runs another command"), it.canAsk) }
+
+        assertThat(events.map { it.client }).containsExactly("claude", "codex", "pi", "pi")
+        assertThat(events.map { it.canAsk }).containsExactly(true, false, true, false)
+        assertThat(answers.map { it::class }).containsExactly(
+            TextGuard.Decision.Ask::class,
+            TextGuard.Decision.Deny::class,
+            TextGuard.Decision.Ask::class,
+            TextGuard.Decision.Deny::class
+        )
     }
 
     @Test

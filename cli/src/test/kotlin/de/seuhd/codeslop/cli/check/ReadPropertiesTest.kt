@@ -13,7 +13,7 @@ import de.seuhd.codeslop.cli.mutation.Summary
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The values that a parser or a configuration gives the callers of its result. */
+/** The properties of parsed results, such as an exemption comment, a commit format, or a mutation summary. */
 class ReadPropertiesTest {
     private fun config(toml: String) = Config(Toml.parse(toml))
 

@@ -23,9 +23,10 @@ import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 private const val PROFILE = "kotlin/jvm"
 
 /**
- * `fixed-sleep`: a fixed sleep, also `LockSupport.parkNanos`, a reference `Thread::sleep`, a wait on a latch that
- * nobody else can count down, and the poll delay of Awaitility. A delay of coroutines counts where it runs in real
- * time: in `runBlocking`, and in a block of `withContext`, `launch`, or `async` on a dispatcher of threads.
+ * `fixed-sleep`: a fixed sleep, including `LockSupport.parkNanos`, the reference `Thread::sleep`, `await` with a
+ * timeout on a new `CountDownLatch` that nothing else can count down, and an Awaitility `pollDelay`. A coroutine
+ * `delay` counts where it runs in real time: in `runBlocking`, and in `withContext`, `launch`, or `async` on
+ * `Dispatchers.Default` or `Dispatchers.IO`.
  */
 class JvmSleep : Detector {
     override val rule = "fixed-sleep"
@@ -107,8 +108,9 @@ class JvmSleep : Detector {
 }
 
 /**
- * `reaches-into-internals`: reflection into the internals of the code under test, also through `FieldUtils` of Commons
- * Lang, and the suppression of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which reaches internal members.
+ * `reaches-into-internals`: reflection into the internals of the code under test, also through the Commons Lang
+ * `FieldUtils`, and a `@Suppress` of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which gives access to internal
+ * members.
  */
 class JvmReflection : Detector {
     override val rule = "reaches-into-internals"
@@ -172,9 +174,9 @@ class JvmReflection : Detector {
 }
 
 /**
- * `searches-source-text`: a test that reads the production source text by a path relative to the working directory,
- * also below `..` or after `System.getProperty("user.dir")`. A variable of the file that holds the working directory
- * counts as well, such as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
+ * `searches-source-text`: a test that reads production source files by a path relative to the working directory, also
+ * below `..` or after `System.getProperty("user.dir")`. The path can also start with a variable that holds the working
+ * directory, such as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
  */
 class JvmSourceText : Detector {
     override val rule = "searches-source-text"
@@ -262,9 +264,8 @@ class JvmRunCatching :
     )
 
 /**
- * `swallowed-failure`: `runCatching` around an assertion as a statement whose result nobody reads, so the error of a
- * failed assertion ends in the discarded result. [JvmRunCatching] reports the other uses of `runCatching` as
- * candidates.
+ * `swallowed-failure`: a `runCatching` statement around an assertion with a discarded result, so the error of a failed
+ * assertion is lost. [JvmRunCatching] reports the other uses of `runCatching` as candidates.
  */
 class JvmRunCatchingAssertion : Detector {
     override val rule = "swallowed-failure"
@@ -331,14 +332,13 @@ class JvmFileWrite :
     )
 
 /**
- * `boundary-from-production-constant`: the test takes its boundary values (`BoundaryValues`) from the constant that the
- * production check uses. The detector finds a reference to a `const val` of the production code whose name holds a word
- * of a limit, such as `MAX`. The reference is qualified by its class or object, imported under any alias, or in the
- * scope of `with(Owner)`, `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with
- * the context `Owner`, and a bare name in the package of a top-level constant count too. `prefixes` adds other
- * prefixes.
+ * `boundary-from-production-constant`: the test takes a boundary value (`BoundaryValues`) from the constant that the
+ * production check uses, that is, a production `const val` with a limit word in its name, such as `MAX`. The reference
+ * may be qualified by its class or object, imported under an alias, or inside `with(Owner)`, `Owner.run`,
+ * `Owner.apply`, `Owner.let` as `it`, an extension of `Owner`, or a function with `context(Owner)`. A bare name counts
+ * in the package of a top-level constant. The option `prefixes` adds name prefixes that mark a limit.
  */
-class JvmConstraintConstant : Detector {
+class JvmBoundaryConstant : Detector {
     override val rule = "boundary-from-production-constant"
     override val profile = PROFILE
 
@@ -555,8 +555,8 @@ internal object Constants {
     private val DECLARATIONS = setOf("class", "object", "interface")
 
     /**
-     * The constants of the production code whose names hold a word of a limit, such as `MAX_TITLE` or `TITLE_LIMIT`, or
-     * start with one of [prefixes], by name, once per scan. A constant whose value is a string is no limit.
+     * The production constants with a limit word in the name, such as `MAX_TITLE` or `TITLE_LIMIT`, or a name that
+     * starts with one of [prefixes], grouped by name and read once per scan. A string constant is not a limit.
      */
     fun of(
         context: ScanContext,

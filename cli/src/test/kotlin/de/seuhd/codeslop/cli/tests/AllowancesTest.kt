@@ -193,7 +193,7 @@ class AllowancesTest {
     }
 
     @Test
-    fun `reports each rule of an exemption that covered no finding, at the line of its comment`() {
+    fun `reports each rule of an exemption that did not cover a finding, at the line of its comment`() {
         val text =
             "val a = 1\n// code-slop: allow fixed-sleep, always-passing-test the fake has no clock hook\n" +
                 "Thread.sleep(1)\n" +

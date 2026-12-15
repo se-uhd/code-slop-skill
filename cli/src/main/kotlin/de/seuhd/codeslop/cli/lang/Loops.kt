@@ -4,7 +4,7 @@ package de.seuhd.codeslop.cli.lang
  * The loops of a source file, found once per file. A polling loop waits for a condition. Such a loop is a `while` or
  * `until` loop, a loop with clauses whose condition waits ([LoopClauses.polling]), or a Go `for` without a range and
  * without clauses. Any loop whose body leaves it with `break` or `return` polls as well. A loop over a collection or a
- * count, such as the cases of a table-driven test, polls nothing. Neither does a loop that runs once, such as a `do`
+ * count, such as the cases of a table-driven test, does not poll. Neither does a loop that runs once, such as a `do`
  * loop with the condition `false` or a body that ends each pass with a `break` or `return`.
  */
 class Loops(
@@ -277,8 +277,8 @@ private class LoopClauses(
 ) {
     /**
      * Whether the loop with the clauses in [header], in parentheses or without, polls. It polls when its condition is
-     * empty, negates, or calls a function, or when an operand of `&&` or `||` at its top level reads no variable of the
-     * first clause.
+     * empty, negates, or calls a function, or when an operand of `&&` or `||` at its top level does not read a variable
+     * of the first clause.
      */
     fun polling(header: IntRange): Boolean {
         val inside = if (tokens.partner(header.first) == header.last) (header.first + 1) until header.last else header

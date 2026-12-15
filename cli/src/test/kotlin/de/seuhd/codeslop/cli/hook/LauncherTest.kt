@@ -33,7 +33,8 @@ class LauncherTest {
         config: String? = null,
         working: String? = null,
         record: String? = null,
-        withoutRunner: Boolean = false
+        withoutRunner: Boolean = false,
+        unguarded: Boolean = true
     ): Pair<Int, String> {
         val repository = Repository(Files.createTempDirectory(work, "repo"))
         repository.write("README.md", "x\n")
@@ -41,6 +42,8 @@ class LauncherTest {
         repository.commit()
         working?.let { repository.write("code-slop.toml", it) }
         record?.let { repository.write(".git/code-slop/session-s.json", it) }
+        // ADR-016 the file in which the CLI records for the launcher at a prompt that the push guard applies nowhere
+        if (unguarded) repository.write(".git/code-slop/session-default.unguarded", "")
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
@@ -143,7 +146,7 @@ class LauncherTest {
             """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"gh pr create"}}"""
         ]
     )
-    fun `skips a call before a tool that posts no text`(event: String) {
+    fun `skips a call before a tool that does not post a text`(event: String) {
         assertThat(run(event)).isEqualTo(0 to "")
     }
 
@@ -160,7 +163,7 @@ class LauncherTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["Bash", "bash", "PowerShell", "powershell"])
+    @ValueSource(strings = ["Bash", "bash", "PowerShell", "powershell", "Monitor", "monitor"])
     fun `reads each spelling of the shell tools before a call`(tool: String) {
         val post = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"gh pr create"}}"""
         val list = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"ls -la"}}"""
@@ -178,6 +181,35 @@ class LauncherTest {
             )
         )
 
+    @Test
+    fun `asks about a shell command without a CLI and a prompt only where a configuration names review`() {
+        val required = run(shell("ls -la"), config = "[review]\nrequired = true\n", unguarded = false)
+        val quoted = run(shell("ls -la"), config = "['review']\nrequired = true\n", unguarded = false)
+        val other = run(shell("ls -la"), config = "[hook]\nstop = true\n", unguarded = false)
+        val none = run(shell("ls -la"), unguarded = false)
+
+        assertThat(listOf(required, quoted)).allSatisfy { (code, output) ->
+            assertThat(code).isEqualTo(0)
+            assertThat(output).contains("\"permissionDecision\":\"ask\"")
+        }
+        assertThat(listOf(other, none)).containsOnly(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Bash", "PowerShell", "Monitor", "bash", "powershell"])
+    fun `checks what a shell command changed without a CLI and a prompt only where a configuration names review`(
+        tool: String
+    ) {
+        val event = """{"hook_event_name":"PostToolUse","tool_name":"$tool","tool_input":{"command":"ls"}}"""
+
+        val required = run(event, config = "[review]\nrequired = true\n", unguarded = false)
+        val other = run(event, config = "[hook]\nstop = true\n", unguarded = false)
+
+        assertThat(required.first).isEqualTo(1)
+        assertThat(required.second).startsWith("code-slop:")
+        assertThat(other).isEqualTo(0 to "")
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -187,7 +219,7 @@ class LauncherTest {
             "curl -s https://example.com/x.json"
         ]
     )
-    fun `skips a shell command that names no tool that posts`(command: String) {
+    fun `skips a shell command that does not name a tool that posts`(command: String) {
         assertThat(run(shell(command))).isEqualTo(0 to "")
     }
 
@@ -212,14 +244,28 @@ class LauncherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["", "[session]\nbriefs = false\n", "[hook]\nreplies = true\n# replies = true\n"])
-    fun `does nothing with --session in a repository that switches no part of the session on`(config: String) {
+    fun `does nothing with --session in a turn whose record does not switch a part of the session on`(config: String) {
         val events =
             listOf(
-                """{"hook_event_name":"Stop","last_assistant_message":"x"}""",
-                """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
+                """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}""",
+                """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
             )
 
-        assertThat(events.map { run(it, args = listOf("--session"), config = config) }).containsOnly(0 to "")
+        val results = events.map { run(it, args = listOf("--session"), config = config, record = """{"checks":[]}""") }
+
+        assertThat(results).containsOnly(0 to "")
+    }
+
+    @Test
+    fun `does nothing with --session without a record in a repository without a configuration`() {
+        val events =
+            listOf(
+                """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}""",
+                """{"hook_event_name":"UserPromptSubmit","session_id":"s"}""",
+                """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
+            )
+
+        assertThat(events.map { run(it, args = listOf("--session")) }).containsOnly(0 to "")
     }
 
     @Test
@@ -237,12 +283,16 @@ class LauncherTest {
         strings = [
             "[session]\nreplies = true\n",
             "[ \"session\" ]\n\"briefs\" = true\n",
+            "['session']\n'replies' = true\n",
             "session.reports = true\n",
             "session = { briefs = true }\n",
-            "[session]\ndeferred-work = true\n"
+            "[session]\ndeferred-work = true\n",
+            "[session]\nbriefs = false\n"
         ]
     )
-    fun `passes an event of the session with --session where HEAD switches a part on`(config: String) {
+    fun `passes an event of the session with --session without a record wherever HEAD holds a configuration`(
+        config: String
+    ) {
         val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
 
         assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
@@ -269,17 +319,21 @@ class LauncherTest {
     }
 
     @Test
-    fun `skips an event of the session in a turn whose record switches no part on, and reads HEAD at a prompt`() {
+    fun `skips an event of the session in a turn whose record does not switch a part on, and reads HEAD at a prompt`() {
         val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
         val prompt = """{"hook_event_name":"UserPromptSubmit","session_id":"s"}"""
         val config = "[session]\nreplies = true\n"
         val record = """{"checks":[]}"""
 
         val atStop = run(stop, args = listOf("--session"), config = config, record = record)
-        val atPrompt = run(prompt, args = listOf("--session"), config = config, record = record)
+        val atPrompt =
+            listOf(config, "['session']\nreplies = true\n", "[\"s\\u0065ssion\"]\nreplies = true\n").map {
+                run(prompt, args = listOf("--session"), config = it, record = record)
+            }
+        val elsewhere = run(prompt, args = listOf("--session"), config = "[hook]\nstop = true\n", record = record)
 
-        assertThat(atStop).isEqualTo(0 to "")
-        assertThat(atPrompt.second).startsWith("code-slop:")
+        assertThat(listOf(atStop, elsewhere)).containsOnly(0 to "")
+        assertThat(atPrompt.map { it.second }).allMatch { it.startsWith("code-slop:") }
     }
 
     @Test
@@ -297,7 +351,7 @@ class LauncherTest {
     }
 
     @Test
-    fun `passes the start and the end of a subagent only where the turn requires review records`() {
+    fun `passes the start and the end of a subagent where the turn requires review records or HEAD decides`() {
         val start = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Agent","tool_input":{}}"""
         val end = """{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Agent","tool_response":{}}"""
         val handback = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"SubagentHandback"}"""
@@ -305,11 +359,21 @@ class LauncherTest {
         val required = "[review]\nrequired = true\n"
 
         val committed = listOf(start, end, handback, message).map { run(it, config = "review = { required = true }\n") }
+        val quoted =
+            listOf("['review']\nrequired = true\n", "[review]\n'required' = true\n").map {
+                run(start, config = it)
+            }
         val recordedOn = run(start, record = """{"checks":["review"]}""")
         val recordedOff = run(end, config = required, record = """{"checks":["briefs"]}""")
-        val none = run(start, config = "[review]\nrequired = false\n")
+        val none = run(start)
 
-        assertThat((committed + recordedOn).map { it.second }).allMatch { it.startsWith("code-slop:") }
+        assertThat(
+            buildList {
+                addAll(committed)
+                addAll(quoted)
+                add(recordedOn)
+            }.map { it.second }
+        ).allMatch { it.startsWith("code-slop:") }
         assertThat(listOf(recordedOff, none)).containsOnly(0 to "")
     }
 
@@ -319,6 +383,7 @@ class LauncherTest {
             listOf(
                 "plugins/code-slop/hooks/code-slop-hook.sh",
                 "plugins/code-slop/hooks/code-slop.sh",
+                ".claude/hooks/code-slop-hook.sh",
                 ".githooks/commit-msg",
                 "scripts/check-models.sh"
             )

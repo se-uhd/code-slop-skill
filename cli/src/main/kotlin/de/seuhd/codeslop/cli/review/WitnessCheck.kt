@@ -7,18 +7,18 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Whether the subagents that the hooks of the session of Claude Code witnessed make a review of its kind (ADR 016). A
- * subagent belongs to the review when its brief fills a brief of [Briefs] with the line of the run of the review, and
- * its result is in no other record. The findings of the report are those that the disprovers confirmed, by their IDs
- * and severities, and the verifier gives the states of a verification pass. Codex and pi pass the brief or the result
- * to no hook, so their records are unwitnessed, and a command outside a session of these clients records nothing.
+ * Checks whether the subagents that the hooks witnessed in a Claude Code session make up a review of the claimed kind
+ * (ADR 016). A subagent belongs to the review when its brief fills a brief of [Briefs] with the run line of the review
+ * and no other record holds its result. The report must list the findings that the disprovers confirmed, with their
+ * IDs and severities, and the verifier gives the states for a verification pass. Codex and pi do not pass the brief or
+ * the result to a hook, so their records are unwitnessed. Outside a session of these clients, nothing is recorded.
  */
 class WitnessCheck(
     private val store: RecordStore,
     private val limits: ReviewConfig,
     private val env: Map<String, String>
 ) {
-    /** The subagents of the witness, its client, session, and cost, or the violations. */
+    /** The witnessing subagents with their client, session, and cost, or the violations. */
     data class Result(
         val subagents: List<Subagent> = emptyList(),
         val client: String? = null,
@@ -35,7 +35,7 @@ class WitnessCheck(
         val areas: List<String>
     )
 
-    /** The witness of a review of [kind] in [run] whose changed files need the [areas]. */
+    /** The witness of a review of [kind] in [run], where the changed files need the review [areas]. */
     fun check(
         kind: String,
         run: Briefs.Run,
@@ -118,10 +118,10 @@ class WitnessCheck(
     ): String? {
         val named = agent.run
         return when {
-            agent.call.isEmpty() -> "the hooks saw its end and not its start"
+            agent.call.isEmpty() -> "the hooks recorded its end but not its start"
             agent.result == null -> "it has no result yet"
             agent.roles.isEmpty() -> "its prompt is not the full text of a brief of references/briefs.md"
-            named == null -> "its brief has no line of the run"
+            named == null -> "its brief has no run line"
             named.id != run.id -> "its brief names the run ${named.id}"
             !agent.belongsTo(run) -> "its brief names the range ${named.base}..${named.target}"
             agent.messages.isNotEmpty() -> "the main agent sent it a message, so its result is not its own"
@@ -136,7 +136,7 @@ class WitnessCheck(
     ): Result =
         if (limits.witnessed) {
             Result(
-                violations = listOf(Violation("[review] witnessed", null, "refuses a record of $client, $NO_WITNESS"))
+                violations = listOf(Violation("[review] witnessed", null, "refuses a record from $client, $NO_WITNESS"))
             )
         } else {
             Result(client = client, session = session)
@@ -150,8 +150,8 @@ class WitnessCheck(
         val single = reviewers.mapNotNull { ReviewAreas.named(it.roles[Briefs.REVIEWER].orEmpty()).singleOrNull() }
         val missing = areas - single.toSet()
         val areasMessage =
-            "A full review needs a reviewer of each of the areas ${areas.joinToString()} of the changed files, and " +
-                "the session has none of ${missing.joinToString()}"
+            "A full review needs a reviewer for each of the areas ${areas.joinToString()} of the changed files, " +
+                "and the session has no reviewer for ${missing.joinToString()}"
         return listOfNotNull(
             "A full review needs a reviewer, and the session has none".takeIf { reviewers.isEmpty() },
             areasMessage.takeIf { missing.isNotEmpty() },
@@ -167,8 +167,8 @@ class WitnessCheck(
         val named = reviewers.flatMap { ReviewAreas.named(it.roles[Briefs.REVIEWER].orEmpty()) }.toSet()
         val missing = areas - named
         val areasMessage =
-            "The reviewer of a short review checks the areas ${areas.joinToString()} of the changed files, and no " +
-                "reviewer names ${missing.joinToString()}"
+            "The reviewer of a short review must check the areas ${areas.joinToString()} of the changed files, " +
+                "and no reviewer names ${missing.joinToString()}"
         return listOfNotNull(
             "A short review needs a reviewer, and the session has none".takeIf { reviewers.isEmpty() },
             areasMessage.takeIf { reviewers.isNotEmpty() && missing.isNotEmpty() },
@@ -207,7 +207,7 @@ class WitnessCheck(
             val ids = finding.ids.filter { it in expected }
             when {
                 ids.isEmpty() -> {
-                    problems += "${finding.id} names in its line Areas no finding that $source"
+                    problems += "The Areas line of ${finding.id} does not name a finding that $source"
                 }
 
                 ids.none { expected[it] == finding.severity } -> {
@@ -225,7 +225,7 @@ class WitnessCheck(
                 }
 
                 named.size > 1 -> {
-                    problems += "The line Areas of ${named.joinToString()} names $id"
+                    problems += "The Areas lines of ${named.joinToString()} all name $id"
                 }
             }
         }
@@ -248,7 +248,7 @@ class WitnessCheck(
             }
 
             unstated.isNotEmpty() -> {
-                listOf("The verifier states no verdict of ${unstated.joinToString()}")
+                listOf("The verifier does not state a verdict for ${unstated.joinToString()}")
             }
 
             verdicts.any { (id, state) -> reported[id] != state } -> {
@@ -276,23 +276,23 @@ class WitnessCheck(
     }
 
     companion object {
-        /** The variable in which Claude Code passes the ID of the session to a shell command. */
+        /** The variable in which Claude Code passes the session ID to a shell command. */
         const val CLAUDE_SESSION = "CLAUDE_CODE_SESSION_ID"
 
-        /** The variables in which Codex and pi pass the ID of the session or thread to a shell command. */
+        /** The variables in which Codex and pi pass the session or thread ID to a shell command. */
         const val CODEX_SESSION = "CODEX_THREAD_ID"
         const val PI_SESSION = "PI_SESSION_ID"
 
-        /** The variables that a session of Claude Code, Codex, or pi passes to a shell command. */
+        /** The variables that Claude Code, Codex, and pi set for a shell command in a session. */
         val SESSIONS = listOf(CLAUDE_SESSION, CODEX_SESSION, PI_SESSION)
         private const val CLAUDE = "claude"
         private val CLIENTS = listOf(CLAUDE_SESSION to CLAUDE, CODEX_SESSION to "codex", PI_SESSION to "pi")
         private const val NO_CLIENT =
-            "records only in a session of Claude Code, Codex, or pi, which pass CLAUDE_CODE_SESSION_ID, " +
-                "CODEX_THREAD_ID, or PI_SESSION_ID to a shell command, and none of them is set"
+            "records only in a session of Claude Code, Codex, or pi, which set CLAUDE_CODE_SESSION_ID, " +
+                "CODEX_THREAD_ID, or PI_SESSION_ID for a shell command, and none of these variables is set"
         private const val SHORT = 12
         private const val SECONDS = 60L
         private const val MAX_DROPPED = 20
-        private const val NO_WITNESS = "which passes the subagents to no hook, so the record has no witness"
+        private const val NO_WITNESS = "which does not pass the subagents to a hook, so the record has no witness"
     }
 }

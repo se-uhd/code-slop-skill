@@ -8,8 +8,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The doc comments and the other comments of the formats of configuration files, by the comment profile of each
- * format: TOML, YAML, XML, Dockerfile, shellcheckrc, and newsyslog.conf.
+ * Doc comments and other comments in configuration files, read with the comment profile of each format: TOML, YAML,
+ * XML, Dockerfile, shellcheckrc, and newsyslog.conf.
  */
 class ConfigFileCommentsTest {
     private val exemptionComment = ExemptionComment(emptyList(), emptySet())

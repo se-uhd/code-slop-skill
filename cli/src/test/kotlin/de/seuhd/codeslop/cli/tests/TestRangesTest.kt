@@ -6,8 +6,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The tests of a file are the outermost statements that are no class and no group of tests, with the annotations above
- * them, in each language of the scanner.
+ * In each language of the scanner, the tests of a file are its outermost statements that are neither a class nor a test
+ * group, with the annotations above them.
  */
 class TestRangesTest {
     private fun lines(

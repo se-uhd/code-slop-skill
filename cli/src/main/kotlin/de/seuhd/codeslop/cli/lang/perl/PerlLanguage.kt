@@ -7,8 +7,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Perl: a comment is a line that starts with `#`, because a `#` after code can be part of `$#array` or the delimiter of
- * a pattern, such as `s#a#b#`. Strings in quotes can span lines. The program of a command of perl is the value of `-e`
- * or `-E`, and without one the program is a file or stdin. It has no test convention.
+ * a pattern, such as `s#a#b#`. Strings in quotes can span lines. The program of a perl command is the value of `-e` or
+ * `-E`, or else a file or stdin. It has no test convention.
  */
 class PerlLanguage : LanguageAdapter {
     override val id = "perl"

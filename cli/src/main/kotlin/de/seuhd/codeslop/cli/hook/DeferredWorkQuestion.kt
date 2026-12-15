@@ -6,15 +6,15 @@ import de.seuhd.codeslop.cli.tests.ExemptionExample
 import java.nio.file.Path
 
 /**
- * The question of `no-deferred-work` about the passages of a reply or of the report of a subagent that name a later
- * time or open work (ADR 019). Its Stop guard keeps a state of its own, apart from the other guards (ADR 018).
+ * Asks the agent about the passages of a reply or a subagent report in which `no-deferred-work` finds a later time or
+ * open work (ADR 019). Its Stop guard keeps its own state file, apart from the other guards (ADR 018).
  */
 object DeferredWorkQuestion {
     private const val RULE = "no-deferred-work"
 
     /**
-     * The guard of the question about a text of [kind] of the session [sessionId] in the repository with the common Git
-     * directory [commonDir]. A report has a state for each subagent [agent].
+     * The Stop guard that asks about a text of [kind] in session [sessionId], with its state file below the common Git
+     * directory [commonDir]. A report has one state file for each subagent [agent].
      */
     fun guard(
         commonDir: Path,
@@ -35,7 +35,7 @@ object DeferredWorkQuestion {
         val exemption = ExemptionExample(config).directive(RULE)
         val question =
             StopGuard.Question(
-                block = "$subject names a later time or open work in these passages",
+                block = "you name a later time or open work in these passages of $subject",
                 ask =
                     "If one of these passages leaves work of your task for later, do this work now, or name the " +
                         "reason: a decision or an action that only the user can make or do, a rule that forbids the " +
@@ -44,25 +44,29 @@ object DeferredWorkQuestion {
                         "needs no comment.",
                 ended =
                     if (reply) {
-                        "the reply of the agent names a later time or open work in these passages"
+                        "the reply of the agent holds these passages with a later time or open work"
                     } else {
-                        "a subagent handed back its report with these passages, which name a later time or open work"
+                        "a subagent handed back its report with these passages, in which the subagent names a later " +
+                            "time or open work"
                     }
             )
         val name = if (reply) "$sessionId-reply" else "$sessionId-$agent-report"
         return StopGuard(StopGuard.stateFile(commonDir, name), StopGuard.maxBlocks(config), question = question)
     }
 
-    /** The passages that the findings of `no-deferred-work` quote, without the name of the rule. */
+    /** The passages that the `no-deferred-work` findings quote, without the rule key. */
     fun quotes(findings: TextFindings): List<String> = quotes(findings.deferred)
 
-    /** The passages of [quotes] that name why a step waits, which the question skips in an answer to its block. */
+    /**
+     * The quoted passages in which the agent names why a step waits, which the question skips when the agent answers
+     * its block.
+     */
     fun reasons(findings: TextFindings): List<String> = quotes(findings.reasons)
 
     private fun quotes(violations: List<Violation>): List<String> =
         violations.map { it.message.substringBeforeLast(" ($RULE: ") }.distinct()
 
-    /** The [decision] of `TextGuard` on a report, joined with the decision [asked] of the question about it. */
+    /** Joins the `TextGuard` [decision] on a report with the decision [asked] of the question about the report. */
     fun merged(
         decision: TextGuard.Decision,
         asked: StopGuard.Decision?

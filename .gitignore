@@ -12,8 +12,11 @@
 build/
 .kotlin/
 
-# Local Claude Code state, such as settings.local.json and worktrees/. The project settings, which run the hooks, are
-# committed.
+# Local Claude Code state, such as settings.local.json and worktrees/. The project settings, which run the hooks, and the
+# launcher of the hooks are committed.
 .claude/*
 !.claude/settings.json
+!.claude/hooks/
+.claude/hooks/*
+!.claude/hooks/code-slop-hook.sh
 

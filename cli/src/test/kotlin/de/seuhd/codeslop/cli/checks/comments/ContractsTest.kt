@@ -17,7 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
-/** The functions of a shell library without a doc comment, which `contract-has-doc-comment` reports. */
+/** `contract-has-doc-comment` reports the functions of a shell library that have no doc comment. */
 class ContractsTest {
     @TempDir
     private lateinit var dir: Path
@@ -75,7 +75,7 @@ class ContractsTest {
     }
 
     @Test
-    fun `a language whose profile names no contract has none`() {
+    fun `a language whose profile does not name a contract has none`() {
         assertThat(undocumented("lib/a.py", "def warn():\n    pass\n", "python")).isEmpty()
         assertThat(undocumented("lib/a.go", "package a\n\nfunc Warn() {}\n", "go")).isEmpty()
     }

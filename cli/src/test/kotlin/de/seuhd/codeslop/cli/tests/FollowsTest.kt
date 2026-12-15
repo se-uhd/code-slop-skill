@@ -124,7 +124,7 @@ class FollowsTest {
     }
 
     @Test
-    fun `refuses a followed file outside the root and records no hash of it`(
+    fun `refuses a followed file outside the root and does not record a hash of it`(
         @TempDir outside: Path
     ) {
         Files.writeString(outside.resolve("Private.kt"), "fun token(): String {\n    return \"secret\"\n}\n")

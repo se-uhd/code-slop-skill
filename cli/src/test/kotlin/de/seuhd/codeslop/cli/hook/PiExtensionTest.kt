@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -12,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The pi extension, run by Node through `src/test/resources/pi/harness.mjs` against a fake launcher that records the
- * events that it gets. Node comes from the PATH, or from the install directory of mise for a build that an IDE starts.
+ * events that it receives. Node comes from the PATH, or from the mise install directory when an IDE starts the build.
  */
 class PiExtensionTest {
     @TempDir
@@ -24,13 +26,15 @@ class PiExtensionTest {
     private data class Run(
         val results: List<Map<*, *>>,
         val events: List<Map<*, *>>,
-        val sessionEvents: List<Map<*, *>> = emptyList()
+        val sessionEvents: List<Map<*, *>> = emptyList(),
+        val jars: List<String> = emptyList()
     )
 
     private fun run(
         vararg steps: String,
         stop: String? = null,
-        environment: Map<String, String> = emptyMap()
+        environment: Map<String, String> = emptyMap(),
+        cwd: Path? = null
     ): Run {
         val dir = Files.createTempDirectory(work, "run")
         val copy = Files.copy(extension, dir.resolve("code-slop.ts"))
@@ -38,7 +42,9 @@ class PiExtensionTest {
         val launcher = copy(dir, "fake-launcher.sh")
         val log = dir.resolve("events.log")
         val stepsFile = Files.writeString(dir.resolve("steps.json"), steps.joinToString(",", "[", "]"))
-        val process = ProcessBuilder(node, harness.toString(), copy.toString(), dir.toString(), stepsFile.toString())
+        val process =
+            ProcessBuilder(node, harness.toString(), copy.toString(), (cwd ?: dir).toString(), stepsFile.toString())
+        process.environment().remove("CODE_SLOP_JAR")
         process.environment().putAll(
             mapOf("CODE_SLOP_HOOK" to launcher.toString(), "FAKE_LOG" to log.toString()) + environment
         )
@@ -49,10 +55,12 @@ class PiExtensionTest {
         val events = if (Files.exists(log)) Files.readAllLines(log) else emptyList()
         val session = dir.resolve("events.log.session")
         val sessionEvents = if (Files.exists(session)) Files.readAllLines(session) else emptyList()
+        val jars = dir.resolve("events.log.jar")
         return Run(
             output.lines().filter { it.isNotBlank() }.map(::parse),
             events.map(::parse),
-            sessionEvents.map(::parse)
+            sessionEvents.map(::parse),
+            if (Files.exists(jars)) Files.readAllLines(jars) else emptyList()
         )
     }
 
@@ -79,7 +87,7 @@ class PiExtensionTest {
     }
 
     @Test
-    fun `tells the launcher when the user starts a turn`() {
+    fun `sends the launcher an event when the user starts a turn`() {
         val events = run("""{"on":"input","event":{"text":"Fix it","source":"interactive"}}""").events
 
         assertThat(events.single()["hook_event_name"]).isEqualTo("UserPromptSubmit")
@@ -141,6 +149,60 @@ class PiExtensionTest {
         assertThat(run.events).isEmpty()
     }
 
+    private fun repositoryWithLauncher(
+        name: String,
+        path: String
+    ): Path {
+        val root = Repository(work.resolve(name)).root
+        val launcher = root.resolve(path)
+        Files.createDirectories(launcher.parent)
+        PiExtensionTest::class.java.getResourceAsStream("/pi/fake-launcher.sh")!!.use { Files.copy(it, launcher) }
+        return root
+    }
+
+    @Test
+    fun `runs the launcher of the repository with the environment of pi, also in a checkout of code-slop`() {
+        val checkout = repositoryWithLauncher("checkout", ".claude/hooks/code-slop-hook.sh")
+        Files.createDirectories(checkout.resolve("plugins/code-slop/hooks"))
+        Files.writeString(checkout.resolve("plugins/code-slop/hooks/code-slop.sh"), "#!/bin/sh\n")
+        Files.createDirectories(checkout.resolve("cli"))
+        val plugin = repositoryWithLauncher("plugin", "plugins/code-slop/hooks/code-slop-hook.sh")
+        val found = mapOf("CODE_SLOP_HOOK" to "")
+
+        val own = run(toolResult(), environment = found, cwd = checkout).jars
+        val named = run(toolResult(), environment = found + ("CODE_SLOP_JAR" to "/opt/jars"), cwd = checkout).jars
+        val pluginOnly = run(toolResult(), environment = found, cwd = plugin)
+
+        assertThat(own).containsOnly("")
+        assertThat(named).containsOnly("/opt/jars")
+        assertThat(pluginOnly.events).isEmpty()
+    }
+
+    @Test
+    fun `asks before a shell command or an edit without the launcher where the guard ran, and refuses without a UI`() {
+        val guarded = Repository(work.resolve("guarded")).apply { write(".git/code-slop/guard", "") }.root
+        val plain = Repository(work.resolve("plain")).root
+        val calls =
+            listOf(
+                toolCall("bash", "{\"command\":\"git push origin old\"}"),
+                toolCall("edit", "{\"path\":\"a.kt\"}"),
+                toolCall("mcp__chat__post_message", "{\"text\":\"x\"}")
+            ).toTypedArray()
+        val missing = mapOf("CODE_SLOP_HOOK" to "")
+        val blocks = { run: Run -> run.results.map { (it["result"] as? Map<*, *>)?.get("block") } }
+
+        val declined = run(*calls, environment = missing + ("FAKE_CONFIRM" to "no"), cwd = guarded)
+        val accepted = run(*calls, environment = missing + ("FAKE_CONFIRM" to "yes"), cwd = guarded)
+        val headless = run(*calls, environment = missing + ("FAKE_NO_UI" to "yes"), cwd = guarded)
+        val elsewhere = run(*calls, environment = missing + ("FAKE_CONFIRM" to "no"), cwd = plain)
+
+        assertThat(blocks(declined)).containsExactly(true, true, null)
+        assertThat(blocks(accepted)).containsOnlyNulls()
+        assertThat(blocks(headless)).containsExactly(true, true, null)
+        assertThat(blocks(elsewhere)).containsOnlyNulls()
+        assertThat(elsewhere.results.flatMap { it["notes"] as List<*> }).isEmpty()
+    }
+
     @Test
     fun `passes a call of the powershell tool to the launcher`() {
         val events = run(toolResult("powershell")).events
@@ -176,10 +238,11 @@ class PiExtensionTest {
         assertThat(run.events.single()["hook_event_name"]).isEqualTo("PreToolUse")
         assertThat(run.events.single()["tool_use_id"]).isEqualTo("c-1")
         assertThat(run.events.single()["client"]).isEqualTo("pi")
+        assertThat(run.events.single()["has_ui"]).isEqualTo(true)
     }
 
     @Test
-    fun `asks the user about a text that the agent sends again, and blocks it when the user says no`() {
+    fun `asks the user about a text that the agent sends again, and blocks it when the user declines`() {
         val no = run(toolCall(), environment = mapOf("FAKE_PRE" to pre("ask"), "FAKE_CONFIRM" to "no")).results.single()
         val yes =
             run(
@@ -193,15 +256,43 @@ class PiExtensionTest {
         assertThat(yes["result"]).isNull()
     }
 
+    private fun question(reason: String): String =
+        Json.write(
+            mapOf(
+                "hookSpecificOutput" to
+                    mapOf(
+                        "hookEventName" to "PreToolUse",
+                        "permissionDecision" to "ask",
+                        "permissionDecisionReason" to reason
+                    )
+            )
+        )
+
     @Test
-    fun `lets the call run without a UI and adds the reason or the note to its result`() {
-        val asked = run(toolCall(), result(), environment = mapOf("FAKE_PRE" to pre("ask"), "FAKE_NO_UI" to "yes"))
+    fun `runs a text that the text guard lets through without a UI, and adds the note to its result`() {
+        val findings = TextFindings(blocking = listOf(Violation("gh pr create --body", 1, "uses a typed dash")))
+        val texts = listOf(Text("gh pr create --body", "A body."))
+        val guard = TextGuard(Session(work, "pi-1"), 0, "E1")
+        val again = guard.decide(SessionText.POST, texts, findings, "pi", "c-1", canAsk = false)
+        val headless = mapOf("FAKE_PRE" to HookOutput.beforeTool(again).stdout, "FAKE_NO_UI" to "yes")
+        val passed = run(toolCall(), result(), environment = headless)
         val note = """{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"code-slop: a note"}}"""
         val noted = run(toolCall(), result(), environment = mapOf("FAKE_PRE" to note))
 
-        assertThat(asked.results.first()["result"]).isNull()
-        assertThat(asked.results.last()["result"].toString()).contains("R1")
+        assertThat(passed.events.first()["has_ui"]).isEqualTo(false)
+        assertThat(passed.results.first()["result"]).isNull()
+        assertThat(passed.results.last()["result"].toString()).contains("gh pr create --body:1: uses a typed dash")
         assertThat(noted.results.last()["result"].toString()).contains("code-slop: a note")
+    }
+
+    @Test
+    fun `blocks a question without a UI with its reason, since no one could be asked`() {
+        val call = toolCall("bash", "{\"command\":\"git config core.fsmonitor x\"}")
+        val headless = mapOf("FAKE_PRE" to question("R1"), "FAKE_NO_UI" to "yes")
+
+        val result = run(call, environment = headless).results.single()
+
+        assertThat(result["result"]).isEqualTo(mapOf("block" to true, "reason" to "R1"))
     }
 
     @Test
@@ -307,7 +398,7 @@ class PiExtensionTest {
     }
 
     @Test
-    fun `forgets the last reply on input of the user, so that a turn without a text passes no earlier reply`() {
+    fun `forgets the last reply on input of the user, so that a turn without a text does not pass an earlier reply`() {
         val reply =
             """{"on":"message_end","event":{"message":{"role":"assistant",""" +
                 """"content":[{"type":"text","text":"Left for later: the docs."}]}}}"""
@@ -325,7 +416,7 @@ class PiExtensionTest {
     }
 
     @Test
-    fun `lets a call run when the hook before it runs longer than the timeout or prints no JSON`() {
+    fun `lets a call run when the hook before it runs longer than the timeout or does not print JSON`() {
         val slow = run(toolCall(), environment = mapOf("FAKE_SLEEP" to "10", "CODE_SLOP_HOOK_TIMEOUT_MS" to "500"))
         val malformed = run(toolCall(), environment = mapOf("FAKE_PRE" to "not json"))
 

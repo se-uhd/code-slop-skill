@@ -133,7 +133,7 @@ class WritingRulesSyncTest {
     }
 
     @Test
-    fun `a version that is no label of ai-slop fails, and a missing source names no file as unselected`() {
+    fun `a version that is no label of ai-slop fails, and a missing source does not name a file as unselected`() {
         val selection = "[[subset.rule]]\nid = 'G.plain'\nreason = 'A reason.'\n"
         val good = WritingRulesSync(root(selection), source())
         assertThat(good.write().exitCode).isEqualTo(0)
@@ -161,7 +161,7 @@ class WritingRulesSyncTest {
     }
 
     @Test
-    fun `a wrap keeps a code span whole and starts no line with a marker of a block`() {
+    fun `a wrap keeps a code span whole and does not start a line with a marker of a block`() {
         val line = "word ".repeat(20) + "`a code span` - " + "word ".repeat(3) + "1. end"
 
         val wrapped = wrapMarkdown(line, width = 40, indent = "  ")

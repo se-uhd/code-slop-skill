@@ -18,14 +18,14 @@ import de.seuhd.codeslop.cli.writing.TextKind
 
 /**
  * The text of a repository that its glossary covers, read through the language adapters and their lexers. It holds the
- * prose of the comments, the Markdown files, and the string literals with prose of the source files outside the tests.
- * Quotations and the lines that an exemption comment of `no-avoided-words-in-markdown` or
- * `no-avoided-words-in-comments` covers stay out. It also holds the identifiers, each split into its words.
+ * prose of comments and Markdown files, and the string literals with prose in source files outside the tests. It omits
+ * quotations and the lines that an exemption comment for `no-avoided-words-in-markdown` or
+ * `no-avoided-words-in-comments` covers. It also holds the identifiers, each split into its words.
  */
 class Terms(
     config: Config
 ) {
-    /** A line of prose of a file, as the checks of the glossary read it. */
+    /** A line of prose in a file, as the glossary checks read it. */
     data class Line(
         val path: String,
         val line: Int,

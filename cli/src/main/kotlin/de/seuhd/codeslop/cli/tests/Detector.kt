@@ -18,8 +18,8 @@ data class Finding(
 
 /**
  * The implementation of one general rule for one profile, such as `runner-skips-test-form` for `kotlin/junit5`. Each
- * detector is a service in `META-INF/services`, so that a new detector changes no other code. The profile [ANY] applies
- * to test files of every language.
+ * detector is a service in `META-INF/services`, so adding a detector does not change other code. The profile [ANY]
+ * applies to test files in every language.
  */
 interface Detector {
     val rule: String
@@ -37,8 +37,8 @@ interface Detector {
 }
 
 /**
- * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals and
- * outside the tokens of import statements unless [inImports] is set. Code after an import on the same line counts.
+ * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals, and
+ * outside import statements unless [inImports] is set. Code after an import on the same line still counts.
  */
 abstract class PatternDetector(
     override val rule: String,
@@ -69,7 +69,7 @@ abstract class PatternDetector(
     ): Boolean = true
 }
 
-/** A detector that reports each call of a file that [matches] accepts, at the line of the called name. */
+/** A detector that reports each call in a file that [matches] accepts, at the line of the called name. */
 abstract class CallDetector(
     override val rule: String,
     override val profile: String,
@@ -90,7 +90,7 @@ abstract class CallDetector(
     ): Boolean
 }
 
-/** The registry of the detectors. */
+/** The detectors that the files in `META-INF/services` list. */
 object Detectors {
     val all: List<Detector> by lazy {
         ServiceLoader.load(Detector::class.java, Detector::class.java.classLoader).toList()

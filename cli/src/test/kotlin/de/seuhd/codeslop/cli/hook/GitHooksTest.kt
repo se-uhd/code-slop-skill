@@ -20,7 +20,7 @@ class GitHooksTest {
 
     private val repository by lazy { Repository(work.resolve("repo")) }
 
-    /** A form of `core.hooksPath` that Git takes for the directory `.githooks` of the main worktree. */
+    /** A value of `core.hooksPath` that Git resolves to the `.githooks` directory of the main worktree. */
     enum class Form(
         val path: (Path) -> String
     ) {
@@ -85,7 +85,7 @@ class GitHooksTest {
     }
 
     @Test
-    fun `reads the directory of the hooks from the configuration, and gives no note without it`() {
+    fun `reads the directory of the hooks from the configuration, and does not give a note without it`() {
         repository.write("hooks/commit-msg", "#!/bin/sh\n")
         repository.commit()
         val config = Config(mapOf("hook" to mapOf("git-hooks-path" to "hooks")))

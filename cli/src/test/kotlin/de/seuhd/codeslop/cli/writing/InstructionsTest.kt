@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
-/** The files of the kind `instruction`, and the passages of the prose fields of a catalog. */
+/** The files of the kind `instruction`, and the passages in the prose fields of a catalog. */
 class InstructionsTest {
     @ParameterizedTest
     @ValueSource(

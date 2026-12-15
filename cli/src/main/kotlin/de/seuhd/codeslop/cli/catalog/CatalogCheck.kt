@@ -12,12 +12,12 @@ import de.seuhd.codeslop.cli.writing.WritingDetectors
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * Checks that the layers stay apart. Every detector, profile entry, reference, and adapter names something that
- * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
- * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
- * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
- * text with a bad and a good example of each, and candidate words that its words list. The prose fields of the
- * catalogs pass the writing rules of [instructions], [Keys] checks the keys, and `docs/design.md` describes the check.
+ * Checks the rules, profiles, detectors, and adapters against each other, as described in `docs/design.md`. Each
+ * detector, profile entry, reference, and adapter must name something that exists, and each rule needs a known
+ * detection class. Each profile must detect each deterministic rule or declare it not applicable. A general rule must
+ * not name a language, a framework, or a tool, no catalog or profile may use an avoided word of [words], and the
+ * generated documents must be current. A writing rule needs known kinds of text, a bad and a good example of each, and
+ * candidate words from its own words. [Keys] checks the keys, and the catalog prose fields must pass [instructions].
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -39,7 +39,7 @@ class CatalogCheck(
     private val writingDetectorNames = writingDetectors.map { it.name }.toSet()
     private val texts = CatalogTexts(resources, catalog, profiles)
 
-    /** Checks the layers, and compares [documents], the files of `docs/catalog/` by path, with the rendered ones. */
+    /** Checks the layers and compares [documents], the files in `docs/catalog/` by path, with the rendered ones. */
     fun check(documents: Map<String, String>): CheckResult =
         CheckResult(
             violations =
@@ -81,7 +81,7 @@ class CatalogCheck(
             when (rule.detection) {
                 null -> {
                     val value = rule.config.string("detection").orEmpty()
-                    Violation(path, null, "${rule.id}: the detection class '$value' is none of $CLASSES")
+                    Violation(path, null, "${rule.id}: the detection class '$value' is not one of $CLASSES")
                 }
 
                 Detection.JUDGMENT if rule.id in detectorRules -> {
@@ -103,7 +103,7 @@ class CatalogCheck(
                 val path = "rules/${rule.catalog}.toml"
                 val entries = rule.config.strings("checked-by").orEmpty()
                 if (entries.isEmpty()) {
-                    listOf(Violation(path, null, "${rule.id}: a deterministic rule names what checks it in checked-by"))
+                    listOf(Violation(path, null, "${rule.id}: a deterministic rule must name its checks in checked-by"))
                 } else {
                     entries.filterNot(implementations::exists).map {
                         Violation(path, null, "${rule.id}: checked-by names $it, which does not exist")
@@ -158,7 +158,7 @@ class CatalogCheck(
         val path = "rules/${WritingRule.CATALOG}.toml"
         return rules.flatMap { rule ->
             val detector =
-                Violation(path, null, "${rule.id}: names the detector ${rule.detector}, which no writing detector has")
+                Violation(path, null, "${rule.id}: names the unknown writing detector ${rule.detector}")
                     .takeIf { rule.detection != Detection.JUDGMENT && rule.detector !in writingDetectorNames }
             val kinds =
                 rule.unknownKinds.map {
@@ -181,7 +181,7 @@ class CatalogCheck(
                     }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
             val candidates =
                 (rule.candidateWords - rule.words.keys).map {
-                    Violation(path, null, "${rule.id}: names the candidate word $it, which its words do not list")
+                    Violation(path, null, "${rule.id}: names the candidate word $it, which is missing from its words")
                 }
             buildList {
                 addAll(listOfNotNull(detector))
@@ -193,7 +193,7 @@ class CatalogCheck(
             writingDetectors
                 .filter { rules.isNotEmpty() && it.name !in named }
                 .map {
-                    Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule names")
+                    Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule uses")
                 }
     }
 
@@ -236,7 +236,7 @@ class CatalogCheck(
             }
         } +
             (documents.keys - rendered.keys).sorted().map {
-                Violation(it, null, "is no catalog of rules/. Delete it.")
+                Violation(it, null, "does not match a catalog in rules/. Delete it.")
             }
     }
 

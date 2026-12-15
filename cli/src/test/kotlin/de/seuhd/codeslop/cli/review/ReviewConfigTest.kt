@@ -7,7 +7,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
-/** The keys of `[review]` with their defaults, and the values that no check can use (ADR 016). */
+/** The keys of `[review]` with their defaults, and the keys and values that the configuration rejects (ADR 016). */
 class ReviewConfigTest {
     private fun review(toml: String): ReviewConfig = ReviewConfig(Config(Toml.parse(toml)))
 
@@ -70,5 +70,19 @@ class ReviewConfigTest {
         ).forEach { (toml, key) ->
             assertThatThrownBy { review(toml) }.isInstanceOf(ConfigException::class.java).hasMessageContaining(key)
         }
+    }
+
+    @Test
+    fun `reads only required for the hooks, and counts a value of the wrong type there as one that requires records`() {
+        val configs =
+            listOf(
+                "[review]\nrequired = true\n",
+                "[review]\nrequired = \"true\"\n",
+                "review = 1\n",
+                "[review]\nrequired = false\nrequire = true\nshort-lines = -1\n",
+                ""
+            ).map { Config(Toml.parse(it)) }
+
+        assertThat(configs.map(ReviewConfig::requires)).containsExactly(true, true, true, false, false)
     }
 }
