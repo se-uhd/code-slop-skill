@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev5] - 2026-12-15
+
 ### Added
 
 - With `[review] required = true`, the push guard also checks the Claude Code tools `PowerShell`, `Monitor`, and

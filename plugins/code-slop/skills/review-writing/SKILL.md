@@ -3,7 +3,7 @@ name: review-writing
 description: Review the prose of a repository or a change against the code-slop writing rules and the trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, pull request descriptions, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the prose fields of the rule catalogs. Use for any review of the writing, the wording, or the AI slop of a repository, a folder, a branch, a commit message, or a pull request, such as a request to deslop the documents or to find em dashes, magic adverbs, and stock phrases. Runs the deterministic writing rules and lists the candidates of the heuristic ones with `code-slop writing`, downloads the trope catalog at run time, judges the rest against the ai-slop rules that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
 license: MIT
 metadata:
-  version: "2026-12_rev4"
+  version: "2026-12_rev5"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

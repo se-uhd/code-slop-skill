@@ -3,7 +3,7 @@ name: review-tests-diff
 description: Review only the tests that a change adds or modifies, and the production code that it changes, for tests that cannot fail, tests coupled to implementation details, and tests that the change weakens. Use when the user has uncommitted changes or a branch and asks to check its tests, such as "review the tests I just wrote", "did the agent fake the tests", or "check the tests of my branch before the merge". Uses the test catalog of review-tests and the rules that only a diff shows (an expected value that changes together with the code, a weakened test), confirms the strongest findings in a scratch copy where the repository runs its tests, and writes `build/code-slop/review-tests-diff.md`. For all tests of a repository, use review-tests.
 license: MIT
 metadata:
-  version: "2026-12_rev4"
+  version: "2026-12_rev5"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

@@ -3,7 +3,7 @@ name: review-tests
 description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, asks whether the tests really test anything, reports that the tests pass while bugs get through, or wants to use the report of a mutation testing tool to find tests that do not kill a mutant. Runs the deterministic scanner first, then judges its candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch copy and running the tests where the repository runs them, and writes `build/code-slop/review-tests.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks. For the tests of one change, use review-tests-diff.
 license: MIT
 metadata:
-  version: "2026-12_rev4"
+  version: "2026-12_rev5"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

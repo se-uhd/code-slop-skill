@@ -3,7 +3,7 @@ name: glossary
 description: Build or maintain GLOSSARY.md for a code repository and check its terminology. Use when the user asks for a glossary of a code base, for proposed definitions, for the terms that the repository uses without a definition, for a check of competing names or of the vocabulary to avoid, or for a check that the comments, the Markdown documents, the program messages, and the identifiers use one term for each concept. Reads the text with `code-slop glossary`, which uses the language adapters and lexers of code-slop, and writes definitions in the form of ISO 704 and in the glossary format of ai-slop. Flags competing names, avoided terms, new terms without a definition, and deficient definitions. Writes the glossary and `build/code-slop/glossary-report.md`, converts an existing glossary to the format with --convert, and checks it with --check.
 license: MIT
 metadata:
-  version: "2026-12_rev4"
+  version: "2026-12_rev5"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
