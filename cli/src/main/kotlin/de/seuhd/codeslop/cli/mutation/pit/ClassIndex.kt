@@ -5,10 +5,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A class of a JVM build: its binary [name], such as `a.B$C`, and its [source] file relative to the root of the
- * sources, such as `a/B.kt`. [test] says whether one of its methods is a JUnit test, and [shared] whether code of
- * another file can use it. [supertypes] are its superclass and interfaces, [references] the classes it names, and
- * [size] the bytes of its class file.
+ * A compiled JVM class with its binary [name], such as `a.B$C`, and its [source] file relative to the source root,
+ * such as `a/B.kt`. [test] is true when one of its methods is a JUnit test, and [shared] when code in another file
+ * can use it. [supertypes] are its superclass and interfaces, [references] the classes that it names, and [size] the
+ * size of its class file in bytes.
  */
 data class CompiledClass(
     val name: String,
@@ -24,9 +24,9 @@ data class CompiledClass(
 }
 
 /**
- * The classes of a build by the source file that each of them comes from. A class comes from the file of its top-level
- * class: Kotlin names the class of a lambda inlined into `a.B` `a.B$f$$inlined$g$1`, and its source file is that of
- * the inline function `g`.
+ * The classes of a build, grouped by source file. A class belongs to the source file of its top-level class, because
+ * Kotlin names a lambda class inlined into `a.B` as `a.B$f$$inlined$g$1` and gives it the source file of the inline
+ * function `g`.
  */
 class ClassIndex(
     classes: List<CompiledClass>
@@ -34,28 +34,28 @@ class ClassIndex(
     private val byName = classes.associateBy { it.name }
     private val bySource = classes.groupBy { sourceOf(it.name) }.filterKeys { it != null }
 
-    /** The names of the top-level classes of the build. */
+    /** The names of the top-level classes in the build. */
     val topLevels: Set<String> = classes.map { it.topLevel }.toSet()
 
-    /** The classes that come from [source], a path relative to the root of the sources. */
+    /** The classes compiled from [source], a path relative to the source root. */
     fun ofSource(source: String): List<CompiledClass> = bySource[source].orEmpty()
 
-    /** The source file of the class [name], which is that of its top-level class when the build has it. */
+    /** The source file of the class [name], taken from its top-level class if the build contains that class. */
     fun sourceOf(name: String): String? = byName[name.substringBefore('$')]?.source ?: byName[name]?.source
 
     fun hasTopLevel(name: String): Boolean = name in topLevels
 
-    /** The classes of the build that [name] holds: the class itself and its nested classes. */
+    /** The top-level class [name] and its nested classes. */
     fun within(name: String): List<CompiledClass> = byName.values.filter { it.topLevel == name }
 
-    /** The classes of the source file of the class that [mutant] mutates, or of its file without that class. */
+    /** The classes in the source file of the class that [mutant] mutates, or in [Mutant.file] if that is unknown. */
     fun classesOf(mutant: Mutant): List<String> = ofSource(mutant.unit?.let(::sourceOf) ?: mutant.file).map { it.name }
 
     /** The top-level classes that [mutant] mutates. */
     fun topLevelsOf(mutant: Mutant): List<String> =
         mutant.unit?.let { listOf(it.substringBefore('$')) } ?: ofSource(mutant.file).map { it.topLevel }
 
-    /** The classes of the build that extend or implement one of [types], directly or through other classes. */
+    /** The classes in the build that extend or implement one of [types], directly or through other classes. */
     fun subtypesOf(types: Set<String>): List<CompiledClass> =
         byName.values.filter { inherits(it, types, mutableSetOf()) }
 
@@ -71,7 +71,7 @@ class ClassIndex(
     companion object {
         private const val JUNIT = "Lorg/junit/"
 
-        /** Reads the class files under each of [dirs], of which a missing one adds no class. */
+        /** Reads the class files under [dirs] and skips a directory that does not exist. */
         fun read(dirs: List<Path>): ClassIndex =
             ClassIndex(
                 dirs
@@ -83,7 +83,7 @@ class ClassIndex(
                     }.mapNotNull { read(Files.readAllBytes(it)) }
             )
 
-        /** The class of the class file [bytes], or null for `module-info` and `package-info`. */
+        /** The class that the class file [bytes] defines, or null for `module-info` and `package-info`. */
         fun read(bytes: ByteArray): CompiledClass? {
             val model = ClassFileModel.parse(bytes)
             val internalName = model.name

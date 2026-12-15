@@ -9,8 +9,9 @@ internal object LoopRows {
     private val DECLARATIONS = arrayOf("const", "let", "var")
 
     /**
-     * The characters of the values of the rows whose names the compared [values] of a check in the body of their loop
-     * read, such as `reason` in `assert.ok(reason.test(sent.refusal))`.
+     * The character ranges of the row values in a loop such as `for (const [reason, sent] of rows)` that a compared
+     * value of [values] in the loop body reads by name. In `assert.ok(reason.test(sent.refusal))`, `reason` is such a
+     * name.
      */
     fun of(
         file: SourceFile,

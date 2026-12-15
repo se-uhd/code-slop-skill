@@ -42,9 +42,9 @@ internal object AssertedTexts {
     const val PRODUCTION_TEXT_MIN_WORDS = 3
 
     /**
-     * The asserted string literals of [file] with a text that the production code spells out as well. Without
-     * [spelled], the literals with prose of at least [minWords] words and none that it spells out. A template counts
-     * once, at its start, with the first literal part that decides. A part that the test supplies does not count.
+     * The asserted string literals of [file] with a text that matches a phrase of the production code. Without
+     * [spelled], the literals with prose of at least [minWords] words that does not match a phrase. A template counts
+     * once, at its first literal, with the first part that gives the result. Text from the test itself does not count.
      */
     fun of(
         file: SourceFile,
@@ -253,7 +253,7 @@ internal object AssertedTexts {
     }
 
     private fun shell(file: SourceFile): Compared {
-        val commands = ShellCommands(file)
+        val commands = file.shellCommands
         val all = commands.lines.indices.flatMap { commands.commands(it + 1) }
         val compared =
             all.map { command ->
@@ -278,7 +278,7 @@ internal object AssertedTexts {
             all
                 .filter { it.name.startsWith(ASSERT) || it.name.startsWith(REFUTE) || check(it, present = false) }
                 .map { it.offset until it.end }
-        val searches = all.filter { it.name == GREP }.map { it.offset until it.end }.toSet()
+        val searches = all.filter { it.running.firstOrNull() == GREP }.map { it.offset until it.end }.toSet()
         val arguments = CallInputs.shell(commands, values - searches)
         return Compared(
             values,
@@ -293,8 +293,9 @@ internal object AssertedTexts {
         command: ShellCommands.Command,
         present: Boolean
     ): Boolean {
-        val name = command.name
-        val grep = name == GREP && (!present || ("-v" !in command.arguments && command.words.firstOrNull() != "!"))
+        val words = command.running
+        val name = words.firstOrNull().orEmpty()
+        val grep = name == GREP && (!present || ("-v" !in words && !command.negated))
         val test = name in setOf("[", "[[", "test") && (!present || !AbsentTexts.absent(command))
         return test || grep
     }
@@ -304,7 +305,7 @@ private class Part(
     val text: String,
     private val rest: (PhraseIndex) -> List<String>
 ) {
-    /** The texts of [text] that the test does not supply, or all of it when the [production] code spells it out. */
+    /** The parts of [text] that the test does not supply, or all of [text] when the [production] code spells it out. */
     fun compared(production: PhraseIndex): List<String> {
         val rest = rest(production)
         return if (rest == listOf(text) || !production.spells(text)) rest else listOf(text)

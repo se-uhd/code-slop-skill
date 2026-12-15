@@ -8,11 +8,11 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The characters and the ranges of code points of a rule, outside code spans and quotations (rules
- * `no-typographic-characters` and `no-emoji-in-messages`). An emoji counts as Unicode defines it: a character of
- * [WritingRule.emoji], which shows as an emoji by default, or one of [WritingRule.emojiWithSelector] before the
- * variation selector U+FE0F. An emoji after an article or after of names the symbol, as in `a ⚠️ entry`, and decorates
- * nothing.
+ * Finds the characters and code point ranges of a rule outside code spans and quotations (rules
+ * `no-typographic-characters` and `no-emoji-in-messages`). An emoji is what Unicode defines as one: a character in
+ * [WritingRule.emoji], which shows as an emoji by default, or one in [WritingRule.emojiWithSelector] before the
+ * variation selector U+FE0F. An emoji after an article, `of`, `each`, or `every`, as in `a ⚠️ entry`, names the symbol
+ * and does not count.
  */
 class CharactersDetector : WritingDetector {
     override val name = "characters"
@@ -84,11 +84,11 @@ private fun runs(passages: List<Passage>): List<Run> =
     }
 
 /**
- * The words and phrases of a rule, as the avoided words of a repository match them, also across the lines of a
- * paragraph. A word that the repository avoids gives way to its entry only in the kinds of
- * [WritingContext.vocabularyKinds], where a check of that entry fails. A word of [WritingRule.candidateWords] gives a
- * candidate, and a longer phrase of the rule that holds it gives a finding of its own. A sentence with a keyword of
- * BCP 14 in capitals, such as SHOULD, states a requirement in the words of a specification and keeps its words.
+ * Finds the words and phrases of a rule, matched as the avoided words of a repository are, also across the lines of a
+ * paragraph. In [WritingContext.vocabularyKinds], a word that the repository also avoids is left to the check of the
+ * repository. A word in [WritingRule.candidateWords] gives a candidate, and a longer phrase of the rule that contains
+ * it gives its own finding. The detector skips a sentence with a BCP 14 keyword in capitals, such as SHOULD, because
+ * the sentence is a requirement in the terms of a specification.
  */
 class WordsDetector : WritingDetector {
     override val name = "words"
@@ -138,7 +138,7 @@ private val SENTENCE_END = Regex("""[.!?](?=\s|$)""")
 private val BCP14 = Regex("""\b(?:MUST|SHALL|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL)\b""")
 
 /**
- * The words that the repository and its glossary avoid, also across the lines of a paragraph (rule
+ * Finds the words that the repository and its glossary avoid, also across the lines of a paragraph (rule
  * `no-avoided-words-in-messages`).
  */
 class VocabularyDetector : WritingDetector {
@@ -161,9 +161,9 @@ class VocabularyDetector : WritingDetector {
 }
 
 /**
- * The sentences with more words than the maximum of a rule (rule `sentence-within-word-limit`), or, for a rule with
- * `min-words`, the sentences of `min-words` up to the maximum (rule `one-point-per-long-sentence`).
- * `[writing] max-sentence-words` sets the maximum of both.
+ * Finds the sentences with more words than the maximum of a rule (rule `sentence-within-word-limit`). For a rule with
+ * `min-words`, it finds the sentences from `min-words` up to the maximum (rule `one-point-per-long-sentence`).
+ * `[writing] max-sentence-words` overrides the maximum of both rules.
  */
 class SentenceLengthDetector : WritingDetector {
     override val name = "sentence-length"
@@ -190,8 +190,8 @@ class SentenceLengthDetector : WritingDetector {
 }
 
 /**
- * The patterns of a rule in its scope: each `line`, each `sentence`, the start of each sentence (`sentence-start`), the
- * first sentence of each paragraph (`paragraph-start`), each `heading`, or the text of a whole `passage`.
+ * Finds the patterns of a rule in its scope: each `line`, each `sentence`, the start of each sentence
+ * (`sentence-start`), the first sentence of each paragraph (`paragraph-start`), each `heading`, or a whole `passage`.
  */
 class PatternsDetector : WritingDetector {
     override val name = "patterns"

@@ -26,7 +26,10 @@ internal object Testify {
     ): Boolean = tokens.render(range).endsWith(" . Error ( )")
 }
 
-/** `broad-expected-failure`: any error passes, also through `assert.New(t)`, a suite, or the `Require()` of a suite. */
+/**
+ * `broad-expected-failure`: `Error(t, err)`, which passes for any error, also through `assert.New(t)`, a suite, or the
+ * `Require()` of a suite.
+ */
 class TestifyAnyError :
     TestifyAssertionDetector(
         "broad-expected-failure",
@@ -44,8 +47,8 @@ class TestifyAnyError :
 }
 
 /**
- * A detector of the testify assertions of a file, which [matches] gets with their arguments after `t`. The assertion
- * objects of `assert.New(t)` and the suites of the file are found once per file.
+ * A detector that passes each testify assertion of a file to [matches], with its arguments after `t`. It finds the
+ * assertion objects of `assert.New(t)` and the suites of the file once per file.
  */
 abstract class TestifyAssertionDetector(
     final override val rule: String,

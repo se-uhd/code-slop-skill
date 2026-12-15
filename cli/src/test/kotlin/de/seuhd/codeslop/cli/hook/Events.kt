@@ -3,7 +3,10 @@ package de.seuhd.codeslop.cli.hook
 import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Path
 
-/** The hook events of Claude Code, Codex, and pi in `src/test/resources/events/<client>/`, with their placeholders. */
+/**
+ * Loads the recorded hook events of Claude Code, Codex, and pi from `src/test/resources/events/<client>/` and fills in
+ * their placeholders.
+ */
 object Events {
     fun text(
         client: String,
@@ -42,7 +45,7 @@ object Events {
         HookEvent.parse(text(client, name, cwd, file, command, active, target, text, id), cwd)
             ?: error("cannot parse $name")
 
-    /** The event of an edit: Edit of Claude Code, apply_patch of Codex, and edit of pi. */
+    /** The PostToolUse event of an edit: Edit in Claude Code, apply_patch in Codex, and edit in pi. */
     fun edit(
         client: String,
         cwd: Path,

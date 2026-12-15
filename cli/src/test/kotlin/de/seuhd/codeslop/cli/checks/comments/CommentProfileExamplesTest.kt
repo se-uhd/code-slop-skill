@@ -15,9 +15,9 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 
 /**
- * The examples of the rules that `check-comments` checks in the comment profiles, each as a whole file of its language,
- * named by its extension or by its file name. A doc comment has at most 4 lines, and each `ADR-<number>` of an example
- * names a record.
+ * The comment profile examples for the rules that `check-comments` checks, each as a whole file of its language, named
+ * by its extension or its file name. A doc comment has at most 4 lines, and each `ADR-<number>` in an example names a
+ * record.
  */
 class CommentProfileExamplesTest {
     @TempDir

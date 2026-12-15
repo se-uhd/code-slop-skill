@@ -11,7 +11,7 @@ import kotlin.io.path.readText
 
 /**
  * The Markdown files of the plugin, which `vendor` copies to a consumer, have no code span with a space next to its
- * backticks. The default rule MD038 of markdownlint refuses such a span in the build of a consumer, such as campus.
+ * backticks. The default markdownlint rule MD038 rejects such a span in the build of a consumer, such as campus.
  */
 class ShippedMarkdownTest {
     private val plugin: Path = Path.of(System.getProperty("user.dir")).parent.resolve("plugins/code-slop")
@@ -91,10 +91,10 @@ class ShippedMarkdownTest {
 }
 
 /**
- * The lines of the code spans of a Markdown text with a space next to a backtick, as the rule MD038 of markdownlint
- * 0.42.1 reports them. It reads the text outside the front matter, code blocks, and HTML comments, after the
- * indentation of a list item, and it drops the padding of one space on both sides that CommonMark removes. A line
- * ending inside a span separates its data, so a space only next to a line ending passes.
+ * The lines of the code spans in a Markdown text with a space next to a backtick, as markdownlint 0.42.1 reports them
+ * under MD038. It reads the text outside the front matter, code blocks, and HTML comments, after the indentation of a
+ * list item. It drops the one-space padding on both sides that CommonMark removes. A line ending inside a span splits
+ * its content, so a space that is only next to a line ending passes.
  */
 object CodeSpanSpaces {
     private val START = Regex("""^(\s+)(\S)""")

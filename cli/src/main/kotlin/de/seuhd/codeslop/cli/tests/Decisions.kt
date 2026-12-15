@@ -5,12 +5,11 @@ import de.seuhd.codeslop.cli.tests.detectors.common.AssertedTexts
 import java.nio.file.Path
 
 /**
- * The keys of the configuration that remove findings: the entries of `[tests] exclude`, a rule that `enabled` turns
- * off, `exclude` narrows, or `min-words` raises, and the searches of `[tests.searches]`. Each needs a reason of at
- * least two words, which the [notes] name in a full scan. The [violations] fail a scan for a decision without its
- * reason and for an unknown key of `[tests]`, `[tests.rules]`, or `[tests] conventions`. They also fail it for a
- * convention that only `enabled` turns on, a problem of `[tests.searches]`, and a glob of [unmatchedData] without a
- * file.
+ * The configuration keys that remove findings: the entries of `[tests] exclude`, a rule that `enabled` turns off,
+ * `exclude` narrows, or `min-words` raises, and the searches in `[tests.searches]`. Each of these decisions needs a
+ * reason of at least two words, which a full scan prints in the [notes]. The [violations] fail a scan for a decision
+ * without a reason and for an unknown key in `[tests]`, `[tests.rules]`, or `[tests] conventions`. They also fail it
+ * for a convention that only `enabled` turns on, a problem in `[tests.searches]`, and a glob of [unmatchedData].
  */
 class Decisions(
     root: Path,
@@ -39,11 +38,10 @@ class Decisions(
             table.values.keys
                 .sorted()
                 .partition { it in rules }
-        unknown.forEach { violations += "$source: [tests.rules.$it] names no rule of the test scanner." }
+        unknown.forEach { violations += "$source: [tests.rules.$it] does not name a rule of the test scanner." }
         violations += settings(config, conventions)
         unmatchedData.forEach {
-            violations += "$source: [tests] data lists \"$it\", which names no file of tab-separated values, " +
-                "comma-separated values, or JSON."
+            violations += "$source: [tests] data lists \"$it\", which does not match a TSV, CSV, or JSON file."
         }
         SearchSettings.problems(config).forEach { violations += "$source: $it" }
         SearchSettings.decision(config)?.let { (decision, reason) -> notes += "$source $decision: $reason" }
@@ -63,17 +61,17 @@ class Decisions(
         config: Config,
         conventions: Set<String>
     ): List<String> {
-        val named = config.strings(Scanner.CONVENTIONS).orEmpty()
+        val named = config.strings(CONVENTIONS).orEmpty()
         val keys = (config.table("tests").values.keys - KEYS).sorted()
         val enabled = conventions.filter { config.table("tests.rules.$it").bool("enabled") == true && it !in named }
         return buildList {
             keys.mapTo(this) { "$source: [tests] has no setting $it, only ${KEYS.joinToString(", ")}." }
             named.filter { it !in conventions }.mapTo(this) {
-                "$source: [tests] conventions names $it, which is no rule of a convention of the test scanner."
+                "$source: [tests] conventions lists $it, which is not a convention rule of the test scanner."
             }
             enabled.mapTo(this) {
                 "$source: [tests.rules.$it] enabled = true does not turn on a convention. " +
-                    "Name it in [tests] conventions."
+                    "List it in [tests] conventions."
             }
         }
     }
@@ -92,6 +90,9 @@ class Decisions(
     }
 
     companion object {
+        /** The key of the convention rules that the repository follows, such as `controller-test-mocks-services`. */
+        const val CONVENTIONS = "tests.conventions"
+
         private val WORD = Regex("[A-Za-z]{2,}")
         private const val MIN_REASON_WORDS = 2
         private const val INCIDENTAL_PROSE = "compares-incidental-prose"
@@ -99,14 +100,14 @@ class Decisions(
         private val KEYS =
             listOf("include", "exclude", "data", "baseline", "heuristics", "conventions", "rules", "searches", "bats")
 
-        /** The `min-words` of the rules that have the option, without a configuration. */
+        /** The default `min-words` of each rule that has the option. */
         val MIN_WORDS =
             mapOf(
                 AssertedTexts.PRODUCTION_TEXT to AssertedTexts.PRODUCTION_TEXT_MIN_WORDS,
                 INCIDENTAL_PROSE to INCIDENTAL_PROSE_MIN_WORDS
             )
 
-        /** Whether [reason] has at least two words, as the reason of a decision needs. */
+        /** Whether [reason] has at least two words, the minimum for the reason of a decision. */
         fun reasoned(reason: String): Boolean = WORD.findAll(reason).count() >= MIN_REASON_WORDS
     }
 }

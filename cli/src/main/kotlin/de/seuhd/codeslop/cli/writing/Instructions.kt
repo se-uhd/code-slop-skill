@@ -5,9 +5,9 @@ import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The files of the kind [TextKind.INSTRUCTION], whose text tells an agent or a person what to do. These are a skill and
- * the files of its `references/`, `AGENTS.md`, `CLAUDE.md`, and the files of `.claude/rules/`, `.claude/agents/`, and
- * `.claude/commands/`. The prose fields of the rules and the groups of a catalog in `rules/<catalog>.toml` count too.
+ * The files of the kind [TextKind.INSTRUCTION], with directions for an agent or a person. These are `SKILL.md` with
+ * the files in its `references/`, `AGENTS.md`, `CLAUDE.md`, and the files in `.claude/rules/`, `.claude/agents/`, and
+ * `.claude/commands/`. The prose fields of the rules and groups in a catalog `rules/<catalog>.toml` count too.
  */
 object Instructions {
     private val MARKDOWN =
@@ -42,13 +42,13 @@ object Instructions {
     /** Whether the file at [path] holds instructions. */
     fun covers(path: String): Boolean = catalog(path) || MARKDOWN.any { it.matches(path) }
 
-    /** Whether the file at [path] is a catalog of rules, whose prose fields are instructions. */
+    /** Whether the file at [path] is a rule catalog, which holds instructions in its prose fields. */
     fun catalog(path: String): Boolean = CATALOG.matches(path)
 
     /**
-     * The passages of the instructions in [text], the file at [path]. A catalog gives one passage for each prose field
-     * of a rule or a group, such as `principle`, at the line of its text. Each line of a string that spans lines is a
-     * line of the passage. Any other file gives the blocks of its Markdown.
+     * The instruction passages in [text], the content of the file at [path]. A catalog gives one passage for each prose
+     * field of a rule or a group, such as `principle`, at the line of its text, and a multi-line string gives one line
+     * per line. Any other file gives its Markdown blocks.
      */
     fun passages(
         path: String,

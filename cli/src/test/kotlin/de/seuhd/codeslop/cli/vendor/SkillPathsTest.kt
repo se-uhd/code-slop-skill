@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.vendored.Layout
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -13,9 +14,9 @@ import kotlin.io.path.readLines
 import kotlin.io.path.readText
 
 /**
- * Each skill finds its catalog, its jar, and the files of other skills in the plugin and in a consumer. The consumer
- * has the copy that `vendor` writes, in the skills directory of each client or in a directory of its own. The copy has
- * no line over the 120 characters of the plugin that the plugin text does not have.
+ * Each skill finds its catalog, its runner, and the files of other skills, both in the plugin and in a consumer. The
+ * consumer has the copy that `vendor` writes, in the skills directory of each client or in its own directory. The copy
+ * has no line over the 120-character limit of the plugin unless the plugin text already has that line.
  */
 class SkillPathsTest {
     @TempDir
@@ -86,19 +87,62 @@ class SkillPathsTest {
     }
 
     @Test
-    fun `each skill that runs the jar of CODE_SLOP_JAR also takes the directory that holds it`() {
-        val runners = skills.filter { $$"`$CODE_SLOP_JAR`" in text(plugin.resolve("skills/$it")) }
+    fun `vendor copies review-comments and review-writing without review-tests, since they make their own copy`() {
+        val repository = Repository(work.resolve("consumer"))
+        repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
+        repository.commit()
 
-        assertThat(runners).contains("review-tests", "review-comments", "review-writing", "glossary")
-        runners.forEach { skill ->
-            assertThat(text(plugin.resolve("skills/$skill")))
-                .describedAs(skill)
-                .contains($$"the file in `$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in it when it is a directory")
+        fun vendor(vararg names: String): CheckResult {
+            val config = Config(mapOf("vendor" to mapOf("skills" to names.toList())))
+            return Vendor(repository.root, config, Resources(plugin), "1").write()
+        }
+
+        val alone = listOf(vendor("review-comments"), vendor("review-writing"))
+
+        assertThat(alone).allSatisfy { assertThat(it.exitCode).isEqualTo(CheckResult.EXIT_CLEAN) }
+        assertThat(listOf("review-comments", "review-writing"))
+            .noneMatch { "/review-tests/" in text(plugin.resolve("skills/$it")) }
+        assertThat(repository.root.resolve(".agents/skills/review-writing/SKILL.md")).exists()
+    }
+
+    @Test
+    fun `the skills that name a file of another skill are those of the table that vendor checks`() {
+        val reads =
+            skills
+                .associateWith { skill ->
+                    SIBLING.findAll(text(plugin.resolve("skills/$skill"))).map { it.groupValues[1] }.toSet()
+                }.filterValues { it.isNotEmpty() }
+
+        assertThat(reads).isEqualTo(Layout.READS.mapValues { setOf(it.value) })
+    }
+
+    @Test
+    fun `each skill runs the command line through the runner, which it finds in the plugin and in each copy`() {
+        val root = consumer()
+        val users = skills.filter { RUNNER.containsMatchIn(text(plugin.resolve("skills/$it"))) }
+
+        assertThat(users).contains(
+            "adversarial-review",
+            "adversarial-review-diff",
+            "review-tests",
+            "review-comments",
+            "review-writing",
+            "glossary"
+        )
+        assertThat(skills).noneMatch { "java -jar" in text(plugin.resolve("skills/$it")) }
+        val copies = DIRS.flatMap { dir -> users.map { root.resolve("$dir/$it") } }
+        (
+            users.map { plugin.resolve("skills/$it") to plugin.resolve("hooks/code-slop.sh") } +
+                copies.map { it to root.resolve(".claude/hooks/code-slop.sh") }
+        ).forEach { (dir, runner) ->
+            assertThat(RUNNER.findAll(text(dir)).map { dir.resolve(it.groupValues[1]).normalize() }.toSet())
+                .describedAs("the runner of %s", dir)
+                .containsExactly(runner)
         }
     }
 
     @Test
-    fun `vendor adds no line over the width to a Markdown file of a copy and keeps the words of the plugin`() {
+    fun `vendor does not add a line over the width to a Markdown file of a copy and keeps the words of the plugin`() {
         val root = consumer()
 
         for (copy in DIRS.flatMap { dir -> skills.map { root.resolve("$dir/$it") } }) {
@@ -119,13 +163,18 @@ class SkillPathsTest {
         Files.walk(dir).use { paths -> paths.filter { it.toString().endsWith(".md") }.toList() }
 
     private fun words(file: Path): String =
-        CATALOG_SPAN.replace(file.readText(), "`<catalog>/").trim().replace(Regex("\\s+"), " ")
+        RUNNER
+            .replace(CATALOG_SPAN.replace(file.readText(), "`<catalog>/"), "<runner>")
+            .trim()
+            .replace(Regex("\\s+"), " ")
 
     private companion object {
         const val MAX_LINE = 120
         val CATALOG_SPAN = Regex("""`<skill-dir>/[^`]*?code-slop/catalog/""")
+        val RUNNER = Regex("""<skill-dir>/([^\s`"]*code-slop\.sh)""")
         val DIRS = listOf(".claude/skills", ".agents/skills", "tools/agent/skills")
         val LOOKUP = Regex("""catalog is in the first of (.*?) that contains `(rules/[^`]+)`""")
         val SPAN = Regex("""`<skill-dir>/([^`]*)`""")
+        val SIBLING = Regex("""<skill-dir>/\.\./([a-z0-9][a-z0-9-]*)""")
     }
 }

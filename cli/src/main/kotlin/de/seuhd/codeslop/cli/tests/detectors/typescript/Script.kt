@@ -30,7 +30,7 @@ internal object Script {
             "frozen"
         )
 
-    /** The chains of the calls of [file], each without a first link that names a namespace import, such as `vt`. */
+    /** The call chains in [file], each without a first link that is a namespace import, such as `vt`. */
     fun chains(file: SourceFile): List<Chain> =
         file.calls.distinctBy { it.chain.start }.map { call ->
             val chain = call.chain
@@ -52,9 +52,9 @@ internal object Script {
     fun tests(file: SourceFile): List<Chain> = chains(file).filter { isTest(file, it) }
 
     /**
-     * The calls `<context>.skip(...)` without a reason in the callbacks of the tests of [file]. The callback takes the
-     * context of the test as its parameter at [position], such as `ctx` of Vitest or `testInfo` of Playwright. A
-     * reason is a string that is not blank, and a skip with another value is left to a review.
+     * The calls `<context>.skip(...)` without a reason in the test callbacks of [file]. The callback takes the test
+     * context as its parameter at [position], such as `ctx` in Vitest or `testInfo` in Playwright. A reason is a
+     * non-blank string, and a skip with any other argument is left to a review.
      */
     fun contextSkips(
         file: SourceFile,
@@ -79,8 +79,8 @@ internal object Script {
     }
 
     /**
-     * The names of the parameters of the function in [range], such as `ctx` of `async (ctx) => {}`, with null for a
-     * parameter that destructures, such as `{ page }`. A range that is no function has none.
+     * The parameter names of the function in [range], such as `ctx` in `async (ctx) => {}`, with null for a
+     * destructuring parameter such as `{ page }`. The list is empty if [range] is not a function.
      */
     fun parameters(
         tokens: Tokens,
@@ -100,8 +100,8 @@ internal object Script {
     }
 
     /**
-     * Whether the value of the expression that starts at [start] is used: awaited, returned, assigned, or passed on.
-     * The value of an expression statement is not, so a promise that it holds is lost.
+     * Whether the value of the expression that starts at [start] is awaited, returned, assigned, or passed on. The
+     * value of an expression statement is not used, so a promise in it is lost.
      */
     fun used(
         tokens: Tokens,

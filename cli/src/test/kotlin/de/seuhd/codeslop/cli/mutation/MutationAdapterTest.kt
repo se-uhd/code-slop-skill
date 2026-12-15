@@ -29,7 +29,7 @@ class MutationAdapterTest {
     }
 
     @Test
-    fun `says that a report of PIT without the full mutation matrix cannot tell which tests kill no mutant`() {
+    fun `reports that a report of PIT without the full mutation matrix cannot show which tests do not kill a mutant`() {
         val summary = summary("pit", "mutations-without-matrix.xml")
 
         assertThat(summary.killed).isEqualTo(1)
@@ -46,7 +46,7 @@ class MutationAdapterTest {
     }
 
     @Test
-    fun `says that a report of Stryker without killedBy cannot tell which tests kill no mutant`() {
+    fun `reports that a report of Stryker without killedBy cannot show which tests do not kill a mutant`() {
         val summary = summary("stryker", "mutation-without-killing-tests.json")
 
         assertThat(summary.score).isEqualTo(1.0)
@@ -54,7 +54,7 @@ class MutationAdapterTest {
     }
 
     @Test
-    fun `reads the report of gremlins with its comments and says that it names no tests`() {
+    fun `reads the report of gremlins with its comments and reports that it does not name tests`() {
         val summary = summary("gremlins", "gremlins.json")
 
         assertThat(listOf(summary.total, summary.killed, summary.survived)).containsExactly(2, 1, 1)

@@ -1,8 +1,8 @@
-# How the comment rules show in Lua. A doc comment starts with ---.
+# The comment rules for Lua. A doc comment starts with ---.
 title = "Comments in Lua"
 kind = "comments"
 doc-markers = ["---"]
-# The directives of luacheck, of the language server of Lua, and of StyLua.
+# The directives of luacheck, the Lua language server, and StyLua.
 directives = ['^--\s?luacheck:', '^---?\s?@diagnostic\b', '^--\s?stylua:\s?ignore']
 
 [[rule]]
@@ -11,8 +11,7 @@ tool = "check-comments"
 bad = "-- Bind the key.\nhs.hotkey.bind(mods, key, fn)"
 good = "-- ADR-004 the key of the mail window\nhs.hotkey.bind(mods, key, fn)"
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints or logs: the string literals in a call whose simple or qualified name matches a
+# pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
 [messages]
 calls = ['print', 'error', 'hs\.alert\.show', '(?:\w+\.)*(?:log|logger)\.(?:d|i|w|e|f|debug|info|warn|warning|error)']

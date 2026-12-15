@@ -11,14 +11,16 @@ import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Path
 
 /**
- * Dispatches a hook event of Claude Code, Codex, or pi to the checks. A commit goes to the commit check and the test
- * scanner, and an edited file to the checks of its kind. A text that a call posts goes to the writing rules, and the
- * end of a turn to the checks of the touched files (ADR 010). A subagent goes to the [Witness] of a review record,
- * and a shell command to the [ReviewHooks] (ADR 016). A prompt records the baseline (ADR 012) and the HEAD of each
- * worktree. With [session], it runs only the parts of the session (`SessionHook`).
+ * Sends a hook event from Claude Code, Codex, or pi to the checks. A commit goes to the commit message check and the
+ * test scanner, an edited file to the checks for its file type, and a posted text to the writing rules. The end of a
+ * turn checks the touched files (ADR 010). A subagent call goes to the [Witness] of review records, and a shell command
+ * or an edit tool to the push guard of the [ReviewHooks] (ADR 016). A prompt records the baseline (ADR 012) and the
+ * HEAD of each worktree. With [session], it runs only the session checks of [SessionHook], such as the checks of briefs
+ * and reports.
  */
 class Dispatcher(
     project: Path?,
@@ -51,7 +53,17 @@ class Dispatcher(
             }
 
             event.name == "PreToolUse" -> {
-                reviews.beforeShell(event)?.let(HookOutput::beforeTool) ?: beforeTool(event.also(::witness))
+                val decision = reviews.beforeTool(event)
+                if (decision is TextGuard.Decision.Deny) {
+                    HookOutput.beforeTool(decision)
+                } else {
+                    val post = beforeTool(event.also(::witness))
+                    when {
+                        decision == null -> post?.let(HookOutput::beforeTool) ?: HookOutput(CheckResult.EXIT_CLEAN)
+                        post is TextGuard.Decision.Deny -> HookOutput.beforeTool(post)
+                        else -> HookOutput.beforeTool(decision)
+                    }
+                }
             }
 
             else -> {
@@ -59,20 +71,21 @@ class Dispatcher(
             }
         }
 
+    // ADR-016 the witness records where the push guard applies to the turn
     private fun witness(event: HookEvent) {
         val root = worktrees.of(event.cwd)
         if (root != null && witness.concerns(event)) {
             val session = worktrees.session(root, event.sessionId)
-            if (session.read().config(root).bool("review.required") == true) witness.record(event, session)
+            if (ReviewHooks.guarded(root, session.read())) witness.record(event, session)
         }
     }
 
-    private fun beforeTool(event: HookEvent): HookOutput {
+    private fun beforeTool(event: HookEvent): TextGuard.Decision? {
         val root = worktrees.of(event.cwd)
         val session = root?.let { worktrees.session(it, event.sessionId) }
         val config = if (root == null || session == null) Config.EMPTY else session.read().config(root)
         val posts = if (config.bool("hook.posts") == true) posts(event, config) else Found()
-        if (root == null || session == null || posts.isEmpty()) return HookOutput(CheckResult.EXIT_CLEAN)
+        if (root == null || session == null || posts.isEmpty()) return null
         val findings =
             if (posts.texts.isEmpty()) {
                 TextFindings()
@@ -88,16 +101,15 @@ class Dispatcher(
         val hashed =
             posts.texts +
                 if (posts.unreadable.isEmpty()) emptyList() else listOf(Text("command", event.command.orEmpty()))
-        val decision =
-            guard.decide(SessionText.POST, hashed, findings, event.client, event.toolUseId, posts.unreadable)
-        return HookOutput.beforeTool(decision)
+        val unreadable = posts.unreadable
+        return guard.decide(SessionText.POST, hashed, findings, event.client, event.toolUseId, unreadable, event.canAsk)
     }
 
     private fun posts(
         event: HookEvent,
         config: Config
     ): Found =
-        if (event.tool in SHELLS) {
+        if (event.tool in ShellGuard.SHELLS) {
             event.command?.let { Posts.ofCommand(it, event.cwd) } ?: Found()
         } else {
             Found(Posts.ofTool(event, PostTool.of(config)))
@@ -106,25 +118,31 @@ class Dispatcher(
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
-            val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
             val heads = Git.worktreeHeads(root)
+            // ADR-016 the decision of the turn, made once before the lock, which every hook of the turn reads from the
+            // record. The mark comes before the start of the watch, which throws on a value of the wrong type
+            val file = ReviewRequirement.committedFile(root, "HEAD")
+            val baseline = runCatching { BaselineGuard(root, file.config(root)).working() }.getOrNull()
+            val guarded = ReviewHooks.applies(root, file)
+            val session = worktrees.session(root, event.sessionId)
             val record =
-                worktrees.session(root, event.sessionId).update { record ->
-                    record.started(root, heads).copy(
+                session.start { record ->
+                    record.started(root, heads, guarded, file).copy(
                         heads = heads,
                         baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
                         refusals = record.refusals - SessionText.POST.key,
                         decisions = emptyMap()
                     )
                 }
-            reviews.started(root, record.config(root))
+            session.mark(guarded)
+            reviews.started(root, record.config(root), guarded)
         }
         return HookOutput(CheckResult.EXIT_CLEAN)
     }
 
     private fun postToolUse(event: HookEvent): HookOutput {
         val result =
-            if (event.tool in SHELLS) {
+            if (event.tool in ShellGuard.SHELLS) {
                 event.command
                     ?.let { Commands.commitDirectories(it, event.cwd) }
                     .orEmpty()
@@ -171,16 +189,17 @@ class Dispatcher(
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
         val files = Git.commitFiles(root, "HEAD")
-        val tests =
-            if (config.hookEnabled("tests")) {
-                tests.runSafely(root, config, target).blocking() + weakened(root, config, "HEAD^", files)
-            } else {
-                CheckResult()
-            }
+        val on = config.hookEnabled("tests")
+        val scan = if (on) tests.runSafely(root, config, target) else CheckResult()
+        val weakenings = if (on) weakening(root, config, "HEAD^", files) else CheckResult()
+        val findings = (scan + weakenings).copy(failures = emptyList())
         val allow = ExemptionExample(config).directive()
+        // ADR-005 an exemption comment covers a finding of a rule, but a comment cannot help the scan read a file
+        val unread = UNREADABLE_ADVICE.takeIf { scan.failures.any { it.endsWith(": ${Scanner.UNREADABLE}") } }
         return CheckResult(notes = notes) +
             message.withAdvice("Rewrite the message with git commit --amend before the commit leaves this clone.") +
-            tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $allow.") +
+            findings.withAdvice("Fix the tests and amend the commit, or allow a justified case: $allow.") +
+            CheckResult(failures = scan.failures + weakenings.failures).blocking().withAdvice(unread) +
             baseline(root, config, "HEAD^", files + Git.commitFiles(root, "HEAD", "D"))
     }
 
@@ -213,10 +232,14 @@ class Dispatcher(
         return if (guard.concerns(paths, base)) guarded(root, config, base, revision) else CheckResult()
     }
 
-    private fun CheckResult.withAdvice(advice: String): CheckResult =
-        if (violations.isEmpty()) this else copy(notes = notes + advice)
+    private fun CheckResult.withAdvice(advice: String?): CheckResult =
+        if (violations.isEmpty() || advice == null) this else copy(notes = notes + advice)
 
     private companion object {
-        private val SHELLS = setOf("bash", "powershell")
+        private const val UNREADABLE_ADVICE =
+            "The test scan reads only a regular file of the working tree with at most " +
+                "${RepositoryPaths.MAX_FILE_SIZE} bytes that code-slop may open. Make each test file that it cannot " +
+                "read such a file and amend the commit, or leave the file out of the scan with a glob of " +
+                "[tests] exclude."
     }
 }

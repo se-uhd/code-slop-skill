@@ -21,10 +21,11 @@ private val LONG_DESCRIPTIONS = setOf("Operation", "Info")
 private val SENTENCE_BREAK = Regex("""[.!?]\s+[A-Z]""")
 
 /**
- * Reports a text of a Swagger annotation, such as `@Operation` or `@field:Schema`, that is too long. A `summary` or a
- * `title` has at most `maxSummaryLength` characters, and a `summary` one sentence. A `description` of `@Operation` or
- * `@Info` has at most `maxLongDescriptionLength`, and any other `description` at most `maxDescriptionLength`. A text is
- * the joined string literals of the argument (rule `short-generated-documentation`).
+ * Reports a text in a Swagger annotation, such as `@Operation` or `@field:Schema`, that is too long. A `summary` or a
+ * `title` may have at most `maxSummaryLength` characters, and a `summary` only one sentence. A `description` in
+ * `@Operation` or `@Info` may have at most `maxLongDescriptionLength` characters, and any other `description` at most
+ * `maxDescriptionLength`. The rule joins the string literals of an argument into one text (rule
+ * `short-generated-documentation`).
  */
 class OpenApiTextLength(
     config: Config

@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The exemption comments in the HTML comments of a Markdown file, also over several lines. */
+/** Exemption comments in the HTML comments of a Markdown file, including comments that span several lines. */
 class MarkdownExemptionsTest {
     private val rule = "no-avoided-words-in-markdown"
     private val comment = ExemptionComment(emptyList(), setOf(rule))
@@ -79,7 +79,7 @@ class MarkdownExemptionsTest {
     }
 
     @Test
-    fun `a comment ends at its first closing mark, and an opening mark inside it opens no comment`() {
+    fun `a comment ends at its first closing mark, and an opening mark inside it does not open a comment`() {
         val closing = "<!-- one\n<!-->\ncode-slop: allow no-avoided-words-in-markdown the table quotes -->\na gate\n"
         val inside = "<!-- a <!-->\ncode-slop: allow no-avoided-words-in-markdown the table quotes -->\na gate\n"
 

@@ -1,6 +1,6 @@
 {
   "name": "code-slop",
-  "description": "Agent Skills and hooks that catch tests that cannot fail, tests coupled to implementation details, and further test smells, with a deterministic scanner, review skills for a repository and a diff, and one hook dispatcher for Claude Code, Codex, and pi.",
+  "description": "Agent Skills and hooks that catch tests that cannot fail, tests coupled to implementation details, and other test smells. Includes a deterministic scanner, review skills for a repository and for a diff, and one hook dispatcher for Claude Code, Codex, and pi.",
   "owner": {
     "name": "Software Engineering Group, Heidelberg University",
     "url": "https://github.com/se-uhd"
@@ -9,7 +9,7 @@
     {
       "name": "code-slop",
       "source": "./plugins/code-slop",
-      "description": "Review tests, comments, writing, terms, and models, and check commit messages, Markdown files, comments, and messages. A deterministic scanner finds tests that cannot fail and tests coupled to implementation details in Kotlin, Go, TypeScript, Swift, and shell. The skills review-tests, review-tests-diff, review-comments, review-writing, glossary, statechart, and domain-model review what a scanner cannot decide. The skills adversarial-review and adversarial-review-diff try to break the code of a repository or a change. The hooks give the findings back to the agent after each edit and before the end of a turn.",
+      "description": "Review tests, comments, writing, terminology, and models, and check commit messages, Markdown files, comments, and program messages. A deterministic scanner finds tests that cannot fail and tests coupled to implementation details in Kotlin, Go, TypeScript, Swift, and shell. The skills review-tests, review-tests-diff, review-comments, review-writing, glossary, statechart, and domain-model review what a scanner cannot decide. The skills adversarial-review and adversarial-review-diff try to break the code of a repository or a change. The hooks report the findings to the agent after each edit and before the end of a turn.",
       "version": "2026-12_rev4",
       "homepage": "https://github.com/se-uhd/code-slop-skill",
       "license": "MIT"

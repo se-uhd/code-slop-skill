@@ -148,7 +148,7 @@ internal object GoIfs {
 }
 
 internal object GoTime {
-    /** Whether [file] imports the package [path] with a dot, so that its names stand alone, as `Sleep` of `time`. */
+    /** Whether [file] imports the package [path] with a dot, so that it uses names such as `Sleep` unqualified. */
     fun dotImported(
         file: SourceFile,
         path: String
@@ -157,7 +157,7 @@ internal object GoTime {
         return file.imports.statements.any { tokens.isSymbol(it, ".") && tokens.getOrNull(it + 1)?.text == path }
     }
 
-    /** The name of the function of the package `time` that [call] calls, such as `Sleep`, also after a dot import. */
+    /** The name of the `time` function that [call] calls, such as `Sleep`, also after a dot import. */
     fun time(
         file: SourceFile,
         call: Call
@@ -169,7 +169,7 @@ internal object GoTime {
         }
 }
 
-/** `undiscovered-test`: go test does not run a function whose name or signature does not match. */
+/** `undiscovered-test`: a function that go test does not run, because it does not match `func TestX(t *testing.T)`. */
 class GoTestSignature : Detector {
     override val rule = "undiscovered-test"
     override val profile = PROFILE
@@ -211,7 +211,7 @@ class GoTestSignature : Detector {
     }
 }
 
-/** `skip-without-reason`: a skip without a reason. */
+/** `skip-without-reason`: `Skip`, `Skipf`, or `SkipNow` without a reason. */
 class GoSkipWithoutReason : CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
@@ -228,8 +228,8 @@ class GoSkipWithoutReason : CallDetector("skip-without-reason", PROFILE, "A skip
 }
 
 /**
- * `logs-instead-of-failing`: an `if` whose branches only log, and a test that logs and never fails. A probe that plain
- * `go test` does not build, such as one under `//go:build e2e`, is exempt.
+ * `logs-instead-of-failing`: an `if` with branches that only log, and a test that logs and never fails. A probe that
+ * plain `go test` does not build, such as one under `//go:build e2e`, is exempt.
  */
 class GoLogInsteadOfFailure : Detector {
     override val rule = "logs-instead-of-failing"
@@ -332,8 +332,8 @@ class GoLogInsteadOfFailure : Detector {
 
 /**
  * `fixed-sleep`: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`,
- * also as a function value or after a dot import. It is also a bare receive from `time.After`, `time.Tick`, or the
- * channel of a new timer, alone or as the one case of a `select`.
+ * also as a function value or after a dot import. A bare receive from `time.After`, `time.Tick`, or the channel of a
+ * new timer or ticker is a sleep too, alone or as the only case of a `select`.
  */
 class GoSleep : Detector {
     override val rule = "fixed-sleep"
@@ -395,10 +395,10 @@ class GoSleep : Detector {
 }
 
 /**
- * `sets-unit-configuration`: the test sets a timing value of the code under test, but not a variable of its own. A
- * timing value is a field whose name ends with timeout, wait, delay, or interval in any case. The field is unexported,
- * or it is an exported field of an unexported field of the unit, such as `Timeout` of the HTTP client of a service,
- * whatever its name.
+ * `sets-unit-configuration`: the test sets a timing field of the code under test, not a variable of its own. The name
+ * of a timing field ends with timeout, wait, delay, or interval in any case, optionally followed by a unit such as
+ * `Ms`. The field is unexported, or it is an exported field of an unexported field with any name, such as `Timeout` in
+ * `s.client.Timeout`.
  */
 class GoTimingField :
     PatternDetector(
@@ -481,9 +481,9 @@ class GoSentinelText :
     )
 
 /**
- * `always-passing-test`: an `if` whose condition never holds, because it compares a value with itself: `x != x`, also
- * after an init statement, or the negation of `reflect.DeepEqual(x, x)` and of the other functions that compare two
- * values.
+ * `always-passing-test`: an `if` whose condition never holds, because it compares a value with itself. Such a condition
+ * is `x != x`, also after an init statement, or the negation of `reflect.DeepEqual(x, x)` or of another function that
+ * compares two values, such as `bytes.Equal`.
  */
 class GoTrivialComparison : Detector {
     override val rule = "always-passing-test"

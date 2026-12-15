@@ -1,0 +1,1 @@
+{"session_id":"s-claude","transcript_path":"/tmp/transcript.jsonl","cwd":"{{CWD}}","prompt_id":"p-1","permission_mode":"acceptEdits","hook_event_name":"PreToolUse","tool_name":"NotebookEdit","tool_input":{"notebook_path":"{{FILE}}","cell_id":"cell-1","new_source":"{{TEXT}}","edit_mode":"replace"},"tool_use_id":"{{ID}}"}

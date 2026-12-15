@@ -25,7 +25,9 @@ data class CatalogRule(
     val catalog: String,
     val id: String,
     val title: String,
-    /** The detection class, or null when the field is missing or names no class, which the catalog check reports. */
+    /**
+     * The detection class, or null when the field is missing or does not name a class, which the catalog check reports.
+     */
     val detection: Detection?,
     /** Whether the scanner fails on more cases than the baseline allows, although the rule is heuristic. */
     val baseline: Boolean,

@@ -1,0 +1,18 @@
+# Review
+
+## 1. Scope
+
+Complete.
+
+## 3. Findings
+
+### F1. A defect at src/app.sh:1
+
+- Severity: major
+- Files: `src/app.sh:1`, `loads(it, file.path)`
+- Status: open
+- Areas: area-1. Disproving pass: confirmed as major.
+
+## 4. Checks
+
+None.

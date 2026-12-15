@@ -1,33 +1,38 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.checks.markdown.Versions
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.GitHooksPath
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
 
 /**
- * Whether a change of the tree needs no review (ADR 016). Each changed file has to be a vendored copy with the text
- * of this version, or a pin of code-slop that moves to a later version and changes nothing but the version and the
- * checksum. A pin is in the mise configuration and in `gradle/verification-metadata.xml`. A path of `[review] exempt`
- * passes when its changed lines match its pattern. A change of the configuration, of the manifest of `vendor`, or of a
- * Git hook is never exempt. The [configs] are those of the commits of the remote, and the stricter one of each key
- * counts: each manifest and each directory of the hooks, and only the copies that each configuration vendors.
+ * Decides whether a change of the tree is exempt from review (ADR 016). Each changed file must be a vendored copy with
+ * the text of this version, or a code-slop pin that moves to a later version and changes only the version and the
+ * checksum. Pins are in the mise configuration and in `gradle/verification-metadata.xml`. A path in `[review] exempt`
+ * passes when its changed lines match its pattern. Changes to the configuration, the `vendor` manifest, or a Git hook
+ * are never exempt. The [configs] come from the remote commits, and the stricter value of each key applies: every
+ * manifest and hook directory counts, and only the copies that every configuration vendors.
  */
 class ExemptChanges(
     private val trees: Trees,
     private val configs: List<Config>,
     private val review: ReviewConfig = configs.map { ReviewConfig(it) }.reduce(ReviewConfig::stricter),
-    vendored: () -> Map<String, String> = {
+    /** The files that `vendor` writes, or null when it refuses a configuration, and then no change counts as a copy. */
+    vendoredFiles: () -> Map<String, String>? = {
         configs
-            .map { Vendor(trees.root, it, version = VERSION).files() }
-            .reduce { kept, other -> kept.filter { (path, text) -> other[path] == text } }
+            .map { Vendor.of(trees.root, it, BuildVersion.CURRENT)?.files() }
+            .takeIf { null !in it }
+            ?.filterNotNull()
+            ?.reduce { kept, other -> kept.filter { (path, text) -> other[path] == text } }
     }
 ) {
-    private val files by lazy(vendored)
-    private val manifests = configs.map { it.string("vendor.manifest") ?: Vendor.MANIFEST }.toSet()
-    private val hooks = configs.map { (it.string("hook.git-hooks-path") ?: DEFAULT_HOOKS).trimEnd('/') }.toSet()
+    private val files by lazy(vendoredFiles)
+    private val manifests = configs.map { VendoredTexts.manifest(it.table("vendor")) }.toSet()
+    private val hooks = configs.map { GitHooksPath.of(it).trimEnd('/') }.toSet()
 
-    /** The changed lines of each file from the commit or tree [from] to [to] whose change is not exempt. */
+    /** The changed lines per file from the commit or tree [from] to [to], without the files with an exempt change. */
     fun reviewed(
         from: String,
         to: String
@@ -52,8 +57,8 @@ class ExemptChanges(
                 false
             }
 
-            path in files || (path.startsWith(Vendor.DATA_DIR + "/") && trees.diffs.blob(from, path) != null) -> {
-                trees.diffs.blob(to, path) == files[path]?.let(trees.diffs::hash)
+            isVendored(from, path) -> {
+                trees.diffs.blob(to, path) == files?.get(path)?.let(trees.diffs::hash)
             }
 
             path in MISE_CONFIGS -> {
@@ -68,6 +73,16 @@ class ExemptChanges(
                 listed(from, to, path)
             }
         }
+
+    // ADR-016 a path that vendor writes, or a path below its data folder in the commit [from], because vendor deletes
+    // such a path. For a configuration that vendor refuses, vendor neither writes nor deletes a file.
+    private fun isVendored(
+        from: String,
+        path: String
+    ): Boolean {
+        val files = files ?: return false
+        return path in files || (path.startsWith(VendoredTexts.DATA_DIR + "/") && trees.diffs.blob(from, path) != null)
+    }
 
     private fun listed(
         from: String,
@@ -104,8 +119,8 @@ class ExemptChanges(
         return rule(change.removed, change.added)
     }
 
-    // ADR-016 Git ends a line only at a line feed, and a reader of the file can also end it at a carriage return.
-    // A changed mode has no line, so a rule of lines cannot accept it
+    // ADR-016 Git ends a line only at a line feed, but a reader of the file can also end one at a carriage return.
+    // A mode change has no lines, so a rule for lines cannot accept it
     private fun change(
         from: String,
         to: String,
@@ -144,8 +159,6 @@ class ExemptChanges(
     }
 
     companion object {
-        private val VERSION: String = Cli.VERSION
-        private const val DEFAULT_HOOKS = ".githooks"
         private const val VERIFICATION = "gradle/verification-metadata.xml"
         private val MISE_CONFIGS =
             setOf(

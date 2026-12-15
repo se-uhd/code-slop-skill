@@ -71,7 +71,24 @@ class ScanContextTest {
     }
 
     @Test
-    fun `reads a byte that is no UTF-8 as the replacement character and tells a link and a missing file`() {
+    fun `does not read a file with a symbolic link on its path, inside or out of the root`() {
+        val root = Files.createDirectories(work.resolve("repo")).toRealPath()
+        write("repo/lib/checks.sh", "inside\n")
+        write("outside/checks.sh", "outside\n")
+        Files.createDirectories(root.resolve("tests"))
+        Files.createSymbolicLink(root.resolve("tests/inside.bash"), Path.of("../lib/checks.sh"))
+        Files.createSymbolicLink(root.resolve("tests/outside.bash"), Path.of("../../outside/checks.sh"))
+        Files.createSymbolicLink(root.resolve("shared"), work.resolve("outside"))
+        val context = ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), Profile.bundled)
+
+        assertThat(context.read("lib/checks.sh")).isEqualTo("inside\n")
+        assertThat(listOf("tests/inside.bash", "tests/outside.bash", "shared/checks.sh").map(context::read))
+            .containsOnlyNulls()
+        assertThat(listOf("lib/checks.sh", "shared/checks.sh").map(context::link)).containsExactly(false, true)
+    }
+
+    @Test
+    fun `reads a byte that is no UTF-8 as the replacement character and recognizes a link and a missing file`() {
         Files.write(work.resolve("latin1.txt"), byteArrayOf('G'.code.toByte(), 0xfc.toByte(), 'n'.code.toByte()))
         write("a.txt", "a")
         Files.createSymbolicLink(work.resolve("link.txt"), work.resolve("a.txt"))

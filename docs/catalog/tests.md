@@ -8,7 +8,7 @@ files instead.
 | asserts-only-own-setup | The assertion checks only what the test set up | judgment |  |
 | sets-unit-configuration | The test sets a configuration value of the unit under test | deterministic | go/testing |
 | expected-from-code-under-test | The expected value comes from the code under test | heuristic | shell/bats |
-| boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm, shell/bats, typescript/node |
+| boundary-from-production-constant | The test takes a boundary value from the constant that the production check uses | deterministic | kotlin/jvm, shell/bats, typescript/node |
 | always-passing-test | The test cannot fail | deterministic | go/testify, go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | ignores-input-request-status | The test ignores the status of the request that loads its input | judgment |  |
 | logs-instead-of-failing | The test logs instead of failing | deterministic | go/testing |
@@ -16,23 +16,23 @@ files instead.
 | change-detector | A change detector | judgment |  |
 | verifies-own-interaction | The test verifies an interaction that the test itself performed | judgment |  |
 | mocks-behavior-under-test | The test replaces the behavior that it claims to test | judgment |  |
-| harness-copies-production-sequence | The harness drives a copy of the production sequence | judgment |  |
-| tests-copied-production-function | The tests exercise a copy of a production function | deterministic | all languages |
+| harness-copies-production-sequence | The test harness runs a copy of a production sequence | judgment |  |
+| tests-copied-production-function | The tests run a copy of a production function | deterministic | all languages |
 | rewrites-own-expected-output | The test rewrites its own expected output | heuristic | kotlin/jvm, typescript/node |
 | race-bypasses-guard | A race keeps the guard under test from running | judgment |  |
 | double-discards-needed-data | A test double discards the data that a rule needs | heuristic | go/testing, typescript/node |
 | fixture-misses-failing-case | A fixture cannot produce the failing case | judgment |  |
-| ignored-check-status | A check whose status the runner ignores | deterministic | shell/bats |
-| caught-assertion-in-double | An assertion inside a double whose error the production code catches | heuristic |  |
+| ignored-check-status | The runner ignores the status of a check | deterministic | shell/bats |
+| caught-assertion-in-double | An assertion inside a double, caught by the production code | heuristic |  |
 | derivation-without-golden-test | A derivation that stored data depends on has no golden test | judgment |  |
-| data-row-without-test | A row of a data file of the production code has no test | judgment |  |
-| repeats-production-text | The test spells out a text that the production code spells out as well | heuristic, baseline | all languages |
+| data-row-without-test | A row of a data file has no test | judgment |  |
+| repeats-production-text | The test repeats a text that the production code spells out | heuristic, baseline | all languages |
 | compares-incidental-prose | The test compares incidental prose | heuristic | all languages |
 | compares-error-by-text | The test compares an error by its text instead of its identity | deterministic | go/testify, go/testing |
 | checks-calls-not-outcome | The test checks calls, call counts, or call order where the outcome is observable | heuristic, baseline | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/node-test, typescript/vitest |
 | reaches-into-internals | The test reaches into internals | deterministic | kotlin/jvm, typescript/node |
 | checks-structure-without-contract | The test checks the structure of an output that is not a contract | judgment |  |
-| searches-console-for-log-level | The test decides on a log level by searching the console text | deterministic | kotlin/spring-boot-test |
+| searches-console-for-log-level | The test checks a log level by searching the console output | deterministic | kotlin/spring-boot-test |
 | checks-generated-artifact-identifier | The test checks an internal identifier of a generated artifact | judgment |  |
 | fixed-sleep | The test waits a fixed time | deterministic | go/testing, kotlin/jvm, shell/bats, swift/xctest, typescript/node, typescript/playwright |
 | searches-source-text | The test searches the source text where it could test the behavior | deterministic | kotlin/jvm |
@@ -42,7 +42,7 @@ files instead.
 | double-instead-of-real-value | A double where a real value or a fake fits | judgment |  |
 | production-code-only-for-tests | Production code that exists only for tests | judgment |  |
 | double-reads-arguments-by-position | A double that reads arguments by position | heuristic | shell/bats, typescript/node |
-| proof-by-absent-log-line | Nothing changed, proven only by the absence of a log line | heuristic | shell/bats |
+| proof-by-absent-log-line | The test proves that nothing changed only by a missing log line | heuristic | shell/bats |
 | runner-skips-test-form | The runner skips a test because of its form | deterministic | kotlin/junit5 |
 | undiscovered-test | The runner does not discover the test | deterministic | go/testing |
 | assertion-not-awaited | An asynchronous assertion that nobody awaits | deterministic | typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
@@ -55,7 +55,7 @@ files instead.
 | expected-failure-around-several-statements | An expected failure around several statements | judgment |  |
 | weak-assertion-of-known-value | A weak assertion where the exact value is known | heuristic | kotlin/assertj, kotlin/spring-boot-test, typescript/jest, typescript/vitest |
 | fixed-wait-to-settle | A fixed wait | judgment |  |
-| uncontrolled-clock-or-locale | The wall clock, the time zone, or the locale without control | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
+| uncontrolled-clock-or-locale | An uncontrolled wall clock, time zone, or locale | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
 | randomness-without-seed | Randomness without a seed | judgment |  |
 | order-dependent-tests | Order dependence between tests | heuristic, baseline | typescript/node-test |
 | external-resource | An external resource | judgment |  |
@@ -66,7 +66,7 @@ files instead.
 | name-does-not-match-assertion | A name that does not match the assertion | judgment |  |
 | duplicated-tests | Duplicated tests | judgment |  |
 | tests-language-or-framework | A test of the language or the framework | judgment |  |
-| runs-code-without-checking | A test that executes code without checking its result | judgment |  |
+| runs-code-without-checking | A test that runs code without checking its result | judgment |  |
 | expected-value-follows-code | An expected value that changes together with the code that it checks | judgment |  |
 | change-weakens-test | A change that weakens a test | deterministic | `diff` |
 | comments-narrate-test-steps | Comments that narrate the steps of a test | judgment |  |
@@ -80,8 +80,8 @@ files instead.
 
 ## tests-that-cannot-fail: Tests that cannot fail
 
-Evidence of a finding: A change of the production code that breaks the behavior that the test names, such as a deleted
-line or another constant, while the test still passes.
+Evidence of a finding: A change to the production code, such as a deleted line or a different constant, that breaks the
+behavior that the test names while the test still passes.
 
 ### asserts-only-own-setup: The assertion checks only what the test set up
 
@@ -101,9 +101,9 @@ The test assigns a timeout, a wait, or another setting of the unit under test, s
 value that production uses.
 
 Why: Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that
-assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed
+assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test, and both still passed
 without the setting in the production code. The third sets a package variable that exists only for the tests
-(`reaches-into-internals`). None of the three was a false positive.
+(`reaches-into-internals`). All three were true positives.
 
 Fix: Test the default of the production code, or inject a clock or a configuration through the public interface and
 assert the behavior that depends on it.
@@ -111,14 +111,14 @@ assert the behavior that depends on it.
 Exemption: `code-slop: allow sets-unit-configuration <reason>`
 
 - Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an
-  argument, and the review judges it.
+  argument, and a reviewer judges it.
 - Not in `shell/bats`: A script reads its settings from environment variables, which a test sets before it runs the
-  script, and the review judges it.
+  script, and a reviewer judges it.
 - Not in `swift/xctest`: A type receives its settings through its initializer, so a test that sets one passes it as an
-  argument, and the review judges it.
-- Not in `typescript`: A wait or a limit of the unit is an option or an argument with the syntax of any other value,
-  such as `pollMs: 20`, and only its default in the production code shows that the test changes it, which the review
-  compares.
+  argument, and a reviewer judges it.
+- Not in `typescript`: A wait or a limit of the unit is an option or an argument with the same syntax as any other
+  value, such as `pollMs: 20`. Only its default in the production code shows that the test changes it, so the review
+  compares the two.
 
 ### expected-from-code-under-test: The expected value comes from the code under test
 
@@ -128,8 +128,8 @@ Why: A bug in the logic appears on both sides of the comparison, so the test pas
 
 Fix: Write the expected value as a literal that a person derived from the requirement.
 
-Detection: heuristic. A detector finds an expected value that runs a function of the production code, but whether that
-function is the code under test needs a review, so the detectors report candidates.
+Detection: heuristic. A detector finds an expected value that a function of the production code computes, but only a
+review can determine whether that function is the code under test, so the detectors report candidates.
 
 Exemption: `code-slop: allow expected-from-code-under-test <reason>`
 
@@ -138,30 +138,30 @@ References:
 - [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
   Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
-### boundary-from-production-constant: The test takes a boundary value from the constant of the production check
+### boundary-from-production-constant: The test takes a boundary value from the constant that the production check uses
 
 The test builds its boundary values from the same constant that the production check uses, such as the maximum length
 plus one.
 
 Why: A wrong constant moves the check and the test together. A review changed three such constants, and every test still
-passed. Mutation testing does not find the case when the constant is inlined or an argument of an annotation.
+passed. Mutation testing misses the case when the constant is inlined or is an argument of an annotation.
 
-Fix: Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is
-the single source, such as a test that a published definition shows it.
+Fix: Write the boundary as a literal in the test. Keep the reference only where the test checks that the constant is the
+single source, such as a test that a published definition contains the constant.
 
 Exemption: `code-slop: allow boundary-from-production-constant <reason>`
 
-- Not in `go`: A test of a package sees its constants without a qualifier, so a reference cannot be told from a local
-  value, and the review judges it.
-- Not in `swift/xctest`: Static constants are referenced like any other member, so a reference cannot be told from a
-  local value, and the review judges it.
+- Not in `go`: A test in a package uses the constants of the package without a qualifier, so the scanner cannot
+  distinguish a reference from a local value, and a reviewer judges it.
+- Not in `swift/xctest`: A test refers to a static constant in the same way as to any other member, so the scanner
+  cannot distinguish a reference from a local value, and a reviewer judges it.
 
 ### always-passing-test: The test cannot fail
 
-The test has no assertion, or only an assertion that the types already guarantee. Another such test asserts a literal or
-a value against itself, or it asserts in a loop over a collection that can be empty.
+The test has no assertion, or only an assertion that the types already guarantee. The rule also covers a test that
+asserts a literal or a value against itself, or that asserts in a loop over a collection that can be empty.
 
-Why: Such a test passes whatever the code does, and it counts toward the coverage as if it checked something.
+Why: Such a test passes whatever the code does, and it counts toward coverage as if it checked something.
 
 Fix: Assert the result of the code under test against an independent value. Before a loop with assertions, assert that
 the collection is not empty.
@@ -172,22 +172,21 @@ References:
 
 - [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
-- Not in `kotlin/mockito`: Mockito verifies calls rather than values, so it has no assertion of a literal or of a value
-  against itself.
-- Not in `kotlin/mockk`: MockK verifies calls rather than values, so it has no assertion of a literal or of a value
-  against itself.
-- Not in `kotlin/spring-boot-test`: A request of MockMvc without an expectation checks nothing, but the test can assert
-  the returned result later, which only a review can follow.
+- Not in `kotlin/mockito`: Mockito verifies calls, not values, so it cannot assert a literal or compare a value with
+  itself.
+- Not in `kotlin/mockk`: MockK verifies calls, not values, so it cannot assert a literal or compare a value with itself.
+- Not in `kotlin/spring-boot-test`: A MockMvc request without an expectation checks nothing, but the test can assert the
+  returned result later, and only a review can follow that.
 - Not in `kotlin/testcontainers`: Testcontainers starts dependencies and asserts nothing.
 
 ### ignores-input-request-status: The test ignores the status of the request that loads its input
 
-A test loads its input with a request and does not check its status. An error yields an empty document, and every
-assertion over it holds.
+A test loads its input with a request and does not check the response status. On an error, the test gets an empty
+document, and every assertion over it holds.
 
-Why: A review found two tests of an API definition that passed for a missing definition.
+Why: A review found two tests of an API definition that passed when the definition was missing.
 
-Fix: Assert the status of every request whose response the test reads, in the helper that loads it.
+Fix: In the helper that loads the input, assert the status of every request whose response the test reads.
 
 Exemption: `code-slop: allow ignores-input-request-status <reason>`
 
@@ -210,22 +209,23 @@ Exemption: `code-slop: allow logs-instead-of-failing <reason>`
 
 ### assertion-guarded-by-result: An assertion guarded by a condition on the result
 
-An assertion sits inside a condition on a value of the code under test, so it runs only in the good case.
+An assertion sits inside a condition on a value from the code under test, so it runs only in the good case.
 
 Why: In the bad case the condition is false, and the test passes without checking anything.
 
 Fix: Assert the condition itself first, then assert the value.
 
-Detection: heuristic. Whether the condition reads a value of the code under test depends on the flow of the data, so a
+Detection: heuristic. Whether the condition reads a value from the code under test depends on the data flow, so a
 scanner can only report candidates. No detector reports them yet.
 
 Exemption: `code-slop: allow assertion-guarded-by-result <reason>`
 
 ### change-detector: A change detector
 
-The test asserts that a constant equals the same literal, without any behavior that uses the constant.
+The test asserts that a constant equals the literal in its definition, and it does not check any behavior that uses the
+constant.
 
-Why: The test fails on every intended change and on no bug.
+Why: The test fails on every intended change and never on a bug.
 
 Fix: Test the behavior that depends on the constant, or delete the test.
 
@@ -248,7 +248,7 @@ References:
 
 ### mocks-behavior-under-test: The test replaces the behavior that it claims to test
 
-The test mocks or spies on the unit under test and stubs the behavior that its name claims to test.
+The test mocks or spies on the unit under test and stubs the behavior that it tests according to its name.
 
 Why: The test checks the stub, not the unit.
 
@@ -256,22 +256,23 @@ Fix: Test the real unit, and replace only its collaborators.
 
 Exemption: `code-slop: allow mocks-behavior-under-test <reason>`
 
-### harness-copies-production-sequence: The harness drives a copy of the production sequence
+### harness-copies-production-sequence: The test harness runs a copy of a production sequence
 
-The harness copies a loop or a sequence of the production code and drives the copy.
+The test harness copies a loop or a sequence of steps from the production code and runs the copy.
 
-Why: Deleting a step from the production code passes, because the test runs its own copy.
+Why: The tests still pass after a step is deleted from the production code, because they run their own copy.
 
-Fix: Drive the production code through its public interface. Mutation testing confirms the gap.
+Fix: Run the production code through its public interface. A mutation testing run confirms the gap.
 
 Exemption: `code-slop: allow harness-copies-production-sequence <reason>`
 
-### tests-copied-production-function: The tests exercise a copy of a production function
+### tests-copied-production-function: The tests run a copy of a production function
 
 The tests run a copy of a production function written in the language of the tests, because the production function is
 hard to run in a test.
 
-Why: A change to the real function passes. A review found such a copy of a helper of another language.
+Why: A change to the real function does not fail the tests. A review found such a copy of a helper written in another
+language.
 
 Fix: Name the production function in a comment "code-slop: follows <path>#<function>" with the hash of its source. The
 scan then fails when the function changes, until someone reviews the copy and records the new hash.
@@ -282,7 +283,7 @@ Exemption: `code-slop: allow tests-copied-production-function <reason>`
 
 The test writes its golden file or snapshot when the output differs, instead of failing.
 
-Why: Every change of the output passes.
+Why: Every change to the output passes.
 
 Fix: Write the expected output only through an explicit command that a person runs, and fail the test on a difference.
 
@@ -292,7 +293,7 @@ Exemption: `code-slop: allow rewrites-own-expected-output <reason>`
 
 The test changes the state before the code reaches the guard that the test claims to check.
 
-Why: Deleting the guard passed 30 of 30 runs in a review.
+Why: In a review, the test passed 30 of 30 runs with the guard deleted.
 
 Fix: Wait for an observable event, such as the first request, before the test changes the state.
 
@@ -319,10 +320,10 @@ Fix: Extend the fixture so that it produces the failing case, and assert that th
 
 Exemption: `code-slop: allow fixture-misses-failing-case <reason>`
 
-### ignored-check-status: A check whose status the runner ignores
+### ignored-check-status: The runner ignores the status of a check
 
-A check is part of a command list whose status the runner ignores. Examples are a check before a logical and, and a
-check that fails the test only as the last command, because the shell ignores its status elsewhere.
+A check sits in a place where the runner ignores its status, such as before a logical and. Some checks fail the test
+only as the last command, because the shell ignores their status in any other place.
 
 Why: The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.
 
@@ -335,13 +336,17 @@ Exemption: `code-slop: allow ignored-check-status <reason>`
 - Not in `swift/xctest`: Swift has no command lists whose status the runner ignores.
 - Not in `typescript`: JavaScript has no command lists whose status the runner ignores.
 
-### caught-assertion-in-double: An assertion inside a double whose error the production code catches
+### caught-assertion-in-double: An assertion inside a double, caught by the production code
 
-A double asserts its arguments, and the production code catches the failure of the assertion.
+A double asserts on its arguments, and the production code catches the assertion failure.
 
 Why: The failed assertion never reaches the runner.
 
 Fix: Record the arguments in the double and assert them after the call, in the test.
+
+Detection: heuristic. Whether the production code catches the failure of the assertion depends on the code under test,
+so a scanner can only report the assertions inside a double as candidates. No detector reports them yet, and only a
+review finds the cases.
 
 Exemption: `code-slop: allow caught-assertion-in-double <reason>`
 
@@ -363,12 +368,12 @@ Fix: Give the test the form that the runner requires.
 Exemption: `code-slop: allow runner-skips-test-form <reason>`
 
 - Not in `go`: go test reports a test function with the wrong form under `undiscovered-test`.
-- Not in `kotlin/assertj`: AssertJ runs no tests, so the form of a test is a matter of the runner.
-- Not in `kotlin/mockito`: Mockito runs no tests, so the form of a test is a matter of the runner.
-- Not in `kotlin/mockk`: MockK runs no tests, so the form of a test is a matter of the runner.
+- Not in `kotlin/assertj`: AssertJ does not run tests, so the runner defines the form of a test.
+- Not in `kotlin/mockito`: Mockito does not run tests, so the runner defines the form of a test.
+- Not in `kotlin/mockk`: MockK does not run tests, so the runner defines the form of a test.
 - Not in `kotlin/spring-boot-test`: Spring runs its tests through the JUnit runner, whose profile checks the form of a
   test.
-- Not in `kotlin/testcontainers`: Testcontainers runs no tests, so the form of a test is a matter of the runner.
+- Not in `kotlin/testcontainers`: Testcontainers does not run tests, so the runner defines the form of a test.
 - Not in `shell/bats`: Bats runs every @test block.
 - Not in `swift/xctest`: XCTest runs every method whose name starts with test, whatever it returns.
 - Not in `typescript`: The runners run a test function whatever it returns.
@@ -383,12 +388,12 @@ Fix: Rename or move the test so that the runner finds it.
 
 Exemption: `code-slop: allow undiscovered-test <reason>`
 
-- Not in `kotlin`: The runners find a test by its annotation, and the build decides which source sets run, which a
+- Not in `kotlin`: The runners find a test by its annotation, and the build selects the source sets that run, which a
   review checks.
-- Not in `shell/bats`: Bats runs the files that the command names, which the scanner does not read.
+- Not in `shell/bats`: Bats runs the files that its command line names, which the scanner does not read.
 - Not in `swift/xctest`: A method whose name does not start with test can be a helper, so only the review can identify a
   forgotten test.
-- Not in `typescript`: The configuration of the runner sets which files are tests, which the scanner does not read.
+- Not in `typescript`: The runner configuration selects the test files, and the scanner does not read it.
 
 ### assertion-not-awaited: An asynchronous assertion that nobody awaits
 
@@ -401,7 +406,7 @@ Fix: Await the assertion.
 Exemption: `code-slop: allow assertion-not-awaited <reason>`
 
 - Not in `go`: The assertions of the testing package are synchronous.
-- Not in `kotlin`: The assertions of the profiles are synchronous, and coroutine tests run in runTest.
+- Not in `kotlin`: The assertions of the Kotlin profiles are synchronous, and coroutine tests run in runTest.
 - Not in `shell/bats`: Shell has no asynchronous assertions.
 - Not in `swift/xctest`: The assertions of XCTest are synchronous, and an expectation fails when nobody waits for it.
 
@@ -417,12 +422,11 @@ Exemption: `code-slop: allow assertion-without-check <reason>`
 
 - Not in `go`: The testing package has no assertion builders.
 - Not in `kotlin/junit5`: A JUnit assertion checks when it is called, so it has no builder that needs a final call.
-- Not in `kotlin/mockk`: A verification of MockK takes its calls as a lambda, so it has no builder that needs a final
-  call.
+- Not in `kotlin/mockk`: A MockK verification takes its calls as a lambda, so it has no builder that needs a final call.
 - Not in `kotlin/testcontainers`: Testcontainers has no assertions.
 - Not in `shell/bats`: Bats has no assertion builders.
 - Not in `swift/xctest`: XCTest has no assertion builders.
-- Not in `typescript/node-test`: An assertion of node:assert checks when it is called, so it has no builder that needs a
+- Not in `typescript/node-test`: A node:assert assertion checks when it is called, so it has no builder that needs a
   final call.
 
 ### skip-without-reason: A test that skips itself without a reason
@@ -440,26 +444,26 @@ References:
 
 - [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
-- Not in `kotlin/assertj`: An assumption of AssertJ skips a test under a condition, and only a review can tell whether
-  the condition always holds in the pipeline.
+- Not in `kotlin/assertj`: An AssertJ assumption skips a test when its condition fails, and only a review can determine
+  whether the condition always holds in the pipeline.
 - Not in `kotlin/mockito`: Mockito cannot skip a test.
 - Not in `kotlin/mockk`: MockK cannot skip a test.
-- Not in `kotlin/spring-boot-test`: A condition of Spring, such as @DisabledIf, skips a test under an expression that
-  only a review can relate to the pipeline.
+- Not in `kotlin/spring-boot-test`: A Spring condition, such as @DisabledIf, skips a test when an expression holds, and
+  only a review can relate the expression to the pipeline.
 
 ### focused-test: A focused test that turns off the others
 
 A test is marked to run alone.
 
-Why: Every other test of the file or the run stops running.
+Why: Every other test in the file or the run stops running.
 
 Fix: Remove the mark before the commit, and make the pipeline fail on a marked test.
 
 Exemption: `code-slop: allow focused-test <reason>`
 
-- Not in `go`: go test has no mark that runs one test alone in the source.
+- Not in `go`: go test has no marker in the source that runs one test alone.
 - Not in `kotlin`: JUnit has no mark that runs one test alone.
-- Not in `swift/xctest`: XCTest has no mark that runs one test alone in the source.
+- Not in `swift/xctest`: XCTest has no marker in the source that runs one test alone.
 
 ### callback-assertion-never-runs: An assertion in a callback that never runs
 
@@ -470,7 +474,7 @@ Why: The test passes when the callback does not run.
 
 Fix: Record the value in the callback and assert it after the call, or assert that the callback ran.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow callback-assertion-never-runs <reason>`
 
@@ -485,9 +489,8 @@ Fix: Catch only the error that the code throws, or use the assertion for an expe
 Exemption: `code-slop: allow swallowed-failure <reason>`
 
 - Not in `go`: A failed test stops its goroutine through runtime.Goexit, which recover does not catch.
-- Not in `swift/xctest`: A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow
-  it.
-- Not in `typescript`: An empty catch around an assertion is rare, and the review judges it.
+- Not in `swift/xctest`: A failed XCTest assertion records the failure and does not throw, so a catch cannot swallow it.
+- Not in `typescript`: An empty catch around an assertion is rare, and a reviewer judges it.
 
 ### broad-expected-failure: An expected failure that is too broad
 
@@ -505,7 +508,7 @@ Exemption: `code-slop: allow broad-expected-failure <reason>`
 - Not in `kotlin/spring-boot-test`: Spring Boot Test does not expect failures. The assertions of the runner and of
   AssertJ do.
 - Not in `kotlin/testcontainers`: Testcontainers does not expect failures.
-- Not in `swift/xctest`: XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing
+- Not in `swift/xctest`: XCTAssertThrowsError takes a closure that checks the error, and a reviewer judges a missing
   one.
 
 ### expected-failure-around-several-statements: An expected failure around several statements
@@ -516,13 +519,13 @@ Why: The test passes although the statement that it names never failed.
 
 Fix: Move the setup out of the block, so that only the statement under test is in it.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow expected-failure-around-several-statements <reason>`
 
 ### weak-assertion-of-known-value: A weak assertion where the exact value is known
 
-The test asserts only that a value is present, not empty, or in a range, where it knows the exact value.
+The test asserts only that a value is present, not empty, or in a range, although the exact value is known.
 
 Why: A wrong value passes.
 
@@ -532,19 +535,19 @@ Exemption: `code-slop: allow weak-assertion-of-known-value <reason>`
 
 ## coupled-to-implementation-details: Tests coupled to implementation details
 
-Evidence of a finding: A change that keeps the behavior that the test names and makes the test fail. Examples are a
-refactoring, another order of calls with the same outcome, a new wording of a text that no requirement fixes, and other
-timing.
+Evidence of a finding: A change that keeps the behavior that the test names but makes the test fail. Examples are a
+refactoring, a different order of calls with the same outcome, a new wording of a text that no requirement specifies,
+and different timing.
 
-### repeats-production-text: The test spells out a text that the production code spells out as well
+### repeats-production-text: The test repeats a text that the production code spells out
 
 An assertion compares a text of several words that the production code also spells out, such as an error message.
 
-Why: A change of the wording fails the test, because the test holds a second copy of the text, and a contract text has
-no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.
+Why: A new wording fails the test, because the test holds a second copy of the text, and a contract text then has two
+sources. Reviews counted 94 such assertions in one repository and 201 test lines in another.
 
-Fix: Assert what the text means, such as an error code. A contract text that a document defines keeps an independent
-spelling on purpose, and the exemption comment names the document.
+Fix: Assert what the text means, such as an error code. A test may spell out a contract text that a document defines,
+with an exemption comment that names the document.
 
 Exemption: `code-slop: allow repeats-production-text <the document that defines the text>`
 
@@ -568,10 +571,11 @@ Fix: Compare the identity of the error.
 
 Exemption: `code-slop: allow compares-error-by-text <reason>`
 
-- Not in `kotlin`: Exceptions are compared by their type, and `broad-expected-failure` covers a type that is too broad.
+- Not in `kotlin`: A test compares an exception by its type, and `broad-expected-failure` covers a type that is too
+  broad.
 - Not in `shell/bats`: Shell has no error values.
-- Not in `swift/xctest`: Errors are compared by their type or case, which the review judges.
-- Not in `typescript`: Errors are compared by their class, and `broad-expected-failure` covers a matcher that accepts
+- Not in `swift/xctest`: A test compares an error by its type or case, which a reviewer judges.
+- Not in `typescript`: A test compares an error by its class, and `broad-expected-failure` covers a matcher that accepts
   any error.
 
 ### checks-calls-not-outcome: The test checks calls, call counts, or call order where the outcome is observable
@@ -579,12 +583,12 @@ Exemption: `code-slop: allow compares-error-by-text <reason>`
 The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did
 not happen checks an outcome, and a count of one is the plain verification, so neither is a finding.
 
-Why: A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable
-needs judgment, so a repository keeps the findings in its baseline or only reports them, and an exemption comment names
-an interaction that is the requirement.
+Why: A refactoring that keeps the behavior, such as batching the calls, fails the test. Whether the outcome is
+observable needs judgment. A repository therefore keeps the findings in its baseline or only reports them, and an
+exemption comment marks an interaction that is itself the requirement.
 
 Fix: Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be
-sent once or a lock order that a decision record requires, and say so in the exemption comment.
+sent once or a lock order that a decision record requires, and give that reason in the exemption comment.
 
 Exemption: `code-slop: allow checks-calls-not-outcome <reason>`
 
@@ -596,15 +600,15 @@ References:
   Manshreck.](https://abseil.io/resources/swe-book/html/ch13.html)
 
 - Not in `go`: The testing package has no doubles, and go/testify covers the call counts of its mocks.
-- Not in `kotlin/assertj`: AssertJ has no test doubles, so it counts no calls.
-- Not in `kotlin/junit5`: JUnit has no test doubles, so it counts no calls.
-- Not in `kotlin/spring-boot-test`: The doubles of a Spring test are Mockito or MockK doubles, which their profiles
-  check, and the expected count of a MockRestServiceServer is the exchange with a server, which the review judges.
-- Not in `kotlin/testcontainers`: Testcontainers runs real dependencies instead of doubles, so it counts no calls.
-- Not in `shell/bats`: A stub that counts its calls is a function of the test, which the review judges.
+- Not in `kotlin/assertj`: AssertJ has no test doubles, so it does not count calls.
+- Not in `kotlin/junit5`: JUnit has no test doubles, so it does not count calls.
+- Not in `kotlin/spring-boot-test`: A Spring test uses Mockito or MockK doubles, which their profiles check. The
+  expected count of a MockRestServiceServer describes the exchange with a server, and a reviewer judges it.
+- Not in `kotlin/testcontainers`: Testcontainers runs real dependencies instead of doubles, so it does not count calls.
+- Not in `shell/bats`: A stub that counts its calls is a function of the test, which a reviewer judges.
 - Not in `swift/xctest`: XCTest has no doubles.
 - Not in `typescript/playwright`: Playwright Test has no doubles that count calls. A route handler that counts requests
-  is code of the test, which the review judges.
+  is test code, which a reviewer judges.
 
 ### reaches-into-internals: The test reaches into internals
 
@@ -621,10 +625,10 @@ References:
 - [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
   Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
-- Not in `go`: A test in the same package reads unexported fields by design, so the review judges a field that only the
+- Not in `go`: A test in the same package reads unexported fields by design, so a reviewer judges a field that only the
   production code should set.
-- Not in `shell/bats`: A test sources the script and sees its functions by design, which the review judges.
-- Not in `swift/xctest`: @testable import widens the access of a module by design, so the review judges what a test
+- Not in `shell/bats`: A test sources the script and sees its functions by design, which a reviewer judges.
+- Not in `swift/xctest`: @testable import widens the access of a module by design, so a reviewer judges what a test
   reads.
 
 ### checks-structure-without-contract: The test checks the structure of an output that is not a contract
@@ -638,7 +642,7 @@ Fix: Parse the output and assert its content, and select elements by their role 
 
 Exemption: `code-slop: allow checks-structure-without-contract <reason>`
 
-### searches-console-for-log-level: The test decides on a log level by searching the console text
+### searches-console-for-log-level: The test checks a log level by searching the console output
 
 The test reads the console output and searches it for a level or a message.
 
@@ -648,21 +652,21 @@ Fix: Capture the log events in memory and assert their level and fields.
 
 Exemption: `code-slop: allow searches-console-for-log-level <reason>`
 
-- Not in `go`: A test captures log output through a handler that it passes in, so a search of the console text is rare
-  and the review judges it.
+- Not in `go`: A test captures log output through a handler that it passes in, so tests rarely search the console text,
+  and a reviewer judges such a search.
 - Not in `kotlin/assertj`: AssertJ does not capture the console.
-- Not in `kotlin/junit5`: JUnit gives a test no access to the console output.
+- Not in `kotlin/junit5`: JUnit does not give a test access to the console output.
 - Not in `kotlin/mockito`: Mockito does not capture the console.
 - Not in `kotlin/mockk`: MockK does not capture the console.
-- Not in `kotlin/testcontainers`: A test reads the log of a container mostly to wait until the container is ready, which
-  the review tells apart from a check of a log level.
-- Not in `shell/bats`: A test reads the output of run by design, and the review judges whether the text is a contract.
-- Not in `swift/xctest`: A test that reads the console output is rare, and the review judges it.
-- Not in `typescript`: A test that reads the console output replaces the console, which the review judges.
+- Not in `kotlin/testcontainers`: A test reads the log of a container mostly to wait until the container is ready, and
+  the review distinguishes such a wait from a check of a log level.
+- Not in `shell/bats`: A test reads the output of run by design, and a reviewer judges whether the text is a contract.
+- Not in `swift/xctest`: Tests rarely read the console output, and a reviewer judges a test that does.
+- Not in `typescript`: A test that reads the console output replaces the console, which a reviewer judges.
 
 ### checks-generated-artifact-identifier: The test checks an internal identifier of a generated artifact
 
-An assertion names an identifier of a generated artifact that never shows in the rendered output.
+An assertion names an identifier of a generated artifact that never appears in the rendered output.
 
 Why: Renaming the identifier keeps the output and fails the test.
 
@@ -700,10 +704,10 @@ References:
 - [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
   Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
-- Not in `go`: Reading the source text of the package is rare in tests, and the review judges it.
-- Not in `shell/bats`: A test that greps a script instead of running it is rare, and the review judges it.
-- Not in `swift/xctest`: Reading the source text in a test is rare, and the review judges it.
-- Not in `typescript`: Reading the source text in a test is rare, and the review judges it.
+- Not in `go`: Tests rarely read the source text of the package, and a reviewer judges a test that does.
+- Not in `shell/bats`: A test that greps a script instead of running it is rare, and a reviewer judges it.
+- Not in `swift/xctest`: Tests rarely read the source text, and a reviewer judges a test that does.
+- Not in `typescript`: Tests rarely read the source text, and a reviewer judges a test that does.
 
 ### sensitive-equality: Sensitive equality
 
@@ -713,8 +717,8 @@ Why: A change of the string form fails the test while the values stay the same.
 
 Fix: Compare the values.
 
-Detection: judgment. A string form is the contract where a test checks a rendering, so whether a comparison of string
-forms is sensitive needs a review.
+Detection: judgment. When a test checks a rendering, the string form is the contract, so only a review can determine
+whether a comparison of string forms is sensitive.
 
 Exemption: `code-slop: allow sensitive-equality <reason>`
 
@@ -724,14 +728,14 @@ References:
 
 ### asserts-log-without-requirement: An assertion on log output that is not a requirement
 
-The test asserts a log line that no requirement asks for.
+The test asserts a log line that is not part of any requirement.
 
-Why: A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and not a
-case of this rule.
+Why: A change to the logging fails the test while the behavior stays the same. An audit log is a requirement, so a test
+of it is not a case of this rule.
 
 Fix: Assert the behavior, and leave the log to a review.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow asserts-log-without-requirement <reason>`
 
@@ -739,12 +743,12 @@ Exemption: `code-slop: allow asserts-log-without-requirement <reason>`
 
 The test compares a large snapshot, such as a whole page.
 
-Why: Reviewers accept every change of the snapshot, so it checks nothing and fails on every change.
+Why: Reviewers accept every change to the snapshot, so it checks nothing and still fails on every change.
 
 Fix: Assert the parts that the behavior defines.
 
-Detection: heuristic. A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the
-detectors report candidates.
+Detection: heuristic. The detectors find a large snapshot by its size, but only a review can determine whether anybody
+reads it, so they report candidates.
 
 Exemption: `code-slop: allow unread-large-snapshot <reason>`
 
@@ -757,7 +761,7 @@ Why: The double encodes an assumption about the contract that nobody checks.
 
 Fix: Use the real value, a fake that the project maintains, or the real dependency in a container.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow double-instead-of-real-value <reason>`
 
@@ -774,7 +778,7 @@ Why: The tests check a path that production never takes.
 
 Fix: Inject the dependency through the public interface instead.
 
-Detection: judgment. The cases are in the production code, which the scanner of the tests does not read.
+Detection: judgment. The cases are in the production code, which the test scanner does not read.
 
 Exemption: `code-slop: allow production-code-only-for-tests <reason>`
 
@@ -788,7 +792,7 @@ Fix: Parse the arguments by name in a shared fake.
 
 Exemption: `code-slop: allow double-reads-arguments-by-position <reason>`
 
-### proof-by-absent-log-line: Nothing changed, proven only by the absence of a log line
+### proof-by-absent-log-line: The test proves that nothing changed only by a missing log line
 
 The test proves that nothing changed by the absence of a word in the log.
 
@@ -800,13 +804,14 @@ Exemption: `code-slop: allow proof-by-absent-log-line <reason>`
 
 ## flaky-tests: Flaky tests
 
-Evidence of a finding: The source of the nondeterminism in the test or its setup, such as the wall clock, a seed, the
-order of the tests, a shared state, or an external resource. The finding also names a condition in which the test fails
-while the code is correct.
+Evidence of a finding: The source of nondeterminism in the test or its setup, such as the wall clock, a seed, the test
+order, shared state, or an external resource. The finding also gives a condition under which the test fails although the
+code is correct.
 
 ### fixed-wait-to-settle: A fixed wait
 
-The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` leaves out.
+The test waits a fixed time to show that something does not happen, or for a state to settle. `fixed-sleep` does not
+cover these waits.
 
 Why: A slower machine fails the test, and a faster one wastes the time.
 
@@ -818,7 +823,7 @@ References:
 
 - [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
-### uncontrolled-clock-or-locale: The wall clock, the time zone, or the locale without control
+### uncontrolled-clock-or-locale: An uncontrolled wall clock, time zone, or locale
 
 An assertion depends on the current time, the time zone, or the locale of the machine.
 
@@ -836,7 +841,7 @@ Why: The test fails on some runs and cannot be reproduced.
 
 Fix: Fix the seed, and print it on a failure.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow randomness-without-seed <reason>`
 
@@ -847,15 +852,15 @@ Tests share mutable state, depend on an order, or read data that an earlier test
 Why: A test fails when it runs alone or in another order, and a failure of one test can fail a later test as well.
 
 Fix: Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an
-object of an earlier test after its reset, such as a pending timer. Stop the code under test, so that it clears each
-timer, before the reset, and name the call that stops it in the exemption comment. All tests of the file can also share
-one double that the file resets only after its last test. Then a pending timer of an earlier test can fire in a later
-test, so each test clears its timers. A process of its own for each test keeps the tests apart as well.
+object from an earlier test after its reset, such as a pending timer. Before the reset, stop the code under test so that
+it clears each timer, and name the call that stops it in the exemption comment. Alternatively, all tests in the file can
+share one double that the file resets only after its last test. A pending timer from an earlier test can then fire in a
+later test, so each test clears its timers. Running each test in its own process also keeps the tests apart.
 
 Detection: heuristic, baseline. A detector finds the files that replace a part of the runtime, such as the timers, with
 a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook
-before its tests starts a new double. One double for all tests of the file is no finding. Whether a test leaves state
-behind for a later double depends on the code under test, such as a timer that the test clears after the reset of its
+before its tests starts a new double. One double for all tests in the file is not a finding. Whether a test leaves state
+behind for a later double depends on the code under test, such as a timer that the test clears after resetting its
 double. A repository therefore keeps the findings in its baseline or only reports them.
 
 Exemption: `code-slop: allow order-dependent-tests <how each test ends its state before the next test>`
@@ -866,9 +871,9 @@ The test depends on the network, on files outside the repository, on the home di
 
 Why: The test fails on another machine or without a network.
 
-Fix: Bring the resource into the repository or a container that the test starts.
+Fix: Move the resource into the repository, or into a container that the test starts.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow external-resource <reason>`
 
@@ -887,14 +892,14 @@ Fix: Remove the retry, or fail the run on a test that passed only on a retry, an
 Exemption: `code-slop: allow retry-hides-flaky-test <reason>`
 
 - Not in `go`: go test does not retry a failed test.
-- Not in `kotlin/assertj`: AssertJ runs no tests, so it retries none.
-- Not in `kotlin/mockito`: Mockito runs no tests, so it retries none.
-- Not in `kotlin/mockk`: MockK runs no tests, so it retries none.
-- Not in `kotlin/spring-boot-test`: Spring Boot Test retries no tests.
-- Not in `kotlin/testcontainers`: Testcontainers retries the start of a container, never a failed test.
-- Not in `swift/xctest`: Retries are a setting of the test plan, which the scanner does not read.
-- Not in `typescript/node-test`: The runner reruns failed tests only with the option --test-rerun-failures of the
-  command line, which the scanner does not read.
+- Not in `kotlin/assertj`: AssertJ does not run tests, so it does not retry them.
+- Not in `kotlin/mockito`: Mockito does not run tests, so it does not retry them.
+- Not in `kotlin/mockk`: MockK does not run tests, so it does not retry them.
+- Not in `kotlin/spring-boot-test`: Spring Boot Test does not retry tests.
+- Not in `kotlin/testcontainers`: Testcontainers retries a failed container start, not a failed test.
+- Not in `swift/xctest`: The test plan sets the retries, and the scanner does not read the test plan.
+- Not in `typescript/node-test`: The runner reruns failed tests only with the command-line option --test-rerun-failures,
+  which the scanner does not read.
 
 ### parallel-tests-share-state: Parallel tests that share state
 
@@ -904,20 +909,20 @@ Why: The tests fail at random.
 
 Fix: Give each test its own state, or run the tests that share it one after another.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow parallel-tests-share-state <reason>`
 
-## test-design: Design of tests
+## test-design: Test design
 
-Evidence of a finding: The lines of the test and their concrete cost for a reader or for a later change. Examples are a
-name that states another behavior than the assertion checks, and a second test of the same case.
+Evidence of a finding: The lines of the test and what they cost a reader or a later change. Examples are a name that
+states a behavior that the assertion does not check, and a second test of the same case.
 
 ### logic-computes-expected-value: Logic in a test that computes the expected value
 
 The test uses conditions or loops to compute its expected value.
 
-Why: The logic of the test can have the same bug as the code. This rule is related to `expected-from-code-under-test`.
+Why: The logic in the test can have the same bug as the code, as with `expected-from-code-under-test`.
 
 Fix: Write straight-line tests with literal expected values.
 
@@ -933,7 +938,7 @@ References:
 
 One test checks many behaviors, or has many assertions without a message.
 
-Why: The failure message does not name the behavior that broke.
+Why: The failure message does not show which behavior broke.
 
 Fix: Split the test into one test per behavior.
 
@@ -945,14 +950,14 @@ References:
 
 ### name-does-not-match-assertion: A name that does not match the assertion
 
-The name of the test says one thing and the assertion checks another, such as a name that says "rejects" on a test that
-asserts success.
+The name of the test refers to one behavior and the assertion checks another, such as a name with "rejects" on a test
+that asserts success.
 
 Why: The reader trusts the name and misses the gap.
 
-Fix: Rename the test, or assert what the name says.
+Fix: Rename the test, or assert the behavior in its name.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow name-does-not-match-assertion <reason>`
 
@@ -964,8 +969,8 @@ Why: A change has to be made in each copy, and a copy that is missed tests the o
 
 Fix: Merge the tests into one parameterized test.
 
-Detection: judgment. Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A
-detector of copied code in the build finds them across files.
+Detection: judgment. Identical bodies are spread across the files of a suite, and the scanner checks one file at a time.
+A copy-paste detector in the build finds them across files.
 
 Exemption: `code-slop: allow duplicated-tests <reason>`
 
@@ -974,17 +979,17 @@ Exemption: `code-slop: allow duplicated-tests <reason>`
 The test checks behavior that the language or the framework guarantees, such as the equality of a record type or the
 values of an enumeration.
 
-Why: The test costs time and finds no bug of the project.
+Why: The test costs time and does not find a bug of the project.
 
 Fix: Delete the test, or test the behavior of the project that uses the feature.
 
 Exemption: `code-slop: allow tests-language-or-framework <reason>`
 
-### runs-code-without-checking: A test that executes code without checking its result
+### runs-code-without-checking: A test that runs code without checking its result
 
-The test runs code to raise the coverage and checks nothing about its result.
+The test runs code to raise coverage and does not check its result.
 
-Why: Mutation testing shows such a test as one that kills no mutant.
+Why: Mutation testing shows that such a test does not kill a mutant.
 
 Fix: Assert the result, or delete the test.
 
@@ -993,101 +998,100 @@ Exemption: `code-slop: allow runs-code-without-checking <reason>`
 ## tests-at-wrong-level: Tests at the wrong level
 
 Evidence of a finding: The lines that set the level of the test, such as its name, its folder, or the start of the
-application. The finding also names the line of the check, the action, the mock, or the started dependency that does not
-fit that level.
+application. The finding also gives the line with the check, the action, the mock, or the started dependency that does
+not fit that level.
 
 ### system-test-checks-back-door: A system test checks a result through a back door
 
-A system test checks a value that it reads from a component of the application or from a store, such as a database, and
-not through the interface of the clients. A component is a port of the domain or of the data, or another component of
-the production code that the framework injects. A system test lies in a folder `system` or `systemtest`, or has a name
-that ends in `SystemTest` or `SystemTests` after the name of a production class. A test without another level that
-starts the application on a port and sends requests is a system test as well. A call that only prepares the state is no
-check, such as the seed data, and neither is a wait for a state.
+A system test checks a value that it reads from a component of the application or from a store, such as a database,
+instead of through the client interface. A component is a domain or data port, or another production component that the
+framework injects. A system test is in a folder `system` or `systemtest`, or its name ends in `SystemTest` or
+`SystemTests` after the name of a production class. A test without another level that starts the application on a port
+and sends requests is also a system test. A call that only prepares the state, such as loading seed data, is not a
+check, and neither is a wait for a state.
 
-Why: The back door reads the state that the code wrote, so a bug of the interface passes the test, such as a wrong
-mapping of a response. A change of the internals fails the test while the behavior stays the same.
+Why: The back door reads the state that the code wrote, so a bug in the interface, such as a wrong response mapping,
+passes the test. A change to the internals fails the test while the behavior stays the same.
 
 Fix: Read the result with a request, as a client does. Keep the back door only where no request can show the result, and
-give the reason in the documentation comment of the test, which then names it a gray-box test.
+give the reason in the doc comment of the test, which then declares it a gray-box test.
 
-Judgment: Whether the reason of a gray-box test holds. A value that comes from a component and from a request, and a
-check through a helper of another file, need a reader as well.
+Judgment: Whether the reason for a gray-box test holds. A value that comes both from a component and from a request, and
+a check through a helper in another file, also need a reader.
 
-Exemption: A documentation comment of the test or of its class that has the word gray-box and a reason before or after
-it. Examples of a reason are a fault that a spy injects, a state or a race that no request can make, and startup code
-without an interface. A comment that only names the back door, such as the component or the database, declares no
-gray-box test.
+Exemption: A doc comment on the test or its class with the word gray-box and a reason before or after it. Examples of a
+reason are a fault that a spy injects, a state or a race that no request can produce, and startup code without an
+interface. A comment that only names the back door, such as the component or the database, does not declare a gray-box
+test.
 
-- Not in `go`: A test of Go builds the components of the application itself, without a framework that injects them, so
-  the review judges whether a value comes through the interface.
-- Not in `shell/bats`: A test runs the script as a client does, and a file that the script writes is a part of its
-  interface, which the review judges.
-- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and the review judges
+- Not in `go`: A Go test builds the components of the application itself, without a dependency injection framework, so a
+  reviewer judges whether a value comes through the interface.
+- Not in `shell/bats`: A test runs the script as a client does, and a file that the script writes is part of its
+  interface, which a reviewer judges.
+- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and a reviewer judges
   whether a test is a system test.
-- Not in `typescript`: A test imports the modules of the application without a framework that injects them, so the
-  review judges whether a value comes through the interface.
+- Not in `typescript`: A test imports the modules of the application without a dependency injection framework, so a
+  reviewer judges whether a value comes through the interface.
 
 ### system-test-calls-back-door: A system test runs its action through a back door
 
-The action under test of a system test is a call of a component of the application and not a request, such as a step of
-a scenario that calls a service of the domain. The scanner reports only a test that sends no request, and a call of a
-component before the action prepares the state and is no finding.
+A system test performs its action under test by calling a component of the application instead of sending a request,
+such as a scenario step that calls a domain service. The scanner reports only a test that does not send a request. A
+component call before the action only prepares the state and is not a finding.
 
 Why: The test skips the interface, so a bug in the mapping, the validation, or the access rules of the endpoint passes
 the test.
 
 Fix: Send the request that a client sends. Keep the call only where no request can run the action, and give the reason
-in the documentation comment of the test, which then names it a gray-box test.
+in the doc comment of the test, which then declares it a gray-box test.
 
-Judgment: An action through a component after a request that prepares the state, and whether the reason of a gray-box
+Judgment: An action through a component after a request that prepares the state, and whether the reason for a gray-box
 test holds.
 
-Exemption: A documentation comment of the test or of its class that has the word gray-box and a reason before or after
-it, such as startup code without an interface.
+Exemption: A doc comment on the test or its class with the word gray-box and a reason before or after it, such as
+startup code without an interface.
 
-- Not in `go`: A test of Go builds the components of the application itself, without a framework that injects them, so
-  the review judges which call is the action.
+- Not in `go`: A Go test builds the components of the application itself, without a dependency injection framework, so a
+  reviewer judges which call is the action.
 - Not in `shell/bats`: A test runs the script as a client does, and a test that sources the script calls its functions
-  by design, which the review judges.
-- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and the review judges
+  by design, which a reviewer judges.
+- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and a reviewer judges
   whether a test is a system test.
-- Not in `typescript`: A test imports the modules of the application without a framework that injects them, so the
-  review judges which call is the action.
+- Not in `typescript`: A test imports the modules of the application without a dependency injection framework, so a
+  reviewer judges which call is the action.
 
 ### unit-test-starts-infrastructure: A unit test starts the application, a container, a database, or a server
 
-A unit test starts the framework of the application, a container, a database, or the application as a server on a port,
-also through its superclass. A slice of the framework and an annotation that carries the start count too. A unit test
-has `Unit` in its name or lies in a folder `unit`. A test without a marker of another level is a unit test as well. A
-name that ends in `IntegrationTest` or `SystemTest` after the name of a production class is such a marker. A folder or a
-source set such as `integration`, a tag, and the first sentence of the documentation comment of the class are markers as
-well. A server with an HTTP client marks a test without another level as a system test. A folder that mirrors a package
-of the production code names no level. A stub of a remote service that the test serves itself is a double and no
-finding.
+A unit test starts the application framework, a container, a database, or the application as a server on a port,
+directly or through its superclass. A framework slice and an annotation that includes such a start count as well. A unit
+test has `Unit` in its name or is in a folder `unit`, and a test without a marker of another level is also a unit test.
+A name that ends in `IntegrationTest` or `SystemTest` after the name of a production class marks another level. So do a
+folder or a source set such as `integration`, a tag, and the first sentence of the doc comment on the class. A server
+with an HTTP client marks a test without another level as a system test. A folder that mirrors a production package does
+not mark a level. A stub of a remote service that the test serves itself is a double, not a finding.
 
-Why: The name hides a slow test that needs the infrastructure. A developer runs it as a unit test and waits, and a build
-that runs the unit tests first gives no fast feedback.
+Why: The name hides a slow test that needs infrastructure. A developer runs it as a unit test and waits, and a build
+that runs the unit tests first no longer gives fast feedback.
 
 Fix: Replace the dependency with a double, or name the level of the test, such as `OrderRepositoryIntegrationTest`.
 
-Judgment: A start through a helper of another file, such as a shared container that a class of utilities starts.
+Judgment: A start through a helper in another file, such as a shared container that a utility class starts.
 
 Exemption: `code-slop: allow unit-test-starts-infrastructure <reason>`
 
-- Not in `go`: A test of Go marks its level with a build tag or with `testing.Short`, which the scanner does not read,
-  and the review judges it.
-- Not in `shell/bats`: A test of a script starts the programs that the script calls, and the review judges the level of
+- Not in `go`: A Go test marks its level with a build tag or with `testing.Short`, which the scanner does not read, so a
+  reviewer judges the level.
+- Not in `shell/bats`: A test of a script starts the programs that the script calls, and a reviewer judges the level of
   the test.
-- Not in `swift/xctest`: The scheme of a test target decides the level of its tests, which the scanner does not read,
-  and the review judges it.
-- Not in `typescript`: The configuration of the runner decides the level of a test, which the scanner does not read, and
-  the review judges it.
+- Not in `swift/xctest`: The scheme of a test target sets the level of its tests, which the scanner does not read, and a
+  reviewer judges it.
+- Not in `typescript`: The runner configuration sets the level of a test, and the scanner does not read it, so a
+  reviewer judges the level.
 
 ### integration-test-mocks-subject: An integration test mocks the component that it integrates
 
-An integration test replaces the component that its name names with a mock, such as a mock of `OrderService` in
-`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it lies in a
+An integration test replaces the component that it is named after with a mock, such as a mock of `OrderService` in
+`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it is in a
 folder `integration`.
 
 Why: The test checks the mock instead of the component, so it passes while the component is broken.
@@ -1098,40 +1102,40 @@ Judgment: A mock of another component that the integration needs, such as the re
 
 Exemption: `code-slop: allow integration-test-mocks-subject <reason>`
 
-- Not in `go`: The name of a test of Go names a function and no integrated component, so the review judges what a double
+- Not in `go`: The name of a Go test names a function, not an integrated component, so a reviewer judges what a double
   replaces.
-- Not in `shell/bats`: A stub on the path replaces a program by its name, and the review judges what it replaces.
+- Not in `shell/bats`: A stub on the path replaces a program by its name, and a reviewer judges what it replaces.
 - Not in `swift/xctest`: XCTest has no doubles.
-- Not in `typescript`: A mock of a module replaces an import by its path, which the scanner does not resolve, and the
-  review judges it.
+- Not in `typescript`: A mock of a module replaces an import by its path, which the scanner does not resolve, and a
+  reviewer judges it.
 
 ### controller-test-mocks-services: A unit test of a controller with mocked services
 
 A unit test runs a controller through a mock of the web layer, which handles the request without a server, and it
-replaces the services of the production code with mocks.
+replaces the production services with mocks.
 
-Why: The mocks repeat the assumptions of the test about the services, so the test misses the bugs between the web layer
-and the services. A system test finds them.
+Why: The mocks repeat the assumptions that the test makes about the services, so the test misses the bugs between the
+web layer and the services. A system test finds them.
 
 Fix: Test the controller through a request to the running application, in a system test.
 
-Convention: the test of a controller through a request to the running application, without mocked services. The scanner
+Convention: testing a controller through a request to the running application, without mocked services. The scanner
 reports a finding only where `[tests] conventions` names the rule.
 
 Exemption: `code-slop: allow controller-test-mocks-services <reason>`
 
-- Not in `go`: A test of a handler runs it with a recorder of the standard library, and the review judges whether the
-  repository follows the convention.
+- Not in `go`: A handler test runs the handler with the response recorder of the standard library, and a reviewer judges
+  whether the repository tests its controllers through requests to the running application.
 - Not in `shell/bats`: A script has no controllers.
-- Not in `swift/xctest`: A controller of an app is a view controller, which a test drives without mocked services of a
-  server.
-- Not in `typescript`: A test of a handler follows the framework of the server, and the review judges whether the
-  repository follows the convention.
+- Not in `swift/xctest`: The controller of an app is a view controller, which a test drives without mocked server
+  services.
+- Not in `typescript`: A handler test follows the server framework, and a reviewer judges whether the repository tests
+  its controllers through requests to the running application.
 
 ## changes-that-weaken-tests: Changes that weaken tests
 
 Evidence of a finding: The lines of the diff that remove or weaken a check, or an expected value that changes together
-with the code. The finding also names the requirement that explains the change, or states that no requirement does.
+with the code. The finding also gives the requirement behind the change, or the fact that the change has none.
 
 ### expected-value-follows-code: An expected value that changes together with the code that it checks
 
@@ -1142,7 +1146,7 @@ Why: The author may have copied the output of the code into the test.
 
 Fix: Name the requirement that defines the new value, or restore the old one.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: judgment. No detector reports candidates for this rule yet, so only a review finds its cases.
 
 Exemption: `code-slop: allow expected-value-follows-code <reason>`
 
@@ -1159,18 +1163,18 @@ Exemption: `code-slop: allow change-weakens-test <reason>`
 
 ### comments-narrate-test-steps: Comments that narrate the steps of a test
 
-Comments repeat what the next line of a test does. The comment catalog defines the rule.
+Comments repeat what the next line of a test does. The comment catalog defines this rule as `no-narrating-comment`.
 
 Why: The comments add text and no information.
 
-Fix: Delete the comments, and name the steps by helper functions where the test is long.
+Fix: Delete the comments. Where the test is long, name its steps with helper functions.
 
 Exemption: `code-slop: allow comments-narrate-test-steps <reason>`
 
 ## missing-tests: Missing tests
 
-Evidence of a finding: The behavior that no test checks, the lines of the production code that implement it, and a
-change of these lines that breaks the behavior while every test passes.
+Evidence of a finding: The behavior that no test checks, the lines of production code that implement it, and a change to
+these lines that breaks the behavior while every test passes.
 
 ### derivation-without-golden-test: A derivation that stored data depends on has no golden test
 
@@ -1183,19 +1187,19 @@ Fix: Add a test that pins the derived value for a fixed input.
 
 Exemption: `code-slop: allow derivation-without-golden-test <reason>`
 
-### data-row-without-test: A row of a data file of the production code has no test
+### data-row-without-test: A row of a data file has no test
 
-A row of a table that the production code reads has no test that exercises it, such as a program with the option that
-prints its version. A stub or a fixture that holds the values of one row instead of reading the table hides such a row.
+A row of a data file has no test that covers it, such as the row of a program with the option that prints its version. A
+stub or a fixture that copies the values of one row instead of reading the table hides such a row.
 
 Why: A new or changed row passes every test while the code fails on it, such as a program with an option that the stub
-does not answer.
+does not handle.
 
-Fix: Let the stubs and the fixtures read the table, or add a test or a fixture for each row.
+Fix: Make the stubs and the fixtures read the table, or add a test or a fixture for each row.
 
-Detection: judgment. A scanner cannot tell which value of a row identifies the row, or what a test of the row needs,
-such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in
-six repositories. None of them was a row of a table without a test.
+Detection: judgment. A scanner cannot determine which value identifies a row, or what a test of the row needs, such as a
+feed fixture. A rule that counted a row as tested when a test named one of its values reported 332 rows in six
+repositories, and all of them were false positives.
 
 Exemption: `code-slop: allow data-row-without-test <reason>`
 

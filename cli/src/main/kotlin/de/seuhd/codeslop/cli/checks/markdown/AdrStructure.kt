@@ -5,11 +5,11 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * The structure of an ADR after its template: the sections in their order, the metadata headings, the statuses, and a
- * date, people, and options where the template has them. A status or a date is the text below its heading, the rest
- * of a line such as `Date:` of Michael Nygard, or a key of the front matter, as in MADR.
+ * The structure of an ADR as its template defines it: the sections in their order, the metadata headings, the statuses,
+ * and a date, people, and options where the template has them. A status or a date is the text below its heading, the
+ * rest of a line such as `Date:` in the template of Michael Nygard, or a key of the front matter, as in MADR.
  *
- * @property source where the limits come from, which the messages of the sizes repeat
+ * @property source where the limits come from, which the size messages repeat
  */
 class AdrStructure(
     template: List<String>,
@@ -88,7 +88,7 @@ class AdrStructure(
         val max = settings.maxOptions
         if (template.options && outside(count, max)) {
             val range = if (max == null) "at least ${settings.minOptions}" else "${settings.minOptions} to $max"
-            violations += "the ADR considers $count options, not $range ($source)."
+            violations += "the ADR has $count considered options, not $range ($source)."
         }
         settings.maxSectionLines.forEach { (name, limit) ->
             val size = body(prose, "## $name").filter { it.isNotBlank() }.size
@@ -130,7 +130,7 @@ class AdrStructure(
 
         /**
          * Returns a violation when the numbers of the ADRs in a folder do not run from 1 to the highest without a gap
-         * or a duplicate. The message writes the numbers with the digits of the longest number of a file name.
+         * or a duplicate. The message pads the numbers to the digits of the longest number in a file name.
          */
         fun checkNumbering(adrPaths: Collection<String>): List<Violation> =
             adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().mapNotNull { (folder, paths) ->

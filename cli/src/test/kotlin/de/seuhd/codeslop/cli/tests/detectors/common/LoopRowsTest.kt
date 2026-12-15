@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** `LoopRows` gives the values of the rows of a destructuring loop whose names a compared value reads. */
+/** `LoopRows` gives the row values of a destructuring loop for the names that a compared value reads. */
 class LoopRowsTest {
     private fun rows(
         text: String,

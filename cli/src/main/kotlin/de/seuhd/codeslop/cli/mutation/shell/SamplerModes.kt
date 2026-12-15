@@ -10,9 +10,9 @@ import java.time.Duration
 
 /**
  * The modes `--run` and `--targets` of `mutation --tool shell-sampler`. `--run` runs the sampler ([ShellSampler]) over
- * the files of `--files` or the scripts that changed since `--since`, writes the report, and prints its summary.
- * `--targets` prints the scripts that changed since `--since`: the shell scripts and jq modules outside the tests that
- * Git lists as changed or new, separated by commas, or `none`.
+ * the files in `--files` or the scripts that changed since `--since`, writes the report, and prints its summary.
+ * `--targets` prints the shell scripts and jq modules outside the tests that Git lists as changed or new since
+ * `--since`, separated by commas, or `none`.
  */
 object SamplerModes {
     /** The modes, which [ShellSamplerAdapter] adds to `code-slop mutation`. */
@@ -57,7 +57,7 @@ object SamplerModes {
     ): List<String> {
         val changed =
             Git.paths(root, "diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", since, "--")
-                ?: throw MutationModeException("$since is no commit of the repository at $root")
+                ?: throw MutationModeException("$since is not a commit in the repository at $root")
         val untracked = Git.paths(root, "ls-files", "-z", "--others", "--exclude-standard").orEmpty()
         return (changed + untracked).distinct().sorted().filter { path ->
             val language = Languages.of(root, path)
@@ -71,9 +71,9 @@ object SamplerModes {
         name: String
     ): Int? =
         values[name]?.let { value ->
-            value.toIntOrNull()?.takeIf { it > 0 } ?: throw MutationModeException("$name is a number above 0")
+            value.toIntOrNull()?.takeIf { it > 0 } ?: throw MutationModeException("$name must be a number above 0")
         }
 
     private fun root(request: MutationMode.Request): Path =
-        request.root("the shell sampler runs in a Git repository, or with --root")
+        request.root("the shell sampler needs a Git repository or --root")
 }

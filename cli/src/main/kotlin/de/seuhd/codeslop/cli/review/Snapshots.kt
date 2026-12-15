@@ -4,15 +4,16 @@ import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Files
 
-/** The tree of the working tree of [trees], and the commits and the refs that keep a reviewed tree from `git gc`. */
+/** Writes the working tree of [trees] as a tree, and the commits and refs that keep a reviewed tree from `git gc`. */
 class Snapshots(
     trees: Trees
 ) {
     private val root = trees.root
 
     /**
-     * The tree of the tracked and the staged files of the working tree, and the untracked files beside it. The briefs
-     * of a review of the working tree name the [reviewed] tree, which holds the untracked files as well.
+     * A snapshot of the working tree: the [tree] of the tracked and staged files, the [untracked] files with their blob
+     * hashes, and the [reviewed] tree, which also holds the untracked files. The briefs for a review of the working
+     * tree give the [reviewed] tree.
      */
     data class Worktree(
         val tree: String,
@@ -21,9 +22,8 @@ class Snapshots(
     )
 
     /**
-     * The tree of the tracked and the staged files of the working tree, and the untracked files that Git lists without
-     * the secret files. A new index from HEAD has no stat data, so Git hashes each file again, also one that changed
-     * within a second.
+     * The [Worktree] of the tracked and staged files and of the untracked files that Git lists, except secret files.
+     * A new index from HEAD has no stat data, so Git hashes every file again, even one that changed within a second.
      */
     fun worktree(): Worktree {
         val index = Files.createTempFile("code-slop-index", "")
@@ -59,7 +59,7 @@ class Snapshots(
         return paths.zip(hashes?.text?.lines().orEmpty()).toMap()
     }
 
-    /** A commit of [tree] with [parents] that no branch holds, which a ref of a review record keeps. */
+    /** Creates a commit of [tree] with [parents] outside every branch, for the ref of a review record to keep. */
     fun commitOf(
         tree: String,
         parents: List<String>,

@@ -15,7 +15,7 @@ import de.seuhd.codeslop.cli.tests.Severity
 private const val PROFILE = "swift/xctest"
 
 internal object Conditions {
-    /** Whether [range] is a condition that always holds, such as `true`, `1 == 1`, or `x == x`, or null if unknown. */
+    /** The constant value of the condition [range], such as true for `1 == 1` or `x == x`, or null if unknown. */
     fun value(
         tokens: Tokens,
         range: IntRange
@@ -82,9 +82,9 @@ class XctestSkipWithoutReason :
 
 /**
  * `fixed-sleep`: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to
- * fulfill an expectation, which the test then waits for. A run loop that runs once before a date returns at its first
- * event. A task group can take the first result with `next()` and then call `cancelAll()`. A sleep in a child task of
- * it races the other children, so it is the deadline of a wait for an event.
+ * fulfill an expectation that the test waits for. A run loop that runs once before a date returns at its first event,
+ * so it does not count. Nor does a sleep in a child task of a task group that takes the first result with `next()` and
+ * then calls `cancelAll()`. Such a sleep races the other children and sets the deadline of a wait for an event.
  */
 class XctestSleep :
     CallDetector(
@@ -151,7 +151,7 @@ internal object Delays {
         return calls.count { it in CHILDREN } > 1 && "next" in calls && "cancelAll" in calls
     }
 
-    /** The body of the block of `asyncAfter(deadline:)` or `asyncAfter(wallDeadline:)` of a queue, or null. */
+    /** The body of the block that [call] passes to `asyncAfter(deadline:)` or `asyncAfter(wallDeadline:)`, or null. */
     fun block(
         file: SourceFile,
         call: Call
@@ -166,7 +166,7 @@ internal object Delays {
         return if (call.simpleName == "asyncAfter" && call.position > 0 && open != null) tokens.inside(open) else null
     }
 
-    /** Whether the statements of [body] only call `fulfill()` of expectations. */
+    /** Whether each statement of [body] only calls `fulfill()` on an expectation. */
     fun fulfillsOnly(
         tokens: Tokens,
         body: IntRange
@@ -185,8 +185,9 @@ internal object Delays {
 }
 
 /**
- * `always-passing-test`: an assertion that cannot fail: a constant condition, a value compared with itself or two
- * literals, also in a comparison that holds for equal values, and `nil` checked for nil.
+ * `always-passing-test`: an assertion that cannot fail: a constant condition, a value compared with itself, two
+ * compared literals, also with a comparison that holds for equal values, such as `XCTAssertLessThanOrEqual`, and `nil`
+ * checked for nil.
  */
 class XctestTrivialAssertion :
     CallDetector(

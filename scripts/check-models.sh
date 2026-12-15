@@ -1,12 +1,12 @@
 #!/bin/sh
-# Checks the TLA+ models of this repository with TLC, once for each of their configurations, which set stop-blocks to 0,
-# 1, and 3. The models are cli/src/test/tla/StopHook.tla, the protocol of the Stop hook (ADR 003), and TextGuard.tla,
-# the refusals of the hook before a tool call that posts a text or hands one to another agent. TLC is the jar of the
-# tool http:tla2tools of mise.toml, or the file in TLA2TOOLS. The states go to a temporary directory. Exit code 0 means
-# that every invariant and property holds.
+# Runs TLC on the TLA+ models in cli/src/test/tla, once per configuration, with stop-blocks set to 0, 1, and 3.
+# StopHook.tla models the protocol of the Stop hook (ADR 003). TextGuard.tla models how the hook before a tool call
+# refuses a text that the agent posts or hands to another agent. TLC is the jar of http:tla2tools in mise.toml, or the
+# file that TLA2TOOLS names. TLC writes its states to a temporary directory. Exit code 0 means that every invariant and
+# property holds.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-# Without mise on the PATH, such as in a Gradle daemon that an IDE starts, the jar is in the install directory of mise.
+# Without mise on the PATH, as in a Gradle daemon that an IDE starts, the jar is in the install directory of mise.
 version=$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' "$root/mise.toml")
 jar=${TLA2TOOLS:-}
 if [ -z "$jar" ] && command -v mise >/dev/null 2>&1; then

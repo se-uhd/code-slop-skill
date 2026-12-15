@@ -1,9 +1,8 @@
-# The general catalog of the rules for commit messages, which check-commit applies where the configuration of a
-# repository sets a format.
-# The format is Conventional Commits 1.0.0, or a plain subject without a type: the subject says what changed, and an
-# optional body after a blank line says why. A repository can require a body and choose a body of bullets, in which an
-# optional sentence before the bullets summarizes the change and a decision record holds a longer argument.
-# docs/catalog/commits.md is generated from this file.
+# The general rules for commit messages, which check-commit applies when the repository configuration has a table
+# [commit]. The format is Conventional Commits 1.0.0 or a plain subject without a type. The subject names the change,
+# and an optional body after a blank line gives the reason. A repository can require a body, and it can require a
+# bulleted body. Such a body may open with one sentence that summarizes the change, and a longer argument goes into a
+# decision record. docs/catalog/commits.md is generated from this file.
 
 [[rule]]
 id = "conventional-commit-subject"
@@ -11,28 +10,28 @@ title = "Write the subject as type(scope): description"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-The subject must start with a type from the list of the repository and an optional scope in parentheses. An optional \
-`!` for a breaking change, a colon, and one space must follow, and then a description that does not start with a space.\
+The subject must start with an allowed type and an optional scope in parentheses. An optional `!` marks a breaking \
+change. A colon, exactly one space, and the description follow.\
 """
-rationale = "The type sorts the history and the changelog, and a release tool reads the `!`."
+rationale = "Tools group the history and the changelog by type, and a release tool reads the `!`."
 fix = "Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore."
 exemption = """
-A range leaves out merges and the commits of bots. A message file is not checked during a merge. A message that Git \
-writes for a revert, a fixup, a squash, or an amend starts with the subject of another commit and passes. A \
-repository that keeps its own format of a plain subject without a type chooses it, and the rule does not apply there.\
+A revision range leaves out merge commits and the commits of bots. A message file is not checked while a merge is in \
+progress. A message that Git writes for a revert, a fixup, a squash, or an amend passes, because it starts with the \
+subject of another commit. The rule does not apply in a repository that chooses a plain subject without a type.\
 """
 references = ["Conventional Commits 1.0.0"]
 
 [[rule]]
 id = "short-commit-subject"
-title = "Limit the subject to the number of characters that the repository allows"
+title = "Limit the subject to the configured number of characters"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
 Where the repository sets a limit, such as 72 characters, the subject must have at most that many code points.\
 """
-rationale = "72 characters fit the one-line logs of the tools and leave room for the type and the scope."
-fix = "Shorten the description, and move the detail into a bullet."
+rationale = "72 characters fit a one-line log and leave room for the type and the scope."
+fix = "Shorten the description, and move the details into the body."
 exemption = "None."
 references = ["git-commit(1), section DISCUSSION: a short first line that summarizes the change"]
 
@@ -42,10 +41,10 @@ title = "Do not end the subject with a period"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-Where the configuration of the repository asks for it, the subject must be a title, not a sentence, and end without a \
-period.\
+Where the repository configuration sets `subject-period = false`, the subject is a title, not a sentence, and must not \
+end with a period.\
 """
-rationale = "A period spends a character of the subject and differs from the rest of the history."
+rationale = "A period uses up a character of the limit and is inconsistent with the rest of the history."
 fix = "Delete the period."
 exemption = "None."
 references = []
@@ -56,27 +55,27 @@ title = "Separate the subject from the body with a blank line"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-The second line must be blank. A repository can require a body, and a body of bullets must have at least one bullet \
+The second line must be blank. A repository can require a body, and a bulleted body must have at least one bullet \
 after an optional summary (`short-summary-sentence`).\
 """
-rationale = "Git and its tools take the first line as the subject. The body states why the change was made."
-fix = "Add a blank line after the subject, and the body that the repository requires."
-exemption = "A message of the subject alone passes unless the repository requires a body."
+rationale = "Git and its tools take the first line as the subject. The body holds the reason for the change."
+fix = "Add a blank line after the subject, and add a body if the repository requires one."
+exemption = "A message with only a subject passes unless the repository requires a body."
 references = ["git-commit(1), section DISCUSSION: a blank line after the first line"]
 
 [[rule]]
 id = "body-holds-only-bullets"
-title = "Put only bullets and their continuation lines in a body of bullets"
+title = "Put only bullets and their continuation lines in a bulleted body"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-In a repository that chooses a body of bullets, each line of the body after the summary (`short-summary-sentence`) \
-must start a bullet with `"- "` or continue the bullet above it with two spaces. A blank line separates only the \
-summary and the trailers.\
+In a repository that requires a bulleted body, each body line after the summary (`short-summary-sentence`) must start \
+a bullet with `"- "` or continue the previous bullet with an indent of two spaces. Blank lines are allowed only after \
+the summary and before the trailers.\
 """
 rationale = "Bullets keep each reason short and separate, and a check can count them."
 fix = "Turn a paragraph into bullets, and indent a wrapped line by two spaces."
-exemption = "A free body, the default of Conventional Commits, holds any text."
+exemption = "A free-text body, the default of Conventional Commits, can hold any text."
 references = []
 
 [[rule]]
@@ -85,36 +84,35 @@ title = "Limit a bullet to two lines"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-In a body of bullets, a bullet must have at most two lines. A longer argument should go into a decision record.\
+In a bulleted body, a bullet must have at most two lines. A longer argument should go into a decision record.\
 """
-rationale = "A bullet of three lines states more than one point or explains what a record should hold."
-fix = "Split the bullet, or move the argument into a decision record and name it."
-exemption = "A free body has no bullets."
+rationale = "A bullet of three lines makes more than one point, or holds an argument that belongs in a decision record."
+fix = "Split the bullet, or move the argument into a decision record and refer to the record."
+exemption = "The rule does not apply to a free-text body."
 references = []
 
 [[rule]]
 id = "short-commit-body-lines"
-title = "Limit a line of the body to the number of characters that the repository allows"
+title = "Limit a body line to the configured number of characters"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-Where the repository sets a limit, such as 72 characters, each line of the body must have at most that many code \
-points.\
+Where the repository sets a limit, such as 72 characters, each body line must have at most that many code points.\
 """
-rationale = "A log in a terminal of 80 columns indents the body by four spaces."
-fix = "Wrap the line, and in a body of bullets indent the continuation by two spaces."
-exemption = "The trailers are not counted."
+rationale = "The log indents the body by four spaces, so a line of 72 characters still fits a terminal of 80 columns."
+fix = "Wrap the line. In a bulleted body, indent the continuation by two spaces."
+exemption = "The limit does not apply to the trailers."
 references = []
 
 [[rule]]
 id = "limited-number-of-bullets"
-title = "Give a body of bullets one to five bullets"
+title = "Write one to five bullets in a bulleted body"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "A body of bullets must have at least one bullet and at most five."
+principle = "A bulleted body must have at least one bullet and at most five."
 rationale = "A change that needs more than five reasons is several changes."
 fix = "Split the commit, or merge bullets that state the same reason."
-exemption = "A free body has no bullets."
+exemption = "The rule does not apply to a free-text body."
 references = []
 
 [[rule]]
@@ -124,8 +122,8 @@ detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
 Trailers such as `Co-Authored-By:` must form the last paragraph, after a blank line, and every line of that paragraph \
-must be a trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and \
-`BREAKING CHANGE` is a token.\
+must be a trailer. A trailer starts with a token followed by `: ` or ` #`, as in `Refs #12`, and `BREAKING CHANGE` \
+counts as a token.\
 """
 rationale = "Tools read the trailers from the last paragraph only."
 fix = "Move the trailers to the end, after a blank line."
@@ -134,18 +132,18 @@ references = ["git-interpret-trailers(1)", "Conventional Commits 1.0.0, the foot
 
 [[rule]]
 id = "short-summary-sentence"
-title = "Limit a summary before the bullets to one sentence of at most 25 words"
+title = "Limit the summary before the bullets to one sentence of at most 25 words"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-A body of bullets may open with one sentence that summarizes the change. It must end with a period and have at most 25 \
-words on at most two lines, and a blank line and the bullets must follow it. A repository can allow more sentences or \
-no summary. A paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An \
-abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a quotation counts \
-as one word.\
+A bulleted body may open with one sentence that summarizes the change. The sentence must end with a period and have \
+at most 25 words on at most two lines, and a blank line and the bullets must follow it. A repository can allow more \
+sentences or forbid the summary. A paragraph is the summary when its first line does not start with a space, `-`, \
+`*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a \
+quotation counts as one word.\
 """
 rationale = """
-A change of several parts can need one sentence on its purpose that no single bullet states. The limits keep that \
+A change with several parts can need one sentence on its purpose that is in none of the bullets. The limits keep that \
 sentence a summary, and the reasons stay in the bullets.\
 """
 fix = "Shorten the sentence or move its detail into a bullet, and add the blank line and at least one bullet."

@@ -13,9 +13,9 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The hook files of Claude Code and Codex, in the plugin and in the copies that this repository uses. Each hook reads
- * its event from a file. A hook may exit before it reads the event, as the command of Codex does outside a repository,
- * and a write of the event into the pipe of a process that has ended fails.
+ * The hook configurations of Claude Code and Codex, in the plugin and in the copies that this repository uses. The
+ * tests pass each hook its event from a file. A hook may exit before it reads the event, as the Codex command does
+ * outside a repository, and writing the event into the pipe of an ended process fails.
  */
 class ClientHooksTest {
     private val repository: Path = Path.of(System.getProperty("user.dir")).parent
@@ -88,6 +88,15 @@ class ClientHooksTest {
                 "SubagentStop" to "subagent-stop",
                 "Stop" to "stop"
             )
+        val CLAUDE_EVENTS =
+            mapOf(
+                "UserPromptSubmit" to "user-prompt-submit",
+                "PreToolUse" to "pre-tool-use-agent",
+                "PostToolUse" to "post-tool-use-bash",
+                "PostToolUseFailure" to "post-tool-use-failure-bash",
+                "SubagentStop" to "subagent-stop",
+                "Stop" to "stop"
+            )
         val FILES =
             listOf(
                 "plugins/code-slop/hooks/claude-settings.json",
@@ -109,12 +118,15 @@ class ClientHooksTest {
 
         assertThat(tools).containsExactlyInAnyOrder(
             "Bash",
+            "PowerShell",
+            "Monitor",
             "Agent",
             "SendMessage",
             "SubagentHandback",
             "Edit",
             "Write",
-            "MultiEdit"
+            "MultiEdit",
+            "NotebookEdit"
         )
         assertThat(handlers).allMatch { "if" !in it.keys }
         assertThat(matchers(path).getValue("PostToolUse").flatMap { it.split('|') }).contains("Bash", "Agent")
@@ -146,7 +158,7 @@ class ClientHooksTest {
     }
 
     @Test
-    fun `lets the hooks of the plugin exit without output in a repository that switches no part on`() {
+    fun `lets the hooks of the plugin exit without output in a repository that does not switch a part on`() {
         val project = outside.resolve("project")
         Repository(project)
         val events =
@@ -203,7 +215,7 @@ class ClientHooksTest {
     @ParameterizedTest
     @CsvSource(
         "plugins/code-slop/hooks/codex-hooks.json, .claude/hooks/code-slop-hook.sh",
-        ".codex/hooks.json, plugins/code-slop/hooks/code-slop-hook.sh"
+        ".codex/hooks.json, .claude/hooks/code-slop-hook.sh"
     )
     fun `lets Codex pass the event to the launcher of the repository`(
         path: String,
@@ -216,6 +228,186 @@ class ClientHooksTest {
         val results = calls.map { (command, event) -> run(command, project.root, event) }
 
         assertThat(results).isNotEmpty.containsExactlyElementsOf(calls.map { (_, event) -> 0 to event })
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
+    fun `lets Claude Code pass the event to the launcher of the project in every hook, from any directory`(
+        path: String
+    ) {
+        val project = Repository(outside.resolve("project"))
+        project.write(".claude/hooks/code-slop-hook.sh", "#!/bin/sh\ncat\n").toFile().setExecutable(true)
+        val commands = hooks(path).values.flatten().flatMap { it.commands }
+        val event = Events.text("claude", "pre-tool-use-bash", project.root, command = "ls")
+        val environment = mapOf("CLAUDE_PROJECT_DIR" to project.root.toString())
+
+        val results = commands.map { command -> run(command, outside, event, environment) }
+
+        assertThat(results).isNotEmpty.containsOnly(0 to event)
+    }
+
+    private fun decision(output: String): String? {
+        val parsed = runCatching { Json.parse(output) }.getOrNull() as? Map<*, *>
+        return (parsed?.get("hookSpecificOutput") as? Map<*, *>)?.get("permissionDecision") as? String
+    }
+
+    // ADR-016 a group before a call that the push guard checks, a shell command or an edit tool
+    private fun guards(group: Group): Boolean =
+        group.matcher.split('|').any { it.lowercase() in ShellGuard.SHELLS || it.lowercase() in ShellGuard.EDITS }
+
+    // ADR-016 a repository whose checked-out branch lacks the launcher. With guarded, the push guard ran there in an
+    // earlier turn and left its state file in the code-slop folder
+    private fun withoutLauncher(
+        name: String,
+        guarded: Boolean
+    ): Repository =
+        Repository(outside.resolve(name)).apply {
+            write("a.txt", "a\n")
+            commit()
+            if (guarded) write(".git/code-slop/guard", "")
+        }
+
+    // ADR-016 the event of a call that the group of client handles, a shell command or an edit
+    private fun before(
+        client: String,
+        group: Group,
+        cwd: Path
+    ): String {
+        val shell = group.matcher.split('|').any { it.lowercase() in ShellGuard.SHELLS }
+        val edit = if (client == "codex") "pre-tool-use-apply-patch" else "pre-tool-use-edit"
+        val name = if (shell) "pre-tool-use-bash" else edit
+        return Events.text(client, name, cwd, file = "a.txt", command = "git push origin main", text = "b")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
+    fun `lets Claude Code ask before a shell command or an edit tool without the launcher, where the guard ran`(
+        path: String
+    ) {
+        val guarded = withoutLauncher("guarded", guarded = true).root
+        val plain = withoutLauncher("plain", guarded = false).root
+        val groups = hooks(path).getValue("PreToolUse")
+        val ask = { root: Path, group: Group ->
+            group.commands.map { run(it, root, before("claude", group, root), mapOf("CLAUDE_PROJECT_DIR" to "$root")) }
+        }
+
+        val asked = groups.filter(::guards).flatMap { ask(guarded, it) }
+        val elsewhere = groups.filter(::guards).flatMap { ask(plain, it) }
+        val others = groups.filterNot(::guards).flatMap { ask(guarded, it) }
+
+        assertThat(asked).isNotEmpty.allSatisfy { (code, output) ->
+            assertThat(code).isZero()
+            assertThat(decision(output)).isEqualTo("ask")
+        }
+        assertThat(elsewhere).isNotEmpty.containsOnly(0 to "")
+        assertThat(others).isNotEmpty.containsOnly(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
+    fun `lets every other hook of Claude Code exit 0 without output where the launcher is missing`(path: String) {
+        val roots = listOf(true, false).map { withoutLauncher(if (it) "guarded" else "plain", guarded = it).root }
+        val groups =
+            hooks(path).flatMap { (event, groups) ->
+                groups.filterNot { event == "PreToolUse" && guards(it) }.map { event to it }
+            }
+
+        val results =
+            roots.flatMap { root ->
+                groups.flatMap { (event, group) ->
+                    val call = Events.text("claude", CLAUDE_EVENTS.getValue(event), root, command = "ls")
+                    group.commands.map { run(it, root, call, mapOf("CLAUDE_PROJECT_DIR" to "$root")) }
+                }
+            }
+
+        assertThat(groups.map { it.first }.toSet())
+            .containsExactlyInAnyOrderElementsOf(hooks(path).keys)
+        assertThat(results).isNotEmpty.containsOnly(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/codex-hooks.json", ".codex/hooks.json"])
+    fun `lets Codex refuse a shell command or a patch without the launcher where the guard ran, and pass the rest`(
+        path: String
+    ) {
+        val guarded = withoutLauncher("guarded", guarded = true).root
+        val plain = withoutLauncher("plain", guarded = false).root
+        val groups = hooks(path).getValue("PreToolUse")
+        val refuse = { root: Path ->
+            groups.flatMap { g -> g.commands.map { run(it, root, before("codex", g, root)) } }
+        }
+        val rest = (hooks(path) - "PreToolUse").mapValues { (_, others) -> others.flatMap { it.commands } }
+        val after =
+            rest.flatMap { (event, commands) ->
+                commands.map { run(it, guarded, Events.text("codex", CODEX_EVENTS.getValue(event), guarded)) }
+            }
+
+        val refused = refuse(guarded)
+        val elsewhere = refuse(plain)
+
+        assertThat(groups).allMatch(::guards)
+        assertThat(refused).isNotEmpty.allSatisfy { (code, output) ->
+            assertThat(code).isZero()
+            assertThat(decision(output)).isEqualTo("deny")
+        }
+        assertThat(elsewhere + after).isNotEmpty.containsOnly(0 to "")
+    }
+
+    @Test
+    fun `asks in a linked worktree on a branch without the launcher, by the state of the guard of the repository`() {
+        val linked = outside.resolve("linked")
+        withoutLauncher("main", guarded = true).git("worktree", "add", "-q", "-b", "old", linked.toString())
+        val group = hooks("plugins/code-slop/hooks/claude-settings.json").getValue("PreToolUse").first(::guards)
+        val environment = mapOf("CLAUDE_PROJECT_DIR" to linked.toString())
+
+        val (code, output) = run(group.commands.single(), linked, before("claude", group, linked), environment)
+
+        assertThat(code).isZero()
+        assertThat(decision(output)).isEqualTo("ask")
+    }
+
+    @Test
+    fun `asks about a push after a switch to a branch from before code-slop, where a prompt started the guard`() {
+        val project = Repository(outside.resolve("adopted"))
+        project.write("a.txt", "a\n")
+        project.commit()
+        project.git("branch", "old")
+        project.write("code-slop.toml", "[review]\nrequired = true\n")
+        project.write(".claude/hooks/code-slop-hook.sh", "#!/bin/sh\nexit 0\n")
+        project.commit()
+        Dispatcher(project.root).handle(Events.parse("claude", "user-prompt-submit", project.root))
+        project.git("switch", "-q", "old")
+        val claude = hooks("plugins/code-slop/hooks/claude-settings.json").getValue("PreToolUse").first(::guards)
+        val codex = hooks("plugins/code-slop/hooks/codex-hooks.json").getValue("PreToolUse").first(::guards)
+        val environment = mapOf("CLAUDE_PROJECT_DIR" to project.root.toString())
+
+        val asked = run(claude.commands.single(), project.root, before("claude", claude, project.root), environment)
+        val refused = run(codex.commands.single(), project.root, before("codex", codex, project.root))
+
+        assertThat(decision(asked.second)).isEqualTo("ask")
+        assertThat(decision(refused.second)).isEqualTo("deny")
+    }
+
+    @Test
+    fun `runs the launcher of the plugin in this checkout with the jar that the checkout builds`() {
+        val project = Repository(outside.resolve("checkout"))
+        val launcher = project.root.resolve(".claude/hooks/code-slop-hook.sh")
+        Files.createDirectories(launcher.parent)
+        Files.copy(repository.resolve(".claude/hooks/code-slop-hook.sh"), launcher)
+        project.write("plugins/code-slop/hooks/code-slop-hook.sh", $$"printf '%s|%s|' \"$CODE_SLOP_JAR\" \"$*\"\ncat\n")
+
+        val (code, output) =
+            run("sh .claude/hooks/code-slop-hook.sh --session", project.root, "{}", mapOf("CODE_SLOP_JAR" to "/opt/x"))
+
+        assertThat(code).isZero()
+        assertThat(output).isEqualTo("${project.root}/cli/build/libs|--session|{}")
+    }
+
+    @Test
+    fun `registers in this repository the Codex hooks of the template, with its description and status messages`() {
+        val template = Json.parse(repository.resolve("plugins/code-slop/hooks/codex-hooks.json").toFile().readText())
+
+        assertThat(Json.parse(repository.resolve(".codex/hooks.json").toFile().readText())).isEqualTo(template)
     }
 
     @ParameterizedTest

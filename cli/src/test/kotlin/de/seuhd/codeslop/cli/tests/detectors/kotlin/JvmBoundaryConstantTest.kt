@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-class JvmConstraintConstantTest {
+class JvmBoundaryConstantTest {
     @TempDir
     lateinit var root: Path
 
@@ -35,7 +35,7 @@ class JvmConstraintConstantTest {
             )
         val text = "package shop\n\nval few = Cart.MIN_ITEMS - 1\nval many = Order.MAX_LINES + 1\n"
 
-        val lines = Detection(root).lines(JvmConstraintConstant(), "src/test/kotlin/CartTest.kt", text, production)
+        val lines = Detection(root).lines(JvmBoundaryConstant(), "src/test/kotlin/CartTest.kt", text, production)
 
         assertThat(lines).containsExactly(3, 4)
     }
@@ -50,7 +50,7 @@ class JvmConstraintConstantTest {
             )
         val text = "package shop\n\nval many = Cart.MAX_ITEMS + 1\n"
 
-        val lines = Detection(root).lines(JvmConstraintConstant(), "src/test/kotlin/CartTest.kt", text, production)
+        val lines = Detection(root).lines(JvmBoundaryConstant(), "src/test/kotlin/CartTest.kt", text, production)
 
         assertThat(lines).containsExactly(3)
     }
@@ -59,7 +59,7 @@ class JvmConstraintConstantTest {
         mapOf("src/main/kotlin/Limits.kt" to "package shop\n\nobject Limits {\n    const val MAX_CUPS = 3\n}\n")
 
     private fun lines(text: String) =
-        Detection(root).lines(JvmConstraintConstant(), "src/test/kotlin/CupsTest.kt", text, limits)
+        Detection(root).lines(JvmBoundaryConstant(), "src/test/kotlin/CupsTest.kt", text, limits)
 
     @Test
     fun `takes the body of an extension that starts on the line after its return type`() {

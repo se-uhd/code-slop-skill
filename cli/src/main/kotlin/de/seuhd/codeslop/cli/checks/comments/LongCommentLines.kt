@@ -4,17 +4,17 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The detector of `short-comment-lines`: each line with a comment and more than [max] code points, counted with the
- * code before a comment and without the line end. A line passes when no change of its comments can shorten it. A
- * directive and a text of one word, such as a marker of a tool that no profile lists, pass also after code, where the
- * tool reads them. A link and the start of a pointer to an external constraint, as [pointers] finds it, with only the
- * link and the first word of the reason, pass only without code before them.
+ * Finds the lines for `short-comment-lines`: each line with a comment and more than [max] code points, counting the
+ * code before the comment and not the line end. A line passes when no edit of its comments can shorten it. A directive
+ * and a one-word text, such as a tool marker that no profile lists, pass even after code, where the tool reads them. A
+ * link passes only when no code precedes it. So does the first line of an external pointer that [pointers] finds, if
+ * it holds only the link and the first word of the reason.
  */
 class LongCommentLines(
     private val max: Int,
     private val pointers: CommentRules
 ) {
-    /** The violations of the lines of the comment [groups] of [file], without the lines that [exempt] exempts. */
+    /** The violations in the lines of the comment [groups] of [file], except the lines that [exempt] exempts. */
     fun violations(
         file: SourceFile,
         groups: List<CommentGroup>,
@@ -27,7 +27,7 @@ class LongCommentLines(
             }.distinct()
             .mapNotNull { line ->
                 val length = file.lines[line - 1].removeSuffix("\r").let { it.codePointCount(0, it.length) }
-                Violation(file.path, line, "the line of the comment has $length characters, more than $max. $FIX")
+                Violation(file.path, line, "the comment line has $length characters, more than $max. $FIX")
                     .takeIf { length > max && !exempt(line) }
             }
 

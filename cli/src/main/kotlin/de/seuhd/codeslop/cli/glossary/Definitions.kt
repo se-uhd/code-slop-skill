@@ -2,10 +2,10 @@ package de.seuhd.codeslop.cli.glossary
 
 /**
  * The deficient definitions of a glossary that a pattern finds, after ISO 704 and `rules/ai-slop/glossary-format.md`.
- * The first sentence of a definition starts with an article in any case, is not the whole definition, contains its
- * term, or says what the concept is not. Two first sentences can also contain each other's term. The findings are
- * candidates, because an opposite concept can have a negative definition and two definitions can name each other
- * without a circle.
+ * A definition is deficient when its first sentence starts with an article in any case, is not the whole definition,
+ * contains its term, or defines the concept by what it is not. Two definitions are deficient when their first sentences
+ * contain each other's term. The findings are candidates, because an opposite concept can have a negative definition,
+ * and two definitions can name each other without being circular.
  */
 object Definitions {
     /** A candidate of [kind] for the definition of [term] at [line]. */
@@ -26,7 +26,7 @@ object Definitions {
                     defect("article", concept, "starts with an article").takeIf { ARTICLE.containsMatchIn(first) },
                     defect("sentences", concept, "holds more than one sentence").takeIf { first != head },
                     defect("own-term", concept, "contains its term").takeIf { mentions(first, concept.names, all) },
-                    defect("negative", concept, "says what the concept is not").takeIf {
+                    defect("negative", concept, "defines the concept by what it is not").takeIf {
                         NEGATIVE.containsMatchIn(first.replace(ARTICLE, ""))
                     }
                 )
@@ -54,8 +54,8 @@ object Definitions {
 
     /**
      * The part of [definition] before its first note, and the first sentence of that part, both without code spans
-     * and emphasis, as `statement` of `scan_glossary.py` of ai-slop splits them. An abbreviation such as `e.g.` ends
-     * no sentence.
+     * and emphasis, as `statement` in `scan_glossary.py` of ai-slop splits them. An abbreviation such as `e.g.` does
+     * not end a sentence.
      */
     fun statement(definition: String): Pair<String, String> {
         val head =

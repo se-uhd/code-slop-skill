@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The writing rules of the hooks for texts outside of the files, and their exemption comments. */
+/** The writing rules that the hooks apply to texts outside files, and their exemption comments. */
 class WritingTextsTest {
     @TempDir
     lateinit var work: Path

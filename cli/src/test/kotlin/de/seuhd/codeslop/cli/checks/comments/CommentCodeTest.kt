@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.writing.Quotations
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The code lines of a comment, and the quotations and code spans that the prose of a comment leaves out. */
+/** The code lines in a comment, and the quotations and code spans that do not count as its prose. */
 class CommentCodeTest {
     @Test
     fun `the indentation of the text leaves out blank lines, and a deeper block after a blank line is code`() {

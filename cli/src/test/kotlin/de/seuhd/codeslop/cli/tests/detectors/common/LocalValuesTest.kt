@@ -7,9 +7,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` finds the text of a local value of a test on the line of the text. A check of the same test
- * compares the name as a whole, up to the next assignment of the name. The text is a test input when the test uses the
- * value outside the checks before a check reads it, unless the production code spells out the whole text.
+ * `repeats-production-text` reports the text of a local value in a test on the line of the text. A check in the same
+ * test compares the name as a whole, up to the next assignment to the name. The text is a test input when the test uses
+ * the value outside the checks before a check reads it, unless the production code contains the whole text.
  */
 class LocalValuesTest {
     @TempDir

@@ -12,9 +12,9 @@ import kotlin.io.path.readText
 /**
  * The detectors of the comment rules `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` for every
  * language without a native tool. A doc comment must be short, and any other comment must be a short pointer to a
- * decision record, a document, or an external constraint. A pointer names a record by the value of its number, so
- * `ADR-1` names `0001-cache.md`. A pointer with an exemption comment on its first line has the lines of an external
- * constraint. A rule that `[comments] rules` leaves out is not checked.
+ * decision record, a document, or an external constraint. A pointer names a record by its number, so `ADR-1` names
+ * `0001-cache.md`. A pointer that opens with an exemption comment may have as many lines as an external pointer. The
+ * check skips a rule that `[comments] rules` leaves out.
  */
 class CommentRules(
     private val root: Path,
@@ -39,8 +39,8 @@ class CommentRules(
     }
 
     /**
-     * The line of the file that starts the pointer to an external constraint of [group], with the prefix, the link, and
-     * the first word of the reason, or null when [group] is no such pointer.
+     * The file line on which the external pointer of [group] starts with the prefix, the link, and the first word of
+     * the reason, or null when [group] is not an external pointer.
      */
     fun externalPointerStart(group: CommentGroup): Int? {
         val first = group.lines.indices.firstOrNull { !group.directives[it] && !group.exemptions[it] }
@@ -48,7 +48,7 @@ class CommentRules(
         return first?.takeIf { pointer && external.containsMatchIn(group.lines[it]) }?.let { group.textLines[it] }
     }
 
-    /** Whether [text], the start of a pointer to an external constraint, holds only the link and the first word. */
+    /** Whether [text], the first line of an external pointer, holds only the link and the first word. */
     fun holdsOnlyLinkAndWord(text: String): Boolean = linkAndWord.containsMatchIn(text)
 
     private fun exempt(group: CommentGroup): Boolean = group.directive && policy.directiveExemptsGroup
@@ -60,7 +60,7 @@ class CommentRules(
         val count = if (policy.countBlankDocLines) lines.size else lines.count { it.isNotBlank() }
         val max = if (group.kind == CommentGroup.Kind.PACKAGE_DOC) policy.maxPackageLines else policy.maxDocLines
         return if (max != null && count > max) {
-            "the doc comment has $count lines, more than $max. Delete what the code or the name already says, and " +
+            "the doc comment has $count lines, more than $max. Delete what the code or the name already shows, and " +
                 "move a decision into a decision record (short-doc-comment)."
         } else {
             null
@@ -123,7 +123,7 @@ class CommentRules(
             }
 
             else -> {
-                "the pointer names ${adr.value}, which $adrDirectory/ does not hold"
+                "the pointer names ${adr.value}, which is not in $adrDirectory/"
             }
         }
     }

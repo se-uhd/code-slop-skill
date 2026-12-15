@@ -153,7 +153,7 @@ class PostsTest {
             "gh pr create --body"
         ]
     )
-    fun `finds no post in a command that posts nothing`(command: String) {
+    fun `does not find a post in a command that posts nothing`(command: String) {
         assertThat(posts(command)).isEmpty()
     }
 
@@ -210,5 +210,14 @@ class PostsTest {
             Text("mcp__chat__post_message blocks", "a\nb")
         )
         assertThat(Posts.ofTool(event, listOf(PostTool(Regex("mcp__mail__.*"), listOf("text"))))).isEmpty()
+    }
+
+    @Test
+    fun `places an absolute path and a path below the home directory without the directory of the command`() {
+        val words = listOf("/tmp/x", "~", "~/notes.md", "notes.md", "~other/x", "./~/x")
+
+        assertThat(words.filter(Posts::anchored)).containsExactly("/tmp/x", "~", "~/notes.md")
+        assertThat(Posts.resolve(work, "~/notes.md", "/home/a")).isEqualTo(Path.of("/home/a/notes.md"))
+        assertThat(Posts.resolve(work, "~other/x", "/home/a")).isEqualTo(work.resolve("~other/x"))
     }
 }

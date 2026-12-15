@@ -11,13 +11,13 @@ import org.jetbrains.kotlin.psi.KtClass
 /**
  * Reports a contract without KDoc: an interface that other modules can implement, each function that it declares, and a
  * class that binds configuration properties (rule `contract-has-doc-comment`). An interface counts unless it is private
- * or internal, and with `packages` only in a package with one of these segments, such as `ports`. A class counts by an
- * annotation of `classAnnotations`, by default `ConfigurationProperties`, or by a suffix of its name of
- * `classSuffixes`.
+ * or internal, and, if `packages` is set, only in a package with one of these segments, such as `ports`. A class counts
+ * if it has an annotation in `classAnnotations`, by default `ConfigurationProperties`, or a name that ends with a
+ * suffix in `classSuffixes`.
  */
 class UndocumentedContract(
     config: Config
-) : Rule(config, "Contracts, their functions, and the classes of configuration properties require KDoc.") {
+) : Rule(config, "Contracts, their functions, and classes that bind configuration properties must have KDoc.") {
     private val packages: List<String> by config(emptyList())
     private val classSuffixes: List<String> by config(emptyList())
     private val classAnnotations: List<String> by config(listOf("ConfigurationProperties"))

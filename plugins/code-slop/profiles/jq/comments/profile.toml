@@ -1,6 +1,6 @@
-# How the comment rules show in jq. A doc comment is the comment block before the first code or directly above a
-# definition with def. The body of a definition runs from its : to the ; that closes it, after the ; of the
-# definitions in it, and a comment in a body is no doc comment.
+# The comment rules for jq. A doc comment is the comment block before the first code or directly above a definition
+# with def. The body of a definition runs from its : to the ; that closes it, which comes after the ; of each nested
+# definition. A comment in a body is not a doc comment.
 title = "Comments in jq"
 kind = "comments"
 doc-markers = []
@@ -33,8 +33,8 @@ good = """
 # pending updates other than macOS, the outdated packages of Homebrew, and the outdated apps.
 def lines: "section brew \\(.brew.status) \\(.brew.checked_at)";"""
 
-# The messages that the program prints: the string literals in the calls of `calls`, whose name a pattern matches.
-# error stops with its message, and debug writes it to stderr. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints: the string literals in a call whose name matches a pattern in `calls`. error
+# stops the program with its message, and debug writes its message to stderr. check-messages applies the writing rules
+# of rules/writing.toml to them.
 [messages]
 calls = ['error', 'debug']

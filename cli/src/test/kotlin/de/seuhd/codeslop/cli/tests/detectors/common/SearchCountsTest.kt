@@ -8,9 +8,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` reads a comparison of the count of the results of a search with 0 as a check of presence
- * or of absence, in each form of the count of each language. `[tests.searches]` names the searches of a repository for
- * every test file. Each test file holds checks of both kinds, so that a finding names the lines of presence.
+ * `repeats-production-text` reads a comparison of a search result count with 0 as a check of presence or absence, in
+ * each form of the count in each language. `[tests.searches]` names the searches of a repository for every test file.
+ * Each test file holds both kinds of checks, so that a finding gives the lines of the presence checks.
  */
 class SearchCountsTest {
     @TempDir

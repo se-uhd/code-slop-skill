@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.review.PushCheck
 import de.seuhd.codeslop.cli.review.RecordStore
+import de.seuhd.codeslop.cli.review.RemoteCommits
 import de.seuhd.codeslop.cli.review.ReviewConfig
 import de.seuhd.codeslop.cli.review.Trees
 import de.seuhd.codeslop.cli.util.Git
@@ -14,11 +15,12 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * The note at the end of a turn that the current branch of the worktree [root] waits for a review and a push (ADR 016):
- * at least `[review] remind-commits` unpushed commits, or an oldest unpushed commit older than `[review] remind-hours`.
- * It appears once per branch and session, and again when the count of unpushed commits doubles or 24 hours after the
- * last note. The file `reminders.json` in the directory of code-slop keeps this state for the parallel sessions.
- * The turn or the upstream commit of the branch turns the note on, as it turns on the guard.
+ * The note at the end of a turn that the current branch of the worktree [root] waits for a review and a push (ADR 016).
+ * The branch waits when it has at least `[review] remind-commits` unpushed commits, or an unpushed commit older than
+ * `[review] remind-hours`. The note appears once per branch and session, and again when the number of unpushed commits
+ * doubles or 24 hours after the last note. `reminders.json` in the code-slop directory holds this state for parallel
+ * sessions. The note appears where the push guard applies to the turn, and the configuration of the turn sets its
+ * limits.
  */
 class Reminder(
     private val root: Path,
@@ -28,18 +30,15 @@ class Reminder(
     private val file: Path = dir.resolve(FILE)
 
     /**
-     * The note for the session [sessionId] with the configuration [config] of the turn, or null without one. The
-     * limits are the lower ones of the turn and of the upstream commit, of each that requires review records.
+     * The note for session [sessionId] with the turn configuration [config], or null when no note is due. The limits
+     * of [config] apply, or the default limits where the hook cannot read them.
      */
     fun note(
         config: Config,
         sessionId: String?
     ): String? {
-        val review =
-            listOf(config, Config.committed(root, ReviewHooks.UPSTREAM))
-                .mapNotNull { runCatching { ReviewConfig(it) }.getOrNull()?.takeIf(ReviewConfig::required) }
-                .reduceOrNull(ReviewConfig::stricter)
-        val pending = review?.let(::pending)?.takeIf { shown(it.branch, it.count, Session.name(sessionId)) }
+        val review = runCatching { ReviewConfig(config) }.getOrNull() ?: ReviewConfig(Config.EMPTY)
+        val pending = pending(review)?.takeIf { shown(it.branch, it.count, Session.name(sessionId)) }
         return pending?.let(::text)
     }
 
@@ -64,13 +63,16 @@ class Reminder(
         return if (due && branch != null && base != null) Pending(branch, commits.size, hours, base) else null
     }
 
+    // ADR-016 the check reads the configuration of the base and of the default branch of each remote, as the push
+    // check reads that of the default branch, from the clone alone
     private fun text(pending: Pending): String {
         val base = pending.base
         val count = pending.count
         val range = "${base.take(SHORT)}..HEAD"
+        val defaults = RemoteCommits.defaults(root).values.toList()
         val check =
-            runCatching { PushCheck(root).range("$base..HEAD") }
-                .getOrElse { CheckResult(failures = listOf("the check of the review records failed: $it")) }
+            runCatching { PushCheck(root, local = true).range("$base..HEAD", defaults) }
+                .getOrElse { CheckResult(failures = listOf("the review record check failed: $it")) }
         val commands =
             check.violations
                 .flatMap { violation -> COMMAND.findAll(violation.message).map { it.value }.toList() }

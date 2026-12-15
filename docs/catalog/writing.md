@@ -6,8 +6,8 @@ files instead.
 | Key | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
 | no-typographic-characters | Use the typed characters for dashes, arrows, and quotes | deterministic | `check-comments`, `check-markdown`, `check-commit`, `check-messages` |
-| no-emoji-in-messages | Do not use emoji in a commit message or a message of a program | deterministic | `check-commit`, `check-messages` |
-| sentence-within-word-limit | Limit a sentence of a comment, a message, an instruction, or a brief to 35 words | deterministic | `check-comments`, `check-messages`, `check-markdown` |
+| no-emoji-in-messages | Do not use emoji in a commit message or a program message | deterministic | `check-commit`, `check-messages` |
+| sentence-within-word-limit | Limit sentences in comments, messages, instructions, and briefs to 35 words | deterministic | `check-comments`, `check-messages`, `check-markdown` |
 | no-avoided-words-in-messages | Do not use an avoided word in a message, a commit message, or a text of a session | deterministic | `check-commit`, `check-messages` |
 | no-first-person-voice | Do not write a comment or a commit message in the first person | deterministic | `check-comments`, `check-commit` |
 | no-self-announcement | In a commit message or a post, state the change instead of announcing the text | deterministic | `check-commit` |
@@ -16,11 +16,11 @@ files instead.
 | no-promotional-language | Do not advertise | deterministic | `check-markdown`, `check-messages` |
 | no-question-headings | Name the topic in a heading instead of asking a question | deterministic | `check-markdown` |
 | sentence-case-headings | Write a heading in sentence case | deterministic, convention | `check-markdown` |
-| plain-location-wording | Say where a thing is without saying that it lives there | deterministic | `check-comments`, `check-markdown` |
+| plain-location-wording | State where a thing is without writing that it lives there | deterministic | `check-comments`, `check-markdown` |
 | no-suspense-transitions | Do not use a suspense transition | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | no-ornate-nouns | Do not use an ornate noun for a field or a whole | deterministic | `check-markdown` |
 | no-patronizing-analogies | Explain without a patronizing analogy | deterministic | `check-comments`, `check-markdown` |
-| no-imagine-openings | Do not open a paragraph of a document with Imagine | deterministic | `check-markdown` |
+| no-imagine-openings | Do not open a paragraph with Imagine | deterministic | `check-markdown` |
 | plain-copula | Use a plain copula instead of `serves as` | deterministic | `check-comments`, `check-markdown` |
 | plain-negation | Negate the verb instead of putting `no` before a noun phrase | heuristic |  |
 | no-inflated-verbs | Use the plain verb instead of an inflated one | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
@@ -29,7 +29,7 @@ files instead.
 | no-summary-announcement | Do not announce a summary in a comment or a commit message | deterministic | `check-comments`, `check-commit` |
 | no-figurative-jargon | Use plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-stock-phrases | Do not use the stock phrases that ai-slop lists | deterministic, convention | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
-| no-personification | Give a verb of a person a subject that can do its act | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
+| no-personification | Give a verb of thought, choice, or speech only to a subject that can do it | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-negative-parallelism | Do not correct a claim that nobody made | heuristic |  |
 | no-punchy-fragments | Do not break the text into short fragments | heuristic |  |
 | no-collaborative-we | In a comment, do not narrate the code as we | heuristic |  |
@@ -53,36 +53,35 @@ files instead.
 | no-passive-without-actor | Name the actor instead of using a passive verb | heuristic |  |
 | no-list-announcement | In a sentence before a list, state the claim instead of announcing the list | heuristic |  |
 | define-abbreviations | Define each abbreviation | deterministic | `check-markdown` |
-| no-deferred-work | Do the work now, or name in a reply or a report why a step waits | deterministic | `check-text` |
+| no-deferred-work | In a reply or a report, do the work now or name why a step waits | deterministic | `check-text` |
 
 ## Rules
 
 ### no-typographic-characters: Use the typed characters for dashes, arrows, and quotes
 
-Prose in a repository must use the characters that a keyboard types: a hyphen, a colon, or a period where a dash would
-go, `->` for an arrow, straight quotes and apostrophes, and three periods. It must contain no em dash, no arrow
-character, no typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the
-shift, tab, and return keys, is no arrow of prose.
+Prose in a repository must use characters that a keyboard types: a hyphen, a colon, or a period instead of a dash, `->`
+for an arrow, straight quotes and apostrophes, and three periods. It must not contain an em dash, an arrow character, a
+typographic quote or guillemet, or an ellipsis character. A key symbol, such as the arrows for the shift, tab, and
+return keys, does not count as an arrow.
 
-Why: The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them
-the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed hyphen
-into an em dash. Typographic characters come from a generator or from text that a person copies from a word processor. A
-check finds every one.
+Why: Plain text in a repository uses the typed characters by convention. Searches, diffs, and terminals show them the
+same everywhere, and a reader can type them to search for the text. A code editor does not turn a typed hyphen into an
+em dash, so typographic characters come from a generator or from text pasted from a word processor. A check finds every
+one.
 
 Fix: Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a
 colon where it fits.
 
-Exemption: A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their
-characters. The typographic quotes around a quotation still count. A passage in another language than English keeps its
-typography. A file whose text keeps its typography, such as a copy of a third-party text, must go into
-`[writing] exclude`.
+Exemption: Code spans, code blocks, Markdown block quotes, and the text inside a quotation keep their characters, but
+typographic quotes around a quotation still count. A passage in a language other than English keeps its typography. To
+keep the typography of a whole file, such as a copy of a third-party text, add the file to `[writing] exclude`.
 
 References:
 
 - ai-slop-skill, rules-general.md (G.em-dash-glyphs)
 - tropes.fyi, Em-dash addiction and Unicode decoration
 
-### no-emoji-in-messages: Do not use emoji in a commit message or a message of a program
+### no-emoji-in-messages: Do not use emoji in a commit message or a program message
 
 A commit message and a message that a program prints or logs must state their point in words, without emoji.
 
@@ -91,26 +90,26 @@ and renders differently in each terminal.
 
 Fix: Delete the emoji, and state the status or the kind of change in words.
 
-Exemption: A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text,
-such as the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji
-after an article or after `of` names the symbol, as in `a ⚠️ entry`.
+Exemption: A message in a user interface that shows a symbol on purpose is outside the rule. A text symbol, such as the
+ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is not an emoji. An emoji after an
+article or after `of` names the symbol and is allowed, as in `a ⚠️ entry`.
 
 References:
 
 - tropes.fyi, Unicode decoration
 
-### sentence-within-word-limit: Limit a sentence of a comment, a message, an instruction, or a brief to 35 words
+### sentence-within-word-limit: Limit sentences in comments, messages, instructions, and briefs to 35 words
 
-A sentence of a comment, a message, an instruction, or a brief must have at most 35 words. A code span, a quotation, and
-a placeholder of a value count as one word each. A sentence of 26 to 35 words stays when it has one point.
+A sentence in a comment, a message, an instruction, or a brief must have at most 35 words. A code span, a quotation, and
+a placeholder for a value count as one word each. A sentence of 26 to 35 words is fine when it makes one point.
 
 Why: A reader meets a comment or a message in passing, in the editor or the log. An agent or a person follows an
 instruction or a brief step by step. In both cases, a sentence with several clauses before its point makes the reader
-read it twice. The limit is that of Simplified Technical English (STE), which ai-slop adapts.
+read it twice. The limit comes from Simplified Technical English (STE), which ai-slop adapts.
 
 Fix: Split the sentence at a clause boundary, or move a qualification into a sentence of its own.
 
-Exemption: A list item and a tag of a doc comment are sentences of their own, so a long list is no long sentence.
+Exemption: Each list item and doc comment tag is a sentence of its own, so a long list is not a long sentence.
 
 References:
 
@@ -118,14 +117,14 @@ References:
 
 ### no-avoided-words-in-messages: Do not use an avoided word in a message, a commit message, or a text of a session
 
-A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies must use none
-of the avoided words. The avoided words are the words of `[vocabulary.avoid]` and of the table of vocabulary to avoid of
-the glossary. The checks of comments and of Markdown files refuse the same words.
+A commit message, a message, and a text that an agent posts, hands to a subagent, or replies with must not use an
+avoided word. The avoided words are those in `[vocabulary.avoid]` and in the glossary table of vocabulary to avoid. The
+comment check and the Markdown check refuse the same words.
 
-Why: A glossary that names one term for a concept does not stop the next commit message or error message from naming it
-with another, and the reader then searches for two words. A check finds every use and names the term to use instead.
+Why: A glossary that sets one term for a concept does not stop the next commit message or error message from using
+another term, and the reader then has to search for both. A check finds every use and names the term to use instead.
 
-Fix: Write the term that the message of the check names.
+Fix: Write the replacement that the check reports.
 
 Exemption: A code span and a quoted name keep their wording, and an identifier keeps its name until a rename.
 
@@ -136,16 +135,16 @@ References:
 
 ### no-first-person-voice: Do not write a comment or a commit message in the first person
 
-A comment and a commit message must state what the code or the change does. They must not speak in the first person of
-the writer, as in `I'll handle the empty case`, `let me`, or `as requested`.
+The writer of a comment or a commit message must state what the code or the change does. The writer must not use the
+first person, as in `I'll handle the empty case`, `let me`, or `as requested`.
 
-Why: The first person of an agent narrates its work in the session that wrote the text. A later reader of the code or
-the log has no session, and the sentence tells that reader nothing about the code.
+Why: In the first person, an agent narrates its work in the session where it wrote the text. A later reader of the code
+or the log does not have that session and learns nothing about the code from the sentence.
 
 Fix: State what the code or the change does, with the code or the change as the subject.
 
 Exemption: A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in
-`Part I` or a type variable in `func(T, I) bool`, is no first person.
+`Part I` or a type variable in `func(T, I) bool`, is not the first person.
 
 References:
 
@@ -157,8 +156,8 @@ A commit message or the description of a pull request must state the change. It 
 `This commit adds` or `This PR introduces`, which names the text instead of the change. A sentence that relates the
 change to another one, as in `This PR replaces #162`, states a fact and stays.
 
-Why: Every commit adds or changes something, so the announcement carries no information, and the reader of a log of
-one-line subjects and bullets reads it hundreds of times.
+Why: Every commit adds or changes something, so the announcement does not carry information. A reader who scans the
+subjects and bullets of the log reads it hundreds of times.
 
 Fix: Start with the verb of the change: Add, Fix, or Remove, followed by what changes.
 
@@ -170,11 +169,11 @@ References:
 
 ### no-magic-adverbs: Do not use a magic adverb
 
-The text must state what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or
+The writer must state what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or
 `remarkably`.
 
-Why: These adverbs make an ordinary step sound subtle or powerful. In code text they hide the fact that matters, such as
-that an error is dropped without a log line.
+Why: These adverbs make an ordinary step sound subtle or powerful. In the text of a repository, they hide the fact that
+matters, such as an error that is dropped without a log line.
 
 Fix: Delete the adverb, or state the fact that it hints at, such as that no log line is written.
 
@@ -186,7 +185,7 @@ References:
 
 ### no-appeal-to-familiarity: Do not appeal to what everyone knows
 
-The text must state a claim and its source instead of an appeal to common knowledge, such as `famously`,
+The writer must state a claim and its source instead of an appeal to common knowledge, such as `famously`,
 `as everyone knows`, or `a classic`.
 
 Why: The appeal borrows the weight of a consensus without naming it, and it marks the claim that most needs a source.
@@ -206,8 +205,8 @@ References:
 A document, a message, or a pull request must describe what the code does instead of praising it with words such as
 `blazing fast`, `seamless`, or `production-ready`.
 
-Why: Praise in a README or a pull request reads as marketing, makes no claim that a reader can check, and hides the
-measurement or the limit that the reader needs.
+Why: Praise in a README or a pull request reads as marketing, does not make a claim that a reader can check, and hides
+the measurement or the limit that the reader needs.
 
 Fix: State what the code does, with a measurement or a limit where the praise hinted at one.
 
@@ -219,19 +218,18 @@ References:
 
 ### no-question-headings: Name the topic in a heading instead of asking a question
 
-A heading of a Markdown file must name its topic with a noun phrase. It must not open with Where, What, Why, or How
-followed by a clause, as in `Why this matters` or `How it works`.
+A Markdown heading must name its topic with a noun phrase. It must not open with Where, What, Why, or How followed by a
+clause, as in `Why this matters` or `How it works`.
 
-Why: A heading in the form of a question is the default of generated documents and slides. A noun phrase tells the
-reader the topic without the detour of a question.
+Why: Generated documents and slides default to headings in the form of a question. A noun phrase gives the reader the
+topic without the detour.
 
 Fix: Name the topic, as in `Design of the hook` instead of `How the hook works`.
 
-Exemption: A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that
-asks a direct question keeps its question. A direct question ends with a question mark, or its question word has `not`
-or a verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in
-`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a decision
-record, keeps its question too.
+Exemption: A heading that opens with How to and an instruction, such as `How to release`, names a task and is allowed.
+So is a direct question, which ends with a question mark or has `not` or a verb such as `do`, `is`, or `has` after its
+question word. The verb can be negative and in any case, as in `Why doesn't the hook block` or
+`How Has This Been Tested`. The title of a document, such as the question of a decision record, keeps its question too.
 
 References:
 
@@ -242,26 +240,25 @@ References:
 A heading must capitalize its first word and the proper nouns, and write every other word in lowercase, as the running
 text does. A heading in title case capitalizes every word but the short ones, such as `Running The Tests Locally`.
 
-Why: Title case in the headings of a Markdown file is a habit of generated documents, and it makes ordinary words look
-like names.
+Why: Title case in Markdown headings is a habit of generated documents, and it makes ordinary words look like names.
 
 Fix: Write the heading in sentence case, and keep the capitals of the proper nouns.
 
-Convention: the sentence case of headings. A finding is a candidate until `[writing] conventions` names it.
+Convention: sentence case for headings. A finding is a candidate until `[writing] conventions` names it.
 
-Exemption: In the Markdown files of the repository, a word with a capital in the middle of a sentence counts as a proper
-noun, such as the name of a product. A heading with a word in lowercase besides the short ones is in sentence case. A
-part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count. The title of a
-document keeps its capitals, because it is often the name of a product or a requirement.
+Exemption: A word that the Markdown files of the repository capitalize in the middle of a sentence counts as a proper
+noun, such as a product name. A heading with any lowercase word besides the short ones is in sentence case. A part of a
+heading in parentheses, such as `(American vs. British)`, is a qualifier and does not count. The title of a document
+keeps its capitals, because it is often the name of a product or a requirement.
 
 References:
 
 - tropes.fyi, Title case headings
 
-### plain-location-wording: Say where a thing is without saying that it lives there
+### plain-location-wording: State where a thing is without writing that it lives there
 
-The text must say that a function, a file, or a setting is in or is defined in a place. It must not say that it
-`lives in` the place, or that the place is where it `actually lives`.
+The writer must state that a function, a file, or a setting is in or is defined in a place. The writer must not write
+that it `lives in` the place, or that the place is where it `actually lives`.
 
 Why: Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced,
 which the reader needs to know. ai-slop names the plain verb in G.plain-words.
@@ -277,7 +274,7 @@ References:
 
 ### no-suspense-transitions: Do not use a suspense transition
 
-The text must state its point without a transition that promises a revelation, such as `here's the catch` or
+The writer must state the point without a transition that promises a revelation, such as `here's the catch` or
 `here's the thing`.
 
 Why: The transition builds suspense for a point that needs none, and it delays the point by a sentence.
@@ -292,7 +289,7 @@ References:
 
 ### no-ornate-nouns: Do not use an ornate noun for a field or a whole
 
-A document must name the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`,
+The writer of a document must name the field, the tools, or the parts instead of an ornate noun such as `tapestry`,
 `landscape`, or `synergy`.
 
 Why: The ornate noun stands for a whole that the text never lists, so the reader learns nothing from it.
@@ -307,7 +304,7 @@ References:
 
 ### no-patronizing-analogies: Explain without a patronizing analogy
 
-The text must explain a concept in its own terms. It must not ask the reader to picture the concept as something else,
+The writer must explain a concept in its own terms and must not ask the reader to picture the concept as something else,
 as in `think of the cache as a notebook`.
 
 Why: The analogy assumes a reader who needs a picture, and it is often less precise than the concept. ai-slop allows one
@@ -322,12 +319,12 @@ References:
 - ai-slop-skill, rules-general.md (G.no-figurative-language)
 - tropes.fyi, "Think of it as..."
 
-### no-imagine-openings: Do not open a paragraph of a document with Imagine
+### no-imagine-openings: Do not open a paragraph with Imagine
 
 A paragraph of a document or a pull request must start with its claim. It must not invite the reader to imagine a better
 world.
 
-Why: The invitation sells the premise before the text states it, and a reader of documentation wants the claim.
+Why: The invitation sells the premise before the writer states it, and a reader of documentation wants the claim.
 
 Fix: State the claim or the problem that the paragraph addresses.
 
@@ -342,7 +339,7 @@ References:
 The text must use is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in
 `can serve as`, stays, because there the phrase does not replace a plain copula.
 
-Why: The phrase replaces a plain copula with a pompous one and adds no meaning.
+Why: The phrase replaces a plain copula with a pompous one and does not add meaning.
 
 Fix: Write is or are, or the verb that names what the thing does.
 
@@ -354,8 +351,8 @@ References:
 
 ### plain-negation: Negate the verb instead of putting `no` before a noun phrase
 
-The text should state a negative claim with a negated verb, as in `does not affect the output` or
-`does not need to change`. It should not put `no` before a noun phrase that holds the claim, as in
+The writer should state a negative claim with a negated verb, as in `does not affect the output` or
+`does not need to change`. The writer should not put `no` before a noun phrase that holds the claim, as in
 `has no effect on the output`, `needs no change`, `there is no way to verify the file`, or
 `a module with no public tests`.
 
@@ -365,8 +362,8 @@ After a verb other than have and be, English usually negates the verb, so `needs
 
 Fix: Negate the verb, or make the property the subject of a clause, as in `the tests of the module are not public`.
 
-Exemption: `no` before the absent thing itself stays, as in `has no tests` or `there is no evidence that`, and so does
-`no` at the start of a claim about a set, as in `no key appears twice`.
+Exemption: `no` before the absent thing itself stays after a form of be or have, as in `has no tests` or
+`there is no evidence that`, and so does `no` at the start of a claim about a set, as in `no key appears twice`.
 
 References:
 
@@ -375,16 +372,17 @@ References:
 ### no-inflated-verbs: Use the plain verb instead of an inflated one
 
 The text must use the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have no
-accepted sense in code text that the plain verb lacks.
+accepted technical sense that the plain verb lacks.
 
-Why: Generated text uses these verbs many times more often than people do, so they mark the text, and the plain verb
-says the same. ai-slop restricts them in G.restricted-words, and this rule takes the ones without a technical sense.
+Why: Generated text uses these verbs many times more often than people do, so they mark the text as generated, and the
+plain verb means the same. ai-slop restricts them in G.restricted-words, and this rule takes those without a technical
+sense.
 
-Fix: Write the plain verb that the message names.
+Fix: Write the plain verb from the message.
 
-Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is
-not in the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list
-either.
+Exemption: A code span and a quotation keep their words. The noun in `test harness` is not an inflated verb, so
+`harness` is not in the list. The noun `utilization` names a measure of resource use, such as memory, so it is not in
+the list either.
 
 References:
 
@@ -393,11 +391,11 @@ References:
 
 ### no-worth-noting-phrases: Do not use a lead-in that announces a note
 
-The text must state the point without a lead-in such as `it is worth noting that` or a sentence adverb such as
+The writer must state the point without a lead-in such as `it is worth noting that` or a sentence adverb such as
 `importantly,`.
 
-Why: With the lead-in, the text announces that the next words matter, which every sentence of the text claims anyway,
-and it connects the point to nothing. ai-slop counts it as padding in G.sentence-padding.
+Why: The lead-in announces that the next words matter, which holds for every sentence anyway, and it does not connect
+the point to anything. ai-slop counts it as padding in G.sentence-padding.
 
 Fix: Delete the lead-in, and connect the point to the sentence before it where it needs a connection.
 
@@ -410,7 +408,7 @@ References:
 
 ### no-pedagogical-voice: Do not walk the reader through the steps
 
-The text must state the steps or the parts. It must not invite the reader to break something down, walk through it, or
+The writer must state the steps or the parts and must not invite the reader to break something down, walk through it, or
 dive in, as a teacher does.
 
 Why: The invitation assumes a reader who needs guidance and delays the content by a sentence.
@@ -428,8 +426,8 @@ References:
 A comment or a commit message must not open a sentence with `In summary`, `In conclusion`, `To sum up`, or `Overall,`.
 These texts are short, so a summary only repeats them.
 
-Why: The signpost announces a summary of a text of a few lines, which the reader just read. ai-slop allows such openings
-only in a summary section, which a comment or a commit message does not have.
+Why: The signpost announces a summary of a few lines that the reader has just read. ai-slop allows such openings only in
+a summary section, which a comment or a commit message does not have.
 
 Fix: Delete the sentence, or keep the point that it adds without the signpost.
 
@@ -442,13 +440,13 @@ References:
 
 ### no-figurative-jargon: Use plain words instead of figurative jargon
 
-The text must name what happens instead of a figure of speech that agents put into code text, such as `footgun`,
-`under the hood`, or `heavy lifting`.
+The text must name what happens instead of using a figure of speech that agents write into the text of a repository,
+such as `footgun`, `under the hood`, or `heavy lifting`.
 
 Why: The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop
 asks for the plain word in G.plain-words and G.no-figurative-language.
 
-Fix: Write what the message of the check names, or state the fact that the figure stands for.
+Fix: Write the replacement that the check reports, or state the fact that the figure stands for.
 
 Exemption: A code span and a quotation keep their words. A repository adds its own words in `[vocabulary.avoid]`.
 
@@ -462,10 +460,10 @@ References:
 The text must use the plain form of the stock phrases that ai-slop lists, such as `does not have to` instead of
 `need not` and `example` instead of `worked example`.
 
-Why: The phrases read as filler or as a stilted register, and their plain forms say the same. ai-slop lists them with
-their replacements in G.phrases-to-avoid.
+Why: The phrases read as filler or as a stilted register, and their plain forms have the same meaning. ai-slop lists
+them with their replacements in G.phrases-to-avoid.
 
-Fix: Write the replacement that the message names.
+Fix: Write the replacement from the message.
 
 Convention: the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`. A
 finding is a candidate until `[writing] conventions` names it.
@@ -476,27 +474,30 @@ References:
 
 - ai-slop-skill, rules-general.md (G.phrases-to-avoid)
 
-### no-personification: Give a verb of a person a subject that can do its act
+### no-personification: Give a verb of thought, choice, or speech only to a subject that can do it
 
-A thing, such as a header, a value, a binding, or a message of a protocol, must not `know`, `decide`, or `name`. A
-program or an act, such as a run, must not `know` or `want`, and a text must not `know` or `decide`. A verb of the mind
-needs a person or a role, a verb of choice a person, a role, or a program, and a verb of speech also takes a text. This
-holds also after an of-phrase, as in `the footer of a mail does not name`, and in a denial. The rule reports only the
-subjects of its lists, so a noun of no list gives no finding.
+A thing, such as a header, a value, a binding, or a protocol message, and a text, such as a decision record, must not
+`know`, `decide`, `name`, or `say`. A program or an act, such as a run, must not `know` or `want`. A verb of thought
+needs a person or a role as its subject, and a verb of choice or of speech also accepts a program. The rule also applies
+after an of-phrase, as in `the footer of a mail does not name`, and to a negated verb. It reports only the subjects in
+its lists, so a noun outside the lists is not a finding.
 
-Why: Only a person thinks, and only a person or a program chooses. A sentence that gives such an act to a thing hides
-the person or the program that acts, and a reader has to guess the mechanism. ai-slop asks for the plain mechanism
-instead of personification in G.no-figurative-language.
+Why: Only a person thinks, and only a person or a program chooses or reports. A sentence that gives such an act to a
+thing hides the person or the program that acts, and a reader has to guess the mechanism. A text holds what its authors
+wrote, so a sentence that gives the act of speech to the text hides its authors. ai-slop asks for the plain mechanism
+instead of personification in G.no-figurative-language, also when the subject is a document, a section, or a file.
 
 Fix: Name the person or the program that does the act, as in `the hook writes the price into the footer`, or use a verb
-of the thing, as in `the footer holds the price`. A repository adds its own nouns in `[writing] things`, `acts`,
-`programs`, and `texts`.
+that fits the thing, as in `the footer holds the price`. For a text, name its authors, as in
+`in the decision record, the maintainer states`, or state its content, as in `according to the decision record`. A
+repository adds its own nouns in `[writing] things`, `acts`, `programs`, and `texts`.
 
-Exemption: A code span and a quotation keep their words. A subject of no list gives no finding. So does a code span, a
-capitalized name in the middle of a sentence, a path, an identifier, and a head noun after a name. Two nouns joined by
-`and` or `or` give a finding only when both are in the lists. The pronouns `it` and `this` give no subject, and a
-relative `that` gives the noun before it. A verb of a program, such as `clear`, `keep`, or `show`, is no verb of a
-person.
+Exemption: A code span and a quotation keep their words. A subject outside the lists is not reported. Neither is a
+subject that is a code span, a capitalized name in the middle of a sentence, a path, an identifier, or a head noun after
+a name. Two nouns joined by `and` or `or` are reported only when both are in the lists. The pronouns `it` and `this` do
+not count as subjects, and a relative `that` stands for the noun before it. A verb for what a program does, such as
+`clear`, `keep`, or `show`, is not a verb of a person. Neither is a verb for what a text holds or displays, such as
+`list` or `hold`.
 
 References:
 
@@ -505,15 +506,15 @@ References:
 
 ### no-negative-parallelism: Do not correct a claim that nobody made
 
-The text should state what a thing is. It should not first deny a claim that nobody made, as in
+The writer should state what a thing is and should not first deny a claim that nobody made, as in
 `This isn't a refactor; it's a fix` or `not in the parser, but in the lexer`.
 
-Why: The denial frames every point as a surprise. Once it can make a distinction clear, but repeated it becomes the most
-recognized form of generated prose.
+Why: The denial frames every point as a surprise. Used once, it can make a distinction clear, but repeated, it is the
+most commonly recognized sign of generated prose.
 
 Fix: State the positive claim, and keep the contrast only where a reader would assume the denied claim.
 
-Exemption: A contrast with a claim that the text or its reader makes stays.
+Exemption: A contrast with a claim that the text or its reader makes is allowed.
 
 References:
 
@@ -537,14 +538,14 @@ References:
 
 ### no-collaborative-we: In a comment, do not narrate the code as we
 
-A comment should state what the code does, with the code as the subject. It should not narrate the code as the work of a
-team, as in `here we check the header` or `now we call the parser`.
+The writer of a comment should state what the code does, with the code as the subject, and should not narrate the code
+as the work of a team, as in `here we check the header` or `now we call the parser`.
 
 Why: The narration adds a narrator that the code does not have and hides which function acts.
 
 Fix: Make the code the subject, as in `Checks the header`.
 
-Exemption: A comment that states a decision of the team, such as a convention, keeps its we.
+Exemption: A comment that states a team decision, such as a convention, keeps its we.
 
 References:
 
@@ -552,15 +553,14 @@ References:
 
 ### no-stakes-inflation: State the effect instead of inflating it
 
-The text should state the effect of a change, with a measurement where it has one, instead of an intensifier such as
+The writer should state the effect of a change, with a measurement where it has one, instead of an intensifier such as
 `dramatically` or `critical`.
 
-Why: With the intensifier, the text claims an importance that it does not show, and every change of a generated log is
-critical.
+Why: The intensifier claims an importance that the text does not show, and in a generated log every change is critical.
 
 Fix: State the effect or the measurement, or drop the intensifier.
 
-Exemption: A critical section, a critical path, and a level of a log or an alert keep their word.
+Exemption: A critical section, a critical path, and a log level or alert level keep the word.
 
 References:
 
@@ -568,7 +568,7 @@ References:
 
 ### no-compulsive-counting: Do not count what the reader does not track
 
-The text should state the items. It should not announce their number, as in `This change makes three improvements:`,
+The writer should state the items and should not announce their number, as in `This change makes three improvements:`,
 unless a later sentence refers to the number.
 
 Why: The count is a preamble that the reader cannot use, and it breaks when an item is added or removed.
@@ -587,7 +587,7 @@ References:
 The text should name the source of a claim with a link or a reference. It should not rest the claim on `best practice`,
 `the industry standard`, or `experts`.
 
-Why: An unnamed authority cannot be checked, and it often stands for the opinion of the writer.
+Why: An unnamed authority cannot be checked, and it often stands for the writer's opinion.
 
 Fix: Name the source, such as a decision record, a standard, or a measurement, or state the reason.
 
@@ -613,10 +613,10 @@ References:
 
 ### no-narrowing-denials: Do not narrow down through denials
 
-The text must state what a thing is. It must not deny two things in a row before the point, as in
+The writer must state what a thing is and must not deny two things in a row before the point, as in
 `Not a framework. Not a library. Just a script.`
 
-Why: The sequence builds tension for a point that a plain sentence states at once.
+Why: The sequence builds tension for a point that fits into one plain sentence.
 
 Fix: State the point in one sentence.
 
@@ -644,13 +644,14 @@ References:
 
 ### no-self-answered-questions: Do not ask a short question only to answer it
 
-The text should state its point. It should not ask a question that nobody asked and answer it, as in `The fix? A lock.`
+The writer should state the point and should not ask a question that nobody asked and answer it, as in
+`The fix? A lock.`
 
 Why: The question stages a reveal for a point that needs none.
 
 Fix: State the point in one sentence.
 
-Exemption: A question that a reader asks, such as in a list of frequent questions, stays.
+Exemption: A question that readers ask, such as an entry in a FAQ, stays.
 
 References:
 
@@ -691,9 +692,9 @@ References:
 
 ### no-performed-honesty: Do not perform honesty
 
-The text must state its point without a frame such as `to be honest` or `full disclosure`.
+The writer must state the point without a frame such as `to be honest` or `full disclosure`.
 
-Why: The frame suggests that the rest of the text is less than honest and adds no information.
+Why: The frame suggests that the rest of the text is less than honest and does not add information.
 
 Fix: Delete the frame, and state the limit or the doubt as a fact.
 
@@ -735,8 +736,8 @@ References:
 
 ### no-hyphen-as-dash: Do not set a hyphen as a dash
 
-The text should not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes apply
-to any mark that stands for one.
+The text should not use a spaced hyphen or a double hyphen as a dash between words. The ai-slop rules on dashes apply to
+any mark used as a dash.
 
 Why: A typed substitute for a dash is still a dash, and a ban on the character moves the habit to the hyphen.
 
@@ -751,10 +752,10 @@ References:
 
 ### no-announcing-doc-comment: Do not announce the declaration in its doc comment
 
-A doc comment must state what its declaration does or is. It must not open with `This function is responsible for` or
-`This class is used to`.
+The writer of a doc comment must state what the declaration does or is, and the comment must not open with
+`This function is responsible for` or `This class is used to`.
 
-Why: The opening repeats what the position of the comment already says and delays the contract.
+Why: The opening repeats what the position of the comment already shows and delays the contract.
 
 Fix: Start with the verb of the contract, as in `Reads the configuration`.
 
@@ -771,8 +772,8 @@ The text should use `only has to` where `need only` is the modal before a verb, 
 keeps its form.
 
 Why: The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list
-of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each
-candidate.
+of words cannot distinguish the modal from the main verb, which the consumers use with an object, so a reviewer judges
+each candidate.
 
 Fix: Write `only has to` before the verb, or `only have to` after a plural subject.
 
@@ -784,12 +785,12 @@ References:
 
 ### one-point-per-long-sentence: Limit a sentence of 26 to 35 words in an instruction or a brief to one point
 
-A sentence of an instruction or a brief should have at most 25 words. A sentence of 26 to 35 words stays when it has one
-point and the reader does not hold several clauses before the point. `sentence-within-word-limit` refuses a sentence of
-more than 35 words.
+A sentence in an instruction or a brief should have at most 25 words. A sentence of 26 to 35 words is fine when it makes
+one point and the reader does not have to hold several clauses before that point. `sentence-within-word-limit` refuses a
+sentence of more than 35 words.
 
-Why: STE aims at 25 words and keeps a sentence of up to 35 words with one point. The detector counts the words, and only
-a reader can tell whether a sentence has one point, so a review judges each candidate.
+Why: STE aims at 25 words and allows up to 35 words for a sentence with one point. The detector counts the words, and
+only a reader can judge whether a sentence has one point, so a reviewer judges each candidate.
 
 Fix: Split the sentence at a clause boundary, or keep it when it has one point.
 
@@ -805,8 +806,8 @@ The text should use the verb of an action, such as decide or analyze. It should 
 the action, as in `make a decision`, `perform an analysis`, `carry out a check`, `give an explanation`, or
 `provide an overview`.
 
-Why: The noun adds words, and it often hides the actor of the action. STE asks for the verb in T.verbs-not-nouns. A noun
-can also name a thing, such as a check of the command line, so a review judges each candidate.
+Why: The noun adds words and often hides who acts. STE asks for the verb in T.verbs-not-nouns. A noun can also name a
+thing, such as a check of the command line, so a reviewer judges each candidate.
 
 Fix: Write the verb, as in `decide` instead of `make a decision`.
 
@@ -821,9 +822,9 @@ References:
 A sentence should name the actor as its subject, as in `The script writes the report`. It should not use a passive verb
 without the actor, as in `The report is written`. The passive stays when the actor is unknown.
 
-Why: A passive verb without its actor hides who acts, and an instruction then does not say who does the step. STE allows
-the passive only for an unknown actor. The detector cannot tell whether the actor is unknown, so a review judges each
-candidate.
+Why: A passive verb without its actor hides who acts, and the reader of an instruction then does not know who does the
+step. STE allows the passive only for an unknown actor. The detector cannot determine whether the actor is unknown, so a
+reviewer judges each candidate.
 
 Fix: Make the actor the subject, or write the step as a command, as in `Run the tests`.
 
@@ -835,9 +836,9 @@ References:
 
 ### no-list-announcement: In a sentence before a list, state the claim instead of announcing the list
 
-A sentence before a list or a block should state its claim about a subject that it names. It should not open with a
-pronoun that points ahead to the list, as in `These hide an effect and leave the cause in place:`, which leaves the
-claim to the lines after it.
+A sentence that introduces a list or a block should name its subject and state its claim. It should not open with a
+pronoun that points ahead to the list, as in `These hide an effect and leave the cause in place:`, because the subject
+then comes only in the lines after it.
 
 Why: The reader meets the claim before its subject and has to hold it until the list names the subject. ai-slop asks for
 an opening with the substance in G.no-formulaic-openings.
@@ -845,7 +846,7 @@ an opening with the substance in G.no-formulaic-openings.
 Fix: Name the subject in the sentence, as in
 `A retry and a catch-all handler hide an effect and leave the cause in place.`, or introduce the list with its category.
 
-Exemption: A pronoun that points back to a subject of the sentence before stays.
+Exemption: A pronoun that refers back to a subject of the previous sentence stays.
 
 References:
 
@@ -854,63 +855,63 @@ References:
 
 ### define-abbreviations: Define each abbreviation
 
-An abbreviation of capital letters, with or without digits, must have a definition. The text defines it with its words,
-as in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository
-defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.
+An abbreviation in capital letters, with or without digits, must be defined. The text spells it out, as in
+`Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the repository glossary defines it. The
+common abbreviations in the list `abbreviations` of this rule do not need a definition.
 
-Why: A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then
-guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot
-tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of the
-repository must define such a name.
+Why: A reader cannot expand an abbreviation that the text invents, such as `RW` for a review area. An agent then guesses
+the meaning or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot distinguish
+an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the repository glossary
+must define such a name.
 
 Fix: Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the
 abbreviation in parentheses at its first use, or add a row for it to the glossary.
 
-Exemption: A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears
-in lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list
-`capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An
-identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that a term or a variant of
-the glossary holds, such as `TLA+` in `TLA+ model`, is defined.
+Exemption: A code span and a code block keep their words. A word in capitals that is not an abbreviation stays: a word
+that also appears in lowercase in the text, such as `NEVER`, or a word of more than five letters, such as `INVARIANT`. A
+word in the list `capitals` is in capitals by convention, such as an HTTP method or an RFC 2119 key word, and stays too.
+An identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that is part of a
+glossary term or variant, such as `TLA+` in `TLA+ model`, counts as defined.
 
 References:
 
 - ai-slop-skill, rules-general.md (G.define-once)
 
-### no-deferred-work: Do the work now, or name in a reply or a report why a step waits
+### no-deferred-work: In a reply or a report, do the work now or name why a step waits
 
-An agent must do the work that it finds in the scope of its task now. A reply or a report may keep a step for later only
-with a reason of this list, and it must name the reason. The step needs a decision or an action that only the user can
-make or do, such as a password that the agent does not have. A rule of the user or of the repository forbids the step
-now, such as a push without the word of the user. The step needs an input that does not exist yet, such as the result of
-a CI run.
+An agent must do the work that it finds within the scope of its task right away. A reply or a report may leave a step
+for later only for one of the following reasons, and it must name the reason. The step needs a decision or an action
+that only the user can make or do, such as a password that the agent does not have. A rule of the user or the repository
+forbids the step now, such as a push without the user's approval. The step needs an input that does not exist yet, such
+as the result of a CI run.
 
 Why: A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the
 agent can do now, and the user has to ask for it again. An instruction in a file did not stop this habit. Word patterns
-cannot tell such a text from a plan that the user asked for or from a step that is done. The hooks therefore quote each
-passage that names a later time or open work, and the agent answers whether the passage leaves work for later before the
-text goes out.
+cannot distinguish such a text from a plan that the user asked for or from a finished step. The hooks therefore quote
+each passage that names a later time or open work, and the agent answers whether the passage leaves work for later
+before the text goes out.
 
-Fix: A finding is a question, and it never asks for a new wording of the text. If a quoted passage leaves work of the
-task for later, do the work now, or name the reason next to the step, such as `needs your decision`,
+Fix: A finding is a question and never asks for a rewording of the text. If a quoted passage leaves work of the task for
+later, do the work now, or name the reason next to the step, such as `needs your decision`,
 `needs your word for the push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with
-a plan that the user asked for or a step that is done, say so in one line. Never do a step that a rule forbids only to
+a plan that the user asked for or a finished step, say so in one line. Never do a step that a rule forbids only to
 answer the question.
 
-Judgment: The detector finds each sentence with a form of `patterns`, such as `in a later PR`, `for now`, `follow-up`,
-`Next steps`, `remaining`, or `TODO`, and each item under a label with such a form. Whether the passage leaves work of
-the agent for later is a question of the meaning, so the agent answers it when the hooks ask (ADR 019). A text can leave
-work for later without a form of the list, as in `I did not run the e2e tests`, and a review judges such a text. A text
-can also ask whether to do work of its task instead of doing it, as with the question
-`Should I fix the other tests too?`, or call a problem fixed without a measurement before and after.
+Judgment: The detector finds each sentence that matches `patterns`, such as `in a later PR`, `for now`, `follow-up`,
+`Next steps`, `remaining`, or `TODO`, and each item under a label that matches. Whether the passage leaves the agent's
+work for later depends on its meaning, so the agent answers when the hooks ask (ADR 019). A text can also leave work for
+later without a listed form, as in `I did not run the e2e tests`, and a reviewer judges such a text. A reviewer also
+judges a text that asks whether to do work of its task instead of doing it, as in `Should I fix the other tests too?`,
+or that calls a problem fixed without a measurement before and after.
 
-Exemption: A form in italics, such as the title of an issue, gives no finding. Neither do a quotation, code, the text of
-an alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The text
-after a line of reported speech with a colon at its end, as in `The handover had this:` or `The draft of the email:`,
-gives no finding. An item with a check mark, as in `- [x]`, a struck item, and an item of a label that is done or added
-give no finding too. A sentence that answers the question, such as `No passage leaves work of my task`, gives no
-finding, and in the answer to the question, a sentence or an item that names a reason, such as `waits for`, gets no new
-question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or the
-label of a list exempts it, but an answer to the question needs no comment.
+Exemption: A form in italics, such as the title of an issue, is not a finding. Neither are a quotation, code, the text
+of an alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The
+same holds for the text after a line of reported speech that ends with a colon, as in `The handover had this:` or
+`The draft of the email:`. An item under a label is not a finding when it has a check mark, as in `- [x]`, is struck
+through, or names a finished step, such as `fixed` or `added`. A sentence that answers the question, such as
+`No passage leaves work of my task`, is not a finding. In the answer, a sentence or an item that names a reason, such as
+`waits for`, does not get a new question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->`
+directly above a sentence or a list label exempts it, but an answer to the question does not need the comment.
 
 References:
 

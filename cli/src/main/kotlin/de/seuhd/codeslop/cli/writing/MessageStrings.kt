@@ -7,16 +7,16 @@ import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 
 /**
- * The string literals of the messages of a source file. A message is a string in a call, after a command, or in the
- * value of a variable that `[messages]` of the comment profile or of the repository names. Every string of a file of
- * its `files` is one too. A call takes its arguments and its trailing lambda, and a command its strings up to its end
- * or the bracket that closes its substitution. A variable takes the bracket or the line that `=` or `+=` assigns. Each
- * gives its own literals, so a message in a substitution of another one counts too, as in `log "$(printf 'x')"`.
+ * Finds the string literals of the messages in a source file. A message is a string in a call, after a command, or in
+ * the value of a variable that the `[messages]` table of the comment profile or the repository names. Every string in
+ * a file that `files` matches is a message too. A call covers its arguments and its trailing lambda, and a command its
+ * strings up to its end or the bracket that closes its substitution. A variable covers the bracket or the line that
+ * `=` or `+=` assigns. A message in the substitution of another message counts too, as in `log "$(printf 'x')"`.
  */
 object MessageStrings {
     /**
-     * The token ranges of the literals of the messages of [file] with the settings of the [repository], in order. In
-     * the shell, a command also starts after the pattern of a clause of a `case` statement, and none in the pattern.
+     * The token ranges of the message literals in [file] with the settings of the [repository], in order. In the
+     * shell, a command also starts after the pattern of a `case` clause, and never inside the pattern.
      */
     fun of(
         file: SourceFile,

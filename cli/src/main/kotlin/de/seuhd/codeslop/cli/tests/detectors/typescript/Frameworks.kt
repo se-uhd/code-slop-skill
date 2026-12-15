@@ -78,8 +78,8 @@ class VitestTrivialExpect : TrivialExpect(VITEST)
 class VitestWeakExpect : WeakExpect(VITEST)
 
 /**
- * `retry-hides-flaky-test`: the option `retry` of a test, a suite, or the configuration runs a failed test again, also
- * only in CI.
+ * `retry-hides-flaky-test`: the option `retry` on a test, a suite, or the configuration runs a failed test again, also
+ * when it applies only in CI.
  */
 class VitestRetry : RetryOption(VITEST, "retry")
 
@@ -122,15 +122,15 @@ class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
 /**
- * `retry-hides-flaky-test`: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the
+ * `retry-hides-flaky-test`: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` in the
  * Playwright template.
  */
 class PlaywrightRetry : RetryOption(PLAYWRIGHT, "retries")
 
 /**
- * `retry-hides-flaky-test`: the option [key] with a count above 0 in its value, also in only one branch, such as
- * `process.env.CI ? 2 : 0`. A name in the value counts with the number of its `const` in the file, such as `RETRIES` of
- * `const RETRIES = 2`.
+ * `retry-hides-flaky-test`: the option [key] with a count above 0 in its value, also in one branch only, such as
+ * `process.env.CI ? 2 : 0`. A name in the value counts with the number that a `const` in the file assigns to it, such
+ * as `RETRIES` in `const RETRIES = 2`.
  */
 abstract class RetryOption(
     final override val profile: String,
@@ -177,8 +177,8 @@ class PlaywrightSleep :
 }
 
 /**
- * `focused-test` and `skip-without-reason` of node:test, which marks a focused or skipped test with an option or a
- * method.
+ * `focused-test` in node:test, which marks a focused test with the method `only`, such as `test.only(...)`, or the
+ * option `only: true`.
  */
 class NodeTestFocusedTest :
     PatternDetector(
@@ -189,9 +189,9 @@ class NodeTestFocusedTest :
     )
 
 /**
- * `skip-without-reason`: a test that is skipped or a todo by a method or an option, or that calls `t.skip()` without a
- * reason. The option `skip` or `todo` has no reason when its value is `true`, a comparison, or a negation, such as
- * `skip: process.platform !== "darwin"`, since only a string is a reason.
+ * `skip-without-reason`: a test marked as skipped or todo by a method or an option, or a test that calls `t.skip()`
+ * without a reason. Only a string gives a reason, so the option `skip` or `todo` is a finding when its value is `true`,
+ * a comparison, or a negation, such as `skip: process.platform !== "darwin"`.
  */
 class NodeTestSkippedTest : Detector {
     override val rule = "skip-without-reason"
@@ -274,8 +274,8 @@ class NodeTestAnyError :
 }
 
 /**
- * `always-passing-test`: an assertion of node:assert that cannot fail, such as `assert.ok` of a constant or a
- * comparison of a value with itself. An expected property that reads the same property of the actual value cannot
+ * `always-passing-test`: a node:assert assertion that cannot fail, such as `assert.ok` on a constant or a comparison
+ * of a value with itself. An expected property that reads the same property of the actual value cannot
  * fail either, also through a cast in parentheses, such as `{ host: (actual as T).host }`.
  */
 class NodeTestTrivialAssertion :
@@ -344,11 +344,10 @@ class NodeTestTrivialAssertion :
 }
 
 /**
- * `fixed-sleep`: a timer that waits, such as the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises` or a
- * call of `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts when its callback only resolves the wait of the
- * test, such as the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under
- * test. A timer in an element of the array of `Promise.race` next to another element is a deadline of a wait for an
- * event.
+ * `fixed-sleep`: a timer that waits, such as `setTimeout(ms)` and `scheduler.wait(ms)` from `timers/promises` or a
+ * function from `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts if its callback only ends the wait of the
+ * test, such as `resolve` of a promise or `done`. [NodeTimer] reports a timer with a callback that acts on the code
+ * under test. A timer in a `Promise.race` array with another element is a deadline for an event, not a finding.
  */
 class NodeSleep : Detector {
     override val rule = "fixed-sleep"
@@ -370,8 +369,9 @@ class NodeSleep : Detector {
 }
 
 /**
- * `fixed-sleep`, a candidate: a `setTimeout(callback, ms)` whose callback acts on the code under test, such as a change
- * that the code waits for. The test then depends on the real clock, and a review judges whether a fake timer fits.
+ * `fixed-sleep` as a candidate: a `setTimeout(callback, ms)` with a callback that acts on the code under test, such as
+ * a change that the code waits for. The test then depends on the real clock, and a reviewer decides whether fake timers
+ * fit.
  */
 class NodeTimer : Detector {
     override val rule = "fixed-sleep"
@@ -508,7 +508,7 @@ internal object Timers {
     }
 }
 
-/** `checks-calls-not-outcome`: the call count of a mock function of node:test. */
+/** `checks-calls-not-outcome`: the call count of a node:test mock function. */
 class NodeTestCallCounts :
     PatternDetector(
         "checks-calls-not-outcome",
@@ -526,7 +526,7 @@ class NodeTestAsyncWithoutAwait :
     CallDetector(
         "assertion-not-awaited",
         NODE_TEST,
-        "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
+        "The assertion is asynchronous and not awaited, so it never fails the test. Add await."
     ) {
     override fun matches(
         file: SourceFile,
@@ -544,8 +544,8 @@ class NodeClock :
     )
 
 /**
- * `double-reads-arguments-by-position`: a fake that reads its arguments by position, as `args[3]` or `args.slice(4)`,
- * in a test file or in a support file that a test file imports, such as a fake of a command.
+ * `double-reads-arguments-by-position`: a fake that reads its arguments by position, such as `args[3]` or
+ * `args.slice(4)`, in a test file or in a support file that a test file imports, such as a fake command.
  */
 class NodePositionalArguments :
     PatternDetector(

@@ -4,11 +4,11 @@ import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.lang.SourceFile
 
-/** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
+/** Splits comment groups, Markdown files, commit messages, and program messages into passages. */
 object Sources {
     /**
-     * One passage per comment group, without the lines of tool directives, exemption comments, and code. A license
-     * notice is the text of its authors, so it gives no passage.
+     * One passage per comment group, in which the lines that hold a tool directive, an exemption comment, or code are
+     * empty. A license notice is text by its authors, so it does not give a passage.
      */
     fun comments(
         path: String,
@@ -25,7 +25,7 @@ object Sources {
     /**
      * The blocks of a Markdown file outside its front matter, code blocks, and HTML comments. A block is a heading, a
      * paragraph, a list item with its lines, a table row, a quotation, or the text of a GitHub alert or an HTML line.
-     * A table of [QuotedTables] quotes the words of its first column.
+     * In a table that [QuotedTables] finds, a placeholder replaces the first cell of each row.
      */
     fun markdown(
         path: String,
@@ -95,8 +95,8 @@ object Sources {
 
     /**
      * The subject of a commit message without its type and scope, and each bullet or paragraph of its body. The
-     * trailers, the comment lines of a message file, and the diff below its scissors line stay out. A trailer has a key
-     * with a hyphen, such as `Co-Authored-By`, a key of an issue, such as `Fixes`, or a value that is a reference.
+     * trailers, the comment lines of a message file, and the diff below its scissors line stay out. A trailer has a
+     * hyphenated key such as `Co-Authored-By`, an issue key such as `Fixes`, or a reference as its value.
      */
     fun commit(
         label: String,
@@ -124,7 +124,7 @@ object Sources {
         return end
     }
 
-    /** The messages of a source file, each a string literal of [MessageStrings] as written, with its interpolations. */
+    /** The messages in a source file: each string literal that [MessageStrings] finds, with its interpolations. */
     fun messages(
         file: SourceFile,
         repository: MessageSettings = MessageSettings.NONE
@@ -144,7 +144,7 @@ object Sources {
         private val passages = mutableListOf<Passage>()
         private var open: Passage? = null
 
-        private var vocabulary: Boolean? = null
+        private var tableQuotes: Boolean? = null
         private var alert = false
 
         fun close() {
@@ -152,19 +152,19 @@ object Sources {
             open = null
         }
 
-        /** A row of a table: the header sets whether the table quotes words, and a separator holds no text. */
+        /** A table row. The header row sets whether the table quotes words, and a separator row does not hold text. */
         fun row(
             line: Int,
             text: String,
             separator: Boolean
         ) {
-            val quotes = vocabulary ?: (line in quoting)
-            vocabulary = quotes
+            val quotes = tableQuotes ?: (line in quoting)
+            tableQuotes = quotes
             val cells = if (quotes) FIRST_CELL.replace(text, "| ${Prose.PLACEHOLDER} |") else text
             if (separator) close() else single(line, cells, Passage.Role.TABLE)
         }
 
-        /** A line of a quotation, or of a GitHub alert such as `> [!NOTE]`, whose text the writer wrote. */
+        /** A line of a quotation, or of a GitHub alert such as `> [!NOTE]`, which holds the writer's own text. */
         fun quote(
             line: Int,
             text: String
@@ -177,14 +177,14 @@ object Sources {
             }
         }
 
-        /** Ends the open quotation, so that the next one is no alert. */
+        /** Ends the open quotation, so that the next one is not an alert. */
         fun endQuote() {
             alert = false
         }
 
         /** Ends the open table, so that the next row is a header. */
         fun endTable() {
-            vocabulary = null
+            tableQuotes = null
         }
 
         fun single(
@@ -223,13 +223,13 @@ object Sources {
 
     private val WORD = Regex("""\p{L}{2,}""")
 
-    /** The first header of a table of vocabulary to avoid. */
+    /** The first header cell of a table that lists vocabulary to avoid. */
     val AVOID_HEADER =
         Regex("""^\|\s*(?:Avoid|Do not use|Retired|Draft wording|Original wording)\b""", RegexOption.IGNORE_CASE)
     private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
     private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
 
-    /** The separator of the header of a table from its rows. */
+    /** The row that separates the header of a table from its body. */
     val TABLE_SEPARATOR = Regex("""^\|?[\s:|-]+\|?$""")
     private val SKIPPED = Regex("""^(?:<!--|-->|\[[^]]+]:\s)""")
     private val TAG_LINE = Regex("""^<[a-zA-Z/]""")
@@ -238,7 +238,7 @@ object Sources {
     private val PRE = Regex("""<pre\b""")
     private val ALERT = Regex("""\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)]""", RegexOption.IGNORE_CASE)
 
-    /** The first cell of a row of a table. */
+    /** The first cell of a table row. */
     val FIRST_CELL = Regex("""^\|[^|]*\|""")
     private val TYPE = Regex("""^[a-z]+(?:\([^)]*\))?!?:\s*""")
     private val TRAILER =

@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
 // runs compare
 class MarkdownCheckTest {
     @TempDir
@@ -294,7 +294,7 @@ class MarkdownCheckTest {
     }
 
     @Test
-    fun `the fix writes no target outside the repository and no target that Git ignores`() {
+    fun `the fix does not write a target outside the repository or a target that Git ignores`() {
         val repository = ruleRepository()
         val outside = Files.createDirectories(dir.resolve("outside"))
         val marker = "intro\n${RuleIndex.BEGIN}\nold\n${RuleIndex.END}\n"
@@ -530,7 +530,7 @@ class MarkdownCheckTest {
             "CHANGELOG.md:9: a section holds only bullets ('- ') and their continuation lines (two spaces).",
             "doc/adr/001-one.md: Pick a status of the template.",
             "doc/adr/001-one.md: Involved lists a person.",
-            "doc/adr/001-one.md: the ADR considers 0 options, not at least 1 (test)."
+            "doc/adr/001-one.md: the ADR has 0 considered options, not at least 1 (test)."
         )
     }
 

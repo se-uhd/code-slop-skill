@@ -4,8 +4,8 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Span
 
 /**
- * A phrase of the production code, and whether the code adds a value [before] or [after] it, as a template does. [next]
- * is the phrase that follows the one value after it in the same template, such as `files` in `sent $n files`.
+ * A phrase from a string literal of the production code, and whether the code adds a value [before] or [after] it, as
+ * a template does. [next] is the phrase after the next value in the same template, such as `files` in `sent $n files`.
  */
 data class Phrase(
     val text: String,
@@ -14,7 +14,7 @@ data class Phrase(
     val next: String? = null
 )
 
-/** Splits string literals into phrases of words, so that the rules can compare the texts of tests and production. */
+/** Splits string literals into phrases of words, so that the rules can compare test text with production text. */
 object Phrases {
     private const val UNSPACED = """\p{IsHan}\p{IsHiragana}\p{IsKatakana}"""
     private val placeholder = Regex("""\$\{[^}]*}|\$\w+|%[-+ #0-9.]*[a-zA-Z]|\{\d*}|\\[nrt]|\n""")
@@ -22,8 +22,8 @@ object Phrases {
     private val unspaced = Regex("""[$UNSPACED]+""")
 
     /**
-     * The phrases of the string literals of the production file [file], without its documentation. A phrase is open on
-     * a side where a placeholder, an interpolation, or a `+` adds a value, so that the code spells out a longer text.
+     * The phrases in the string literals of the production file [file], without its documentation. A phrase is open on
+     * each side where a placeholder, an interpolation, or a `+` adds a value to build a longer text.
      */
     fun of(file: SourceFile): List<Phrase> {
         val tokens = file.tokens
@@ -51,8 +51,8 @@ object Phrases {
     }
 
     /**
-     * The phrases of [value], a value of a data file of the production code. A placeholder splits it and opens the
-     * phrases at its sides, as in a string literal.
+     * The phrases of [value], a value from a data file. A placeholder splits the value and opens the phrases on both
+     * sides of the placeholder, as in a string literal.
      */
     fun ofValue(value: String): List<Phrase> =
         phrases(value.split(placeholder).map(::normalize), before = false, after = false, later = null)
@@ -73,13 +73,13 @@ object Phrases {
     /** [text] with its whitespace collapsed and trimmed. */
     fun normalize(text: String): String = text.replace(Regex("\\s+"), " ").trim()
 
-    /** Whether [text] holds [part] with a word boundary at both ends, so that `in the` is no part of `in theory`. */
+    /** Whether [text] contains [part] at word boundaries, so that `in theory` does not contain `in the`. */
     fun contains(
         text: String,
         part: String
     ): Boolean = positions(text, part).any()
 
-    /** Whether [phrase], with the values that its code adds before or after it, spells out the whole [text]. */
+    /** Whether [phrase], with the values that the code adds before or after it, spells out the whole [text]. */
     fun spells(
         text: String,
         phrase: Phrase
@@ -102,18 +102,18 @@ object Phrases {
         }
 
     /**
-     * The number of the words of [text] that contain a letter of any script, where whitespace separates the words. In a
-     * script without spaces between words, such as Chinese or Japanese, every two characters of a run count as a word.
+     * The number of whitespace-separated words in [text] that contain a letter of any script. In a script without
+     * spaces between words, such as Chinese or Japanese, every two characters of a run count as a word.
      */
     fun words(text: String): Int =
         word.findAll(text).sumOf { match -> if (unspaced.matches(match.value)) (match.value.length + 1) / 2 else 1 }
 }
 
 /**
- * The phrases of the production code by their runs of letters and digits, so that a text is compared only with the
- * phrases that may contain it or that it may contain. Each run of a phrase inside a text, at word boundaries as
- * [Phrases.contains] finds it, is a run of the text, so a phrase is a candidate for a text through its rarest run.
- * A text that holds a value next to an open end of a phrase needs [minWords] words of the phrases.
+ * Indexes the production phrases by their runs of letters and digits, so that a text is compared only with phrases
+ * that may contain it or that it may contain. When a text contains a phrase at word boundaries, as [Phrases.contains]
+ * finds it, every run of the phrase is also a run of the text. The rarest run of a phrase is therefore enough to find
+ * it. A text that holds a value next to an open end of a phrase matches only with [minWords] words from the phrases.
  */
 class PhraseIndex(
     phrases: Collection<Phrase>,
@@ -141,8 +141,8 @@ class PhraseIndex(
     }
 
     /**
-     * Whether [text] holds one word of a value where a phrase of at least [minWords] words in [text] is open, such as
-     * `v1.2.0 has no valid signature`. Two phrases of one template count together, as in `already sent 10 files`.
+     * Whether [text] has a one-word value at an open end of a phrase that covers at least [minWords] words of [text],
+     * as in `v1.2.0 has no valid signature`. Two phrases of one template count together, as in `already sent 10 files`.
      */
     fun crosses(text: String): Boolean {
         val words = Phrases.normalize(text).split(' ')
@@ -180,7 +180,7 @@ class PhraseIndex(
 
     /**
      * Whether the production code spells out the whole [text]. A phrase contains it, or a phrase inside it spells it
-     * out with the values that its code adds before or after it, as `Set my times to ` + a time does.
+     * out with the values that the code adds around the phrase, as `Set my times to ` + a time does.
      */
     fun spells(text: String): Boolean {
         val runs = runs(text).toSet()

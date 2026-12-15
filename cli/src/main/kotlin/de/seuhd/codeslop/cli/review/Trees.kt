@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
-/** The commits and the trees of the repository at [root] that the review records and the check read. */
+/** Reads commits and trees of the repository at [root] for the review records and for `check-review`. */
 class Trees(
     val root: Path
 ) {
@@ -32,8 +32,8 @@ class Trees(
             .orEmpty()
 
     /**
-     * Whether [other] holds the files of [tree] unchanged, and besides them only files of [untracked] with the same
-     * content. The commit of a reviewed working tree can add some of the untracked files that the review read.
+     * Whether [other] holds every file of [tree] unchanged and adds only files from [untracked] with the same content.
+     * A commit of a reviewed working tree can add some of the untracked files that the review read.
      */
     fun matchesWithout(
         tree: String,
@@ -48,10 +48,10 @@ class Trees(
 
     fun exists(commit: String): Boolean = commit(commit) != null
 
-    /** The first line of the message of [commit]. */
+    /** The subject line of [commit]. */
     fun subject(commit: String): String = Git.run(root, "log", "-1", "--format=%s", commit).orEmpty()
 
-    /** The commits from [base] to [head] in the order of the history, oldest first, without [base]. */
+    /** The commits after [base] up to and including [head], oldest first. */
     fun commits(
         base: String,
         head: String
@@ -64,7 +64,7 @@ class Trees(
             .orEmpty()
     }
 
-    /** The tree of the merge of [ours] and [theirs] from [base], or null for a conflict. */
+    /** The tree that merging [ours] and [theirs] from [base] produces, or null on a conflict. */
     fun merged(
         base: String,
         ours: String,
@@ -77,7 +77,7 @@ class Trees(
             ?.lineSequence()
             ?.firstOrNull()
 
-    /** The entries of [tree] by their path, as mode, type, and object. */
+    /** The entries of [tree] by path, each as mode, type, and object ID. */
     fun entries(tree: String): Map<String, String> =
         entryCache.getOrPut(tree) {
             Git
@@ -94,7 +94,7 @@ class Trees(
     /** The diffs and the files of the commits. */
     val diffs: Diffs = Diffs(this)
 
-    /** The tree of the working tree, and the commits and refs that keep a reviewed tree. */
+    /** The working tree as a Git tree, and the commits and refs that keep a reviewed tree from `git gc`. */
     val snapshots: Snapshots = Snapshots(this)
 
     companion object {

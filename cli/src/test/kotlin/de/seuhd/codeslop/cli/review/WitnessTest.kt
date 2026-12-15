@@ -14,8 +14,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * The witness of a review in the session record: the events of Claude Code that start and end a subagent, through the
- * dispatcher of the hooks, with the briefs of `references/briefs.md` (ADR 016).
+ * The review witness in the session record: the Claude Code events that start and end a subagent, passed through the
+ * hook dispatcher, with the briefs from `references/briefs.md` (ADR 016).
  */
 class WitnessTest {
     @TempDir
@@ -70,6 +70,21 @@ class WitnessTest {
         assertThat(documentation).containsExactlyEntriesOf(mapOf(Briefs.REVIEWER to "documentation (Documentation)"))
         assertThat(disprover.keys).containsExactly(Briefs.DISPROVER)
         assertThat(briefs.roles("Review the parser of the repository and report its defects.")).isEmpty()
+    }
+
+    @Test
+    fun `finds the reviewer of documentation in a brief with the additions for a change and for its area`() {
+        val additions =
+            listOf("Addition to the brief of a reviewer of a change", "Addition for the area documentation")
+                .joinToString("\n\n") { block(it).replace(Regex("""<[^<>]*>"""), "code-slop") }
+        val brief =
+            template("a reviewer", area = "documentation (Documentation)")
+                .replace("\nSeverity\n", "\n$additions\n\nSeverity\n")
+
+        assertThat(brief).contains("no-personification")
+        assertThat(briefs.roles(brief))
+            .containsExactlyEntriesOf(mapOf(Briefs.REVIEWER to "documentation (Documentation)"))
+        assertThat(briefs.run(brief)).isEqualTo(Briefs.Run("20261205T100000Z", BASE, TARGET))
     }
 
     @Test
@@ -145,7 +160,7 @@ class WitnessTest {
     }
 
     @Test
-    fun `sums the tokens of the usage of a call in the foreground that gives no total`() {
+    fun `sums the tokens of the usage of a call in the foreground that does not give a total`() {
         send("user-prompt-submit")
         send("pre-tool-use-agent", text = template("the disproving pass"))
         handle(
@@ -268,6 +283,48 @@ class WitnessTest {
         message("disprover")
 
         assertThat(subagents().map { it.call to it.messages.size }).containsExactly("call-1" to 0, "call-2" to 1)
+    }
+
+    @Test
+    fun `records a subagent on a branch older than the records that the default branch of a remote requires`() {
+        val old = Reviews(work.resolve("old"), "[commit]\n").apply { remote() }
+        old.repository.git("push", "-q", "-u", "origin", "main")
+        old.repository.git("branch", "-q", "feature")
+        old.commit("code-slop.toml", "[review]\nrequired = true\n")
+        old.repository.git("push", "-q", "origin", "main")
+        old.repository.git("checkout", "-q", "feature")
+        val hook = Dispatcher(old.root, witness = Witness(clock = clock))
+
+        hook.handle(Events.parse("claude", "user-prompt-submit", old.root))
+        hook.handle(Events.parse("claude", "pre-tool-use-agent", old.root, text = template("a reviewer")))
+
+        assertThat(Session(Session.stateDir(Git.commonDir(old.root)!!), "s-claude").read().subagents).hasSize(1)
+    }
+
+    @Test
+    fun `records a subagent where review required has a value of the wrong type, as the guard counts it`() {
+        val wrong = Reviews(work.resolve("wrong"), "[review]\nrequired = \"true\"\n")
+        val hook = Dispatcher(wrong.root, witness = Witness(clock = clock))
+
+        val prompt = runCatching { hook.handle(Events.parse("claude", "user-prompt-submit", wrong.root)) }
+        hook.handle(Events.parse("claude", "pre-tool-use-agent", wrong.root, text = template("a reviewer")))
+
+        assertThat(prompt.isFailure).isTrue()
+        assertThat(Session(Session.stateDir(Git.commonDir(wrong.root)!!), "s-claude").read().subagents).hasSize(1)
+    }
+
+    @Test
+    fun `records pi as the client of a subagent of pi without a UI`() {
+        val prompt = Events.text("pi", "user-prompt-submit", reviews.root)
+        val agent =
+            Events
+                .text("pi", "pre-tool-use-agent", reviews.root, text = template("a reviewer"))
+                .replace("\"has_ui\":true", "\"has_ui\":false")
+
+        listOf(prompt, agent).forEach { dispatcher.handle(checkNotNull(HookEvent.parse(it, reviews.root))) }
+
+        val record = Session(Session.stateDir(Git.commonDir(reviews.root)!!), "s-pi").read()
+        assertThat(record.subagents.single().client).isEqualTo("pi")
     }
 
     @Test

@@ -25,7 +25,7 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The edges of the writing rules: widths, boundaries, lines, and the parts that the examples leave out. */
+/** Edge cases of the writing rules: widths, boundaries, lines, and the parts that the examples do not cover. */
 class WritingEdgesTest {
     @TempDir
     private lateinit var dir: Path
@@ -599,7 +599,7 @@ class WritingEdgesTest {
     }
 
     @Test
-    fun `a phrase matches across a line break and a hyphen, and a character of zero width hides no word`() {
+    fun `a phrase matches across a line break and a hyphen, and a character of zero width does not hide a word`() {
         val wrapped =
             doc(
                 "The tool serves\nas the entry point, and the logic lives\nin the core.\n\nIt is worth\n" +

@@ -11,7 +11,7 @@ import java.nio.file.Path
 
 /**
  * An exemption comment counts only in a comment, and the same text in a string literal exempts nothing. This also
- * holds after a raw string of Kotlin or Swift whose content ends with a quote, and after the text of a JSX element.
+ * holds after a Kotlin or Swift raw string with content that ends in a quote, and after the text of a JSX element.
  */
 class StringExemptionTest {
     @TempDir

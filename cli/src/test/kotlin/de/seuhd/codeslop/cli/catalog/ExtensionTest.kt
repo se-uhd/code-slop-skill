@@ -18,8 +18,8 @@ import java.nio.file.Path
 
 /**
  * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the catalog check and the
- * test of the examples. `change-weakens-test` counts the syntax of the profile in a change. Adding them changes no
- * other code.
+ * example test. `change-weakens-test` counts the syntax of the profile in a change. Adding them does not require a
+ * change to other code.
  */
 class ExtensionTest {
     @TempDir

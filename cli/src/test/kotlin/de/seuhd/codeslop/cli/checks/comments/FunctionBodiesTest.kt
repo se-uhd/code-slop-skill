@@ -6,9 +6,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The bodies of the functions of a file, found with the start of a function, the type braces, the body delimiters, and
- * the brackets of a body of the comment profile of its language. A body runs from the line after its opening bracket or
- * delimiter to the line of its closing one.
+ * The function bodies in a file, found with the settings of the comment profile of its language: the start of a
+ * function, the type braces, the body delimiters, and the body brackets. A body runs from the line after its opening
+ * bracket or delimiter to the line of its closing one.
  */
 class FunctionBodiesTest {
     private fun bodies(

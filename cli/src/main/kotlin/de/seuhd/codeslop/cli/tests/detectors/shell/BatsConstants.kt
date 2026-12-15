@@ -10,13 +10,13 @@ import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 private const val PROFILE = "shell/bats"
 
 /**
- * `boundary-from-production-constant`: the test reads a constant of a limit of a production script that it sources as
- * a boundary value (`ShellBoundaries`), such as `$((CACHE_SECONDS + 1))` after `source "$ROOT/mac/agent.sh"`. A
- * constant is a number that the script assigns to a name of a limit at the start of a line. A read is an expansion in
- * the code or in double quotes, or a name in an arithmetic expansion, unless the test or the function sets the name
- * before. `prefixes` adds names of limits.
+ * `boundary-from-production-constant`: the test uses a limit constant of a production script that it sources as a
+ * boundary value (`ShellBoundaries`), such as `$((CACHE_SECONDS + 1))` after `source "$ROOT/mac/agent.sh"`. A limit
+ * constant is a number that the script assigns to a limit name at the start of a line. A read is an expansion in code
+ * or in double quotes, or a name in an arithmetic expansion, unless the test or the function set the name earlier.
+ * `prefixes` adds limit names.
  */
-class BatsConstraintConstant : Detector {
+class BatsBoundaryConstant : Detector {
     override val rule = "boundary-from-production-constant"
     override val profile = PROFILE
 
@@ -76,14 +76,17 @@ class BatsConstraintConstant : Detector {
 
 internal object SourcedScripts {
     /**
-     * The production scripts that [file] can source: the scripts that [file], or a file of the tests that it loads,
-     * names with `source`, `.`, or `load` ([de.seuhd.codeslop.cli.lang.LanguageAdapter.loads]).
+     * The production scripts that [file] can source, that is, the scripts that [file] or a test file that it loads
+     * passes to `source`, `.`, or `load` ([de.seuhd.codeslop.cli.lang.LanguageAdapter.loads]).
      */
     fun of(
         file: SourceFile,
         context: ScanContext
     ): Set<String> {
-        val patterns = context.functions.files(file).flatMap { it.language.loads(it) }
+        val patterns =
+            context.functions.testDirectories(file).flatMap { testDirectory ->
+                context.functions.files(file, testDirectory).flatMap { it.language.loads(it, testDirectory) }
+            }
         return context
             .production("shell")
             .map { it.path }
@@ -99,7 +102,7 @@ internal object ScriptConstants {
                 """([A-Z][A-Z0-9_]*)=(["']?)\d+\2[ \t]*(?:#.*)?$"""
         )
 
-    /** The names to which each production script assigns a number at the start of a line, by path, once per scan. */
+    /** The names that each production script assigns a number to at the start of a line, by path, once per scan. */
     fun of(context: ScanContext): Map<String, Set<String>> =
         context.shared("shell-constants") { context.production("shell").associate { it.path to names(it) } }
 
@@ -142,7 +145,7 @@ internal object ConstantReads {
         val expansions =
             EXPANSION
                 .findAll(file.text)
-                .filter { it.groupValues[1] in names && ShellExpansions.expanded(file, it.range.first) }
+                .filter { it.groupValues[1] in names && DollarSigns.expanded(file, it.range.first) }
                 .map { Read(it.groupValues[1], file.lineOf(it.range.first), it.range.first, false) }
         val bare =
             spans.asSequence().flatMap { span ->
@@ -161,12 +164,12 @@ internal class ShellBoundaries(
     private val bodies: List<BatsTests.Test>,
     private val reads: List<ConstantReads.Read>
 ) {
-    private val commands = ShellCommands(file)
+    private val commands = file.shellCommands
 
     fun boundary(read: ConstantReads.Read): Boolean {
-        val command = commands.commands(read.line).lastOrNull { it.offset <= read.offset }
+        val command = commands.at(read.offset)
         val span = command?.let { it.offset until it.end } ?: IntRange.EMPTY
-        val inner = commands.substitutions(span).any { read.offset in it.offset until it.end }
+        val inner = commands.substitutions(span).flatMap { it.commands }.any { read.offset in it.offset until it.end }
         val check = command != null && BatsTests.check(command)
         return when {
             read.arithmetic || command == null -> true
@@ -211,8 +214,8 @@ internal object CheckOperands {
     ): Int = command.argumentSpans.indexOfLast { it.first <= offset }
 
     /**
-     * Whether [offset] is in the expected value of the check [command]. That is the part after a comparison in `[`,
-     * `[[`, or `test`, the second argument of `assert_equal`, and each argument of another check, such as `grep`.
+     * Whether [offset] is in the expected value of the check [command]: the part after the operator in `[`, `[[`, or
+     * `test`, the second argument of `assert_equal`, or any argument of another check, such as `grep`.
      */
     fun expected(
         command: ShellCommands.Command,

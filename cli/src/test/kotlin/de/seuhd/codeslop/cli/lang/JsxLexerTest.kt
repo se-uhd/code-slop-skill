@@ -26,7 +26,7 @@ class JsxLexerTest {
     }
 
     @Test
-    fun `blanks the text of an element, so that an apostrophe opens no string and a closing tag no regex`() {
+    fun `blanks the text of an element, so that neither an apostrophe opens a string nor a closing tag a regex`() {
         val parts = lex("render(<p>it's</p>); f() // after\n")
 
         assertThat(parts.comments).containsExactly("// after")
@@ -83,7 +83,7 @@ class JsxLexerTest {
             "x = a <<b; // c\n"
         ]
     )
-    fun `reads a less-than sign that starts no element as a symbol`(text: String) {
+    fun `reads a less-than sign that does not start an element as a symbol`(text: String) {
         val parts = lex(text)
 
         assertThat(parts.code).isEqualTo(text.replace("// c", "    "))
@@ -99,7 +99,7 @@ class JsxLexerTest {
     }
 
     @Test
-    fun `reads no element in a TypeScript file, where a cast looks the same`() {
+    fun `does not read an element in a TypeScript file, where a cast looks the same`() {
         val parts = lex("const n = <number>value; // c\n", "cast.test.ts")
 
         assertThat(parts.code).isEqualTo("const n = <number>value;     \n")

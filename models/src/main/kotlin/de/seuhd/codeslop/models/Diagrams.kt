@@ -37,11 +37,10 @@ fun renderSvg(source: String): String {
 
 /**
  * Returns whether [file] holds [content]. For an SVG, it compares only the PlantUML source that each SVG embeds,
- * because PlantUML measures text with the fonts of the platform, which makes the SVG of one source differ between
- * platforms.
+ * because PlantUML measures text with the fonts of the platform, so one source gives a different SVG on each platform.
  *
- * @param file a diagram that the repository commits
- * @param content the PlantUML source or the SVG that the model gives now
+ * @param file a committed diagram
+ * @param content the PlantUML source or the SVG generated from the current model
  */
 fun isCurrent(
     file: Path,
@@ -58,7 +57,7 @@ fun isCurrent(
  * `check`.
  *
  * @param mode `write` or `check`
- * @param directory the directory of the diagrams
+ * @param directory the diagram directory
  * @param files the content of each diagram, by its path in [directory]
  * @return the paths of the diagrams that differ, or an empty list in the mode `write`
  */
@@ -76,11 +75,10 @@ fun writeOrCompare(
 }
 
 /**
- * Returns each diagram in [directory], a `.puml` or `.svg` file, that is not one of [diagrams], such as the chart of a
- * model that was deleted.
+ * Returns each `.puml` or `.svg` file in [directory] that is not in [diagrams], such as the chart of a deleted model.
  *
- * @param directory the directory of the diagrams
- * @param diagrams the paths of the diagrams of the models
+ * @param directory the diagram directory
+ * @param diagrams the paths of the diagrams that the current models give
  */
 fun unknownDiagrams(
     directory: Path,

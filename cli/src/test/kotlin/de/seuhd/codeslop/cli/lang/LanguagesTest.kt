@@ -49,7 +49,7 @@ class LanguagesTest {
     }
 
     @Test
-    fun `an adapter without its optional settings scans its tests and reads no shebang, generated file, or word`() {
+    fun `an adapter without optional settings scans its tests and does not read shebangs, generated files, or words`() {
         assertThat(Minimal.scanned).isTrue()
         assertThat(Languages.of("bin/run", listOf(Minimal)) { "#!/bin/sh" }).isNull()
         assertThat(listOf(Minimal.interpreters, Minimal.generated, Minimal.reserved)).allMatch { it.isEmpty() }
@@ -85,7 +85,9 @@ class LanguagesTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["#!", "#!/usr/bin/env", "#!/usr/bin/env ruby", "# python3", "python3", "echo\n#!/bin/sh"])
-    fun `finds no language for a shebang of an unknown interpreter or a first line that is no shebang`(text: String) {
+    fun `does not find a language for a shebang of an unknown interpreter or a first line that is no shebang`(
+        text: String
+    ) {
         assertThat(Languages.of("bin/run") { text }).isNull()
     }
 
@@ -139,13 +141,13 @@ class LanguagesTest {
             "nginx/site.conf", "Dockerfile.md"
         ]
     )
-    fun `finds no language for an unknown extension, whatever the first line of the file`(path: String) {
+    fun `does not find a language for an unknown extension, whatever the first line of the file`(path: String) {
         assertThat(Languages.of(path) { "#!/bin/sh" }).isNull()
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["Makefile", "src.kt/README"])
-    fun `finds no language for a file without an extension and without a shebang`(path: String) {
+    fun `does not find a language for a file without an extension and without a shebang`(path: String) {
         assertThat(Languages.of(path) { "all: build" }).isNull()
         assertThat(Languages.of(path) { null }).isNull()
     }
@@ -174,7 +176,7 @@ class LanguagesTest {
     }
 
     @Test
-    fun `finds no adapter for an unknown id`() {
+    fun `does not find an adapter for an unknown id`() {
         assertThat(Languages.byId("cobol")).isNull()
     }
 

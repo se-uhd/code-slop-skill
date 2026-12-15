@@ -20,10 +20,10 @@ class Options(
         /** The flag after which a command prints its usage instead of running. */
         const val HELP = "--help"
 
-        /** Whether [args] ask for the usage with [HELP] before a `--`, whatever the command reads. */
+        /** Whether [args] contain [HELP] before a `--`, whichever options the command takes. */
         fun help(args: List<String>): Boolean = HELP in args.takeWhile { it != "--" }
 
-        /** Parses [args], where the options in [valued] take a value and the flags are [known], or any when empty. */
+        /** Parses [args]. The options in [valued] take a value, and [known] lists the flags, or allows any if empty. */
         fun parse(
             args: List<String>,
             valued: Set<String> = emptySet(),

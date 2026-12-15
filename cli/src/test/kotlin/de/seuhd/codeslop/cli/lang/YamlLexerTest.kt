@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * The comments and the scalars of YAML. A comment opens at the start of a line or after white space, and a quote opens
+ * YAML comments and scalars. A comment opens at the start of a line or after white space, and a quote opens
  * a scalar only where a value starts. A block scalar holds the lines below it that are indented deeper than its key or
  * its `-`.
  */
@@ -100,7 +100,7 @@ class YamlLexerTest {
             "key: |#c\n  # y"
         ]
     )
-    fun `opens no block scalar at a bar or an angle bracket that starts no header`(text: String) {
+    fun `does not open a block scalar at a bar or an angle bracket that does not start a header`(text: String) {
         assertThat(strings(text)).isEmpty()
         assertThat(comments(text)).containsExactly("# y")
     }

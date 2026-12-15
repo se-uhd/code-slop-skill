@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of the second adversarial review of the Bats detectors. */
+/** The forms that the second adversarial review of the Bats detectors found. */
 class BatsFormsTest {
     @TempDir
     lateinit var root: Path
@@ -57,6 +57,25 @@ class BatsFormsTest {
     }
 
     @Test
+    fun `reads each substitution of a command from its start, so that an escape or a closing backquote opens none`() {
+        val text =
+            $$"""
+            @test "stamps" {
+                run echo "C:\\$(date +%Y)"
+                run echo C:\\$(date +%Y)
+                run echo "C:\\`date +%Y`"
+                run echo "C:\$(date +%Y)"
+                run cat `dirname "$BATS_TEST_FILENAME"`/fixtures/date
+                now=$(
+                    date +%s
+                )
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsClock(), text)).containsExactly(2, 3, 4, 8)
+    }
+
+    @Test
     fun `reads a command substitution in the body of a heredoc without a quoted delimiter as code`() {
         val text =
             """
@@ -94,10 +113,11 @@ class BatsFormsTest {
                 ( sleep 1; touch ready ) &> log
                 ( sleep 1 ) && touch ready
                 sleep 1
+                sleep 1 &> log
             }
             """.trimIndent()
 
-        assertThat(lines(BatsSleep(), text)).containsExactly(8, 9, 10)
+        assertThat(lines(BatsSleep(), text)).containsExactly(8, 9, 10, 11)
         assertThat(lines(BatsDelayedAction(), text)).containsExactly(3, 6, 7)
     }
 

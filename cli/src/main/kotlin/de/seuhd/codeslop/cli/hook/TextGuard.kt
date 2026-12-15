@@ -3,12 +3,12 @@ package de.seuhd.codeslop.cli.hook
 import java.security.MessageDigest
 
 /**
- * Decides on the texts that a tool call is about to post or to hand to another agent (docs/design.md). It refuses
- * texts with blocking findings, or texts that code-slop cannot read, once. The identical texts pass the next time: a
- * post after the user agreed, where the client can ask, and a brief or a report with a note. A report also passes with
- * changes outside the lines of its blocking findings. At most [maxRefusals] refusals of one kind follow a prompt. The
+ * Decides on the texts that a tool call is about to post or to hand to another agent (docs/design.md). It refuses a
+ * text once when the text has blocking findings or code-slop cannot read it. The same text passes the next time: a post
+ * after the user agrees, where the client can ask, and a brief or a report with a note. A report also passes when it
+ * changes only lines without blocking findings. At most [maxRefusals] refusals of one text kind follow a prompt. The
  * session record keeps the hashes, the counts, and the outcome of each call by its `tool_use_id` and texts.
- * [exemption] is the exemption comment of the repository.
+ * [exemption] is the exemption comment of the repository, which a message offers only when code-slop reads each text.
  */
 class TextGuard(
     private val session: Session,
@@ -34,8 +34,9 @@ class TextGuard(
     }
 
     /**
-     * The decision on [texts] of [kind] with [findings] and the reasons why code-slop cannot read some of them in
-     * [unreadable], for a call [toolUseId] of the [client] `claude`, `codex`, or `pi`.
+     * The decision on [texts] of [kind] with [findings], for the call [toolUseId] of the [client] `claude`, `codex`, or
+     * `pi`, which can put a question to the user where [canAsk] holds ([HookEvent.canAsk]). [unreadable] holds the
+     * reasons why code-slop cannot read some of the texts.
      */
     fun decide(
         kind: SessionText,
@@ -43,7 +44,8 @@ class TextGuard(
         findings: TextFindings,
         client: String,
         toolUseId: String?,
-        unreadable: List<String> = emptyList()
+        unreadable: List<String> = emptyList(),
+        canAsk: Boolean
     ): Decision {
         val hash = hash(kind, texts, unreadable)
         val same = if (kind == SessionText.REPORT) same(kind, texts, findings, unreadable) else null
@@ -57,8 +59,8 @@ class TextGuard(
             if (earlier == null) recorded(record, kind, hashes, key, outcome) else record
         }
         return when (outcome) {
-            DENY -> Decision.Deny(refusal(kind, findings, client, unreadable))
-            AGAIN -> again(kind, findings, client, unreadable)
+            DENY -> Decision.Deny(refusal(kind, findings, client, unreadable, canAsk))
+            AGAIN -> again(kind, findings, client, unreadable, canAsk)
             else -> Decision.Allow(note(kind, findings))
         }
     }
@@ -109,7 +111,8 @@ class TextGuard(
         kind: SessionText,
         findings: TextFindings,
         client: String,
-        unreadable: List<String>
+        unreadable: List<String>,
+        canAsk: Boolean
     ): Decision {
         val count = findings.blocking.size + unreadable.size
         val list =
@@ -120,35 +123,47 @@ class TextGuard(
                     addAll(findings.notes.map { it.toString() })
                 }
             )
-        return if (kind == SessionText.POST && client != CODEX) {
+        return if (kind == SessionText.POST && canAsk) {
             Decision.Ask(
-                "code-slop: the agent sends this ${kind.noun} again, which the writing rules find problems in or " +
-                    "code-slop cannot read ($count):\n$list\n" + asked(client)
+                "code-slop: the agent sends this ${kind.noun} again, although the writing rules find problems in it " +
+                    "or code-slop cannot read it ($count):\n$list\n" + asked(client, unreadable.isEmpty())
             )
         } else {
             Decision.Allow(
-                "code-slop let the ${kind.noun} through, which it refused before, with these findings of the writing " +
-                    "rules:\n$list",
+                "code-slop refused this ${kind.noun} before and lets it through now, with these findings of the " +
+                    "writing rules:\n$list",
                 user =
-                    "code-slop: a ${kind.noun} of the agent went through with findings that code-slop refused before " +
-                        "($count):\n$list"
+                    "code-slop: the agent sent a ${kind.noun} that code-slop had refused, and it went through with " +
+                        "these findings ($count):\n$list"
             )
         }
     }
 
-    private fun asked(client: String): String =
-        if (client == PI) {
-            "pi asks the user whether the call may run, and without a UI it runs the call with this note."
+    private fun asked(
+        client: String,
+        readable: Boolean
+    ): String {
+        val way =
+            if (readable) {
+                "the text needs a rewrite or the HTML comment `<!-- $exemption -->`"
+            } else {
+                "the command needs the text in the command line or in a file that exists before the call, such as " +
+                    "`gh pr comment <n> --body-file <file>`"
+            }
+        return if (client == PI) {
+            "pi asks the user whether the call may run."
         } else {
             "Claude Code asks the user whether the call may run. Where nobody can answer, as in claude -p, Claude " +
-                "Code refuses the call, and the text needs a rewrite or the HTML comment `<!-- $exemption -->`."
+                "Code refuses the call, and $way."
         }
+    }
 
     private fun refusal(
         kind: SessionText,
         findings: TextFindings,
         client: String,
-        unreadable: List<String>
+        unreadable: List<String>,
+        canAsk: Boolean
     ): String {
         val problems =
             listOfNotNull(
@@ -169,38 +184,43 @@ class TextGuard(
             }
         val rewrite =
             if (unreadable.isEmpty()) {
-                ""
+                "\nRewrite the ${kind.noun} and send it again. For a justified case, add the HTML comment " +
+                    "`<!-- $exemption -->` to the text."
             } else {
-                "\nWrite the command so that its text is in the line or in a file that exists before the call, such " +
-                    "as `gh pr comment <n> --body-file <file>`, and send it again."
+                "\nPut the text in the command line or in a file that exists before the call, such as " +
+                    "`gh pr comment <n> --body-file <file>`, and send the command again. An exemption comment cannot " +
+                    "change this refusal, because code-slop cannot read the text."
             }
         val unchanged = if (kind == SessionText.REPORT) "with the lines of these findings unchanged" else "unchanged"
         return "code-slop refused this ${kind.noun}, because " + problems.joinToString("\nAlso, ") + notes + rewrite +
-            "\nRewrite the ${kind.noun} and send it again. For a justified case, add the HTML comment " +
-            "`<!-- $exemption -->` to the text. If the ${kind.noun} is right as it is, send it again $unchanged. " +
-            then(kind, client)
+            " If the ${kind.noun} is right as it is, send it again $unchanged. " + then(kind, client, canAsk)
     }
 
     private fun then(
         kind: SessionText,
-        client: String
+        client: String,
+        canAsk: Boolean
     ): String =
         when {
             kind != SessionText.POST -> {
                 "It then goes through with a note."
             }
 
-            client == CODEX -> {
+            !canAsk && client == PI -> {
+                "pi without a UI then runs the call with the findings as a note."
+            }
+
+            !canAsk -> {
                 "Codex then runs the call with the findings as a note."
             }
 
             client == PI -> {
-                "pi then asks the user whether the call may run, and runs it with a note without a UI."
+                "pi then asks the user whether the call may run."
             }
 
             else -> {
                 "Claude Code then asks the user whether the call may run. Where nobody can answer, as in claude -p, " +
-                    "it refuses the call, and the text needs a rewrite or the HTML comment."
+                    "it refuses the call, which then needs one of the changes above."
             }
         }
 
@@ -223,7 +243,7 @@ class TextGuard(
 
     private fun list(lines: List<String>): String = lines.joinToString("\n") { "- $it" }
 
-    // ADR-019 the hash of the blocking findings with the text of their lines, which an answer after a report keeps
+    // ADR-019 the hash of the blocking findings and their lines, which stays the same when a report adds an answer
     private fun same(
         kind: SessionText,
         texts: List<Text>,
@@ -268,7 +288,6 @@ class TextGuard(
         const val ALLOW = "allow"
         const val DENY = "deny"
         const val AGAIN = "again"
-        const val CODEX = "codex"
         const val PI = "pi"
     }
 }

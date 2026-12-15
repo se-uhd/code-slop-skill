@@ -4,10 +4,9 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.qualified
 
 /**
- * The tests of a test file, each as the range of its tokens: the outermost statements of [TestStatements] that are no
- * class and no group of tests, with the lines of annotations above them. An exemption comment above a test covers such
- * a statement, such as a test function of Go, Kotlin, Swift, or Python, a call of `it` inside `describe`, or a test of
- * Bats.
+ * The tests in a test file, each as a range of tokens: the outermost statements of [TestStatements] that are neither a
+ * class nor a group of tests, with the annotation lines above them. An exemption comment above a test covers such a
+ * statement, such as a test function in Go, Kotlin, Swift, or Python, an `it` call inside `describe`, or a Bats test.
  */
 class TestRanges(
     file: SourceFile
@@ -15,7 +14,7 @@ class TestRanges(
     private val tokens = file.tokens
     private val statements = TestStatements(file)
 
-    /** The ranges of the tokens of the tests, in their order. */
+    /** The token ranges of the tests, in file order. */
     val ranges: List<IntRange> by lazy { buildList { walk(0, tokens.size - 1, this) } }
 
     private fun walk(

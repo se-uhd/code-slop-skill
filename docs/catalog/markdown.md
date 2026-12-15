@@ -5,25 +5,26 @@ files instead.
 
 | Key | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| markdown-file-has-limits | Give every Markdown file an entry in the limits | deterministic | `check-markdown` |
-| short-prose-lines | Keep a line of prose within the line length of the repository | deterministic | `check-markdown` |
-| file-within-line-limit | Keep a file within the lines of its entry | deterministic | `check-markdown` |
+| markdown-file-has-limits | Give every Markdown file an entry in the limits file | deterministic | `check-markdown` |
+| short-prose-lines | Keep prose lines within the configured line length | deterministic | `check-markdown` |
+| file-within-line-limit | Keep a file within the number of lines that its entry allows | deterministic | `check-markdown` |
 | section-within-line-limit | Keep a section within the lines of its entry | deterministic | `check-markdown` |
 | keep-a-changelog-format | Write the changelog in the format of Keep a Changelog | deterministic | `check-markdown` |
 | decision-record-follows-template | Give a decision record the structure of its template | deterministic | `check-markdown` |
 | decision-records-numbered-without-gaps | Number the decision records without a gap | deterministic | `check-markdown` |
-| rule-lists-match-front-matter | Make the lists of the rule files match their front matter | deterministic | `check-markdown` |
-| no-avoided-words-in-markdown | Keep the words that the repository avoids out of the prose | deterministic | `check-markdown` |
+| rule-lists-match-front-matter | Keep the generated lists of rule files in line with their front matter | deterministic | `check-markdown` |
+| no-avoided-words-in-markdown | Do not use the words that the repository avoids | deterministic | `check-markdown` |
 
 ## Rules
 
-### markdown-file-has-limits: Give every Markdown file an entry in the limits
+### markdown-file-has-limits: Give every Markdown file an entry in the limits file
 
-Each Markdown file that the repository tracks must match an entry of the limits file, which names its source.
+Each Markdown file that the repository tracks must match an entry in the limits file, and each entry must name the
+source of its limits.
 
-Why: A new file without an entry escapes every limit, and an agent creates new files to avoid a limit.
+Why: A new file without an entry has no limits, so an agent can create a new file to get around a limit.
 
-Fix: Add the text to a listed file, or add an entry with a source for the new kind of file.
+Fix: Add the text to a file that has an entry, or add an entry with its source that matches the new file.
 
 Exemption: Files that the repository ignores are not checked.
 
@@ -31,9 +32,9 @@ References:
 
 - coffee-kitty, doc/adr/013-limits-for-text.md
 
-### short-prose-lines: Keep a line of prose within the line length of the repository
+### short-prose-lines: Keep prose lines within the configured line length
 
-A line of prose must have at most the line length of the limits file, 120 characters by default. Front matter, code
+A prose line must not be longer than the line length in the limits file, 120 characters by default. Front matter, code
 blocks, tables, and link reference definitions are not prose.
 
 Why: Short lines keep a diff readable and a review comment on one line.
@@ -46,13 +47,13 @@ References:
 
 - coffee-kitty, config/markdown/limits.yml
 
-### file-within-line-limit: Keep a file within the lines of its entry
+### file-within-line-limit: Keep a file within the number of lines that its entry allows
 
-A file must have at most the number of lines of its entry. For a file that an agent loads on every turn, the count
-includes the lines of the rule files that load with it.
+A file must not have more lines than its entry allows. For a file that an agent loads on every turn, the count includes
+the rule files without `paths` in their front matter, which load with it.
 
-Why: The instructions of an agent compete with the task for the context, and the documentation of the agents recommends
-a target size for them.
+Why: Instructions take context that the agent needs for the task, and the documentation of the agents recommends a
+target size for them.
 
 Fix: Move text verbatim into a path-scoped rule or a document, or delete text that a check already enforces. Never
 shorten text only to meet the limit.
@@ -65,11 +66,11 @@ References:
 
 ### section-within-line-limit: Keep a section within the lines of its entry
 
-A section, from a heading to the next heading, must have at most the lines that its entry allows.
+A section, from a heading to the next heading, must not have more lines than its entry allows.
 
 Why: A long section hides its point, and a reader skips it.
 
-Fix: Split the section, or move its detail into a document that it names.
+Fix: Split the section, or move the details into another document and link to it.
 
 Exemption: None.
 
@@ -79,16 +80,16 @@ References:
 
 ### keep-a-changelog-format: Write the changelog in the format of Keep a Changelog
 
-The changelog must start with its title and have a heading for each version, with the newest version first. A version
-must follow the pattern of its entry, by default SemVer or CalVer. The sections of a version must come from Added,
-Changed, Deprecated, Removed, Fixed, and Security, in this order, each once and with a bullet. A bullet must have at
-most the lines that the entry of the changelog in the limits file names.
+The changelog must start with its title and have a heading for each version, newest first. Each version must match the
+version pattern of the changelog entry, by default SemVer or CalVer. A version may only have the sections Added,
+Changed, Deprecated, Removed, Fixed, and Security, in this order, each once and with at least one bullet. A bullet must
+not have more lines than the changelog entry in the limits file allows.
 
 Why: A fixed structure lets a reader and a release tool find a change.
 
 Fix: Move the entry into its section, split a long bullet, and order the versions.
 
-Exemption: The releases up to a configured version keep their longer bullets, because a released entry is a record.
+Exemption: Releases up to a configured version may keep longer bullets, because a released entry is a record.
 
 References:
 
@@ -96,16 +97,18 @@ References:
 
 ### decision-record-follows-template: Give a decision record the structure of its template
 
-A decision record must have a file name with its number and one title. It must have the sections and the metadata
-headings of its template in their order. Where the template has them, the record must have a status, a date, and the
-people involved. The status must be a status of the template, with links to the records that amend or supersede it. The
-record must have the number of considered options that its entry allows, and each section must stay within its limit.
+A decision record must have its number in the file name and exactly one title. It must have the sections and the
+metadata headings of the template, in the same order. Where the template has them, the record must have a status, a
+date, and the people involved. The status must be one that the template lists, with links to the records that amend or
+supersede the record. The number of considered options and the length of each section must stay within the limits of the
+entry.
 
-Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors.
+Why: Michael Nygard proposed records of one or two pages that a reader can scan. A status with links to the records that
+replace a record shows which decision holds.
 
-Fix: Follow the template, and move details that do not fit into a document that the record links.
+Fix: Follow the template, and move details that do not fit into a separate document that the record links to.
 
-Exemption: A record that holds measurements keeps only the structure, without the limits of its sections.
+Exemption: A record that holds measurements only has to follow the structure, and the section limits do not apply.
 
 References:
 
@@ -119,20 +122,20 @@ Why: A pointer names a record by its number, so a duplicate makes the pointer am
 
 Fix: Renumber the new record.
 
-Exemption: The entry of a folder of records named by their date has `numbered: false`.
+Exemption: A folder of records named by their date sets `numbered: false` in its entry.
 
 References:
 
 - coffee-kitty, doc/adr/016-structure-of-an-adr.md
 
-### rule-lists-match-front-matter: Make the lists of the rule files match their front matter
+### rule-lists-match-front-matter: Keep the generated lists of rule files in line with their front matter
 
-The lists of the rule files of the agents, between the generated markers, must match the description and the paths in
-the front matter of each rule file.
+A list of rule files between the generated markers of an instruction file must match the `description` and the `paths`
+in the front matter of each rule file.
 
-Why: A hand-edited list stops matching the rules that an agent loads when a rule file changes.
+Why: A list edited by hand no longer matches the rules that an agent loads once a rule file changes.
 
-Fix: Run the command that writes the lists, such as check-markdown --fix.
+Fix: Regenerate the lists, for example with `check-markdown --fix`.
 
 Exemption: None.
 
@@ -140,15 +143,15 @@ References:
 
 - campus-coffee-consumption, doc/adr/014-instructions-for-agents.md
 
-### no-avoided-words-in-markdown: Keep the words that the repository avoids out of the prose
+### no-avoided-words-in-markdown: Do not use the words that the repository avoids
 
-A line outside the front matter and the code blocks must not use any of the words and phrases that the configuration of
-the repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.
+Outside the front matter and code blocks, a line must not use a word or phrase that the repository configuration lists
+as avoided, with the term to use instead. Code spans, link targets, and URLs are not prose.
 
 Why: A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only
-by chance. A check finds every use, and its message names the term to use instead.
+by chance. A check finds every use, and its message holds the term to use instead.
 
-Fix: Rewrite the sentence with the term that the message names, and put a quoted name in a code span.
+Fix: Rewrite the sentence with the term from the message, and put a quoted name in a code span.
 
 Exemption: An exemption comment in an HTML comment, `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->`,
 on the line or above the paragraph.

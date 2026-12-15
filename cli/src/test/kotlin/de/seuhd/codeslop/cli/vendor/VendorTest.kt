@@ -4,10 +4,14 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.util.BuildVersion
+import de.seuhd.codeslop.cli.vendored.VendoredTexts
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -52,6 +56,8 @@ class VendorTest {
         config: Config = Config.EMPTY,
         force: Boolean = false
     ) = Vendor(repository.root, config, Resources(plugin), version, force)
+
+    private fun texts(config: Config = Config.EMPTY) = VendoredTexts(repository.root, config, Resources(plugin), "1")
 
     private fun config(vararg entries: Pair<String, Any>) = Config(mapOf("vendor" to mapOf(*entries)))
 
@@ -119,16 +125,18 @@ class VendorTest {
                 "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
                 "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
                 $$"#!/bin/sh\nexit 0\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
-                $$"#!/bin/sh\nfalse && \"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
                 $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\necho \"other checks passed\"\n",
-                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" &\n"
+                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" &\n",
+                $$"#!/bin/sh\nmake lint && \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
+                $$"#!/bin/sh\nmake lint\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
+                $$"#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$$CALLED \"$@\"\n"
             ).map { checked(required, it) }
         val calls =
             listOf(
-                $$"#!/bin/sh\nmake lint && \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
-                $$"#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$$CALLED \"$@\"\n",
-                $$"#!/bin/sh\nsh \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n" +
-                    "git lfs pre-push \"$@\"\n"
+                $$"#!/bin/sh\nset -e\nexec tools/hooks/$$CALLED \"$@\"\n",
+                "#!/bin/sh\nrefs=$(cat)\n" +
+                    $$"printf '%s\\n' \"$refs\" | \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n" +
+                    $$"printf '%s\\n' \"$refs\" | git lfs pre-push \"$@\"\n"
             ).map { checked(required, it) }
 
         assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\n")
@@ -140,18 +148,18 @@ class VendorTest {
             .allSatisfy {
                 assertThat(it.path).isEqualTo("tools/hooks/pre-push")
                 assertThat(it.message).contains(CALLED)
-            }.hasSize(9)
+            }.hasSize(11)
         assertThat(calls.flatMap { it.violations }).isEmpty()
     }
 
     @Test
-    fun `keeps the hook that the own pre-push calls as one that exits 0 after reviews are no longer required`() {
+    fun `keeps the hook that the own pre-push calls in any form, and as one that exits 0 after reviews end`() {
         write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
         write("hooks/pre-push-stub", "#!/bin/sh\nexit 0\n")
         repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath .githooks\"\n")
         repository.write(
             ".githooks/pre-push",
-            $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n"
+            $$"#!/bin/sh\nmain() { \"$(dirname \"$0\")/$$CALLED\" \"$@\"; }\nmain \"$@\" || exit 1\n"
         )
 
         vendor(config = required()).write()
@@ -252,6 +260,36 @@ class VendorTest {
     }
 
     @Test
+    fun `counts as copies the paths that vendor writes, whatever their bytes, and no path of a manifest line`() {
+        vendor().write()
+        val manifest = file(".claude/code-slop/vendor.tsv")
+        repository.write("tests/helper.bash", "helper() { :; }\n")
+        Files.writeString(
+            manifest,
+            Files.readString(manifest) + "${sha256(file("tests/helper.bash"))}\ttests/helper.bash\n"
+        )
+        repository.write(".claude/skills/review-tests/SKILL.md", "# edited\n")
+        val texts = texts()
+        val copies =
+            listOf(
+                ".claude/skills/review-tests/SKILL.md",
+                ".claude/skills/review-tests-diff/SKILL.md",
+                ".claude/hooks/code-slop-hook.sh",
+                GREMLINS
+            )
+
+        assertThat(copies).allMatch(texts::isCopy)
+        assertThat(listOf("tests/helper.bash", ".claude/code-slop/vendor.tsv")).noneMatch(texts::isCopy)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/opt/skills", ""])
+    fun `does not give a vendor for a layout that vendor refuses, so that no file is a copy`(skills: String) {
+        assertThat(Vendor.of(repository.root, config("skills-dir" to skills), BuildVersion.CURRENT)).isNull()
+        assertThat(VendoredTexts.of(repository.root, config("skills-dir" to skills), BuildVersion.CURRENT)).isNull()
+    }
+
+    @Test
     fun `fails the check and refuses to write after an edit of a copy`() {
         vendor().write()
         repository.write(".claude/skills/review-tests/SKILL.md", "# edited\n")
@@ -308,13 +346,14 @@ class VendorTest {
     }
 
     @Test
-    fun `names an event of the launcher that the settings of Claude Code do not register`() {
+    fun `names an event that the settings of Claude Code do not register, in the check and in the notes of vendor`() {
         write("hooks/claude-settings.json", STOP_HOOK)
-        vendor().write()
 
+        val written = vendor().write()
         val check = vendor().check()
 
         assertThat(check.violations.map { it.path }).containsExactly(".claude/settings.json")
+        assertThat(written.notes).containsAll(check.violations.map { it.toString() })
     }
 
     @Test
@@ -364,9 +403,7 @@ class VendorTest {
     }
 
     @Test
-    fun `refuses a skill when the list leaves out a skill that it reads`() {
-        write("skills/review-tests-diff/SKILL.md", "Use `<skill-dir>/../review-tests/references/report-template.md`.\n")
-
+    fun `refuses a skill when the list leaves out the skill that it reads`() {
         val alone = vendor(config = config("skills" to listOf("review-tests-diff"))).write()
         val both = vendor(config = config("skills" to listOf("review-tests", "review-tests-diff"))).write()
 
@@ -635,6 +672,7 @@ class VendorTest {
 
     private companion object {
         const val CALLED = "code-slop-pre-push"
+        const val GREMLINS = ".claude/code-slop/catalog/mutation/gremlins/README.md"
         const val STOP_HOOK =
             """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":".claude/hooks/code-slop-hook.sh"}]}]}}"""
     }

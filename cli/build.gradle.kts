@@ -1,3 +1,4 @@
+import de.seuhd.codeslop.InstallJar
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
 plugins {
@@ -17,8 +18,8 @@ kotlin {
 }
 
 repositories {
-    // ADR-014 the files of ai-slop-skill at the commit that config/writing-rules.toml pins, which the sync of the
-    // writing rules copies and dependency verification checks
+    // ADR-014 the ai-slop-skill files at the commit that config/writing-rules.toml pins, which syncWritingRules
+    // copies and dependency verification checks
     exclusiveContent {
         forRepository {
             ivy {
@@ -32,7 +33,7 @@ repositories {
     }
 }
 
-// ADR-014 the files of ai-slop-skill that config/writing-rules.toml names, at its pinned commit
+// ADR-014 the ai-slop-skill files that config/writing-rules.toml names, at its pinned commit
 val writingRulesConfig = rootProject.layout.projectDirectory.file("config/writing-rules.toml")
 val writingRulesText = providers.fileContents(writingRulesConfig).asText
 val aiSlopCommit =
@@ -55,8 +56,8 @@ dependencies {
     aiSlopFiles.get().forEach { aiSlop("se-uhd.ai-slop-skill:$it:${aiSlopCommit.get()}@md") }
 }
 
-// ADR-009 the jar holds the Kotlin standard library and snakeyaml under a package of its own. Then `java -jar` needs
-// only a JDK, and a consumer cannot get a second snakeyaml on the classpath of the CLI
+// ADR-009 the jar bundles the Kotlin standard library and moves snakeyaml into a package of its own. `java -jar` then
+// needs only a JDK, and a consumer cannot put a second snakeyaml on the classpath of the CLI
 tasks.shadowJar {
     archiveClassifier.set("")
     manifest {
@@ -65,13 +66,22 @@ tasks.shadowJar {
     relocate("org.yaml.snakeyaml", "de.seuhd.codeslop.shaded.snakeyaml")
     mergeServiceFiles()
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/*/module-info.class")
+    destinationDirectory.set(layout.buildDirectory.dir("shadow"))
+    finalizedBy("installJar")
 }
-// ADR-009 the jar of shadowJar is the only jar, so that the launcher and the release find one file
+// ADR-009 shadowJar builds the only jar, so that the launcher and the release find exactly one file
 tasks.jar {
     enabled = false
 }
+tasks.register<InstallJar>("installJar") {
+    description =
+        "Copies the jar of shadowJar into build/libs in one step and deletes the jars of other versions there."
+    jar.set(tasks.shadowJar.flatMap { it.archiveFile })
+    target.set(layout.buildDirectory.dir("libs").zip(tasks.shadowJar.flatMap { it.archiveFileName }, Directory::file))
+    prefix.set(base.archivesName)
+}
 
-// ADR-004 the jar holds the plugin, with the general rules, the profiles, the skills, and the launchers
+// ADR-004 the jar contains plugins/code-slop with the general rules, the profiles, the skills, and the launchers
 val catalogData =
     tasks.register<Sync>("catalogData") {
         from(rootProject.layout.projectDirectory.dir("plugins/code-slop")) {
@@ -84,8 +94,8 @@ sourceSets.main {
     resources.srcDir(catalogData)
 }
 
-// External: https://docs.gradle.org/current/userguide/incremental_build.html#sec:task_inputs_outputs the files of the
-// checkout outside the sources that the tests read, so that Gradle runs the tests again after a change of one of them
+// External: https://docs.gradle.org/current/userguide/incremental_build.html#sec:task_inputs_outputs The tests read
+// these files outside the sources, so Gradle has to run the tests again when one of them changes
 tasks.test {
     val root = rootProject.layout.projectDirectory
     inputs
@@ -96,6 +106,8 @@ tasks.test {
                 ".codex/hooks.json",
                 ".gitattributes",
                 ".pi/extensions/code-slop.ts",
+                "CHANGELOG.md",
+                "README.md",
                 "config/code-slop.toml",
                 "docs/adr/016-adversarial-review-before-a-push.md",
                 "docs/design.md",
@@ -120,7 +132,7 @@ tasks.test {
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-// ADR-005 the tests of this repository pass the test scanner
+// ADR-005 the tests in this repository must pass the test scanner
 val scanTests =
     tasks.register<JavaExec>("scanTests") {
         group = "verification"
@@ -132,7 +144,7 @@ val scanTests =
     }
 tasks.named("check") { dependsOn(scanTests) }
 
-// ADR-002 the Markdown of the repository passes the limits of config/markdown/limits.yml, as in each consumer
+// ADR-002 the Markdown files must stay within the limits in config/markdown/limits.yml, as in each consumer
 val checkMarkdown =
     tasks.register<JavaExec>("checkMarkdown") {
         group = "verification"
@@ -144,7 +156,7 @@ val checkMarkdown =
     }
 tasks.named("check") { dependsOn(checkMarkdown) }
 
-// ADR-002 the comments of the repository use none of the words of [vocabulary] in config/code-slop.toml
+// ADR-002 the comments must not use the words in [vocabulary.avoid] of config/code-slop.toml
 val checkComments =
     tasks.register<JavaExec>("checkComments") {
         group = "verification"
@@ -156,7 +168,7 @@ val checkComments =
     }
 tasks.named("check") { dependsOn(checkComments) }
 
-// ADR-014 the messages of the command line pass the writing rules that config/code-slop.toml opts in to
+// ADR-014 the messages that the code prints must pass the writing rules that config/code-slop.toml opts in to
 val checkMessages =
     tasks.register<JavaExec>("checkMessages") {
         group = "verification"
@@ -168,7 +180,7 @@ val checkMessages =
     }
 tasks.named("check") { dependsOn(checkMessages) }
 
-// ADR-004 the layers of the catalog stay apart, and the generated catalog documents are current
+// ADR-004 the catalog layers stay separate, and the generated catalog documents are up to date
 val catalogCheck =
     tasks.register<JavaExec>("catalogCheck") {
         group = "verification"
@@ -187,7 +199,7 @@ tasks.register<JavaExec>("catalogDocs") {
     args("catalog", "--write-docs", "--root", rootProject.projectDir.absolutePath)
 }
 
-// ADR-014 the files of ai-slop at their paths in its repository, for the sync of the writing rules and its check
+// ADR-014 the ai-slop files at their paths in the ai-slop repository, for syncWritingRules and writingRulesCheck
 val aiSlopSource =
     tasks.register<Sync>("aiSlopSource") {
         from(aiSlop)
@@ -234,7 +246,7 @@ tasks.register<JavaExec>("syncWritingRules") {
     )
 }
 
-// ADR-003 TLC checks the models of the Stop hook and of the refusals before a tool call in check
+// ADR-003 check runs TLC on the TLA+ models of the Stop hook and of the hook that refuses texts before a tool call
 val checkModels =
     tasks.register<Exec>("checkModels") {
         group = "verification"

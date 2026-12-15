@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.check.AvoidedWords
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The cases of the detectors that the examples of the catalog leave out. */
+/** Detector cases that the catalog examples do not cover. */
 class WritingDetectorsTest {
     private val rules = WritingRule.of(Catalog.bundled).associateBy { it.id }
 

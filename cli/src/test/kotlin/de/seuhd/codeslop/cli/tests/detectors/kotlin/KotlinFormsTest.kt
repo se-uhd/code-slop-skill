@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of the second adversarial review that the Kotlin detectors find, each next to a form that passes. */
+/** The forms from the second adversarial review that the Kotlin detectors find, each next to a form that passes. */
 class KotlinFormsTest {
     @TempDir
     lateinit var root: Path
@@ -114,7 +114,7 @@ class KotlinFormsTest {
     }
 
     @Test
-    fun `a runCatching that ends a block other than a function body, or the text, gives no finding`() {
+    fun `a runCatching that ends a block other than a function body, or the text, does not give a finding`() {
         val block =
             """
             fun check(ok: Boolean) {
@@ -317,7 +317,7 @@ class KotlinFormsTest {
             fun plain() = 4
             """.trimIndent()
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3, 4, 5, 6, 8, 12)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(3, 4, 5, 6, 8, 12)
     }
 
     private companion object {

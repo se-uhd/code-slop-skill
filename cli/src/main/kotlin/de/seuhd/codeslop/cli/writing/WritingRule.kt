@@ -7,12 +7,12 @@ import de.seuhd.codeslop.cli.config.Config
 import java.util.ServiceLoader
 
 /**
- * A rule of the catalog `rules/writing.toml`: the kinds of text that it applies to, the [detector] that finds its
- * cases, and the data of that detector, such as a list of words or of patterns.
+ * A rule in the catalog `rules/writing.toml`: the kinds of text that it applies to, the [detector] that finds its
+ * cases, and the data for that detector, such as a list of words or patterns.
  */
 class WritingRule(
     private val rule: CatalogRule,
-    /** The position of the rule in its catalog, which orders the findings of one line. */
+    /** The position of the rule in its catalog, which orders the findings on one line. */
     val position: Int = 0
 ) {
     val id: String get() = rule.id
@@ -29,12 +29,12 @@ class WritingRule(
             .toSet()
 
     /**
-     * The convention that the rule states, such as the sentence case of headings, or null for a rule that finds a mark
-     * of generated text. A finding of a convention is a candidate unless the repository follows it.
+     * The convention that the rule sets, such as sentence case in headings, or null for a rule that finds a mark of
+     * generated text. A finding of a convention is a candidate unless the repository follows the convention.
      */
     val convention: String? = config.string("convention")
 
-    /** The kinds of text in which a finding of the rule is only a candidate, which never blocks. */
+    /** The kinds of text in which a finding of the rule is only a candidate and never blocks. */
     val candidateKinds: Set<TextKind> =
         config
             .strings("candidate-kinds")
@@ -42,10 +42,10 @@ class WritingRule(
             .mapNotNull(TextKind::of)
             .toSet()
 
-    /** The names of [kinds] that name no kind of text, which the catalog check reports. */
+    /** The entries of the field `kinds` that are not a kind of text, which the catalog check reports. */
     val unknownKinds: List<String> = config.strings("kinds").orEmpty().filter { TextKind.of(it) == null }
 
-    /** The words of a rule of the detector `words`, each with the text to use instead. */
+    /** For a rule of the detector `words`, each word with the text to use instead. */
     val words: Map<String, String> =
         (config.value("words") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }
 
@@ -61,51 +61,51 @@ class WritingRule(
             .toSet()
     val ranges: List<IntRange> = ranges("ranges")
 
-    /** The code points that show as an emoji by default, the property Emoji_Presentation of Unicode. */
+    /** The code points that show as an emoji by default, which have the Unicode property Emoji_Presentation. */
     val emoji: Set<Int> = ranges("emoji").flatten().toSet()
 
-    /** The code points of the property Emoji of Unicode that show as an emoji only before the variation selector. */
+    /** The code points with the Unicode property Emoji that show as an emoji only before the variation selector. */
     val emojiWithSelector: Set<Int> = ranges("emoji-with-selector").flatten().toSet()
     val maxWords: Int? = config.int("max-words")
 
-    /** The fewest words of a sentence that a rule of the band of `min-words` to `max-words` reports. */
+    /** The fewest words in a sentence that a rule for the range from `min-words` to `max-words` reports. */
     val minWords: Int? = config.int("min-words")
     val minRun: Int = config.int("min-run") ?: 2
 
-    /** The common abbreviations that need no definition in a text. */
+    /** The common abbreviations that a text does not have to define. */
     val abbreviations: Set<String> = config.strings("abbreviations").orEmpty().toSet()
 
-    /** The words that a convention writes in capitals, such as a method of HTTP, which are no abbreviations. */
+    /** The words that a convention writes in capitals, such as an HTTP method, which are not abbreviations. */
     val capitals: Set<String> = config.strings("capitals").orEmpty().toSet()
 
-    /** The nouns of the lists `programs`, `things`, and `texts` of a rule of the detector `subjects`. */
+    /** The nouns in the lists `programs`, `things`, `acts`, and `texts` of a rule of the detector `subjects`. */
     val nouns: Map<NounClass, Set<String>> = NounClass.lists(config)
 
     private val verbTable: Map<String, List<String>> = lists(config.value("verbs"))
 
-    /** The verbs of each class of the table `verbs`, such as `mind = ["know"]`, in their base form. */
+    /** The verbs in each class of the table `verbs`, such as `mind = ["know"]`, in their base form. */
     val verbs: Map<VerbClass, List<String>> =
         verbTable.mapNotNull { (key, verbs) -> VerbClass.of(key)?.let { it to verbs } }.toMap()
 
-    /** The keys of the table `verbs` that name no class of verbs, which the catalog check reports. */
+    /** The keys of the table `verbs` that are not a verb class, which the catalog check reports. */
     val unknownVerbClasses: List<String> = verbTable.keys.filter { VerbClass.of(it) == null }
 
     /**
-     * The past tense of each verb of [verbs] whose past tense does not end in a plain `-ed`, and its past participle
-     * when that differs, as in `know = ["knew", "known"]`.
+     * The past tense of each verb in [verbs] that does not form it with a plain `-ed`, and its past participle when
+     * that differs, as in `know = ["knew", "known"]`.
      */
     val pastTense: Map<String, List<String>> = lists(config.value("past-tense"))
 
-    /** The verbs of [verbs] that count only in the frame `call X Y`, which gives a name. */
+    /** The verbs in [verbs] that count only in the naming frame `call X Y`. */
     val namingVerbs: Set<String> = config.strings("naming-verbs").orEmpty().toSet()
 
-    /** The verbs of [verbs] whose form with `-s` is also a plural noun, such as `names`. */
+    /** The verbs in [verbs] with an `-s` form that is also a plural noun, such as `names`. */
     val nounForms: Set<String> = config.strings("noun-forms").orEmpty().toSet()
 
-    /** The nouns of the lists after which a name stands, as `root` in `the argument root`. */
+    /** The nouns that can stand before a name in apposition, such as `argument` in `the argument root`. */
     val nameNouns: Set<String> = config.strings("name-nouns").orEmpty().toSet()
 
-    /** The regular expressions of the list [key] of the rule, such as the labels of the detector `deferrals`. */
+    /** The regular expressions in the list [key] of the rule, such as the labels for the detector `deferrals`. */
     fun regexes(key: String): List<Regex> = config.strings(key).orEmpty().map(::Regex)
 
     /** The examples of the rule, each with its kind of text and a bad and a good text. */
@@ -121,7 +121,7 @@ class WritingRule(
         val good: String?
     )
 
-    /** A finding of this rule at [line] of [passage], which is a [candidate] also outside a heuristic rule. */
+    /** A finding of this rule at [line] of [passage]. [candidate] marks it as a candidate for any rule. */
     fun finding(
         passage: Passage,
         line: Int,
@@ -152,8 +152,8 @@ class WritingRule(
         private const val HEX = 16
 
         /**
-         * The kinds of the examples that show [kind]: its own, for an instruction a document, and for a text of a
-         * session a post or a document.
+         * The kinds of the examples that show [kind]: [kind] itself, `doc` for an instruction, and `post` and `doc` for
+         * a session text, such as a brief or a reply.
          */
         fun exampleKinds(kind: TextKind): Set<String> =
             when {
@@ -169,15 +169,15 @@ class WritingRule(
 }
 
 /**
- * A detector of the rules of `rules/writing.toml` that name it in their field `detector`, such as `words` for the
- * rules with a list of words. Each detector is a service in `META-INF/services`, so a new kind of detection adds a
- * class and a line there and changes no other code.
+ * A detector for the rules in `rules/writing.toml` that name it in their field `detector`, such as `words` for the
+ * rules with a list of words. Each detector is a service in `META-INF/services`, so a new detector needs a class and a
+ * line there and no change to other code.
  */
 interface WritingDetector {
     /** The name that a rule gives in its field `detector`. */
     val name: String
 
-    /** The cases of [rule] in [passages], which hold the passages of one file or one commit in their order. */
+    /** The cases of [rule] in [passages], which are the passages of one file or one commit in their order. */
     fun find(
         rule: WritingRule,
         passages: List<Passage>,
@@ -185,7 +185,7 @@ interface WritingDetector {
     ): List<WritingFinding>
 }
 
-/** The registry of the detectors of the writing rules. */
+/** The registry of the writing detectors. */
 object WritingDetectors {
     val all: List<WritingDetector> by lazy {
         ServiceLoader.load(WritingDetector::class.java, WritingDetector::class.java.classLoader).toList()

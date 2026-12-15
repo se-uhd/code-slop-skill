@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.io.path.readText
 
 /**
- * The review skills write their reports to `build/code-slop/`, whose `.gitignore` ignores every file in the folder, so
- * that no check of a repository reads a report. The repository of the tests is the case of seuhd-infra on 2026-12-03:
- * Git does not ignore `build/`, and the limits file of the Markdown files has no entry for a report.
+ * The review skills write their reports to `build/code-slop/`, which has a `.gitignore` that ignores every file in the
+ * folder, so that no check in a repository reads a report. The test repository reproduces seuhd-infra on 2026-12-03:
+ * Git does not ignore `build/`, and the file of `[markdown] limits` has no entry for a report.
  */
 class SkillReportsTest {
     @TempDir

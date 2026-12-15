@@ -17,10 +17,10 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
 /**
- * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` of one line to an ADR of the
- * folder `adrDirectory`, by its number with any count of digits. `// External: <link> <reason>` of at most three lines
- * passes too, for a constraint of a library or platform. Comments on consecutive lines count as one comment (rules
- * `comment-is-a-pointer` and `short-pointer`). An exemption comment stands inside such a pointer, as in
+ * Reports each comment other than KDoc, unless it is a one-line pointer `// ADR-NNN <text>` to an ADR in the folder
+ * `adrDirectory`, where the number has any count of digits. `// External: <link> <reason>` with at most three lines
+ * also passes, for a constraint of a library or platform. Comments on consecutive lines count as one comment (rules
+ * `comment-is-a-pointer` and `short-pointer`). An exemption comment goes inside such a pointer, as in
  * `// ADR-024 code-slop: allow skip-without-reason <reason>`, and its reason can continue on two more lines.
  */
 class LineComment(
@@ -127,6 +127,6 @@ class LineComment(
         fun unknown(
             number: String,
             directory: String
-        ) = "The pointer names ADR-$number, which $directory/ does not hold. Point to the ADR that states the reason."
+        ) = "The pointer names ADR-$number, which is not in $directory/. Point to the ADR that states the reason."
     }
 }

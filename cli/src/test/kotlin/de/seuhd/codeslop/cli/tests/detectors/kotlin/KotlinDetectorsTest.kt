@@ -269,8 +269,8 @@ class KotlinDetectorsTest {
             val unknown = MIN_PRICE
             """.trimIndent()
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(4, 6)
-        assertThat(lines(JvmConstraintConstant(), text, production, prefixes("CAP"))).containsExactly(4, 5, 6)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(4, 6)
+        assertThat(lines(JvmBoundaryConstant(), text, production, prefixes("CAP"))).containsExactly(4, 5, 6)
     }
 
     @Test
@@ -282,7 +282,7 @@ class KotlinDetectorsTest {
             )
         val text = "val range = Bounds.MIN_ITEMS..Bounds.MAX_ITEMS\n"
 
-        val findings = Detection(root).findings(JvmConstraintConstant(), path, text, production)
+        val findings = Detection(root).findings(JvmBoundaryConstant(), path, text, production)
 
         assertThat(findings.map { it.line }).containsExactly(1, 1)
         assertThat(findings[0].message).contains("MIN_ITEMS")
@@ -294,7 +294,7 @@ class KotlinDetectorsTest {
         val production = mapOf("src/main/kotlin/Prices.kt" to "package shop\n\nconst val MIN_PRICE = 1\n")
         val text = "import shop.MIN_PRICE\n\nval cheap = MIN_PRICE - 1\nval named = Prices.MIN_PRICE\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(3)
     }
 
     @Test
@@ -302,7 +302,7 @@ class KotlinDetectorsTest {
         val production = mapOf("src/main/kotlin/Limits.kt" to "package shop.cart\n\nconst val MAX_ITEMS = 5\n")
         val text = "import shop.cart.MAX_ITEMS\n\nval many = MAX_ITEMS + 1\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(3)
     }
 
     @Test
@@ -310,7 +310,7 @@ class KotlinDetectorsTest {
         val production = mapOf("src/main/kotlin/Limits.kt" to "package shop\n\nconst val MAX_ITEMS = 5\n")
         val text = "package shop\n\nprivate const val MAX_ITEMS = 3\n\nval many = MAX_ITEMS + 1\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).isEmpty()
+        assertThat(lines(JvmBoundaryConstant(), text, production)).isEmpty()
     }
 
     @Test
@@ -328,7 +328,7 @@ class KotlinDetectorsTest {
             val other = cart.run { MAX_ITEMS }
             """.trimIndent()
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1, 2, 3)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(1, 2, 3)
     }
 
     @Test
@@ -348,7 +348,7 @@ class KotlinDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(5, 6, 7, 8)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(5, 6, 7, 8)
     }
 
     @Test
@@ -368,7 +368,7 @@ class KotlinDetectorsTest {
             )
         val text = "val many = List(Order.MAX_ITEMS + 1) { \"item\" }\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(1)
     }
 
     @Test
@@ -399,12 +399,12 @@ class KotlinDetectorsTest {
             )
         val text = "val retries = Handler.MAX_RETRIES + 1\nval empty = Cart.MIN_ITEMS - 1\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1, 2)
+        assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(1, 2)
     }
 
     @Test
-    fun `finds no limit without production constants`() {
-        assertThat(lines(JvmConstraintConstant(), "val many = Bounds.MAX_ITEMS + 1\n")).isEmpty()
+    fun `does not find a limit without production constants`() {
+        assertThat(lines(JvmBoundaryConstant(), "val many = Bounds.MAX_ITEMS + 1\n")).isEmpty()
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
@@ -14,8 +15,8 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 
 /**
- * The runner `code-slop.sh`, which finds Java and the jar that the mise configuration pins in the data directory of
- * mise, without mise on the PATH. A script in place of `java` prints its arguments, so the test needs neither.
+ * The runner `code-slop.sh`, which finds Java and the jar that the mise configuration pins in the mise data directory,
+ * without mise on the PATH. A script in place of `java` prints its arguments, so the tests need neither Java nor a jar.
  */
 class RunnerTest {
     @TempDir
@@ -50,7 +51,8 @@ class RunnerTest {
         checksum: String,
         environment: Map<String, String> = emptyMap(),
         path: String = "/usr/bin:/bin",
-        config: Pair<String, String> = "mise.toml" to pin(checksum)
+        config: Pair<String, String> = "mise.toml" to pin(checksum),
+        shell: String = "/bin/sh"
     ): Pair<Int, String> {
         val repository = Repository(work.resolve("repo"))
         repository.write(config.first, config.second)
@@ -58,7 +60,7 @@ class RunnerTest {
         Files.createDirectories(copy.parent)
         Files.copy(runner, copy, StandardCopyOption.REPLACE_EXISTING)
         val process =
-            ProcessBuilder("/bin/sh", copy.toString(), "check-commit", "--range", "HEAD").redirectErrorStream(true)
+            ProcessBuilder(shell, copy.toString(), "check-commit", "--range", "HEAD").redirectErrorStream(true)
         process.environment().apply {
             clear()
             put("PATH", path)
@@ -118,6 +120,102 @@ class RunnerTest {
     }
 
     @ParameterizedTest
+    @CsvSource("true, true", "false, true", "true, false")
+    fun `a folder of CODE_SLOP_JAR without a jar gets a note that asks only for a jar there, also in a checkout`(
+        checkout: Boolean,
+        exists: Boolean
+    ) {
+        java(exitCode = 0)
+        val folder = work.resolve("repo/cli/build/libs")
+        if (exists) Files.createDirectories(folder)
+        if (checkout) Repository(work.resolve("repo")).write("plugins/code-slop/hooks/code-slop.sh", "#!/bin/sh\n")
+
+        val (code, output) = run(JarPin.sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
+
+        assertThat(code).isEqualTo(1)
+        assertThat(output)
+            .startsWith("code-slop:")
+            .contains(folder.toString(), "jar there")
+            .doesNotContain("CODE_SLOP_JAR to", "gradle :cli:shadowJar", "-jar")
+    }
+
+    @Test
+    fun `a file of CODE_SLOP_JAR that is not a jar gets a note that asks to point the variable to a jar`() {
+        java(exitCode = 0)
+        val file = work.resolve("missing.jar")
+
+        val (code, output) = run(JarPin.sha256(jar), mapOf("CODE_SLOP_JAR" to file.toString()))
+
+        assertThat(code).isEqualTo(1)
+        assertThat(output)
+            .startsWith("code-slop:")
+            .contains(file.toString(), "CODE_SLOP_JAR to")
+            .doesNotContain("jar there", "-jar")
+    }
+
+    @Test
+    fun `runs a jar of a folder of CODE_SLOP_JAR through a link of its own and removes it and those of ended runs`() {
+        java(exitCode = 0)
+        val folder = Files.createDirectories(work.resolve("jars"))
+        Files.writeString(folder.resolve("code-slop-cli-2026-12.jar"), "jar")
+        Files.writeString(folder.resolve(".code-slop-run-2147483646.jar"), "jar of an ended run")
+        val live = ".code-slop-run-${ProcessHandle.current().pid()}.jar"
+        Files.writeString(folder.resolve(live), "jar of a live run")
+
+        val (code, output) = run(JarPin.sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
+
+        assertThat(code).isEqualTo(0)
+        assertThat(output).contains("-jar $folder/.code-slop-run-").doesNotContain("code-slop-cli-2026-12.jar")
+        assertThat(Files.list(folder).use { files -> files.map { it.fileName.toString() }.toList() })
+            .containsExactlyInAnyOrder("code-slop-cli-2026-12.jar", live)
+    }
+
+    @Test
+    fun `runs the jar of a read-only folder of CODE_SLOP_JAR by its path, without trying to link it there`() {
+        java(exitCode = 0)
+        val folder = Files.createDirectories(work.resolve("jars"))
+        val picked = Files.writeString(folder.resolve("code-slop-cli-2026-12.jar"), "jar")
+        val calls = work.resolve("ln-calls")
+        val ln = Files.createDirectories(work.resolve("logged")).resolve("ln")
+        Files.writeString(ln, $$"#!/bin/sh\necho \"$*\" >> '$$calls'\nexec /bin/ln \"$@\"\n")
+        Files.setPosixFilePermissions(ln, PosixFilePermissions.fromString("rwxr-xr-x"))
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
+        val environment = mapOf("CODE_SLOP_JAR" to folder.toString())
+
+        val (code, output) =
+            try {
+                run(JarPin.sha256(jar), environment, path = "${ln.parent}:/usr/bin:/bin")
+            } finally {
+                Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"))
+            }
+
+        assertThat(code).isZero()
+        assertThat(output).contains("-jar $picked check-commit")
+        assertThat(calls).doesNotExist()
+    }
+
+    @ParameterizedTest
+    @CsvSource("TERM, 143", "INT, 130", "HUP, 129")
+    fun `removes the link and the temporary file of a run that a signal ends, also in dash`(
+        signal: String,
+        status: Int
+    ) {
+        val home = java(exitCode = 0)
+        Files.writeString(home.resolve("bin/java"), $$"#!/bin/sh\nkill -$$signal $PPID\nsleep 1\n")
+        val folder = Files.createDirectories(work.resolve("jars"))
+        Files.writeString(folder.resolve("code-slop-cli-2026-12.jar"), "jar")
+        val temporary = Files.createDirectories(work.resolve("tmp"))
+        val environment = mapOf("CODE_SLOP_JAR" to folder.toString(), "TMPDIR" to temporary.toString())
+
+        val (code, _) = run(JarPin.sha256(jar), environment, shell = DASH)
+
+        assertThat(code).isEqualTo(status)
+        assertThat(Files.list(folder).use { files -> files.map { it.fileName.toString() }.toList() })
+            .containsExactly("code-slop-cli-2026-12.jar")
+        assertThat(Files.list(temporary).use { it.toList() }).isEmpty()
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = [".mise.toml", ".config/mise.toml", "mise/config.toml", "table"])
     fun `finds the pin in each configuration file of mise, also as a table of its own`(spelling: String) {
         java(exitCode = 0)
@@ -171,6 +269,9 @@ class RunnerTest {
     private companion object {
         const val TIMEOUT = 30L
         const val SHA256_LENGTH = 64
+
+        // External: https://wiki.ubuntu.com/DashAsBinSh /bin/sh in CI is dash, which skips an EXIT trap on a signal
+        val DASH = listOf("/bin/dash", "/usr/bin/dash", "/bin/sh").first { Files.isExecutable(Path.of(it)) }
         val RUNNER_TOOLS = listOf("dirname", "git", "sed", "head", "cut", "mktemp", "grep", "cat", "rm", "awk")
         val CHECKSUM_TOOLS = listOf("sha256sum", "shasum", "perl")
     }

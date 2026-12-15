@@ -14,7 +14,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The defaults of the rule index and of the advice of `file-within-line-limit`, which name no folder or task of a
+ * The defaults of the rule index and of the advice of `file-within-line-limit` do not name a folder or a task of a
  * consumer.
  */
 class RuleIndexDefaultsTest {
@@ -93,7 +93,7 @@ class RuleIndexDefaultsTest {
     }
 
     @Test
-    fun `the default advice for a long file names no folder of a repository`() {
+    fun `the default advice for a long file does not name a folder of a repository`() {
         assertThat(MarkdownLimits.DEFAULT_MAX_LINES_ADVICE).doesNotContain("doc/", "docs/", ".claude/")
     }
 }

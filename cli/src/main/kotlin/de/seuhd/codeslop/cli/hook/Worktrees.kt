@@ -17,21 +17,21 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The worktrees that the hook acts in: those of the repository of [project], or of any repository when [project] is
- * null, with the session records in the common Git directory of each repository.
+ * The worktrees that the hook works in: those of the repository at [project], or of any repository when [project] is
+ * null. Each repository keeps its session records in its common Git directory.
  */
 class Worktrees(
     val project: Path?
 ) {
     private val projectCommonDir = project?.let(Git::commonDir)
 
-    /** The root of the worktree that holds [dir], if it belongs to the repository of the project. */
+    /** Returns the root of the worktree that contains [dir], or null when [dir] is not in a worktree of the project. */
     fun of(dir: Path): Path? {
         val root = Git.toplevel(dir) ?: return null
         return root.takeIf { projectCommonDir == null || Git.commonDir(root) == projectCommonDir }
     }
 
-    /** [files] by the root of the worktree that holds them, without the files outside of these worktrees. */
+    /** Groups [files] by the root of their worktree, and drops the files outside these worktrees. */
     fun group(files: List<Path>): Map<Path, List<Path>> =
         files
             .groupBy { it.parent }
@@ -50,7 +50,7 @@ class Worktrees(
         return paths.filter { it !in ignored }
     }
 
-    /** [files], also deleted ones, relative to the worktree [root] by the real path of their directory. */
+    /** Returns [files], deleted ones included, relative to [root], through the real path of each parent directory. */
     fun named(
         root: Path,
         files: List<Path>
@@ -68,7 +68,7 @@ class Worktrees(
     fun session(
         root: Path,
         sessionId: String?
-    ): Session = Session(Session.stateDir(commonDir(root)), sessionId)
+    ): Session = Session(Session.stateDir(commonDir(root)), sessionId, root)
 }
 
 internal fun Check.runSafely(
@@ -132,9 +132,21 @@ internal fun weakened(
     config: Config,
     base: String,
     paths: List<String>
+): CheckResult = weakening(root, config, base, paths).blocking()
+
+// ADR-005 the findings of change-weakens-test, which an exemption comment can cover, apart from the failure to compare
+// a file, which no comment can cover
+internal fun weakening(
+    root: Path,
+    config: Config,
+    base: String,
+    paths: List<String>
 ): CheckResult =
     runCatching { CheckResult(violations = Weakening(root, config, base).violations(paths)) }
-        .getOrElse { CheckResult(failures = listOf("${Weakening.RULE} failed: $it")) }
+        .getOrElse {
+            val failure = if (it is Weakening.Failure) it.message else "${Weakening.RULE} failed: ${it.message ?: it}"
+            CheckResult(failures = listOf("$failure. Check by hand whether the change weakens the tests."))
+        }
 
 internal fun guarded(
     root: Path,

@@ -6,10 +6,10 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The data files of the production code among the [files] of a repository, whose values are production text, as the
- * string literals of the production code are. A data file is a file of tab-separated values, comma-separated values, or
- * JSON outside the directories of the tests and of the tools. A string literal of a production file names it by its
- * path, or a glob of `[tests] data` does. [read] gives the text of a file.
+ * The data files among the [files] of a repository: TSV, CSV, and JSON files that a string literal in a production file
+ * names or that a glob of `[tests] data` matches. A literal names only a file outside test and tool directories such as
+ * `.github`, while a glob can also match a file in a test directory. Their values count as production text, as the
+ * string literals of the production code do. [read] returns the text of a file.
  */
 class DataFiles(
     private val files: List<String>,
@@ -29,23 +29,24 @@ class DataFiles(
     }
     private val phrases = mutableMapOf<String, List<Phrase>>()
 
-    /** The data files that a string literal of one of the [production] files names, and the files of `[tests] data`. */
+    /** The data files that a string literal in one of the [production] files names, and those of `[tests] data`. */
     fun of(production: List<SourceFile>): Set<String> = (production.flatMap(::named) + configured).toSortedSet()
 
-    /** The globs of `[tests] data` that name no file of tab-separated values, comma-separated values, or JSON. */
+    /** The globs of `[tests] data` that do not match a TSV, CSV, or JSON file. */
     fun unmatched(): List<String> =
         globs.filter { glob ->
             val pattern = Glob(glob)
             files.none { readable(it) && pattern.matches(it) }
         }
 
-    /** The phrases of the values of the data file [path], none when the file cannot be read. */
+    /** The phrases in the values of the data file [path], or none when the file cannot be read. */
     fun phrases(path: String): List<Phrase> =
         phrases.getOrPut(path) { read(path)?.let { values(path, it) }.orEmpty().flatMap(Phrases::ofValue) }
 
     /**
-     * The data files that a string literal of [file] names by a path relative to the directory of [file] or to the
-     * root. A literal also names a data file by the end of its path, such as `$REPO_DIR/mac/products.tsv`.
+     * The data files that a string literal in [file] names by a path relative to the directory of [file] or to the
+     * root. A literal such as `$REPO_DIR/mac/products.tsv` also names `mac/products.tsv`, since one path ends with the
+     * other.
      */
     fun named(file: SourceFile): Set<String> {
         val directory = file.path.substringBeforeLast('/', "")
@@ -86,21 +87,21 @@ class DataFiles(
     }
 
     companion object {
-        /** The key of the globs of the data files that no production file names by its path. */
+        /** The configuration key for globs of data files that no production file names by path. */
         const val KEY = "tests.data"
 
         private val EXTENSIONS = setOf("tsv", "csv", "json")
         private val PATH = Regex("""[\p{L}\p{N}_.@+~/-]+""")
 
-        /** Whether [values] reads the file [path]: a file of tab-separated values, comma-separated values, or JSON. */
+        /** Whether [values] can read [path], that is, whether it is a TSV, CSV, or JSON file. */
         fun readable(path: String): Boolean = extension(path) in EXTENSIONS
 
         private fun extension(path: String): String =
             path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
 
         /**
-         * The values of the data file [path] with the text [text]: the fields of each line of a table, or the strings
-         * of a JSON document without the names of its members. A JSON document that does not parse has none.
+         * The values in [text], the content of the data file [path]: the fields of each table row, or the strings of a
+         * JSON document without its member names. A JSON document that does not parse has no values.
          */
         fun values(
             path: String,
@@ -120,7 +121,7 @@ class DataFiles(
                 else -> emptyList()
             }
 
-        // External: https://www.rfc-editor.org/rfc/rfc4180#section-2 a quoted field holds commas, breaks, and ""
+        // External: https://www.rfc-editor.org/rfc/rfc4180#section-2 a quoted field holds commas, line breaks, and ""
         private fun csv(text: String): List<String> {
             val fields = mutableListOf<String>()
             val field = StringBuilder()

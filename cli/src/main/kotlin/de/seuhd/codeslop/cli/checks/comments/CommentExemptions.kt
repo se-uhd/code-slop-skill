@@ -4,10 +4,11 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The lines of comment text that an exemption comment covers in `check-comments`. It covers its own line after code,
- * or the rest of its comment. As the end of its comment, it covers the comment or the declaration right below it
- * without its body. An exemption comment can also be a comment of a program in the file, such as an awk program.
- * `allow-file` covers the file. Unlike an exemption of the test scanner, it never covers the comments inside a block.
+ * The lines of comment text that an exemption comment covers in `check-comments`. After code, it covers its own line,
+ * and otherwise the rest of its comment. At the end of its comment, it also covers the comment or the declaration
+ * directly below, without the body of the declaration. An exemption comment can also be in a program inside the file,
+ * such as an awk program, and `allow-file` covers the whole file. Unlike an exemption of the test scanner, it never
+ * covers the comments inside a block.
  */
 class CommentExemptions(
     private val file: SourceFile,

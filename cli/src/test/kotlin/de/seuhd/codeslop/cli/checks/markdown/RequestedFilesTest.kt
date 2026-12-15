@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The violations of check-markdown for a list of changed files, which also name the files that a file belongs to. */
+/** check-markdown on changed files also reports violations of the file groups and folders that they belong to. */
 class RequestedFilesTest {
     @TempDir
     private lateinit var dir: Path

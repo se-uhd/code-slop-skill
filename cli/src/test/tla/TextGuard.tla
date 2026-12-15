@@ -1,20 +1,21 @@
 ------------------------------ MODULE TextGuard ------------------------------
 (***************************************************************************)
-(* The protocol of the hook before a tool call that posts a text or hands *)
-(* a brief or a report to another agent (docs/design.md, TextGuard.kt).   *)
-(* The agent sends a text, which the writing rules find problems in or    *)
-(* not. The hook lets a text without problems through, refuses a text     *)
-(* with problems, and records its hash, and the agent then sends a text   *)
-(* again, the same or another one. The identical text, or any text after  *)
-(* MaxBlocks refusals since the last prompt of the user, goes to the user *)
-(* or passes with a note. The agent may also commit a configuration that  *)
-(* switches the check off or on, and the hook reads the configuration     *)
-(* that the session record holds from the last prompt. The model checks   *)
-(* that the hook refuses at most MaxBlocks times between two prompts,     *)
-(* never with MaxBlocks = 0, never refuses a text that it refused before, *)
-(* never lets a text through unchecked in a turn in which it refused one, *)
-(* and that every attempt to send a text ends with the call running or    *)
-(* the user deciding, whatever the agent sends or commits.                *)
+(* The protocol of the hook that runs before a tool call that posts a text *)
+(* or hands a brief or a report to another agent (docs/design.md,          *)
+(* TextGuard.kt). The agent sends a text, in which the writing rules may   *)
+(* or may not find problems. The hook lets a text without problems pass.   *)
+(* It refuses a text with problems and records its hash, and the agent     *)
+(* then sends the same text or another one. The identical text, or any     *)
+(* text after MaxBlocks refusals since the last prompt of the user, goes   *)
+(* to the user or passes with a note. The agent may also commit a          *)
+(* configuration that switches the check off or on, and the hook reads the *)
+(* configuration that the session record holds from the last prompt. The   *)
+(* model checks that the hook refuses at most MaxBlocks times between two  *)
+(* prompts, and never when MaxBlocks = 0. It also checks that the hook     *)
+(* never refuses a text twice in a session and never lets a text through   *)
+(* unchecked in a turn in which it refused one. Every attempt to send a    *)
+(* text has to end with the call running or the user deciding, whatever    *)
+(* the agent sends or commits.                                             *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -26,10 +27,10 @@ VARIABLES
     bad,            \* the texts with blocking findings
     phase,          \* "writing", "deciding", or "done"
     text,           \* the text that the hook decides on
-    refused,        \* the hashes of the refused texts in the session record, which it keeps for the session
+    refused,        \* the hashes of the refused texts, which the session record keeps for the whole session
     count,          \* the refusals since the last prompt of the user
-    committed,      \* whether the configuration in HEAD switches the check on, which a commit of the agent changes
-    recorded,       \* whether the configuration of the session record, from the last prompt, switches it on
+    committed,      \* whether the configuration in HEAD switches the check on, which the agent can change by a commit
+    recorded,       \* whether the configuration that the session record holds from the last prompt switches it on
     ever,           \* the texts that the hook refused in the session, which the properties read
     twice,          \* whether the hook refused a text that it had refused before
     refusedInTurn,  \* whether the hook refused a text since the last prompt
@@ -76,7 +77,7 @@ Commit ==
     /\ committed' \in BOOLEAN
     /\ UNCHANGED <<bad, phase, text, refused, count, recorded, ever, twice, refusedInTurn, unchecked>>
 
-\* The configuration of the record switches the check off, so the call runs without a check.
+\* The configuration in the session record switches the check off, so the call runs unchecked.
 Skip ==
     /\ phase = "deciding"
     /\ ~recorded

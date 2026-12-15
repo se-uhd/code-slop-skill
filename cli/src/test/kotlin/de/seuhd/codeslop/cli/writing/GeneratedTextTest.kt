@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** A file that a generator marks keeps its comments and messages in the writing rules, as in `check-comments`. */
+/** The writing rules check the comments and messages of a file that a generator marks, as `check-comments` does. */
 class GeneratedTextTest {
     @TempDir
     private lateinit var dir: Path

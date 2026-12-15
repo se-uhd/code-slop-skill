@@ -14,8 +14,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `[commit] subject = "plain"` takes a subject without a type and a scope, as pi-mattermost writes it. The limits, the
- * period, the body, and the trailers still apply, and a key of the type or the scope is a failure of the check.
+ * `[commit] subject = "plain"` accepts a subject without a type and a scope, as pi-mattermost writes it. The limits,
+ * the period, the body, and the trailers still apply, and a key for the type or the scope fails the check.
  */
 class PlainSubjectTest {
     @TempDir
@@ -37,7 +37,7 @@ class PlainSubjectTest {
     }
 
     @Test
-    fun `a plain subject takes no key of the type or the scope`() {
+    fun `a plain subject does not take a key of the type or the scope`() {
         listOf("types = [\"feat\"]", "scopes = [\"cli\"]", "scope-pattern = \"[a-z]+\"", "scope-required = true")
             .forEach { key ->
                 assertThatThrownBy { CommitFormat.from(config("$PLAIN$key\n")) }

@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The check of what the guard could not see (ADR 016), with the events of Claude Code and Codex. After each shell
- * command and at the end of a turn, it names a change of the hooks of a push and a push without a review record.
+ * command and at the end of a turn, it reports a change of the push hooks and a push without a review record.
  */
 class PushWatchTest {
     @TempDir
@@ -37,7 +37,7 @@ class PushWatchTest {
             repository.git("push", "-q", "-u", "origin", "main")
         }
 
-    // ADR-016 the project is the worktree of the launcher of the session, which may differ from the working directory
+    // ADR-016 the project is the worktree that holds the launcher of the session, which can differ from cwd
     private fun handle(
         client: String,
         name: String,
@@ -52,6 +52,13 @@ class PushWatchTest {
     private fun shell(client: String): Map<*, *> = handle(client, "post-tool-use-bash")
 
     private fun push(vararg args: String) = reviews.repository.git("push", "-q", "--no-verify", *args)
+
+    // ADR-016 the branch and the remote-tracking ref turn the records off, so that the guard no longer applies
+    private fun pause() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        reviews.repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
+    }
 
     private fun worktree(name: String): Path {
         val dir = work.resolve(name)
@@ -76,7 +83,7 @@ class PushWatchTest {
     }
 
     @Test
-    fun `keeps one state of the hooks for each worktree, so that sessions in two worktrees get no note`() {
+    fun `keeps one state of the hooks for each worktree, so that the sessions in two worktrees do not get a note`() {
         val side = worktree("side")
         handle("claude", "user-prompt-submit")
         handle("codex", "user-prompt-submit", cwd = side, project = side)
@@ -144,7 +151,7 @@ class PushWatchTest {
     @Test
     fun `names a change of the hooks in a worktree whose path has a tab`() {
         val tabbed = fixture(work.resolve("tab\tbed"), "[review]\nrequired = true\n")
-        val watch = PushWatch(tabbed.root, Config.committed(tabbed.root))
+        val watch = PushWatch(tabbed.root, Config.committed(tabbed.root)) { true }
         watch.start()
         tabbed.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
 
@@ -154,11 +161,11 @@ class PushWatchTest {
     }
 
     @Test
-    fun `names no change of the hooks in a turn whose branch requires no review records, also after a check`() {
+    fun `does not name a change of the hooks where neither the branch nor a remote requires records, after a check`() {
         handle("claude", "user-prompt-submit")
-        reviews.repository.git("checkout", "-q", "-b", "paused")
         reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
         reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        reviews.repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
         handle("claude", "user-prompt-submit")
         reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
 
@@ -168,9 +175,52 @@ class PushWatchTest {
     }
 
     @Test
+    fun `does not name a change of the hooks from a turn without the guard when a later turn requires records`() {
+        handle("claude", "user-prompt-submit")
+        pause()
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\n")
+        reviews.repository.commit("chore: require reviews\n\n- Require the reviews")
+        reviews.repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+        handle("claude", "user-prompt-submit")
+        val after = shell("claude")
+
+        assertThat(after).isEmpty()
+    }
+
+    @Test
+    fun `does not name a change of the hooks from the start of a turn once the guard no longer applies`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+        handle("claude", "user-prompt-submit")
+        pause()
+        handle("claude", "user-prompt-submit")
+
+        val stop = handle("claude", "stop")
+
+        assertThat(stop).isEmpty()
+    }
+
+    @Test
+    fun `names a change of the hooks on a branch that pauses the records while the default branch requires them`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("checkout", "-q", "-b", "paused")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+
+        val after = shell("claude")
+
+        assertThat(after["systemMessage"].toString()).contains("/tmp/elsewhere", "hooks")
+    }
+
+    @Test
     fun `names a change of the hooks of a root that Git lists under another path, such as a symbolic link`() {
         val link = Files.createSymbolicLink(work.resolve("link"), reviews.root)
-        val watch = PushWatch(link, Config.committed(link))
+        val watch = PushWatch(link, Config.committed(link)) { true }
         watch.start()
         reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
 
@@ -180,7 +230,7 @@ class PushWatchTest {
     }
 
     @Test
-    fun `names no change after which Git runs the vendored hook, as the postinstall of mise sets it`() {
+    fun `does not name a change after which Git runs the vendored hook, as the postinstall of mise sets it`() {
         reviews.repository.git("config", "--unset", "core.hooksPath")
         handle("claude", "user-prompt-submit")
         reviews.repository.git("config", "core.hooksPath", ".githooks")
@@ -264,22 +314,28 @@ class PushWatchTest {
     }
 
     @Test
-    fun `names the first push to a remote and a new ref of a remote without a default branch`() {
+    fun `names the first push to a remote, and checks a new ref of a remote without HEAD from its main`() {
         handle("claude", "user-prompt-submit")
         val mirror = work.resolve("mirror.git")
         Files.createDirectories(mirror)
         Repository.bare(mirror)
         reviews.repository.git("remote", "add", "mirror", mirror.toString())
         val head = reviews.commit("src/app.sh", "echo mirrored\n")
-        push("mirror", "main:develop")
+        push("mirror", "main")
         val first = shell("claude")
+        push("mirror", "main:copy")
+        val copy = shell("claude")
+        val next = reviews.commit("src/app.sh", "echo topic\n")
         push("mirror", "main:topic")
 
         val topic = shell("claude")
 
+        assertThat(reviews.repository.git("for-each-ref", "refs/remotes/mirror/HEAD")).isEmpty()
         assertThat(first["systemMessage"].toString())
-            .contains("refs/remotes/mirror/develop", head.take(12), "adversarial-review-diff")
-        assertThat(topic["systemMessage"].toString()).contains("refs/remotes/mirror/topic", "refs/heads/topic")
+            .contains("refs/remotes/mirror/main", head.take(12), "adversarial-review-diff")
+        assertThat(copy).isEmpty()
+        assertThat(topic["systemMessage"].toString())
+            .contains("refs/remotes/mirror/topic", next.take(12), "adversarial-review-diff")
     }
 
     @Test

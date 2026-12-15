@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.vendor.Layout
+import de.seuhd.codeslop.cli.vendored.Layout
 import de.seuhd.codeslop.cli.writing.Instructions
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
@@ -15,12 +15,12 @@ import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
 
 /**
- * The wording of the Markdown files of `check-markdown`. [AVOIDED_WORDS] refuses the words of
- * `AvoidedWords.forRepository` outside the front matter and the code blocks. The writing rules of `[writing] kinds`
- * apply too, each outside the lines of `<!-- code-slop: allow <key> <reason> -->`: those of `doc` to every file, and
- * those of `instruction` to the files of [Instructions] besides. The glossary of `[vocabulary] glossary` defines the
- * words of its table of vocabulary to avoid, so [AVOIDED_WORDS] leaves them to it in its own text. Neither rule applies
- * to the copies that `vendor` manages, which code-slop checks in its own repository.
+ * Checks the wording of the Markdown files of `check-markdown`. [AVOIDED_WORDS] reports the words of
+ * `AvoidedWords.forRepository` outside the front matter and code blocks. The writing rules of `[writing] kinds` apply
+ * outside the lines that `<!-- code-slop: allow <key> <reason> -->` exempts: the `doc` rules to every file, and the
+ * `instruction` rules also to the files of [Instructions]. The glossary of `[vocabulary] glossary` defines its avoided
+ * words, so [AVOIDED_WORDS] allows them in the glossary itself. Neither rule applies to the copies that `vendor`
+ * manages, which code-slop checks in its own repository.
  */
 class MarkdownWording(
     private val config: Config,

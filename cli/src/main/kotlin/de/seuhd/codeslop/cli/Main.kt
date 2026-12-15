@@ -30,6 +30,7 @@ import de.seuhd.codeslop.cli.mutation.Summary
 import de.seuhd.codeslop.cli.review.ReviewCommands
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.PathArguments
 import de.seuhd.codeslop.cli.util.UnsafePathException
@@ -54,19 +55,19 @@ fun main(args: Array<String>) {
     exitProcess(code)
 }
 
-/** The streams and the working directory of the command line. */
+/** The standard streams and the working directory that the command line uses. */
 class Terminal(
     val out: PrintStream,
     val err: PrintStream,
     val workingDir: Path,
     val input: InputStream
 ) {
-    /** The root of `--root`, or the worktree of the working directory. */
+    /** The directory that `--root` names, or else the top level of the worktree that contains the working directory. */
     fun root(options: Options): Path =
         (options.value("--root")?.let { workingDir.resolve(it).normalize() } ?: Git.toplevel(workingDir) ?: workingDir)
             .toRealPath()
 
-    /** The configuration of `--config`, or of the repository at [root]. */
+    /** The configuration in the file that `--config` names relative to [root], or else the one in [root]. */
     fun config(
         options: Options,
         root: Path
@@ -86,8 +87,8 @@ class Terminal(
 }
 
 /**
- * The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. When `hook` cannot handle an
- * event, it prints one line and returns 1, which no agent reads as a block.
+ * The code-slop command line. Each subcommand returns one of the exit codes in [CheckResult]. When `hook` cannot handle
+ * an event, it prints one line and returns 1, which no agent reads as a block.
  */
 class Cli(
     private val terminal: Terminal
@@ -125,10 +126,25 @@ class Cli(
         rest: List<String>
     ): Int =
         when (command) {
-            "--version", "version" -> CheckResult.EXIT_CLEAN.also { terminal.out.println("code-slop $VERSION") }
-            "hook" -> hook(rest)
-            in Commands.ALL -> Commands.ALL.getValue(command.orEmpty())(terminal, rest)
-            else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
+            "--version", "version" -> {
+                CheckResult.EXIT_CLEAN.also {
+                    terminal.out.println(
+                        "code-slop ${BuildVersion.CURRENT}"
+                    )
+                }
+            }
+
+            "hook" -> {
+                hook(rest)
+            }
+
+            in Commands.ALL -> {
+                Commands.ALL.getValue(command.orEmpty())(terminal, rest)
+            }
+
+            else -> {
+                Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
+            }
         }
 
     private fun describe(e: IOException): String =
@@ -139,7 +155,7 @@ class Cli(
         }
 
     private fun hook(args: List<String>): Int {
-        val options = Options.parse(args, valued = setOf("--root"), known = setOf("--session"))
+        val options = Options.parse(args, valued = setOf("--root"), known = setOf("--session", GUARD))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
         val text = terminal.input.readBytes().toString(Charsets.UTF_8)
         val event = HookEvent.parse(text, terminal.workingDir) ?: return CheckResult.EXIT_CLEAN
@@ -165,31 +181,40 @@ class Cli(
     }
 
     companion object {
-        val VERSION: String = Cli::class.java.`package`?.implementationVersion ?: "development"
-
         private const val SUMMARY_COLUMN = 58
+
+        // ADR-016 the push guard checks every shell command and edit tool, also without the option, so that a launcher
+        // of an earlier release keeps the guard. A CLI without the guard refuses the option, so that the launcher that
+        // passes it asks the user about the command
+        private const val GUARD = "--guard"
 
         private val OPTIONS =
             """
-            Options of the checks, scan-tests, vendor, writing, glossary, and check-text:
-              --root <dir>     the root of the repository (default: the worktree of the working directory)
-              --config <file>  the configuration (default: the first of code-slop.toml, .code-slop.toml,
-                               config/code-slop.toml, and .claude/code-slop/code-slop.toml in the root)
+            Options for the checks, scan-tests, vendor, writing, glossary, and check-text:
+              --root <dir>     the repository root (default: the top level of the worktree that contains the
+                               working directory)
+              --config <file>  the configuration file (default: whichever of code-slop.toml, .code-slop.toml,
+                               config/code-slop.toml, and .claude/code-slop/code-slop.toml exists in the root)
             """.trimIndent()
 
         private val USAGES =
             listOf(
                 Usage("check-commit", "[--range <range> | --message-file <file>]", "check commit messages"),
                 Usage("check-markdown", "[--fix] [--only rule-index] [<path>...]", "check Markdown files"),
-                Usage("check-comments", "[--drafts] [<path>...]", "check the comments of code files"),
-                Usage("check-messages", "[<path>...]", "check the messages of code files"),
+                Usage("check-comments", "[--drafts] [<path>...]", "check the comments in code files"),
+                Usage("check-messages", "[<path>...]", "check the messages that code prints or logs"),
                 Usage(
                     "scan-tests",
                     "[<path>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
                         "<rev>]\n[--update-follows] [--list] [--list-data]",
                     "scan test files against the test catalog"
                 ),
-                Usage("hook", "[--root <dir>] [--session]", "dispatch a hook event from stdin", options = false),
+                Usage(
+                    "hook",
+                    "[--root <dir>] [--session | $GUARD]",
+                    "dispatch a hook event from stdin, also to the push guard, with or without $GUARD",
+                    options = false
+                ),
                 Usage("check-text", "--kind <kind> [<file>...]", "check a post, brief, report, or reply"),
                 Usage("vendor", "[--check | --force]", "copy the skills and launchers into a repository"),
                 Usage(
@@ -198,7 +223,7 @@ class Cli(
                         "--run <run id> [--previous <record>]\n| --plan --base <commit> --head <commit|worktree>\n" +
                         "| --accepted <record> <finding> <reason> [--maintainer]\n" +
                         "| --fixed <record> <finding> <commit>",
-                    "record a review, or the state of a finding"
+                    "record a review, print the plan of one, or mark a finding as accepted or fixed"
                 ),
                 Usage(
                     "check-review",
@@ -215,35 +240,35 @@ class Cli(
                         "  [--include | --exclude <glob>,...]]\n" +
                         "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
                         "[--timeout <seconds>]]",
-                    "summarize the report of a mutation tool",
+                    "summarize a mutation report, list what to mutate, or run the shell sampler",
                     options = false
                 ),
                 Usage(
                     "catalog",
                     "(--check | --write-docs) [--root <dir>]",
-                    "check the layers of a checkout of code-slop",
+                    "check the catalogs and profiles in a code-slop checkout, or write docs/catalog",
                     options = false
                 ),
                 Usage(
                     "writing",
                     "[--kinds <kinds>] [--range <range>] [<path>...]\n[--max-count <n>] [--candidates] [--as <kind>]",
-                    "report the writing rules of a repository"
+                    "list the findings of the writing rules in a repository"
                 ),
                 Usage(
                     "glossary",
                     "[--check] [--glossary <file>] [--exclude <globs>]\n[--min-uses <n>]",
-                    "list the terms of a repository, or check them"
+                    "list the terms for a glossary, or check a repository against its glossary"
                 ),
                 Usage(
                     "tropes",
                     "[--file <file>...]",
-                    "fetch the trope catalog, or check local copies",
+                    "print the trope catalog from tropes.fyi or from local files",
                     options = false
                 ),
                 Usage(
                     "writing-rules",
                     "[--check] --source <dir> [--root <dir>]",
-                    "copy the writing rules of ai-slop, or check them",
+                    "copy the writing rules from ai-slop, or check the copies",
                     options = false
                 )
             )
@@ -255,7 +280,7 @@ class Cli(
                 addAll(
                     listOf(
                         "  --version".padEnd(SUMMARY_COLUMN) + " print the version",
-                        "  --help".padEnd(SUMMARY_COLUMN) + " print this usage, or after a command its usage",
+                        "  --help".padEnd(SUMMARY_COLUMN) + " print this usage, or the usage of the command before it",
                         "",
                         OPTIONS
                     )
@@ -375,7 +400,12 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check", "--force"))
         val root = terminal.root(options)
         val vendor =
-            Vendor(root, terminal.config(options, root), version = Cli.VERSION, force = options.flag("--force"))
+            Vendor(
+                root,
+                terminal.config(options, root),
+                version = BuildVersion.CURRENT,
+                force = options.flag("--force")
+            )
         return terminal.report(if (options.flag("--check")) vendor.check() else vendor.write())
     }
 
@@ -440,7 +470,7 @@ private object Commands {
         val maxCount =
             options.value("--max-count")?.let {
                 it.toIntOrNull()
-                    ?: throw UsageException("--max-count is a number")
+                    ?: throw UsageException("--max-count takes a number")
             }
         val kind = options.value("--as")?.let { kind("--as", it) }
         val findings =
@@ -449,7 +479,7 @@ private object Commands {
             } else {
                 report.texts(kind, paths.orEmpty(), options.flag("--candidates"))
             }
-        report.exclusions.forEach { terminal.err.println("code-slop writing: leaves out ${it.path}: ${it.reason}") }
+        report.exclusions.forEach { terminal.err.println("code-slop writing: skips ${it.path}: ${it.reason}") }
         findings.forEach {
             terminal.out.println(if (report.candidate(it)) "$it [candidate]" else it.toString())
         }
@@ -459,7 +489,7 @@ private object Commands {
     private fun kind(
         option: String,
         key: String
-    ): TextKind = TextKind.of(key) ?: throw UsageException("$option names $key, which is no kind of text")
+    ): TextKind = TextKind.of(key) ?: throw UsageException("$option names $key, which is not a kind of text")
 
     fun glossary(
         terminal: Terminal,
@@ -473,7 +503,7 @@ private object Commands {
             )
         val root = terminal.root(options)
         val minUses =
-            options.value("--min-uses")?.let { it.toIntOrNull() ?: throw UsageException("--min-uses is a number") }
+            options.value("--min-uses")?.let { it.toIntOrNull() ?: throw UsageException("--min-uses takes a number") }
                 ?: GlossaryCheck.DEFAULT_MIN_USES
         val exclude =
             options
@@ -495,7 +525,7 @@ private object Commands {
         val root = terminal.root(options)
         val source =
             options.value("--source")?.let { terminal.workingDir.resolve(it).normalize() }
-                ?: throw UsageException("--source names the directory with the files of ai-slop at the pinned commit")
+                ?: throw UsageException("--source must name a directory that holds ai-slop at the pinned commit")
         val sync = WritingRulesSync(root, source)
         return terminal.report(if (options.flag("--check")) sync.check() else sync.write())
     }
@@ -509,7 +539,7 @@ private object Commands {
         val tools = MutationAdapters.all.joinToString(", ") { it.tool }
         val adapter =
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
-                ?: throw UsageException("--tool is one of $tools")
+                ?: throw UsageException("--tool must be one of $tools")
         val report =
             terminal.workingDir.resolve(options.positional.singleOrNull() ?: throw UsageException("name one report"))
         val flag = modes.map { it.flag }.firstOrNull(options::flag)
@@ -545,7 +575,7 @@ private object Commands {
     ): MutationReport {
         val report =
             runCatching { adapter.parse(path) }.getOrElse {
-                throw UsageException("$path is no report of ${adapter.tool} that can be read: $it", it)
+                throw UsageException("cannot read $path as a report of ${adapter.tool}: $it", it)
             }
         if (report.mutants.isEmpty()) throw UsageException("$path has no mutants. Is it a report of ${adapter.tool}?")
         return report

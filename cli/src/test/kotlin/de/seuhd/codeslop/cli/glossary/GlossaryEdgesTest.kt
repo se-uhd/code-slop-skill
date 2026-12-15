@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The edges of the glossary and of the layer files of ai-slop that the other tests leave out. */
+/** Edge cases of the glossary and of the ai-slop layer files that the other tests do not cover. */
 class GlossaryEdgesTest {
     @TempDir
     private lateinit var dir: Path
@@ -196,7 +196,7 @@ class GlossaryEdgesTest {
     }
 
     @Test
-    fun `an abbreviation ends no sentence, a term in a longer term is no use, and a lowercase article counts`() {
+    fun `an abbreviation does not end a sentence, a term in a longer term is no use, and a lowercase article counts`() {
         val glossary =
             Glossary(
                 "GLOSSARY.md",

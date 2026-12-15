@@ -15,8 +15,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * `mutation --tool shell-sampler --run` and `--targets` in a repository, with a test command that prints the TAP of
- * bats: it fails the test `works` when `lib/a.sh` holds `-z`.
+ * `mutation --tool shell-sampler --run` and `--targets` in a repository, with a test command that prints bats TAP
+ * output. The command fails the test `works` when `lib/a.sh` contains `-z`.
  */
 class ShellSamplerTest {
     @TempDir
@@ -75,7 +75,7 @@ class ShellSamplerTest {
     }
 
     @Test
-    fun `records a mutant as invalid when its run reports no test, and as timed out when it runs too long`() {
+    fun `records a mutant as invalid when its run does not report a test, and as timed out when it runs too long`() {
         sample(runner(mutant = "    exit 0\n"), "--files", "lib/a.sh")
         val invalid = rows().single()[STATUS]
         sample(runner(mutant = "    sleep 20\n"), "--files", "lib/a.sh", "--timeout", "1")
@@ -85,7 +85,7 @@ class ShellSamplerTest {
     }
 
     @Test
-    fun `refuses to run when a test fails without a mutant, or when the command reports no test`() {
+    fun `refuses to run when a test fails without a mutant, or when the command does not report a test`() {
         val failing = sample(runner(extra = "echo 'not ok 3 the clock is flaky'\n"), "--files", "lib/a.sh")
         val missing = sample(work.resolve("no-such-runner.sh").toString(), "--files", "lib/a.sh")
 

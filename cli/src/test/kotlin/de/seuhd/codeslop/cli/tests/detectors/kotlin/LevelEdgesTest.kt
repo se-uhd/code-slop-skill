@@ -7,9 +7,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The edges of the rules of the levels of the tests. A level comes from a name, a tag, a folder, or the KDoc, and a
- * value comes from a response, a client of the production code, a store, a port, or a property. A wait and a
- * precondition of the setup check nothing.
+ * Edge cases of the test level rules. A level comes from a name, a tag, a folder, or the KDoc, and a value comes from a
+ * response, a client of the production code, a store, a port, or a property. A wait and a setup precondition check
+ * nothing.
  */
 class LevelEdgesTest {
     @TempDir
@@ -298,7 +298,7 @@ class LevelEdgesTest {
     }
 
     @Test
-    fun `reads no level from a stem of the production code, and reads the tags, the source sets, and the KDoc`() {
+    fun `reads the tags, the source sets, and the KDoc, but not a level from a stem of the production code`() {
         val spring = "@SpringBootTest\nclass %s {\n    @Test\n    fun adds() {}\n}\n"
         val production =
             mapOf("src/main/kotlin/shop/Kinds.kt" to "package shop\n\nclass PaymentSystem\n\nclass UnitPrice\n")

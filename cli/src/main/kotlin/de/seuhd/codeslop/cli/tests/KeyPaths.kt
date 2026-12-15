@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.tests
 
 /**
- * The numbers of a build file by the path of the keys and elements around them, such as
- * `coverageThreshold.global.lines` of a configuration of Jest or `rule.limit.minimum` of a POM. The path follows the
- * elements of XML, the blocks in braces of JSON, JavaScript, or a build script, and the indentation of YAML. A key and
- * its number stand on one line.
+ * Finds the numbers in a build file, each with the path of the keys and elements around it, such as
+ * `coverageThreshold.global.lines` in a Jest configuration or `rule.limit.minimum` in a POM. The path follows XML
+ * elements, the braces of JSON, JavaScript, or a build script, and YAML indentation. It finds a number only on the line
+ * of its key.
  */
 object KeyPaths {
     private const val KEY = """[\w.$-]+"""
@@ -24,7 +24,7 @@ object KeyPaths {
         val element: Boolean = false
     )
 
-    /** Each number of [text] with the path of its keys, in the order of the text. */
+    /** Each number in [text] with the path of its keys, in text order. */
     fun numbers(text: String): List<Pair<String, Double>> {
         val found = mutableListOf<Pair<String, Double>>()
         val levels = ArrayDeque<Level>()

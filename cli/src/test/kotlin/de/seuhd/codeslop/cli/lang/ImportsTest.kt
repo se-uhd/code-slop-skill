@@ -15,7 +15,7 @@ class ImportsTest {
             .map { file.tokens[it].text }
 
     @Test
-    fun `a Kotlin wildcard import binds no name and covers its star`() {
+    fun `a Kotlin wildcard import does not bind a name and covers its star`() {
         val file = file("kotlin", "import p.q.*\nimport a.b.C\n\nfun f() = q.R\n")
 
         assertThat(listOf("q", "C").map { file.imports.binds(it) }).containsExactly(false, true)

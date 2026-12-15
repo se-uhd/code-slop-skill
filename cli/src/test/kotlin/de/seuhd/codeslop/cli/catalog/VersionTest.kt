@@ -6,7 +6,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
 
-/** The version of the build is the version of the manifests and of each skill. */
+/**
+ * The build version equals the version in the manifests, in each skill, in the pin example of the README, and in the
+ * newest release heading of the changelog, which the release commit adds.
+ */
 class VersionTest {
     private val root: Path = Path.of(System.getProperty("user.dir")).parent
 
@@ -27,9 +30,11 @@ class VersionTest {
 
         val versions =
             buildList {
-                addAll(version("plugins/code-slop/.claude-plugin/plugin.json", """"version": "([^"]+)""""))
-                addAll(version(".claude-plugin/marketplace.json", """"version": "([^"]+)""""))
+                add(version("plugins/code-slop/.claude-plugin/plugin.json", """"version": "([^"]+)"""").single())
+                add(version(".claude-plugin/marketplace.json", """"version": "([^"]+)"""").single())
                 addAll(skills)
+                add(version("README.md", """"http:code-slop-cli" = \{ version = "([^"]+)"""").single())
+                add(version("CHANGELOG.md", """(?m)^## \[(?!Unreleased])([^\]]+)] - """).first())
             }
 
         assertThat(skills).isNotEmpty()

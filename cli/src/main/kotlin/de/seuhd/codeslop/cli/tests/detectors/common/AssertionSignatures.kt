@@ -3,11 +3,11 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 import de.seuhd.codeslop.cli.lang.Call
 
 /**
- * The parameters of an assertion before its message, as its framework documents them: each a `value` that it compares,
- * or code that it runs, a type, or another argument, such as a tolerance. [block] gives the parameters of the Kotlin
- * form whose trailing lambda holds the condition that the assertion checks, with the message before the lambda. Without
- * it, a trailing lambda holds code that the assertion runs or its message, which it does not compare. With [every],
- * each argument is a value, as in an assertion of bats-assert, which takes no message.
+ * The parameters of an assertion before its message, as its framework documents them. Each is a `value` that the
+ * assertion compares, `code` that it runs, a `type`, or an `other` argument, such as a tolerance. [block] gives the
+ * parameters of the Kotlin form that takes the condition in a trailing lambda and the message before the lambda.
+ * Without [block], a trailing lambda holds code that the assertion runs, or its message, and the assertion does not
+ * compare it. With [every], each argument is a value, as in the assertions of bats-assert, which do not take a message.
  */
 class AssertionSignature(
     parameters: String,
@@ -231,8 +231,9 @@ internal object AssertionSignatures {
     }
 
     /**
-     * The signature of the assertion [name] of testify, or of a framework of [language] when [testify] is false. A name
-     * that no framework declares, such as a helper of the tests, compares its first two arguments and its lambda.
+     * The signature of the testify assertion [name], or of the assertion [name] of a [language] framework when
+     * [testify] is false. A name that no framework declares, such as a test helper, compares its first two arguments
+     * and its lambda.
      */
     fun of(
         language: String,

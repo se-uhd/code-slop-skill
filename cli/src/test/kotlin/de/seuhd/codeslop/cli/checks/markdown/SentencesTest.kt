@@ -4,8 +4,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The sentences of a changelog bullet: of the whole bullet, or of its first line, as the textcheck of
- * mattermost-plugins counted them.
+ * The sentence count of a changelog bullet, over the whole bullet or over its first line, as textcheck in
+ * mattermost-plugins counted the sentences.
  */
 class SentencesTest {
     private val bullet =
@@ -34,7 +34,7 @@ class SentencesTest {
     }
 
     @Test
-    fun `a code span, a link target, a quotation, and an abbreviation end no sentence`() {
+    fun `a code span, a link target, a quotation, and an abbreviation do not end a sentence`() {
         assertThat(Sentences.count("One. Two.")).isEqualTo(2)
         assertThat(Sentences.count("Run `a. b` now, e.g. with [the docs](x.y.md) and \"a. b\". Done.")).isEqualTo(2)
     }

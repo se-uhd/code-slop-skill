@@ -13,10 +13,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
 // runs compare
 
-/** The check of commit messages, with the format of a required body of bullets unless a test names another. */
+/** The commit message check, with a required body of bullets unless a test sets another format. */
 class CommitCheckTest {
     @TempDir
     private lateinit var dir: Path
@@ -167,7 +167,7 @@ class CommitCheckTest {
     }
 
     @Test
-    fun `checks no format without a table commit, and names that it checks nothing without the writing rules`() {
+    fun `does not check a format without a table commit, and names that it checks nothing without the writing rules`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.commit("test@example.org", "Add a greeting\n\nThe app greets the user.")
         val file = Files.writeString(dir.resolve("message"), "Add a greeting\n")

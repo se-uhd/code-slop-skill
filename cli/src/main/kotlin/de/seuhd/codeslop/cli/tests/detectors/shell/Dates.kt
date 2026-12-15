@@ -1,8 +1,17 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
 import de.seuhd.codeslop.cli.lang.ShellCommands
+import de.seuhd.codeslop.cli.lang.ShellHeads
 
 internal object Dates {
+    /** The call of `date` that [command] runs, also behind a wrapper, with the assignments before it, or null. */
+    fun called(command: ShellCommands.Command): ShellCommands.Command? {
+        val unwrapped = command.running
+        if (unwrapped.firstOrNull()?.substringAfterLast('/') != "date") return null
+        val before = command.words.dropLast(unwrapped.size)
+        return command.copy(words = before.filter(ShellHeads.ASSIGNMENT::matches) + unwrapped, spans = emptyList())
+    }
+
     private val UTC_OPTIONS = setOf("-u", "--utc", "--universal")
     private val UTC_ZONE = Regex("""TZ=(?:Etc/)?(?:UTC|GMT)0?""")
     private const val CALENDAR = """\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?"""
@@ -12,9 +21,9 @@ internal object Dates {
     private val LOCALE = Regex("""%[-_0^#]*\d*[EO]?[aAbBchpPrxX]""")
 
     /**
-     * Whether the call [command] of `date` reads the clock or the time zone. It reads no clock when `-d` gives
-     * `@<seconds>`, a time with an offset, or a date that `-u` reads in UTC. Its format then has to print the instant
-     * in UTC or as `+%s`, without the names of the locale.
+     * Whether the `date` call [command] reads the clock or depends on the time zone. It does not read the clock when
+     * `-d` gives `@<seconds>`, a time with an offset, or a date that `-u` reads in UTC. The format must then print the
+     * instant in UTC or as `+%s`, without locale names such as `%a` or `%b`.
      */
     fun uncontrolled(command: ShellCommands.Command): Boolean {
         val words = command.arguments.map { it.replace("\"", "").replace("'", "") }

@@ -9,8 +9,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The entry point of the jar, which ends the JVM with the exit code of the command. The JVM of the command runs with
- * the JaCoCo agent of the test JVM in its working directory, so that the coverage report counts it.
+ * The entry point of the jar, which exits the JVM with the exit code of the command. The command runs in a JVM with the
+ * JaCoCo agent of the test JVM in its working directory, so that the coverage report includes it.
  */
 class MainTest {
     private val coverageAgent =

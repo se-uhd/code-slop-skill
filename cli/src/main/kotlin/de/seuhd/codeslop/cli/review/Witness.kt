@@ -8,11 +8,11 @@ import java.time.Clock
 import java.time.Instant
 
 /**
- * The witness of a review (ADR 016). The hooks record each start and end of a subagent in the session record. They
- * keep the hashes of the brief and of the result, the roles and the run of [Briefs] that the brief names, the time, and
- * the usage. Claude Code passes the brief before the call of `Agent` and the agent ID and the usage after it. The
- * result comes in `SubagentHandback`, after a call in the foreground, or in `SubagentStop`. The witness keeps the hash
- * of each text of `SendMessage` with the subagent of its ID or name, or with each subagent without an ID and a name.
+ * The witness of a review (ADR 016). The hooks store each start and end of a subagent in the session record. They keep
+ * the hashes of the brief and the result, the roles and run of [Briefs] that the brief names, the times, and the usage.
+ * Claude Code passes the brief before the `Agent` call, and the agent ID and usage after it. The result arrives in
+ * `SubagentHandback`, after a foreground call, or in `SubagentStop`. The hash of each `SendMessage` text goes to the
+ * subagent with that ID or name, or else to every subagent that has neither an ID nor a name.
  */
 class Witness(
     load: () -> Briefs = Briefs::bundled,
@@ -20,7 +20,7 @@ class Witness(
 ) {
     private val briefs: Briefs by lazy(load)
 
-    /** Whether [event] starts or ends a subagent, so that [record] needs it. */
+    /** Whether [event] starts, messages, or ends a subagent, which [record] needs. */
     fun concerns(event: HookEvent): Boolean =
         event.name == "SubagentStop" || event.tool == START || event.tool == HANDBACK || event.tool == MESSAGE
 

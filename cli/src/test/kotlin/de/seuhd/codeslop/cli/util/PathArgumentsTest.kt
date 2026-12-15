@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** A folder among the path arguments of a command stands for the files below it, and a file stays as it is. */
+/** A folder among the path arguments of a command expands to the files below it, and a file stays as it is. */
 class PathArgumentsTest {
     @TempDir
     lateinit var work: Path

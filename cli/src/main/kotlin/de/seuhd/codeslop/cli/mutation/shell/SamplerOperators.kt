@@ -2,14 +2,14 @@ package de.seuhd.codeslop.cli.mutation.shell
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 
-/** A mutant of the shell sampler: its [operator], and the [replacement] of the text from [start] to [end] of a file. */
+/** A mutation of the shell sampler: its [operator] and the [replacement] for the text from [start] to [end]. */
 data class Mutation(
     val operator: String,
     val start: Int,
     private val end: Int,
     private val replacement: String
 ) {
-    /** The text of the file with the mutation. */
+    /** [text] with the mutation applied. */
     fun apply(text: String): String = text.replaceRange(start, end, replacement)
 }
 
@@ -19,16 +19,16 @@ fun interface Operators {
 }
 
 /**
- * The operators of the shell sampler by the language of the code: the shell and jq. A program of another language in a
- * shell script gets the operators of its language, or none, such as an awk program.
+ * The operators of the shell sampler for each language: the shell and jq. A program in another language inside a shell
+ * script gets the operators of its language, or none for a language such as awk.
  */
 object SamplerOperators {
     private val byLanguage = mapOf("shell" to ShellOperators, "jq" to JqOperators)
 
-    /** The languages whose files the sampler mutates. */
+    /** The languages of the files that the sampler mutates. */
     val languages: Set<String> = byLanguage.keys
 
-    /** The mutations of [file] and of the programs in it, in the order of their offsets. */
+    /** The mutations of [file] and of the programs in it, sorted by offset. */
     fun of(file: SourceFile): List<Mutation> =
         (listOf(file) + file.programs)
             .flatMap { byLanguage[it.language.id]?.mutations(it).orEmpty() }
@@ -36,10 +36,9 @@ object SamplerOperators {
 }
 
 /**
- * The operators of the shell, which change the code outside the strings, the comments, and the programs of other
- * languages. `nz` swaps `-n` and `-z` after `[` or `[[`. `guard` turns `|| cmd` into `|| : cmd` for a command other
- * than `true` and outside `[[ ]]` and `(( ))`, and an assignment is no command for it. `ret` turns `return 1` into
- * `return 0`, and `eq` swaps `-eq` and `-ne`.
+ * The shell operators, which change the code outside strings, comments, and programs in other languages. `nz` swaps
+ * `-n` and `-z` after `[` or `[[`. `guard` turns `|| cmd` into `|| : cmd` outside `[[ ]]` and `(( ))`, unless `cmd` is
+ * `true` or an assignment. `ret` turns `return 1` into `return 0`, and `eq` swaps `-eq` and `-ne`.
  */
 object ShellOperators : Operators {
     private val nz = Regex("""\[\[?[ \t]+-([nz])[ \t]""")

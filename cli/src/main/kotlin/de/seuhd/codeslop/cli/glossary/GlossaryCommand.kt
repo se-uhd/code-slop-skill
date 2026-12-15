@@ -8,23 +8,23 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
-import de.seuhd.codeslop.cli.vendor.Layout
+import de.seuhd.codeslop.cli.vendored.Layout
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * The subcommand `glossary`, which reads the text of a repository for its glossary. Without `--check`, it lists the
- * terms of the glossary and the compounds of the identifiers that the prose uses, as a table for the skill that writes
- * the glossary. With `--check`, it checks the repository against the glossary with [GlossaryCheck]. The glossary is
- * `--glossary`, `[vocabulary] glossary`, or `GLOSSARY.md`, and `[glossary] exclude` and `--exclude` keep records and
- * data out, as the scope paragraph of the glossary names them.
+ * The subcommand `glossary`, which compares the text of a repository with its glossary. Without `--check`, it prints a
+ * table of the glossary terms and the identifier compounds that the prose uses, for the skill that writes the glossary.
+ * With `--check`, it checks the repository against the glossary with [GlossaryCheck]. The glossary is the file that
+ * `--glossary` or `[vocabulary] glossary` names, or else `GLOSSARY.md`. `[glossary] exclude` and `--exclude` leave out
+ * the records and data that the scope paragraph of the glossary excludes.
  */
 class GlossaryCommand(
     private val root: Path,
     private val config: Config
 ) {
-    /** The result of a check, or the table of the terms as notes. */
+    /** Runs the check with [check], or returns the table of the terms as notes. */
     fun run(
         check: Boolean,
         glossaryPath: String?,

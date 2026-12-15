@@ -1,6 +1,5 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
-import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.jq.JqCalls
 import de.seuhd.codeslop.cli.tests.Detector
@@ -11,8 +10,8 @@ import de.seuhd.codeslop.cli.tests.Severity
 private const val PROFILE = "shell/bats"
 
 /**
- * `always-passing-test`: a call of jq with `-e` whose last output compares an expression with itself, such as
- * `jq -e -n '"x" as $x | $x == $x'`. The output is always true, so the status of the check is always 0.
+ * `always-passing-test`: a `jq -e` call whose last output compares an expression with itself, such as
+ * `jq -e -n '"x" as $x | $x == $x'`. The output is always true, so the check always exits with 0.
  */
 class BatsJqSelfComparison : Detector {
     override val rule = "always-passing-test"
@@ -24,7 +23,7 @@ class BatsJqSelfComparison : Detector {
     ): List<Finding> =
         JqCalls
             .of(file)
-            .filter { it.checks && !it.negated && it.program.comparesWithItself }
+            .filter { it.checks && !it.inverted && it.program.comparesWithItself }
             .map { Finding(file.lineOf(it.command.offset), MESSAGE) }
             .distinct()
 
@@ -37,8 +36,8 @@ class BatsJqSelfComparison : Detector {
 
 /**
  * `expected-from-code-under-test` as a candidate: the expected value of a check (`CheckOperands`) runs a function of a
- * production module of jq (`JqModules`), such as `[ "$out" = "$(jq -L lib 'include "report"; summary' in.json)" ]`.
- * Whether the module is the code under test needs a review.
+ * production jq module (`JqModules`), such as `[ "$out" = "$(jq -L lib 'include "report"; summary' in.json)" ]`. A
+ * review decides whether the module is the code under test.
  */
 class BatsExpectedFromModule : Detector {
     override val rule = "expected-from-code-under-test"
@@ -50,7 +49,7 @@ class BatsExpectedFromModule : Detector {
         context: ScanContext
     ): List<Finding> {
         val calls = JqModules.of(file, context)
-        return ShellCommands(file)
+        return file.shellCommands
             .logical
             .filter(BatsTests::check)
             .mapNotNull { check ->
@@ -62,7 +61,7 @@ class BatsExpectedFromModule : Detector {
 
     private fun message(calls: List<JqModules.ModuleCall>): String {
         val functions = calls.map { "${it.function} of ${it.path}" }.distinct()
-        return "The expected value comes from ${functions.joinToString(" and ")}, so a defect of this production " +
+        return "The expected value comes from ${functions.joinToString(" and ")}, so a defect in this production " +
             "code also changes the expected value. Write the expected value as a literal."
     }
 }

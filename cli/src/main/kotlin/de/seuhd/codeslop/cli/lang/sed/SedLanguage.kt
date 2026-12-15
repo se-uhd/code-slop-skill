@@ -6,8 +6,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * sed: a comment is a line that starts with `#`, because a `#` after a command can be part of a pattern, such as
- * `s/#//g`. The program of a command of sed is the value of each `-e`, or else its first argument that is no option,
- * unless `-f` names the file of the program. It has no test convention.
+ * `s/#//g`. The program of a sed command is the value of each `-e`, or else its first argument that is not an option,
+ * unless `-f` names a program file. It has no test convention.
  */
 class SedLanguage : LanguageAdapter {
     override val id = "sed"

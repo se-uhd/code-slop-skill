@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Each check of the layers both ways: the layers that it accepts next to the one that it reports. */
+/** Each check of the catalog layers in both directions: a case that passes next to a case that the check reports. */
 class CatalogCheckLayersTest {
     @TempDir
     lateinit var plugin: Path

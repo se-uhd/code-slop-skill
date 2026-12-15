@@ -16,9 +16,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Checks commit messages against the [CommitFormat] of the table `[commit]` and the writing rules of the kind `commit`:
- * the message file of the commit-msg hook, or each commit of a revision range except merges and the commits of the
- * authors in `skip-authors`. Without the table, it checks no format, and without both, nothing.
+ * Checks commit messages against the [CommitFormat] of the table `[commit]` and the writing rules of the kind `commit`.
+ * It reads the message file of the commit-msg hook, or each commit of a revision range except merges and the commits by
+ * authors in `skip-authors`. Without the table, it skips the format, and without the table and the kind, it checks
+ * nothing.
  */
 class CommitCheck : Check {
     override val name = "check-commit"
@@ -139,7 +140,7 @@ class CommitCheck : Check {
         listOfNotNull(format?.advice) + format?.example.orEmpty().map { "  $it" }
 
     companion object {
-        /** Whether [config] gives the check work: a table `[commit]`, or `commit` in `[writing] kinds`. */
+        /** Whether [config] gives the check anything to check: a table `[commit]`, or `commit` in `[writing] kinds`. */
         fun configured(config: Config): Boolean =
             CommitFormat.chosen(config) || TextKind.COMMIT.key in config.strings("writing.kinds").orEmpty()
 

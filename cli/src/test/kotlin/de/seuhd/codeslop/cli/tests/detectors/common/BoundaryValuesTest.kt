@@ -7,9 +7,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `boundary-from-production-constant` takes a constant as a boundary value in TypeScript and Kotlin as in Bats. An
- * action counts when a check follows it, as the ticks of `BATCH_MS` of pi-mattermost do not, and a builder of an
- * expected text fills the text, as `say timed_out` of seuhd-infra does.
+ * `boundary-from-production-constant` reads a constant as a boundary value in TypeScript and Kotlin, as it does in
+ * Bats. An action counts only when a check follows it, which is not the case for the `BATCH_MS` ticks of pi-mattermost.
+ * A builder of an expected text fills in the text, as `say timed_out` of seuhd-infra does.
  */
 class BoundaryValuesTest {
     @TempDir

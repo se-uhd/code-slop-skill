@@ -54,11 +54,11 @@ client.get().uri("/orders/7").exchange().expectStatus().isCreated()
 
 [[not-applicable]]
 id = "always-passing-test"
-reason = "A request of MockMvc without an expectation checks nothing, but the test can assert the returned result later, which only a review can follow."
+reason = "A MockMvc request without an expectation checks nothing, but the test can assert the returned result later, and only a review can follow that."
 
 [[not-applicable]]
 id = "checks-calls-not-outcome"
-reason = "The doubles of a Spring test are Mockito or MockK doubles, which their profiles check, and the expected count of a MockRestServiceServer is the exchange with a server, which the review judges."
+reason = "A Spring test uses Mockito or MockK doubles, which their profiles check. The expected count of a MockRestServiceServer describes the exchange with a server, and a reviewer judges it."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
@@ -66,7 +66,7 @@ reason = "Spring runs its tests through the JUnit runner, whose profile checks t
 
 [[not-applicable]]
 id = "skip-without-reason"
-reason = "A condition of Spring, such as @DisabledIf, skips a test under an expression that only a review can relate to the pipeline."
+reason = "A Spring condition, such as @DisabledIf, skips a test when an expression holds, and only a review can relate the expression to the pipeline."
 
 [[not-applicable]]
 id = "broad-expected-failure"
@@ -74,7 +74,7 @@ reason = "Spring Boot Test does not expect failures. The assertions of the runne
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "Spring Boot Test retries no tests."
+reason = "Spring Boot Test does not retry tests."
 
 [diff]
 assertions = ['\.andExpect\w*\s*[({]', '\.expect(?:Status|Body|Header|Cookie)\w*\s*\(']

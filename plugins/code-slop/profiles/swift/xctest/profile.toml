@@ -56,11 +56,11 @@ throw OrderError(message: "An order needs at least one item")
 
 [[not-applicable]]
 id = "sets-unit-configuration"
-reason = "A type receives its settings through its initializer, so a test that sets one passes it as an argument, and the review judges it."
+reason = "A type receives its settings through its initializer, so a test that sets one passes it as an argument, and a reviewer judges it."
 
 [[not-applicable]]
 id = "boundary-from-production-constant"
-reason = "Static constants are referenced like any other member, so a reference cannot be told from a local value, and the review judges it."
+reason = "A test refers to a static constant in the same way as to any other member, so the scanner cannot distinguish a reference from a local value, and a reviewer judges it."
 
 [[not-applicable]]
 id = "logs-instead-of-failing"
@@ -72,7 +72,7 @@ reason = "Swift has no command lists whose status the runner ignores."
 
 [[not-applicable]]
 id = "compares-error-by-text"
-reason = "Errors are compared by their type or case, which the review judges."
+reason = "A test compares an error by its type or case, which a reviewer judges."
 
 [[not-applicable]]
 id = "checks-calls-not-outcome"
@@ -80,15 +80,15 @@ reason = "XCTest has no doubles."
 
 [[not-applicable]]
 id = "reaches-into-internals"
-reason = "@testable import widens the access of a module by design, so the review judges what a test reads."
+reason = "@testable import widens the access of a module by design, so a reviewer judges what a test reads."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
-reason = "A test that reads the console output is rare, and the review judges it."
+reason = "Tests rarely read the console output, and a reviewer judges a test that does."
 
 [[not-applicable]]
 id = "searches-source-text"
-reason = "Reading the source text in a test is rare, and the review judges it."
+reason = "Tests rarely read the source text, and a reviewer judges a test that does."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
@@ -108,31 +108,31 @@ reason = "XCTest has no assertion builders."
 
 [[not-applicable]]
 id = "focused-test"
-reason = "XCTest has no mark that runs one test alone in the source."
+reason = "XCTest has no marker in the source that runs one test alone."
 
 [[not-applicable]]
 id = "swallowed-failure"
-reason = "A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow it."
+reason = "A failed XCTest assertion records the failure and does not throw, so a catch cannot swallow it."
 
 [[not-applicable]]
 id = "broad-expected-failure"
-reason = "XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing one."
+reason = "XCTAssertThrowsError takes a closure that checks the error, and a reviewer judges a missing one."
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "Retries are a setting of the test plan, which the scanner does not read."
+reason = "The test plan sets the retries, and the scanner does not read the test plan."
 
 [[not-applicable]]
 id = "system-test-checks-back-door"
-reason = "A test of an app reads its state through `@testable import` by design, and the review judges whether a test is a system test."
+reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
 
 [[not-applicable]]
 id = "system-test-calls-back-door"
-reason = "A test of an app reads its state through `@testable import` by design, and the review judges whether a test is a system test."
+reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
 
 [[not-applicable]]
 id = "unit-test-starts-infrastructure"
-reason = "The scheme of a test target decides the level of its tests, which the scanner does not read, and the review judges it."
+reason = "The scheme of a test target sets the level of its tests, which the scanner does not read, and a reviewer judges it."
 
 [[not-applicable]]
 id = "integration-test-mocks-subject"
@@ -140,7 +140,7 @@ reason = "XCTest has no doubles."
 
 [[not-applicable]]
 id = "controller-test-mocks-services"
-reason = "A controller of an app is a view controller, which a test drives without mocked services of a server."
+reason = "The controller of an app is a view controller, which a test drives without mocked server services."
 
 [diff]
 assertions = ['\bXCTAssert\w*\s*\(', '\bXCTFail\s*\(', '\bXCTUnwrap\s*\(']

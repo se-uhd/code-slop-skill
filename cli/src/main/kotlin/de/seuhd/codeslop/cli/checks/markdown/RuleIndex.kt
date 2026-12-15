@@ -6,10 +6,10 @@ import java.nio.file.FileSystems
 import java.nio.file.Path
 
 /**
- * The lists of the rule files of an agent, such as in `CLAUDE.md` and `AGENTS.md`, generated from the front matter
- * (`description` and `paths`) of each rule file. A list stands between the marker lines of the settings, which name the
- * command and the folder by default. A list target gets one bullet per rule, wrapped at the line length, and a table
- * target gets a table with the paths.
+ * The generated lists of agent rule files in files such as `CLAUDE.md` and `AGENTS.md`, built from the front matter
+ * (`description` and `paths`) of each rule file. A list stands between the marker lines of the settings, which by
+ * default name the command and the folder. A list target gets one bullet per rule, wrapped at the line length, and a
+ * table target gets a table with the paths.
  */
 class RuleIndex(
     rules: Map<String, List<String>>,
@@ -59,8 +59,8 @@ class RuleIndex(
     }
 
     /**
-     * Returns the rule file and the message of each path of a rule that matches none of the [files] of the repository,
-     * except the paths of `absent-paths`. A `**` segment matches any number of directories, and a path without `/`
+     * Returns the rule file and a message for each path in a rule that matches none of the [files] of the repository,
+     * except the paths in `absent-paths`. A `**` segment matches any number of directories, and a path without `/`
      * matches a file in the root only.
      */
     fun unmatched(files: List<String>): List<Pair<String, String>> {
@@ -68,7 +68,7 @@ class RuleIndex(
         return rules.flatMap { rule ->
             rule.paths
                 .filter { path -> path !in settings.absentPaths && split.none { matches(path.split('/'), it) } }
-                .map { "${settings.folder}${rule.name}" to "the path \"$it\" matches no file." }
+                .map { "${settings.folder}${rule.name}" to "the path \"$it\" does not match a file." }
         }
     }
 
@@ -149,7 +149,7 @@ class RuleIndex(
  * @property blankLines whether a blank line separates the list from the marker lines [begin] and [end]
  * @property command the command that writes the lists, which the message of a stale list names
  * @property checkPaths whether each path of a rule must match a file of the repository
- * @property absentPaths the paths of rules that may match no file, such as a file that a tool creates
+ * @property absentPaths the paths of rules that do not have to match a file, such as a file that a tool creates
  */
 data class RuleIndexSettings(
     val folder: String,

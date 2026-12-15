@@ -7,11 +7,11 @@ private const val UP = "\u2191"
 
 /**
  * Writes [chart] as a PlantUML state diagram. An arrow to a state that the breadth-first search reached earlier points
- * up, which the layout treats as a downward arrow in the opposite direction, so the arrows form no cycle. Each panel
- * is a composite state, and hidden edges for the arrows of the other panels keep the states in the same order.
+ * up, which the layout treats as a downward arrow in the opposite direction, so the arrows do not form a cycle. Each
+ * panel is a composite state, and hidden edges for the arrows of the other panels keep the states in the same order.
  *
  * @param chart the chart
- * @param rules the sentence that states each rule in the words of the reader, by the name of the rule
+ * @param rules the sentence for each rule from [ChartView.rules], by the name of the rule
  * @param model the name of the TLA+ model, such as `Counter`, which the caption names as the source of the chart
  * @return the PlantUML source
  */

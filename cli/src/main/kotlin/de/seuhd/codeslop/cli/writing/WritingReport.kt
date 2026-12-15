@@ -14,20 +14,19 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
-import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * The findings of every writing rule in the text of a repository, for the review skills and for a measurement. The
- * text is the comments and the messages of every language, the Markdown files, the instructions ([Instructions]), and
- * the commit messages of a range.
- * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * It reads the files that the checks read ([CheckedFiles]), without a source file that a generator marks. As in
- * the checks, an exemption comment with the key of a rule exempts its lines of a comment or a Markdown file.
+ * Reports the findings of every writing rule in a repository, for the review skills and for measurements. It reads
+ * the comments and messages in every language, the Markdown files, the instructions ([Instructions]), and the commit
+ * messages in a range. Unlike the checks, it ignores `[writing] kinds` and reports heuristic candidates on request.
+ * It reads the files that the checks read ([CheckedFiles]), except a source file with a generated header. As in the
+ * checks, an exemption comment with the key of a rule exempts lines of a comment or a Markdown file from that rule.
  */
 class WritingReport(
     private val root: Path,
@@ -36,7 +35,7 @@ class WritingReport(
 ) {
     private val checked = CheckedFiles(root, config)
 
-    /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
+    /** The entries of `[writing] exclude`, which the report leaves out and the command line prints. */
     val exclusions: List<WritingExclusion> = checked.exclusions
     private val messages = MessageSettings.of(config)
     private val directives by lazy { CommentPolicy.from(config.table("comments")).directivePatterns() }
@@ -44,8 +43,8 @@ class WritingReport(
     private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
 
     /**
-     * The findings in [kinds] of text, in the files of [paths] or of the whole repository when [paths] is null, and in
-     * the commits of [range], at most [maxCount] of them. With [candidates], the heuristic rules count too.
+     * The findings in [kinds] of text, in the files at [paths] or in the whole repository when [paths] is null, and in
+     * at most [maxCount] commits of [range]. With [candidates], the heuristic rules count too.
      */
     fun findings(
         kinds: Set<TextKind>,
@@ -83,9 +82,9 @@ class WritingReport(
     }
 
     /**
-     * The findings in the files of [paths], read as texts of [kind], such as the description of a pull request as a
-     * post. The report reads a file as a commit message for the kind `commit`, as [Instructions.passages] reads it for
-     * the kind `instruction`, and as Markdown for any other kind. With [candidates], the heuristic rules count too.
+     * The findings in the files at [paths], read as texts of [kind], such as a pull request description as a `post`. It
+     * reads a file as a commit message for `commit`, through [Instructions.passages] for `instruction`, and as Markdown
+     * for any other kind. With [candidates], the heuristic rules count too.
      */
     fun texts(
         kind: TextKind,
@@ -108,7 +107,7 @@ class WritingReport(
     private fun detections(candidates: Boolean) =
         setOfNotNull(Detection.DETERMINISTIC, Detection.HEURISTIC.takeIf { candidates })
 
-    /** Whether a review judges [finding], as a finding of a heuristic rule or of a candidate kind of its rule. */
+    /** Whether a review judges [finding], as for a heuristic rule or a candidate kind of its rule. */
     fun candidate(finding: WritingFinding): Boolean = finding.candidate
 
     private class Scope(
@@ -139,7 +138,7 @@ class WritingReport(
                 listOf(Scope(instructions))
             }
 
-            language == null || Scanner.generated(text) -> {
+            language == null || hasGeneratedHeader(text) -> {
                 emptyList()
             }
 

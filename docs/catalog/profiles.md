@@ -85,7 +85,7 @@ The profile applies to every test file of go.
 
 Native tool `go vet` covers undiscovered-test:
 
-- tests, which go test runs as well and which fails the package on a test with a wrong signature or name
+- the tests analyzer, which go test also runs and which fails the package when a test has a wrong signature or name
 
 In a change, change-weakens-test counts the assertions that match
 `\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(`, each call of a function of the tests as the assertions of its
@@ -1063,7 +1063,7 @@ The profile applies to a test file that matches `(?m)^\s*@test\s`, `^#!.*\bbats\
 
 Native tool `ShellCheck` covers ignored-check-status:
 
-- SC2314 and SC2315 for a negation that does not fail a test of bats
+- SC2314 and SC2315 for a negation that does not fail a Bats test
 - SC2251 for a negation that skips errexit
 - SC2155 for a declaration that hides the status of a command substitution
 
@@ -1095,6 +1095,7 @@ Good:
     run deploy v1.0.0
     [ "$status" -eq 1 ]
     [[ $output != *"E: "* && $output != *"W: "* ]] || false
+    ! grep -q skipped <<<"$output" || false
     local log
     log=$(cat deploy.log)
     run -1 grep -q unsigned <<<"$log"
@@ -2255,7 +2256,7 @@ test('adds the prices', () => {
 
 ### applescript/comments: Comments in AppleScript
 
-The profile states how the rules of comments appear in applescript.
+The profile shows how the rules of comments appear in applescript.
 
 #### comment-is-a-pointer
 
@@ -2279,7 +2280,7 @@ tell application "Mail" to activate
 
 ### awk/comments: Comments in awk
 
-The profile states how the rules of comments appear in awk.
+The profile shows how the rules of comments appear in awk.
 
 #### comment-is-a-pointer
 
@@ -2335,7 +2336,7 @@ function seconds(elapsed, parts, count) {
 
 ### dockerfile/comments: Comments in Dockerfiles
 
-The profile states how the rules of comments appear in dockerfile.
+The profile shows how the rules of comments appear in dockerfile.
 
 #### comment-is-a-pointer
 
@@ -2383,7 +2384,7 @@ FROM bash:3.2.57
 
 ### go/comments: Comments in Go
 
-The profile states how the rules of comments appear in go.
+The profile shows how the rules of comments appear in go.
 
 #### comment-is-a-pointer
 
@@ -2447,7 +2448,7 @@ retries := 0
 
 ### jq/comments: Comments in jq
 
-The profile states how the rules of comments appear in jq.
+The profile shows how the rules of comments appear in jq.
 
 #### comment-is-a-pointer
 
@@ -2500,7 +2501,7 @@ def lines: "section brew \(.brew.status) \(.brew.checked_at)";
 
 ### kotlin/comments: Comments in Kotlin
 
-The profile states how the rules of comments appear in kotlin.
+The profile shows how the rules of comments appear in kotlin.
 
 #### comment-is-a-pointer
 
@@ -2655,7 +2656,7 @@ Good:
 
 #### no-filler-in-comments
 
-Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
+Checked by `detekt: ForbiddenComment with the patterns in detekt.yml next to this profile`.
 
 Bad:
 
@@ -2671,7 +2672,7 @@ Good:
 
 #### typed-characters-in-comments
 
-Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
+Checked by `detekt: ForbiddenComment with the patterns in detekt.yml next to this profile`.
 
 Bad:
 
@@ -2687,7 +2688,7 @@ Good:
 
 #### no-unfinished-work-marker
 
-Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
+Checked by `detekt: ForbiddenComment with the patterns in detekt.yml next to this profile`.
 
 Bad:
 
@@ -2703,7 +2704,7 @@ val retries = 0
 
 #### name-target-not-position
 
-Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
+Checked by `detekt: ForbiddenComment with the patterns in detekt.yml next to this profile`.
 
 Bad:
 
@@ -2719,7 +2720,7 @@ Good:
 
 ### lua/comments: Comments in Lua
 
-The profile states how the rules of comments appear in lua.
+The profile shows how the rules of comments appear in lua.
 
 #### comment-is-a-pointer
 
@@ -2741,7 +2742,7 @@ hs.hotkey.bind(mods, key, fn)
 
 ### newsyslog/comments: Comments in newsyslog.conf
 
-The profile states how the rules of comments appear in newsyslog.
+The profile shows how the rules of comments appear in newsyslog.
 
 #### comment-is-a-pointer
 
@@ -2785,7 +2786,7 @@ Good:
 
 ### perl/comments: Comments in Perl
 
-The profile states how the rules of comments appear in perl.
+The profile shows how the rules of comments appear in perl.
 
 #### comment-is-a-pointer
 
@@ -2838,7 +2839,7 @@ sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }
 
 ### python/comments: Comments in Python
 
-The profile states how the rules of comments appear in python.
+The profile shows how the rules of comments appear in python.
 
 #### comment-is-a-pointer
 
@@ -2860,7 +2861,7 @@ text = open(path).read()
 
 ### sed/comments: Comments in sed
 
-The profile states how the rules of comments appear in sed.
+The profile shows how the rules of comments appear in sed.
 
 #### comment-is-a-pointer
 
@@ -2909,7 +2910,7 @@ s/[[:space:]]*$//
 
 ### shell/comments: Comments in shell scripts
 
-The profile states how the rules of comments appear in shell.
+The profile shows how the rules of comments appear in shell.
 
 #### comment-is-a-pointer
 
@@ -2977,7 +2978,7 @@ warn() { log "WARNING: $*"; }
 
 ### shellcheckrc/comments: Comments in shellcheckrc files
 
-The profile states how the rules of comments appear in shellcheckrc.
+The profile shows how the rules of comments appear in shellcheckrc.
 
 #### comment-is-a-pointer
 
@@ -3023,7 +3024,7 @@ external-sources=true
 
 ### swift/comments: Comments in Swift
 
-The profile states how the rules of comments appear in swift.
+The profile shows how the rules of comments appear in swift.
 
 #### comment-is-a-pointer
 
@@ -3061,7 +3062,7 @@ wait()
 
 ### systemd/comments: Comments in systemd units
 
-The profile states how the rules of comments appear in systemd.
+The profile shows how the rules of comments appear in systemd.
 
 #### comment-is-a-pointer
 
@@ -3111,7 +3112,7 @@ Description=Mattermost
 
 ### toml/comments: Comments in TOML
 
-The profile states how the rules of comments appear in toml.
+The profile shows how the rules of comments appear in toml.
 
 #### comment-is-a-pointer
 
@@ -3161,7 +3162,7 @@ java = "temurin-25.0.5.1+2.0.LTS"
 
 ### typescript/comments: Comments in TypeScript and JavaScript
 
-The profile states how the rules of comments appear in typescript.
+The profile shows how the rules of comments appear in typescript.
 
 #### comment-is-a-pointer
 
@@ -3222,7 +3223,7 @@ const retries = 0;
 
 ### xml/comments: Comments in XML
 
-The profile states how the rules of comments appear in xml.
+The profile shows how the rules of comments appear in xml.
 
 #### comment-is-a-pointer
 
@@ -3279,7 +3280,7 @@ Good:
 
 ### yaml/comments: Comments in YAML
 
-The profile states how the rules of comments appear in yaml.
+The profile shows how the rules of comments appear in yaml.
 
 #### comment-is-a-pointer
 

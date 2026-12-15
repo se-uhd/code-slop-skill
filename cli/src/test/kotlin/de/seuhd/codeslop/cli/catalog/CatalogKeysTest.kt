@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The checks of the keys of the rules and the groups (ADR 015), each with a fixture that breaks it. */
+/** The checks of rule keys and group keys (ADR 015), each with a fixture that breaks it. */
 class CatalogKeysTest {
     @TempDir
     lateinit var plugin: Path
@@ -96,7 +96,7 @@ class CatalogKeysTest {
     }
 
     @Test
-    fun `a key holds no common abbreviation and no phrase that a writing rule of documents finds`() {
+    fun `a key does not hold a common abbreviation or a phrase that a writing rule of documents finds`() {
         write(
             "rules/writing.toml",
             rule("define-abbreviations", "abbreviations = [\"API\", \"CI\"]\n") +

@@ -111,11 +111,11 @@ assertEquals(300, cart.total())
 
 [[not-applicable]]
 id = "checks-calls-not-outcome"
-reason = "JUnit has no test doubles, so it counts no calls."
+reason = "JUnit has no test doubles, so it does not count calls."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
-reason = "JUnit gives a test no access to the console output."
+reason = "JUnit does not give a test access to the console output."
 
 [[not-applicable]]
 id = "assertion-without-check"

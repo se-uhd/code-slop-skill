@@ -25,9 +25,9 @@ internal object Limits {
     private val PARTS = Regex("_|(?<=[a-z0-9])(?=[A-Z])")
 
     /**
-     * Whether [name] names a limit: one of its parts, split at `_` and at a capital after a small letter, is a word of
-     * a limit, such as `MAX_TITLE`. The last of two or more parts can also be a unit of time in the plural, such as
-     * `CACHE_SECONDS`, and [prefixes] add names.
+     * Whether [name], split at `_` and before a capital after a lowercase letter or digit, is the name of a limit. One
+     * part is then a limit word, as in `MAX_TITLE`, or the last of two or more parts is a plural unit of time, as in
+     * `CACHE_SECONDS`. A name that starts with one of [prefixes] also counts.
      */
     fun limit(
         name: String,

@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.catalog.Resources
+import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.json.Json
@@ -13,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The hook registrations of Claude Code and Codex in a repository against the templates of the plugin. */
+/** The Claude Code and Codex hook registrations in a repository, checked against the templates of the plugin. */
 class RegistrationsTest {
     @TempDir
     lateinit var root: Path
@@ -52,14 +53,105 @@ class RegistrationsTest {
         write(".codex/hooks.json", plugin.read("hooks/codex-hooks.json"))
 
         assertThat(violations()).isEmpty()
+        assertThat(violations(config = "[review]\nrequired = true\n[hook]\nposts = true\n")).isEmpty()
+    }
+
+    // ADR-016 the groups of the template by event
+    private fun groups(template: String): List<Pair<String, Map<*, *>>> =
+        ((Json.parse(plugin.read("hooks/$template")) as Map<*, *>)["hooks"] as Map<*, *>).flatMap { (event, groups) ->
+            (groups as List<*>).map { event.toString() to it as Map<*, *> }
+        }
+
+    // ADR-016 the template with the command of each group of the [events] replaced by a plain call of the launcher,
+    // which keeps the flag --session of a command
+    private fun withPlainCommands(
+        template: String,
+        command: String,
+        events: (String) -> Boolean = { it == "PreToolUse" }
+    ): String {
+        val hooks =
+            groups(template).groupBy({ it.first }) { (event, group) ->
+                val session = "--session" in group.toString()
+                val plain = mapOf("type" to "command", "command" to if (session) "$command --session" else command)
+                if (events(event)) group + ("hooks" to listOf(plain)) else group
+            }
+        return Json.write(mapOf("hooks" to hooks))
+    }
+
+    // ADR-016 the event and the group of the template that each violation names as the one to use
+    private fun named(violations: List<Violation>): List<Pair<String, Any?>> =
+        violations.map { violation ->
+            val (event, group) = violation.message.substringAfter("Use in hooks.").split(": ", limit = 2)
+            event to Json.parse(group)
+        }
+
+    // ADR-016 the violations that name a group to add, by the event and the group
+    private fun added(violations: List<Violation>): List<Pair<String, Any?>> =
+        violations.filter { "Add to hooks." in it.message }.map { violation ->
+            val (event, group) = violation.message.substringAfter("Add to hooks.").split(": ", limit = 2)
+            event to Json.parse(group)
+        }
+
+    @Test
+    fun `refuses a command of another form before a tool call, and needs the group of the template where needed`() {
+        write(".claude/settings.json", withPlainCommands("claude-settings.json", CLAUDE_PLAIN))
+        write(".codex/hooks.json", withPlainCommands("codex-hooks.json", CODEX_PLAIN))
+        val before = TEMPLATES.flatMap(::groups).filter { it.first == "PreToolUse" }
+        val shells = before.filter { "Bash" in it.second["matcher"].toString() }
+
+        val plain = violations()
+        val posts = violations(config = "[hook]\nposts = true\n")
+        val required = violations(config = "[review]\nrequired = true\n")
+
+        assertThat(named(plain.filter { "Use in hooks." in it.message })).containsExactlyInAnyOrderElementsOf(before)
+        assertThat(added(plain)).isEmpty()
+        assertThat(added(posts)).containsExactlyInAnyOrderElementsOf(shells)
+        assertThat(added(required)).containsExactlyInAnyOrderElementsOf(before)
+    }
+
+    @Test
+    fun `refuses a command of another form in the groups of the other events, also in the groups of the session`() {
+        write(".claude/settings.json", withPlainCommands("claude-settings.json", CLAUDE_PLAIN) { it != "PreToolUse" })
+        write(".codex/hooks.json", withPlainCommands("codex-hooks.json", CODEX_PLAIN) { it != "PreToolUse" })
+        val others = TEMPLATES.flatMap(::groups).filter { it.first != "PreToolUse" }
+
+        val always = violations()
+
+        assertThat(named(always.filter { "Use in hooks." in it.message })).containsExactlyInAnyOrderElementsOf(others)
+        assertThat(added(always).map { it.first }).containsExactlyInAnyOrder(
+            "UserPromptSubmit",
+            "PostToolUse",
+            "PostToolUseFailure",
+            "Stop",
+            "UserPromptSubmit",
+            "PostToolUse",
+            "Stop"
+        )
+    }
+
+    @Test
+    fun `refuses a leftover group with another command beside the groups of the template`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val plain = mapOf("type" to "command", "command" to CLAUDE_PLAIN)
+        val leftover = mapOf("matcher" to "Bash|PowerShell|Monitor", "hooks" to listOf(plain))
+        val hooks =
+            (claude["hooks"] as Map<*, *>).mapValues { (event, groups) ->
+                if (event == "PreToolUse") (groups as List<*>) + leftover else groups
+            }
+        write(".claude/settings.json", Json.write(mapOf("hooks" to hooks)))
+        val template = groups("claude-settings.json").first { it.first == "PreToolUse" }
+
+        val found = violations(listOf("claude"), "[review]\nrequired = true\n")
+
+        assertThat(named(found)).containsExactly(template)
     }
 
     @Test
     fun `a missing event names the snippet to add, and an unknown event fails`() {
+        val command = Json.write(((groups("claude-settings.json").first { it.first == "Stop" }.second)["hooks"]))
         val settings =
-            """{"hooks": {"PostToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit",
-            "hooks": [{"type": "command", "command": "x/.claude/hooks/code-slop-hook.sh"}]}],
-            "Notification": [{"hooks": [{"type": "command", "command": "x/.claude/hooks/code-slop-hook.sh"}]}]}}"""
+            """{"hooks": {"PostToolUse": [{"matcher": "Bash|PowerShell|Monitor|Edit|Write|MultiEdit",
+            "hooks": $command}], "Notification": [{"hooks": $command}]}}"""
         write(".claude/settings.json", settings)
 
         val events = violations(listOf("claude")).map { violation -> EVENTS.first { it in violation.message } }
@@ -73,7 +165,7 @@ class RegistrationsTest {
     fun `a matcher that leaves out a tool of the template counts as missing, and an agent can be left out`() {
         write(
             ".claude/settings.json",
-            plugin.read("hooks/claude-settings.json").replace("Bash|Edit|Write|MultiEdit", "Bash|Edit")
+            plugin.read("hooks/claude-settings.json").replace(POST_MATCHER, "Bash|Edit")
         )
 
         assertThat(violations(listOf("claude")).map { it.message.substringBefore(" that runs") })
@@ -86,7 +178,7 @@ class RegistrationsTest {
     fun `accepts a group with the matcher star or an empty one, which reaches every tool`(matcher: String) {
         write(
             ".claude/settings.json",
-            plugin.read("hooks/claude-settings.json").replace("\"Bash|Edit|Write|MultiEdit\"", "\"$matcher\"")
+            plugin.read("hooks/claude-settings.json").replace("\"$POST_MATCHER\"", "\"$matcher\"")
         )
 
         assertThat(violations(listOf("claude"))).isEmpty()
@@ -165,7 +257,7 @@ class RegistrationsTest {
                 (Json.parse(violation.message.substringAfter(": ")) as Map<*, *>)["matcher"]
             }
 
-        assertThat(matchers).containsExactly("Bash")
+        assertThat(matchers).containsExactly("Bash|PowerShell|Monitor")
     }
 
     @Test
@@ -208,7 +300,7 @@ class RegistrationsTest {
             .allSatisfy { (_, snippet) -> assertThat(snippet).contains("matcher") }
         assertThat(
             required.map { it.message }
-        ).anyMatch { "Edit|Write|MultiEdit" in it }.anyMatch { "apply_patch" in it }
+        ).anyMatch { "Edit|Write|MultiEdit|NotebookEdit" in it }.anyMatch { "apply_patch" in it }
     }
 
     private fun withTool(
@@ -272,14 +364,18 @@ class RegistrationsTest {
     }
 
     @Test
-    fun `needs no hook for a tool of post-tools while the posts are off`() {
+    fun `does not need a hook for a tool of post-tools while the posts are off`() {
         write(".claude/settings.json", plugin.read("hooks/claude-settings.json"))
 
         assertThat(violations(listOf("claude"), "[hook]\npost-tools = [{ name = \"mcp__chat__post\" }]\n")).isEmpty()
     }
 
     private companion object {
+        val TEMPLATES = listOf("claude-settings.json", "codex-hooks.json")
+        const val CLAUDE_PLAIN = $$"\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh"
+        const val CODEX_PLAIN = "exec sh \"$(pwd)/.claude/hooks/code-slop-hook.sh\""
         val EVENTS = listOf("UserPromptSubmit", "PostToolUseFailure", "Stop", "Notification")
         const val GUARD_HOOKS = 4
+        const val POST_MATCHER = "Bash|PowerShell|Monitor|Edit|Write|MultiEdit"
     }
 }

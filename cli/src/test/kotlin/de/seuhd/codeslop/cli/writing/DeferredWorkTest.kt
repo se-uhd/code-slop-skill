@@ -8,8 +8,9 @@ import org.junit.jupiter.params.provider.ValueSource
 
 /**
  * The rule `no-deferred-work` and its detector `deferrals`, on replies and reports of each form. A finding is a
- * passage that the hooks ask the agent about (ADR 019), so a plan or a step with a reason gives one too, and the agent
- * answers. The texts of the earlier reviews stay, and a quoted, done, or code text still gives none.
+ * passage that the hooks ask the agent about (ADR 019), so a plan or a step with a reason also gives a finding, which
+ * the agent answers. The texts from earlier reviews stay as cases, and a quoted, done, or code text does not give a
+ * finding.
  */
 class DeferredWorkTest {
     private val rule = WritingRule.of(Catalog.bundled).single { it.id == "no-deferred-work" }
@@ -146,7 +147,7 @@ class DeferredWorkTest {
             "The two passages don't leave work of my task for later."
         ]
     )
-    fun `gives no finding of a sentence that says that no work is open, such as the answer to the question`(
+    fun `does not give a finding of a sentence that means that no work is open, such as the answer to the question`(
         sentence: String
     ) {
         assertThat(lines(sentence)).isEmpty()
@@ -167,7 +168,7 @@ class DeferredWorkTest {
     }
 
     @Test
-    fun `gives no finding of a layout without a form, and asks about a plan or the step of another person`() {
+    fun `does not give a finding of a layout without a form, and asks about a plan or the step of another person`() {
         val asked =
             listOf(
                 "This is the plan for the import.\n\n## Remaining steps\n\n1. Read the old table.\n2. Write the rows.",
@@ -182,7 +183,7 @@ class DeferredWorkTest {
     }
 
     @Test
-    fun `reads no label in a quotation, a GitHub alert, a code block, or a row of a table`() {
+    fun `does not read a label in a quotation, a GitHub alert, a code block, or a row of a table`() {
         val text =
             "> Left for later: the docs\n\n> [!NOTE]\n> Left for later: the export to PDF.\n\n" +
                 "```markdown\nLeft for later:\n\n- the dark theme\n```\n\n    Left for later:\n    - the index\n\n" +
@@ -192,7 +193,7 @@ class DeferredWorkTest {
     }
 
     @Test
-    fun `gives no finding of an item with a check mark, a struck item, or an item that is done or added`() {
+    fun `does not give a finding of an item with a check mark, a struck item, or an item that is done or added`() {
         val text =
             "Left for later:\n\n- [x] the parser fix\n- [X] the help page\n- ~~the README section~~ done in a1b2c3\n" +
                 "- the index page, fixed in d4e5f6\n- the sitemap, added in a1b2c3\n- [ ] the export to PDF\n" +
@@ -203,7 +204,7 @@ class DeferredWorkTest {
     }
 
     @Test
-    fun `gives no finding of the text that a line of reported speech shows, up to the end of the shown text`() {
+    fun `does not give a finding of the text that a line of reported speech shows, up to the end of the shown text`() {
         val handover = "The last handover listed:\n\n**Left for later:**\n\n- the parser fix\n\nBoth are done."
         val file = "The new TODO.md reads:\n\n## For a later PR\n\n- the dark theme"
         val had =
@@ -320,7 +321,7 @@ class DeferredWorkTest {
             "**Left for later:**\n\n- the parser fix, added in a1b2c3\n- the README section, added in d4e5f6"
         ]
     )
-    fun `gives no finding of reported speech, a quotation, code, italics, a done item, or a text without a form`(
+    fun `does not give a finding of reported speech, a quotation, code, italics, a done item, or a text without a form`(
         text: String
     ) {
         assertThat(lines(text)).isEmpty()
@@ -334,12 +335,12 @@ class DeferredWorkTest {
             "The text of the comment: we will add the docs in a later PR."
         ]
     )
-    fun `gives no finding of a sentence after a line that names a text`(text: String) {
+    fun `does not give a finding of a sentence after a line that names a text`(text: String) {
         assertThat(lines(text)).isEmpty()
     }
 
     @Test
-    fun `finds a sentence in a list after a line with a colon that reports no words of another text`() {
+    fun `finds a sentence in a list after a line with a colon that does not report words of another text`() {
         assertThat(lines("The checks are done:\n\n- I'll fix the typo in a later version.")).containsExactly(3)
     }
 

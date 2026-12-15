@@ -26,7 +26,7 @@ private const val USAGE =
         "[--${Arguments.WRITE_COMMAND}=<command> | --${Arguments.WRITE_TASK}=<task>] " +
         "[--$MODEL_NAME_IN=title|caption] [--$VALUE_SIGS=<sig>,<sig>]"
 
-/** The place where a class diagram names the file of its Alloy model. */
+/** Where a class diagram names the file of its Alloy model. */
 enum class ModelNameIn {
     /** The title ends with the file name, and the caption names only the Alloy Analyzer. */
     TITLE,
@@ -36,9 +36,9 @@ enum class ModelNameIn {
 }
 
 /**
- * The settings of a class diagram.
+ * The options of a class diagram.
  *
- * @property modelNameIn the place where the diagram names the file of its model
+ * @property modelNameIn where the diagram names the file of its Alloy model
  * @property valueSigs the sigs that stand for values rather than classes
  */
 data class ClassDiagramOptions(
@@ -66,8 +66,8 @@ fun main(args: Array<String>) {
  * an instance fails both modes. The mode `check` reports each assertion with a counterexample, each diagram that
  * differs from its model, and each diagram without a model. [main] describes the options.
  *
- * @param args the mode (`write` or `check`), the directories of the models and of the diagrams, and the options
- * @return the problems, or an empty list in the mode `write`
+ * @param args the mode (`write` or `check`), the model directory, the diagram directory, and the options
+ * @return the problems, which in the mode `write` are only the messages about class sigs without an instance
  */
 fun classDiagrams(args: Array<String>): List<String> {
     val arguments =
@@ -112,18 +112,20 @@ private fun writeOrCheck(
                 )
             }.toMap()
     val stale =
-        writeOrCompare(arguments.mode, diagrams, files).map { "$it differs from its model. ${arguments.writeAdvice()}" }
+        writeOrCompare(arguments.mode, diagrams, files).map {
+            "$it differs from its model. ${arguments.writeInstruction()}"
+        }
     if (arguments.mode == "write") return stale
     val broken =
         results.flatMap { (name, result) ->
             result.brokenAssertions.map {
                 "The Alloy model $name.als breaks the assertion $it: The Alloy Analyzer found a counterexample. " +
-                    "Run the check of the assertion in the Alloy Analyzer to see the counterexample."
+                    "Run the `check` command of the assertion in the Alloy Analyzer to see the counterexample."
             }
         }
     val unknown =
         unknownDiagrams(diagrams, files.keys).map {
-            "$it is the class diagram of no Alloy model in $models. Delete it, or restore its model."
+            "$it does not belong to an Alloy model in $models. Delete it, or restore its model."
         }
     return buildList {
         addAll(broken)
@@ -139,14 +141,14 @@ private class ClassDiagram(
 )
 
 /**
- * Returns the PlantUML class diagram of the model [name], with the facts and the status of each assertion. A class sig
+ * Returns the PlantUML class diagram of the Alloy model [name], with its facts and assertion results. A class sig
  * becomes a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class with an arrow from
  * each sig that extends it. A field to a value sig or an enum becomes an attribute, and one to a class sig an arrow.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model
- * @param options the place of the file name and the value sigs
- * @throws IllegalStateException if a class sig has no instance, so that the multiplicities stay unknown
+ * @param options where the diagram names the model file, and the value sigs
+ * @throws IllegalStateException if a class sig has no instance, because the multiplicities then stay unknown
  */
 fun toClassDiagram(
     name: String,
@@ -179,10 +181,11 @@ private fun classDiagram(
     val empty = classes.filterNot { model.execute("${INSTANCES}_${it.name}").satisfiable() }
     val uninstantiated =
         empty.map {
-            "The class ${it.name} of the Alloy model $name.als has no instance in a scope of $REFERRER_SCOPE, so the " +
-                "Alloy Analyzer cannot derive the multiplicities of its arrows, and no diagram was written. A field " +
-                "of the built-in sig String has no value unless the model names a string literal, so give a text " +
-                "property a value sig such as Text, or relax the fact that rules out every instance."
+            "The class ${it.name} of the Alloy model $name.als has no instance in a scope of $REFERRER_SCOPE. The " +
+                "Alloy Analyzer cannot derive the multiplicities of its arrows, so the command does not write a " +
+                "diagram. A field of the built-in sig String gets a value only when the model contains a string " +
+                "literal. Give a text property a value sig such as Text, or relax the fact that rules out every " +
+                "instance."
         }
     val arrows = references.map { it.arrow(model) }
     val checks =

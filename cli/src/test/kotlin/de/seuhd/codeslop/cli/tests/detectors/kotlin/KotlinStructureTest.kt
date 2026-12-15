@@ -12,8 +12,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The classes, the functions, and the KDoc of a Kotlin file, and the index of the Kotlin files of a repository, which
- * the rules of the levels of the tests read.
+ * The classes, functions, and KDoc of a Kotlin file, and the index of the Kotlin files in a repository, which the test
+ * level rules read.
  */
 class KotlinStructureTest {
     @TempDir

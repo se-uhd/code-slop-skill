@@ -5,7 +5,7 @@ import java.nio.file.Path
 
 /**
  * A check of a repository, such as the check of commit messages. The command line runs a check as a subcommand, and the
- * hook dispatcher runs it after a tool call of an agent. docs/design.md describes the interface.
+ * hook dispatcher runs it after a tool call of an agent. The interface is described in docs/design.md.
  */
 interface Check {
     /** The name of the subcommand, such as `check-commit`. */

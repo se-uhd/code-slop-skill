@@ -11,7 +11,7 @@ import de.seuhd.codeslop.cli.writing.WritingContext
 import de.seuhd.codeslop.cli.writing.WritingDetector
 import de.seuhd.codeslop.cli.writing.WritingRule
 
-// ADR-015 the form of the keys, their groups, the lists of the hooks, and no name in the form of an old rule ID
+// ADR-015 the format of the keys, the groups, the blocking lists of the hooks, and no names in the old rule ID format
 internal class Keys(
     private val resources: Resources,
     private val catalog: Catalog,
@@ -32,13 +32,13 @@ internal class Keys(
 
     private fun forms(): List<Violation> =
         catalog.rules.filterNot { RULE.matches(it.id) }.map {
-            Violation(path(it.catalog), null, "${it.id}: a rule key has 2 to 5 words of lowercase letters with hyphens")
+            Violation(path(it.catalog), null, "${it.id}: a rule key has 2 to 5 lowercase words joined by hyphens")
         } +
             catalog.groups.mapNotNull { group ->
                 val message =
                     when {
                         !GROUP.matches(group.id) -> {
-                            "a group key has 1 to 5 words of lowercase letters with hyphens"
+                            "a group key has 1 to 5 lowercase words joined by hyphens"
                         }
 
                         '-' !in group.id && group.title.trim().contains(' ') -> {
@@ -63,13 +63,13 @@ internal class Keys(
             Violation("rules/", null, "the key $it names more than one rule or group")
         } +
             (rules + groups).filter { it in references }.distinct().map {
-                Violation("rules/", null, "the key $it is also the ID of a reference of rules/references.toml")
+                Violation("rules/", null, "the key $it is also the ID of a reference in rules/references.toml")
             }
     }
 
     private fun words(): List<Violation> {
         val abbreviations = writingRules.flatMap { it.abbreviations }.map { it.lowercase() }.toSet()
-        return named().flatMap { (path, key) ->
+        return keysWithPaths().flatMap { (path, key) ->
             key.split('-').mapNotNull { word ->
                 when (word) {
                     in NUMBERS -> Violation(path, null, "$key: the word $word of the key is a number")
@@ -83,7 +83,7 @@ internal class Keys(
     private fun phrases(): List<Violation> {
         val rules = writingRules.filter { it.detection == Detection.DETERMINISTIC && TextKind.DOC in it.kinds }
         val writing = Writing(rules, WritingContext(conventions = rules.map { it.id }.toSet()), writingDetectors)
-        val keys = named()
+        val keys = keysWithPaths()
         val passages =
             keys.mapIndexed { index, (path, key) -> Passage(TextKind.DOC, path, index + 1, listOf(words(key))) }
         return writing.findings(passages, setOf(Detection.DETERMINISTIC, Detection.HEURISTIC)).map {
@@ -106,7 +106,7 @@ internal class Keys(
                 }
             } else {
                 rules.filter { it.group !in groups }.map {
-                    Violation(path, null, "${it.id}: names no group of the catalog in the field group")
+                    Violation(path, null, "${it.id}: does not name a group of the catalog in the field group")
                 } +
                     (groups - rules.mapNotNull { it.group }.toSet()).map {
                         Violation(path, null, "the group $it has no rule")
@@ -119,7 +119,7 @@ internal class Keys(
         val rules = writingRules.map { it.id }.toSet()
         return SessionText.entries.flatMap { kind ->
             table.strings("${kind.key}.blocking").orEmpty().filter { it !in rules }.map {
-                Violation(TEXTS, null, "[${kind.key}] blocking names $it, which is no writing rule")
+                Violation(TEXTS, null, "[${kind.key}] blocking names $it, which is not a writing rule")
             }
         }
     }
@@ -140,7 +140,7 @@ internal class Keys(
         }
     }
 
-    private fun named(): List<Pair<String, String>> =
+    private fun keysWithPaths(): List<Pair<String, String>> =
         catalog.rules.map { path(it.catalog) to it.id } + catalog.groups.map { path(it.catalog) to it.id }
 
     private fun path(catalog: String): String = "rules/$catalog.toml"
@@ -154,11 +154,11 @@ internal class Keys(
         private val RULE = Regex("[a-z]+(?:-[a-z]+){1,4}")
         private val GROUP = Regex("[a-z]+(?:-[a-z]+){0,4}")
 
-        // ADR-015 the letters of the groups of the old IDs, so that a word such as H1 stays a word
+        // ADR-015 only the group letters of the old IDs, so that a word such as H1 does not match
         private val OLD_ID =
             Regex("""(?<![A-Za-z0-9_])(?:T|N|I|F|D|A|G|P|R[CSRMADF]|CM|CO|MD|M|W)\d{1,2}[a-d]?(?![A-Za-z0-9_])""")
 
-        // ADR-015 one stays out, because it also stands for a single thing, as in one-point-per-long-sentence
+        // ADR-015 not one, which also means a single thing, as in one-point-per-long-sentence
         private val NUMBERS =
             setOf(
                 "zero",

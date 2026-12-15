@@ -15,9 +15,9 @@ class MarkdownLines(
         text().filter { (_, line) -> !line.trimStart().startsWith("|") && !LINK_TARGET.matches(line) }
 
     /**
-     * Returns the index and the text of each line outside the front matter and the fenced code blocks, with the tables.
-     * With [indented], the lines of a code block indented by four spaces or a tab after a blank line or a fenced block,
-     * outside a list, stay out too, as CommonMark reads them.
+     * Returns the index and text of each line outside the front matter and the fenced code blocks, including tables.
+     * With [indented], it also skips the lines of a code block indented by four spaces or a tab after a blank line or a
+     * fenced block, outside a list, as CommonMark reads them.
      */
     fun text(indented: Boolean = false): List<Pair<Int, String>> {
         var inCode = false
@@ -56,8 +56,8 @@ class MarkdownLines(
     }
 
     /**
-     * Returns the index of each heading with the number of lines up to the next heading, and with [preface] first the
-     * lines before the first heading as a section with the index -1.
+     * Returns the index of each heading with the number of lines up to the next heading. With [preface], the lines
+     * before the first heading come first, as a section with the index -1.
      */
     fun sections(preface: Boolean = false): List<Pair<Int, Int>> {
         val headings =

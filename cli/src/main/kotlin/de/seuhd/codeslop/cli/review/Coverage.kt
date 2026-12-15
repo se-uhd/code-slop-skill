@@ -1,12 +1,12 @@
 package de.seuhd.codeslop.cli.review
 
 /**
- * Which pushed commits the review records cover (ADR 016): those with a tree that the trees of the remote reach. A
- * reached node of a [RecordChain] reaches each later node that no finding blocks, and an exempt change the tree of its
- * commit. A tree with an open finding stays uncovered for every record until a verification pass of its record closes
- * the finding. A node that only closed findings block counts when the tip of the push is covered and the push holds the
- * head of the record that closed them. A rebase or a merge reaches the tree that `git merge-tree` gives for the change
- * of a chain onto a commit of the remote without a conflict.
+ * Decides which pushed commits the review records cover (ADR 016): those with a tree that the remote trees reach. A
+ * reached node of a [RecordChain] reaches every later node that no finding blocks, and an exempt change reaches the
+ * tree of its commit. A tree with an open finding stays uncovered until a verification pass of its record closes the
+ * finding. A node that only closed findings block counts when the tip of the push is covered and the push holds the
+ * head of the record that closed them. A rebase or merge reaches the tree that `git merge-tree` gives, without a
+ * conflict, for the change of a chain onto a remote commit.
  */
 class Coverage(
     private val trees: Trees,
@@ -15,8 +15,9 @@ class Coverage(
 ) {
     /**
      * The coverage of a push: the uncovered commits, the open findings of their trees by the last record of their
-     * chain, the records, and the new bases. [blocked] names the uncovered commits with an open finding, and [fixed]
-     * each other one whose findings a later record closed, so that the push needs the commit of the fix as well.
+     * chain, the [used] records, and the new bases. [blocked] names the uncovered commits with an open finding.
+     * [fixed] names each other uncovered commit with findings that a later record closed, so the push must include the
+     * fix commit as well.
      */
     data class Result(
         val uncovered: List<String>,

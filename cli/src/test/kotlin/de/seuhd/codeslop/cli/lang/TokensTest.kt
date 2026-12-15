@@ -140,7 +140,7 @@ class TokensTest {
     }
 
     @Test
-    fun `tells a polling loop from a loop over a collection`() {
+    fun `distinguishes a polling loop from a loop over a collection`() {
         val file =
             file(
                 "go",

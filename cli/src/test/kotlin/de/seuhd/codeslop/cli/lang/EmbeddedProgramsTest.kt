@@ -7,8 +7,8 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
 /**
- * The programs of awk, perl, sed, and jq in a shell script, with the real cases of `mac/agent.sh` of seuhd-infra at
- * 1181d5c. The cases cover the options of each interpreter, the places of a command, and the heredoc of a program.
+ * Programs of awk, perl, sed, and jq embedded in a shell script, with real cases from `mac/agent.sh` of seuhd-infra at
+ * 1181d5c. The cases cover the options of each interpreter, the positions of a command, and a program in a heredoc.
  */
 class EmbeddedProgramsTest {
     private val shell = checkNotNull(Languages.byId("shell"))
@@ -48,7 +48,7 @@ class EmbeddedProgramsTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("redirections")
-    fun `reads no redirection and no target of one as an argument, and a quoted number as no descriptor`(
+    fun `does not read a redirection or its target as an argument, or a quoted number as a descriptor`(
         text: String,
         expected: String
     ) {
@@ -80,7 +80,7 @@ class EmbeddedProgramsTest {
     }
 
     @Test
-    fun `reads no line of a program as a command of the shell`() {
+    fun `does not read a line of a program as a command of the shell`() {
         val text =
             $$"perl -e 'my $wait = shift;\n    until (flock $lock, LOCK_EX) { exit 75 if $wait-- <= 0; sleep 1 }' 3\n" +
                 "jq -n '{a: 1}' >out; sleep 2\n"

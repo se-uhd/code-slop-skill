@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * A rule of a layer file of the writing rules of ai-slop, such as `G.plain-words` of `rules-general.md`.
+ * A rule in a layer file of the ai-slop writing rules, such as `G.plain-words` in `rules-general.md`.
  *
  * @property text the text after the title and the ID, followed by the lines that belong to the rule, such as a table
  */
@@ -13,9 +13,9 @@ data class LayerRule(
 )
 
 /**
- * Reads the rules of a layer file of ai-slop. A rule starts with its title in bold and its ID in a code span, as a
- * paragraph or a list item, and the lines up to the next rule or heading belong to it. The self-check of a layer
- * restates its rules, so its section is left out, as the export of ai-slop does.
+ * Reads the rules in a layer file of ai-slop. A rule is a paragraph or a list item that starts with its title in bold
+ * and its ID in a code span, and it runs up to the next rule or heading. The parser skips the self-check section, which
+ * restates the rules of the layer, as the ai-slop export does.
  */
 object LayerRules {
     private val START = Regex("""^\s*(?:- )?\*\*(.+?)\*\* \(`([A-Z]\.[a-z0-9-]+)`\)\.(?: (.*))?$""")

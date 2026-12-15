@@ -1,14 +1,12 @@
-# Publishes a release when a tag of the CalVer version is pushed: the three jars with their SHA-256 checksums, and the
+# Publishes a release when a CalVer version tag is pushed: the three jars with their SHA-256 checksums, and the release
 # notes of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
 #
 # The job `build` runs the whole build, with third-party Gradle plugins, test libraries, and TLC, and gets only a
-# read-only token. The job `pitest` runs PIT over every class in full (pitest.yml, ADR 011), after the job `build`, from
-# the dependencies of Gradle that `build` downloaded. It restores the newest report of main only for the costs of its
-# shards. The job
-# `publish` runs no code of the repository or of its dependencies. It checks the checksums of the jars that `build`
-# passed on, attests their build provenance, and is the only job with `contents: write`. A version is published once:
-# When a release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run. The repository uses
-# immutable releases (docs/release.md).
+# read-only token. PIT runs once a week in pitest.yml, not in a release (ADR 021). The job `publish` runs no code from
+# the repository or its dependencies. It checks the checksums of the jars that `build` passed on, attests their build
+# provenance, and is the only job with `contents: write`. A version is published once:
+# When a release for the tag exists, `publish` fails instead of replacing an asset, also on a re-run. The repository
+# uses immutable releases (docs/release.md).
 name: release
 
 on:
@@ -34,29 +32,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # A release installs the tools afresh, so that a cache that another workflow wrote cannot change the jars.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # A release installs the tools from scratch, so that a cache that another workflow wrote cannot change the jars.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: false
 
-      - name: Check that the tag names the version of the build
+      - name: Check that the tag matches the build version
         run: |
           version=$(sed -n 's/^version=//p' gradle.properties)
           [ "$version" = "$GITHUB_REF_NAME" ] || { echo "::error::gradle.properties has version $version"; exit 1; }
 
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
-
-      # ADR-011 the dependencies of Gradle for the jobs of PIT, so that this job alone sends requests to Maven Central
-      - name: Pack the dependencies for the jobs of PIT
-        run: scripts/pit-job.sh dependencies "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gradle-dependencies
-          path: ${{ runner.temp }}/gradle-dependencies/
-          if-no-files-found: error
-          retention-days: 1
 
       - name: Collect the jars and their checksums
         run: |
@@ -67,7 +54,7 @@ jobs:
           for jar in *.jar; do sha256sum "$jar" >"$jar.sha256"; done
           cat ./*.sha256
 
-      - name: Write the notes of the version from the changelog
+      - name: Write the release notes from the changelog
         run: |
           awk -v version="$GITHUB_REF_NAME" '
             /^## \[/ { inside = index($0, "## [" version "]") == 1; next }
@@ -82,22 +69,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  pitest:
-    name: PIT
-    needs: build
-    permissions:
-      contents: read
-      actions: read # pitest.yml lists the caches of main, for the costs of its shards
-    # actionlint 1.7.12, the newest release, rejects the self-repository form `$/...` of GitHub, so the call keeps `./`.
-    uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
-    with:
-      mode: full
-      dependencies: true
-
-  # The release waits for the full run of PIT, so that no version is published below the thresholds of ADR 011.
   publish:
     name: Publish the release
-    needs: [build, pitest]
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release and upload its assets

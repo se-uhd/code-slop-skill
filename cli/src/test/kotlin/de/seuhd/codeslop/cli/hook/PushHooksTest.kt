@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -10,8 +11,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The commit whose hook `pre-push` counts for a push (ADR 016), in a repository without an upstream branch. The remote
- * `origin` and the remote `mirror` hold different commits with the hook, so the commit tells which remote counts.
+ * The commit with which `PushHooks` compares the `pre-push` hook and the runner of a push (ADR 016), in a repository
+ * without an upstream branch. The remotes `origin` and `mirror` point to different commits, so the commit shows which
+ * remote counts.
  */
 class PushHooksTest {
     @TempDir
@@ -55,6 +57,27 @@ class PushHooksTest {
         val (origin, mirror) = remotes()
 
         assertThat(reference(null)).isEqualTo(origin).isNotEqualTo(mirror)
+    }
+
+    @Test
+    fun `names a runner of the layout that differs from the commit of the remote, which the vendored hook runs`() {
+        val runner = ".claude/hooks/code-slop.sh"
+        repository.write(runner, "#!/bin/sh\nexit 0\n").toFile().setExecutable(true)
+        repository.root
+            .resolve(".githooks/pre-push")
+            .toFile()
+            .setExecutable(true)
+        repository.commit()
+        repository.git("config", "core.hooksPath", ".githooks")
+        remote("origin")
+        val problem = { PushHooks.problem(repository.root, repository.root, Config.EMPTY, null) }
+
+        val same = problem()
+        Files.writeString(repository.root.resolve(runner), "#!/bin/sh\nexit 1\n")
+        val changed = problem()
+
+        assertThat(same).isNull()
+        assertThat(changed).contains(runner)
     }
 
     @Test

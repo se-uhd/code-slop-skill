@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** Forms of the frameworks that the profiles claim and that the detectors missed, each next to a form that passes. */
+/** Forms of the frameworks that the profiles cover and that the detectors missed, each next to a form that passes. */
 class MissedFormsTest {
     @TempDir
     lateinit var root: Path

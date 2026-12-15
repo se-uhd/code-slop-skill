@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.SupportDetector
-import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
+import de.seuhd.codeslop.cli.tests.detectors.common.Deadlines
 import de.seuhd.codeslop.cli.util.Glob
 
 private const val PROFILE = "shell/bats"
@@ -81,7 +81,7 @@ internal object BatsTests {
     }
 
     /**
-     * The commands of [line] of [test]. In a test on one line, such as `@test "x" { run tool; }`, they are the commands
+     * The commands on [line] of [test]. In a one-line test, such as `@test "x" { run tool; }`, they are the commands
      * between its braces.
      */
     fun commands(
@@ -92,7 +92,15 @@ internal object BatsTests {
         val all = commands.commands(line)
         val first = all.firstOrNull()
         val open = first?.words?.indexOf("{") ?: -1
-        val head = first?.copy(words = first.words.drop(open + 1))?.takeIf { open >= 0 && it.words.isNotEmpty() }
+        val head =
+            first?.takeIf { open >= 0 && open + 1 < it.words.size }?.let {
+                it.copy(
+                    words = it.words.drop(open + 1),
+                    spans = it.spans.drop(open + 1),
+                    offset =
+                        it.spans.getOrNull(open + 1)?.first ?: it.offset
+                )
+            }
         return if (test.inline) (listOfNotNull(head) + all.drop(1)).filter { it.words != listOf("}") } else all
     }
 
@@ -133,8 +141,9 @@ internal object BatsTests {
 
     private fun braces(line: String): Int = line.count { it == '{' } - line.count { it == '}' }
 
+    /** Whether [command] runs a check, such as `[` or `grep`, also behind a wrapper (`Command.running`). */
     fun check(command: ShellCommands.Command): Boolean {
-        val name = command.name
+        val name = command.running.firstOrNull() ?: command.name
         return name in
             setOf(
                 "[",
@@ -164,12 +173,11 @@ internal object BatsTests {
 }
 
 /**
- * `ignored-check-status`: bats ignores the status of a check in an `&&` list unless it is the last command of the test.
- * Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false`
- * follows it. The last command of a clause of a `case` statement that ends a body counts as its last command. The
- * second case applies only to a file that a Bash before 4.1 runs, which the first glob of `[tests.bats.bash-files]`
- * that matches the file names, or else `[tests.bats] bash`. A file that tests load, such as `tests/helper.bash`, runs
- * with the oldest Bash of these tests.
+ * `ignored-check-status`: bats ignores the status of a check in an `&&` list unless the list ends the test or the
+ * function ([BatsBodies.endsBody]). Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless
+ * `|| false` follows it or it is last in the body or in a `case` clause that ends the body. The Bash version of a file
+ * comes from the first glob of `[tests.bats.bash-files]` that matches it, or else from `[tests.bats] bash`. A file that
+ * tests load, such as `tests/helper.bash`, gets the oldest Bash of those tests.
  */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "ignored-check-status"
@@ -179,31 +187,36 @@ class BatsCheckBeforeAnd : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val commands = ShellCommands(file)
-        val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
         val test = context.testFiles.isTest(file.path)
         val loaders = if (test) emptyList() else context.functions.loaders(file.path, file.language)
         val oldBash = (listOf(file) + loaders).any { bash(context.config, it.path)?.let(::beforeFourOne) == true }
-        return bodies
+        return BatsBodies
+            .of(file)
             .flatMap { body ->
-                body.lines.dropLast(1).mapNotNull { line ->
-                    val pipelines = BatsTests.pipelines(commands.commands(line))
-                    val conditional = oldBash && conditional(pipelines) && !ends(commands, body, line, pipelines)
+                val commands = body.map { it.second }
+                val last = BatsBodies.last(commands)
+                body.indices.groupBy { body[it].first }.mapNotNull { (line, indices) ->
                     when {
-                        ignored(pipelines) -> Finding(line, AND)
-                        conditional -> Finding(line, OLD_BASH)
+                        indices.any { ignored(commands, it, last) } -> Finding(line, AND)
+                        oldBash && conditional(commands, indices, last) -> Finding(line, OLD_BASH)
                         else -> null
                     }
                 }
             }.distinct()
     }
 
-    private fun ignored(pipelines: List<List<ShellCommands.Command>>): Boolean =
-        pipelines.zipWithNext().any { (left, right) ->
-            val check = BatsTests.check(left.last())
-            val reads = left.any { BatsTests.readsRun(it.text) }
-            left.last().operator == "&&" && check && (reads || BatsTests.check(right.first()))
-        }
+    private fun ignored(
+        commands: List<ShellCommands.Command>,
+        index: Int,
+        last: Int
+    ): Boolean {
+        val command = commands[index]
+        val right = commands.getOrNull(index + 1) ?: return false
+        val start = (index downTo 1).firstOrNull { commands[it - 1].operator != "|" } ?: 0
+        val reads = (start..index).any { BatsTests.readsRun(commands[it].text) }
+        return command.operator == "&&" && BatsTests.check(command) && (reads || BatsTests.check(right)) &&
+            !command.condition && !BatsBodies.endsBody(commands, index, last)
+    }
 
     private fun bash(
         config: Config,
@@ -221,25 +234,19 @@ class BatsCheckBeforeAnd : Detector {
         return major < FOUR || (major == FOUR && minor < 1)
     }
 
-    private fun ends(
-        commands: ShellCommands,
-        body: BatsTests.Test,
-        line: Int,
-        pipelines: List<List<ShellCommands.Command>>
+    private fun conditional(
+        commands: List<ShellCommands.Command>,
+        indices: List<Int>,
+        last: Int
     ): Boolean {
-        val after = pipelines.drop(1).flatten() + body.lines.filter { it > line }.flatMap(commands::commands)
-        return after.isEmpty() || BatsBodies.endsCase(pipelines.first().last(), after)
-    }
-
-    private fun conditional(pipelines: List<List<ShellCommands.Command>>): Boolean {
-        val first =
-            pipelines
-                .firstOrNull()
-                ?.firstOrNull()
-                ?.name
-                .orEmpty()
-        val conditional = first.startsWith("[[") || first.startsWith("((")
-        return conditional && pipelines.none { pipeline -> pipeline.last().operator == "||" }
+        val command = commands[indices.first()]
+        val first = command.name
+        val conditional = !command.condition && (first.startsWith("[[") || first.startsWith("(("))
+        val end = indices.firstOrNull { commands[it].operator != "|" } ?: indices.last()
+        val ends =
+            BatsBodies.endsBody(commands, end, last) ||
+                BatsBodies.endsCase(commands[end], commands.subList(end + 1, commands.size))
+        return conditional && indices.none { commands[it].operator == "||" } && !ends
     }
 
     private companion object {
@@ -256,8 +263,8 @@ class BatsCheckBeforeAnd : Detector {
 
 /**
  * `always-passing-test`: a `run` with a status and output that the test never reads. Printing them does not count as
- * reading. A call of a function of the tests whose body reads them counts as reading, also of a function of a file
- * that the test loads, such as `output_has` of `load helper` ([de.seuhd.codeslop.cli.tests.TestFunctions]).
+ * reading, but a call of a test helper that reads them does, also of a helper in a file that the test loads, such as
+ * `output_has` from `load helper` ([de.seuhd.codeslop.cli.tests.TestFunctions]).
  */
 class BatsUnreadRun : Detector {
     override val rule = "always-passing-test"
@@ -267,13 +274,11 @@ class BatsUnreadRun : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val commands = ShellCommands(file)
-        val shells = mutableMapOf(file.path to commands)
+        val commands = file.shellCommands
         val readers =
             context.functions.checking(file) { source, function ->
-                val lines = shells.getOrPut(source.path) { ShellCommands(source) }
                 (source.lineOf(function.body.first)..source.lineOf(function.body.last)).any {
-                    reads(lines.commands(it), emptySet())
+                    reads(source.shellCommands.commands(it), emptySet())
                 }
             }
         return BatsTests.tests(file).flatMap { test -> unread(commands, test, readers) }
@@ -325,7 +330,10 @@ class BatsUnreadRun : Detector {
     }
 }
 
-/** A detector that reports each line of a bats file with a command that [matches] accepts. */
+/**
+ * A detector that reports each command of a bats file that [matches] accepts at the line where the command starts, also
+ * a command of a substitution over lines.
+ */
 abstract class CommandDetector(
     final override val rule: String,
     private val message: String
@@ -336,11 +344,19 @@ abstract class CommandDetector(
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val commands = ShellCommands(file)
-        return commands.lines.indices
-            .filter { index -> commands.commands(index + 1).any { matches(file, it) } }
-            .map { Finding(it + 1, message) }
+        val commands = file.shellCommands
+        return (if (substituted) commands.all else commands.logical)
+            .asSequence()
+            .filter { matches(file, it) }
+            .map { file.lineOf(it.offset) }
+            .distinct()
+            .sorted()
+            .map { Finding(it, message) }
+            .toList()
     }
+
+    /** Whether [matches] also receives the commands inside command substitutions, at any depth. */
+    protected open val substituted: Boolean = false
 
     protected abstract fun matches(
         file: SourceFile,
@@ -357,33 +373,16 @@ class BatsSkipWithoutReason : CommandDetector("skip-without-reason", "A skip wit
 }
 
 internal object Sleeps {
-    private val WRAPPERS = setOf("command", "builtin", "exec", "nohup", "env", "(", "{")
-    private val LOCK_VALUES = setOf("-w", "--wait", "--timeout", "-E", "--conflict-exit-code")
-    private val SUBSTITUTION = Regex("""(?:\$\(|`)\s*(?:command\s+|builtin\s+)?(?:/(?:usr/)?bin/)?sleep\s+[^\s)`]""")
-
     /**
-     * Whether [command] sleeps: `sleep` with a duration, by its path, through `command`, as the command that `flock`
-     * runs with its lock, or in a substitution.
+     * Whether [command] runs `sleep` with a duration: directly, by its path, or through a wrapper such as `flock`
+     * ([ShellCommands.Command.running]).
      */
-    fun sleeps(command: ShellCommands.Command): Boolean {
-        val words = command.words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
-        val unwrapped = unwrap(words)
-        val named = unwrapped.firstOrNull()?.substringAfterLast('/') == "sleep" && unwrapped.size > 1
-        val substituted = command.words.filterNot { it.startsWith("'") }.joinToString(" ")
-        return named || SUBSTITUTION.containsMatchIn(substituted)
-    }
-
-    private fun unwrap(words: List<String>): List<String> {
-        val unwrapped = words.dropWhile { it in WRAPPERS || it.startsWith("-") || ASSIGNMENT.matches(it) }
-        if (unwrapped.firstOrNull()?.substringAfterLast('/') != "flock") return unwrapped
-        var rest = unwrapped.drop(1)
-        while (rest.firstOrNull()?.startsWith("-") == true) rest = rest.drop(if (rest.first() in LOCK_VALUES) 2 else 1)
-        return unwrap(rest.drop(1))
-    }
+    fun sleeps(command: ShellCommands.Command): Boolean =
+        command.running.firstOrNull()?.substringAfterLast('/') == "sleep" && command.running.size > 1
 
     /**
-     * Whether [command] runs in the background: it ends with `&`, or it is in a subshell or a group of
-     * braces that ends with `&`, such as `( sleep 1; unlock ) &`.
+     * Whether [command] runs in the background: it ends with `&`, or it is in a subshell or a brace group that ends
+     * with `&`, such as `( sleep 1; unlock ) &`.
      */
     fun background(
         file: SourceFile,
@@ -399,19 +398,19 @@ internal object Sleeps {
                     !tokens.isSymbol(close + 2, ">")
             }
     }
-
-    private val ASSIGNMENT = Regex("""^[A-Za-z_][A-Za-z0-9_]*=.*""")
 }
 
 /**
- * `fixed-sleep`: `sleep` with any duration, also by its path, through `command`, or in a substitution, outside a loop
- * that polls for a condition and outside the background.
+ * `fixed-sleep`: `sleep` with any duration, also by its path, through a wrapper, or in a substitution at any depth,
+ * outside a loop that polls for a condition and not in the background.
  */
 class BatsSleep :
     CommandDetector(
         "fixed-sleep",
         "A fixed sleep makes the test slow and flaky. Wait for the condition in a loop with a deadline."
     ) {
+    override val substituted = true
+
     override fun matches(
         file: SourceFile,
         command: ShellCommands.Command
@@ -429,6 +428,8 @@ class BatsDelayedAction :
             "event when the code waits for it."
     ) {
     override val severity = Severity.CANDIDATE
+
+    override val substituted = true
 
     override fun matches(
         file: SourceFile,
@@ -449,17 +450,18 @@ class BatsSelfComparison :
         file: SourceFile,
         command: ShellCommands.Command
     ): Boolean {
-        val negated = command.words.firstOrNull() == "!"
-        val arguments = command.arguments
+        val negated = command.negated
+        val name = command.running.firstOrNull()
+        val arguments = command.running.drop(1)
         val operands =
-            when (command.name) {
+            when (name) {
                 "[" -> arguments.takeIf { it.lastOrNull() == "]" }?.dropLast(1)?.takeIf { it.size == 3 }
                 "test" -> arguments.takeIf { it.size == 3 }
                 "[[" -> arguments.takeIf { it.lastOrNull() == "]]" }?.dropLast(1)?.takeIf { it.size == 3 && exact(it) }
                 else -> null
             }
         val compared =
-            if (command.name == "assert_equal" && arguments.size == 2) {
+            if (name == "assert_equal" && arguments.size == 2) {
                 arguments
             } else {
                 operands?.takeIf { it[1] in HOLDING }?.let { listOf(it[0], it[2]) }
@@ -509,25 +511,37 @@ class BatsFocusedTest : Detector {
         }
 }
 
-/** `uncontrolled-clock-or-locale`: a substitution of a call of `date` that reads the clock or depends on the zone. */
-class BatsClock :
-    ClockDetector(
-        PROFILE,
-        """\$\(\s*date\b""",
-        "The test reads the wall clock or depends on the time zone."
-    ) {
-    override fun accept(
+/**
+ * `uncontrolled-clock-or-locale`: a call of `date` that reads the clock or depends on the time zone, as the first
+ * command of a command substitution at any depth, also behind a wrapper. A read that only limits a polling loop does
+ * not count, as for [de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector].
+ */
+class BatsClock : Detector {
+    override val rule = "uncontrolled-clock-or-locale"
+    override val profile = PROFILE
+    override val severity = Severity.CANDIDATE
+
+    override fun detect(
         file: SourceFile,
-        match: MatchResult
-    ): Boolean {
-        val end = file.text.indexOf('\n', match.range.first).takeIf { it >= 0 } ?: file.text.length
-        val date = ShellCommands(file).substitutions(match.range.first until end).firstOrNull()
-        return (date == null || Dates.uncontrolled(date)) && super.accept(file, match)
+        context: ScanContext
+    ): List<Finding> {
+        val commands = file.shellCommands
+        return commands.all
+            .flatMap { commands.substitutions(it.offset until it.end) }
+            .filter { substitution ->
+                val date = substitution.commands.firstOrNull()?.let(Dates::called)
+                date != null && Dates.uncontrolled(date) && !Deadlines.limits(file, substitution.offset)
+            }.map { Finding(file.lineOf(it.commands.first().offset), MESSAGE) }
+            .distinct()
+    }
+
+    private companion object {
+        const val MESSAGE = "The test reads the wall clock or depends on the time zone."
     }
 }
 
-internal object ShellExpansions {
-    /** Whether the shell expands a `$` at [offset] of [file]: in the code or in double quotes, outside the comments. */
+internal object DollarSigns {
+    /** Whether the shell expands the `$` at [offset] in [file]: in code or in double quotes, but not in a comment. */
     fun expanded(
         file: SourceFile,
         offset: Int
@@ -541,8 +555,8 @@ internal object ShellExpansions {
 
 /**
  * `double-reads-arguments-by-position`: a stub that reads an argument by its position from the end, such as
- * `${@: -2:1}`, in code or in a double-quoted string. The detector also reads the support files of the tests, such as a
- * stub script without an extension that a test puts on the path.
+ * `${@: -2:1}`, in code or in a double-quoted string. The detector also scans support files, such as a stub script
+ * without an extension that a test puts on the path.
  */
 class BatsPositionalArguments : SupportDetector {
     override val rule = "double-reads-arguments-by-position"
@@ -555,7 +569,7 @@ class BatsPositionalArguments : SupportDetector {
     ): List<Finding> =
         POSITION
             .findAll(file.text)
-            .filter { ShellExpansions.expanded(file, it.range.first) }
+            .filter { DollarSigns.expanded(file, it.range.first) }
             .map { Finding(file.lineOf(it.range.first), MESSAGE) }
             .distinct()
             .toList()

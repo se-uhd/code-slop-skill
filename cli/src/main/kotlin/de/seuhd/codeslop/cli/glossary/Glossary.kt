@@ -166,7 +166,7 @@ class Glossary(
     }
 
     companion object {
-        /** The words of a scope that limit a row to one spelling of capitals. */
+        /** The words in a scope that limit a row to one capitalization. */
         val CASE = Regex("""capital|lowercase|uppercase|\bcase\b""", RegexOption.IGNORE_CASE)
         private val CODE = Regex("`([^`]+)`")
         private val CONCEPT_HEADERS = setOf("term", "preferred term", "concept")
@@ -175,7 +175,7 @@ class Glossary(
         private val INSTEAD_HEADERS = listOf("instead", "treatment", "replacement", "preferred")
         private val SEPARATOR = Regex("""^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$""")
 
-        /** The cells of a row of a Markdown table, or null when [line] is no row. */
+        /** The cells of a row of a Markdown table, or null when [line] is not a table row. */
         fun cells(line: String): List<String>? {
             val trimmed = line.trim()
             if (!trimmed.startsWith("|")) return null

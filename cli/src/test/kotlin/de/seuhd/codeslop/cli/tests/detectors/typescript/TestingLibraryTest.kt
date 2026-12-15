@@ -8,7 +8,7 @@ import java.nio.file.Path
 
 /**
  * `repeats-production-text` reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as
- * the profiles say. The text of a query stays compared text, and the text of another call is a test input.
+ * the profiles require. The text of a query stays compared text, and the text of another call is a test input.
  */
 class TestingLibraryTest {
     @TempDir
@@ -41,7 +41,7 @@ class TestingLibraryTest {
     }
 
     @Test
-    fun `keeps the text of a query in a file of a framework whose profile names no searches`() {
+    fun `keeps the text of a query in a file of a framework whose profile does not name searches`() {
         val text =
             """
             import { test } from 'node:test'

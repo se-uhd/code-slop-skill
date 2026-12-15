@@ -15,10 +15,10 @@ import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.security.MessageDigest
 
 /**
- * `tests-copied-production-function`: a test-side copy of a production function names the function in a comment
- * `code-slop: follows <path>#<name> sha256:<hash>`. The detector fails when the function changed since someone reviewed
- * the copy. The body of a function ends at the brace that closes it, or with its indented block in a language such as
- * Python.
+ * `tests-copied-production-function`: a test-side copy of a production function has a comment
+ * `code-slop: follows <path>#<name> sha256:<hash>`. The detector reports the comment when the function changed since
+ * someone reviewed the copy, or when the path, the function, or the hash is invalid. A function body ends at its
+ * closing brace, or with its indented block in a language such as Python.
  */
 class FollowedFunctionChanged : Detector {
     override val rule = "tests-copied-production-function"
@@ -42,7 +42,7 @@ class FollowedFunctionChanged : Detector {
                     }
 
                     reference.hash == null -> {
-                        "Record the hash of ${reference.symbol}: scan-tests --update-follows."
+                        "Record the hash of ${reference.symbol} with scan-tests --update-follows."
                     }
 
                     !Follows.HASH.matches(reference.hash) -> {
@@ -63,7 +63,7 @@ class FollowedFunctionChanged : Detector {
         }
 }
 
-/** The references of test-side copies to the production functions that they follow. */
+/** Parses the `code-slop: follows` comments of test-side copies and hashes the production functions that they name. */
 object Follows {
     private const val HASH_LENGTH = 12
     private const val HEX = "%02x"
@@ -96,7 +96,7 @@ object Follows {
                 }.toList()
         }
 
-    /** Why [path] names no file of the repository, such as for a `..` segment or a link out of it, or null. */
+    /** Why [path] is not a file in the repository, such as a `..` segment or a link that leads out of it, or null. */
     fun refusal(
         context: ScanContext,
         path: String

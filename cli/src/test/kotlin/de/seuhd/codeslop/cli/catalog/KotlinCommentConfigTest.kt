@@ -7,18 +7,21 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The detekt configuration next to the Kotlin comment profile, which the profile names as the tool of the rules that
- * the rule ForbiddenComment of detekt checks. Its patterns find each bad example of these rules and no good one.
+ * The detekt configuration next to the Kotlin comment profile. The profile lists it as the tool for the rules that
+ * detekt checks with ForbiddenComment. Its patterns match each bad example of these rules and no good example.
  */
 class KotlinCommentConfigTest {
     private val dir: Path =
         Path.of(System.getProperty("user.dir")).parent.resolve("plugins/code-slop/profiles/kotlin/comments")
 
-    @Test
-    fun `the patterns of ForbiddenComment find each bad example of the rules that it checks and no good one`() {
+    private val patterns: List<Regex> by lazy {
         val config = Yaml().load<Map<*, *>>(Files.readString(dir.resolve("detekt.yml")))
         val forbidden = ((config["style"] as Map<*, *>)["ForbiddenComment"] as Map<*, *>)["comments"] as List<*>
-        val patterns = forbidden.map { Regex((it as Map<*, *>)["value"].toString()) }
+        forbidden.map { Regex((it as Map<*, *>)["value"].toString()) }
+    }
+
+    @Test
+    fun `the patterns of ForbiddenComment find each bad example of the rules that it checks and no good one`() {
         val profile = Profile.bundled.single { it.id == "kotlin/comments" }
         val entries = profile.config.tables("rule").filter { it.string("tool").orEmpty().contains("ForbiddenComment") }
 
@@ -40,5 +43,25 @@ class KotlinCommentConfigTest {
             assertThat(patterns).describedAs("the good example of %s", id).noneMatch { it.containsMatchIn(good) }
             assertThat(entry.string("tool")).contains("detekt.yml")
         }
+    }
+
+    @Test
+    fun `navigate fails only for a difficulty, and notably and crucially pass as in the general rules of ai-slop`() {
+        val filler =
+            listOf(
+                "ADR-012 the parser navigates the complexity of nested lists",
+                "ADR-012 the retry helps navigate these tricky trade-offs",
+                "ADR-012 Importantly, the cache holds the prices"
+            )
+        val plain =
+            listOf(
+                "ADR-012 the test navigates to the settings menu",
+                "ADR-012 the walker navigates the file tree",
+                "ADR-012 Notably, the cache holds the prices",
+                "ADR-012 Crucially, the lock is held until the commit"
+            )
+
+        filler.forEach { comment -> assertThat(patterns).describedAs(comment).anyMatch { it.containsMatchIn(comment) } }
+        plain.forEach { comment -> assertThat(patterns).describedAs(comment).noneMatch { it.containsMatchIn(comment) } }
     }
 }

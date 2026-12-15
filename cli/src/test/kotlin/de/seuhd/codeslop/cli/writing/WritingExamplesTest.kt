@@ -50,7 +50,7 @@ class WritingExamplesTest {
                 rule.examples.map { Arguments.of(rule.id, it.kind, it.bad.orEmpty(), it.good.orEmpty()) }
             }
 
-        /** The passages of an example of [kind], read as the check of that kind reads its text. */
+        /** The passages of an example of [kind], read as the check for that kind reads its text. */
         fun passages(
             kind: String,
             text: String

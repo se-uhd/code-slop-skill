@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The question of `no-deferred-work` without the hooks that start it, which `TextHooksTest` runs. */
+/** The question of `no-deferred-work`, without the hooks that ask it, which `TextHooksTest` covers. */
 class DeferredWorkQuestionTest {
     @TempDir
     lateinit var work: Path

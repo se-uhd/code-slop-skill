@@ -69,7 +69,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `finds no raise when the counts follow a rename`() {
+    fun `does not find a raise when the counts follow a rename`() {
         val base = Baseline.parse("fixed-sleep\told.kt\t2\n")
 
         assertThat(Baseline.parse("fixed-sleep\tnew.kt\t2\n").raisesOver(base, mapOf("old.kt" to "new.kt"))).isEmpty()

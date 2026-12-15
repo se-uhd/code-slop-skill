@@ -5,8 +5,9 @@ import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
 
 /**
- * The subcommand `tropes`, which prints the trope catalog of tropes.fyi from [tropes], or of the local files of
- * `--file`, in UTF-8 on stdout and [Tropes.describe] on stderr. It takes the arguments of `fetch_tropes.py`.
+ * The subcommand `tropes`. It prints the trope catalog in UTF-8 on stdout, fetched from tropes.fyi through [tropes] or
+ * read from the files that `--file` names, and prints [Tropes.describe] on stderr. It takes the same arguments as
+ * `fetch_tropes.py`.
  */
 class TropesCommand(
     private val tropes: Tropes = Tropes()
@@ -41,9 +42,9 @@ class TropesCommand(
                 when {
                     arg == OPTION && index + 1 < args.size -> args[++index]
                     arg.startsWith("$OPTION=") -> arg.removePrefix("$OPTION=")
-                    else -> throw UsageException("takes only $OPTION <file>, and $arg is none")
+                    else -> throw UsageException("takes only $OPTION <file>, not $arg")
                 }
-            if (file.isEmpty()) throw UsageException("$OPTION needs the name of a file")
+            if (file.isEmpty()) throw UsageException("$OPTION needs a file name")
             files += file
             index++
         }

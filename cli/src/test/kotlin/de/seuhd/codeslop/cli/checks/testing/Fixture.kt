@@ -6,10 +6,10 @@ import java.nio.file.Path
 import kotlin.io.path.name
 
 /**
- * A fixture of the parity tests in `src/test/resources/parity/`, copied into a Git repository. A path segment
- * `dot-<name>` becomes `.<name>` and a file `<name>.in` becomes `<name>`, so that the resources hold no `.claude`
- * folder and no `CLAUDE.md` that an agent would load. The folder `expected-old` and the file `expected-old.txt` stay
- * out of the copy.
+ * A parity test fixture from `src/test/resources/parity/`, copied into a Git repository. A path segment `dot-<name>`
+ * becomes `.<name>` and a file `<name>.in` becomes `<name>`, so that the resources do not hold a `.claude` folder
+ * or a `CLAUDE.md` that an agent would load. The copy leaves out the folder `expected-old` and the file
+ * `expected-old.txt`.
  */
 object Fixture {
     fun copy(
@@ -38,11 +38,11 @@ object Fixture {
         path: String
     ): String = Files.readString(Path.of(Fixture::class.java.getResource("/parity/$name/$path")!!.toURI()))
 
-    /** The file and the line of each violation as `path:line`, or `path` for a violation of the whole file. */
+    /** The file and line of each violation as `path:line`, or `path` for a violation of the whole file. */
     fun locations(violations: List<Violation>): List<String> =
         violations.map { if (it.line == null) it.path else "${it.path}:${it.line}" }.sorted()
 
-    /** The file and the line of each line `path:line: message` or `path: message` that an old check printed. */
+    /** The file and line from each line `path:line: message` or `path: message` that an old check printed. */
     fun locations(output: String): List<String> =
         output
             .lines()

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The profile of Bats applies only to a file of Bats, not to every shell test file, such as one of shunit2. */
+/** The Bats profile applies only to Bats files, not to every shell test file, such as a shunit2 file. */
 class BatsMarkersTest {
     @TempDir
     lateinit var root: Path

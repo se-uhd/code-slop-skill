@@ -9,10 +9,10 @@ import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.word
 
 /**
- * The statements of a test file, as an exemption comment covers them. A statement ends at `;`, at a bracket without a
- * partner, or at a line break that no operator continues, and it keeps the blocks that it opens. A `;` in the head of
- * an `if` of Go belongs to it, and a statement that ends with `:` in Python keeps its indented block. A class or a
- * group of tests, such as `describe`, is a head whose body holds statements of their own.
+ * The statements of a test file, as an exemption comment covers them. A statement ends at `;`, at an unmatched
+ * bracket, or at a line break that no operator continues, and it includes the blocks that it opens. A `;` in the head
+ * of a Go `if` belongs to the statement, and a Python statement that ends with `:` includes its indented block. A class
+ * or a group of tests, such as `describe`, is a head with a body of separate statements.
  */
 class TestStatements(
     private val file: SourceFile
@@ -55,7 +55,7 @@ class TestStatements(
 
     /**
      * The tokens of the body of the head at the token [first], up to [last]: inside its braces, or the indented block
-     * after its colon in Python. It is null for a head without a body, such as `object A` of Kotlin.
+     * after its colon in Python. It is null for a head without a body, such as `object A` in Kotlin.
      */
     fun members(
         first: Int,

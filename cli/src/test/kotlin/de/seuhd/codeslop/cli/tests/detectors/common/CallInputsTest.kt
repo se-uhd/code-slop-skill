@@ -9,9 +9,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` reads a string literal or a local value in the arguments of a call inside a compared value
- * as a test input. A compared text with the same text in the same test is supplied. A search, a builder of a value, and
- * a matcher of a chain give no input, so their texts stay compared text.
+ * `repeats-production-text` reads a string literal or a local value among the arguments of a call inside a compared
+ * value as a test input. A compared text that the same test also passes as such an argument counts as supplied. A
+ * search, a value builder, and a matcher in a chain do not give an input, so their texts stay compared text.
  */
 class CallInputsTest {
     @TempDir

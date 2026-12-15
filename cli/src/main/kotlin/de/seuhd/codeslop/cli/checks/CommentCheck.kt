@@ -19,9 +19,9 @@ import de.seuhd.codeslop.cli.checks.comments.Contracts
 import de.seuhd.codeslop.cli.checks.comments.LongCommentLines
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.UnsafePathException
+import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
@@ -29,12 +29,12 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * Checks the comments of the files that [CheckedFiles] chooses among the files of the request or of the repository.
- * The comment rules of `[comments] rules`, by default those of `CommentPolicy.RULES`, apply in the languages of
- * `[comments] languages`, with the conventions of `profiles/<language>/comments`, also to the programs of other
- * languages in such a file. The writing rules apply in every language when `[writing] kinds` names `comment`.
- * `[comments] exclude`, a generated file, and a license notice stay out of both. An exemption comment exempts the lines
- * of `CommentExemptions` from the rules that it names, except those of `CommentRules`.
+ * Checks the comments in the requested files, or in all files of the repository, that [CheckedFiles] selects. In the
+ * languages of `[comments] languages`, the rules of `[comments] rules`, by default `CommentPolicy.RULES`, apply with
+ * the conventions of `profiles/<language>/comments`, also to programs in other languages inside such a file. The
+ * writing rules apply in every language when `[writing] kinds` names `comment`. Neither applies to `[comments]
+ * exclude`, to generated files, or to license notices. An exemption comment exempts the lines of `CommentExemptions`
+ * from the rules that it names, except the rules of `CommentRules`.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -70,7 +70,7 @@ class CommentCheck : Check {
                 val file = request.root.resolve(path)
                 val language = if (file.isRegularFile()) Languages.of(request.root, path) else null
                 val source = language?.let { SourceFile(path, it, file.readText()) }
-                if (source == null || Scanner.generated(source.text)) emptyList() else run.check(source)
+                if (source == null || hasGeneratedHeader(source.text)) emptyList() else run.check(source)
             }
         return CheckResult(violations)
     }
@@ -105,7 +105,7 @@ class CommentCheck : Check {
             val groups =
                 CommentExtractor(syntax, exemptionComment) { CommentSyntax.of(it.id, directives) }.groups(file)
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
-            val own =
+            val ruleViolations =
                 if (commented) {
                     val checked = groups.filterNot { it.license }
                     buildList {
@@ -121,13 +121,13 @@ class CommentCheck : Check {
                 } else {
                     emptyList()
                 }
-            val written =
+            val writingViolations =
                 if (TextKind.COMMENT in prose.kinds) {
                     prose.violations(Sources.comments(file.path, groups), exempt = allowances::covers)
                 } else {
                     emptyList()
                 }
-            return (own + written).sortedBy { it.line ?: 0 }
+            return (ruleViolations + writingViolations).sortedBy { it.line ?: 0 }
         }
 
         private fun contracts(
@@ -146,8 +146,8 @@ class CommentCheck : Check {
                 Violation(
                     file.path,
                     line,
-                    "$declaration is a contract of a library, a file without a shebang that scripts source, and it " +
-                        "has no doc comment. Write what it expects, prints, and returns ($CONTRACT)."
+                    "$declaration is part of the contract of a library, a file without a shebang that scripts " +
+                        "source, but has no doc comment. Write what it expects, prints, and returns ($CONTRACT)."
                 )
             }
     }
@@ -178,7 +178,7 @@ class CommentCheck : Check {
         const val CONTRACT = "contract-has-doc-comment"
         const val LINE_LENGTH = LongCommentLines.RULE
         const val NOTHING =
-            "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages and no " +
-                "comment in [writing] kinds."
+            "check-comments checks nothing, because code-slop.toml names neither a language in [comments] languages " +
+                "nor the kind comment in [writing] kinds."
     }
 }

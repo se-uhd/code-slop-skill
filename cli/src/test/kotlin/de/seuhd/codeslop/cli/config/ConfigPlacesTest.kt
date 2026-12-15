@@ -6,7 +6,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
 
-/** A skill that lists the places of the configuration lists those of [Config.FILE_NAMES], in their order. */
+/** A skill that lists the possible paths of the configuration lists those of [Config.FILE_NAMES], in the same order. */
 class ConfigPlacesTest {
     private val root: Path = Path.of(System.getProperty("user.dir")).parent
 

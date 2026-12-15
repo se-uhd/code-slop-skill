@@ -43,7 +43,7 @@ class TestFilesTest {
     }
 
     @Test
-    fun `tells tests from production files by the patterns of the languages`() {
+    fun `distinguishes tests from production files by the patterns of the languages`() {
         assertThat(files.languageOf("src/test/kotlin/ATest.kt")?.id).isEqualTo("kotlin")
         assertThat(files.languageOf("cart_test.go")?.id).isEqualTo("go")
         assertThat(files.isTest("src/main/kotlin/A.kt")).isFalse()

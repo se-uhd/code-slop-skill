@@ -38,7 +38,7 @@ internal class Patterns(
 
         /**
          * The literal parts of the regular expression [source] between its operators, such as `.*`, a group, or an
-         * anchor, without the escapes of the literal characters, such as `\/` and `\.`.
+         * anchor, with escaped literal characters such as `\/` and `\.` unescaped.
          */
         fun parts(source: String): List<String> {
             val split = Split(source)

@@ -8,11 +8,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The shell sampler of `mutation/shell-sampler/`, whose runner is [ShellSampler]. Its `results.tsv` holds the file, the
- * line, the operator, the status, the mutated line, and the failing tests separated by `|`, each as `<file>: <name>`
- * where the runner names the file. The tests are the last field, also where a tab of the mutated line in an older run
- * added fields. `tests.tsv` holds the file and the name of every test. Without it, or with a killing test whose name
- * several files use, the report cannot tell which tests kill no mutant.
+ * Reads the report of the shell sampler in `mutation/shell-sampler/`, which [ShellSampler] runs. A line of
+ * `results.tsv` holds the file, line, operator, status, mutated line, and the failing tests separated by `|`. A test is
+ * `<file>: <name>` where the runner writes the file. The tests are the last field, even where a tab in the mutated line
+ * added fields in an older run. `tests.tsv` lists the file and name of every test. Without it, or when several files
+ * have a test with the name of a killing test, the report cannot show which tests do not kill a mutant.
  */
 class ShellSamplerAdapter : MutationAdapter {
     override val tool = "shell-sampler"
@@ -68,7 +68,7 @@ class ShellSamplerAdapter : MutationAdapter {
                 "uncovered" to MutantStatus.NO_COVERAGE
             )
         const val NO_TEST_LIST = "tests.tsv is missing next to the results, so the report names only the killing tests"
-        const val AMBIGUOUS = "a killing test has no file, and several files have a test of its name"
+        const val AMBIGUOUS = "a killing test has no file, and several files have a test with its name"
         const val MIN_FIELDS = 4
         const val STATUS = 3
         const val TESTS = 5

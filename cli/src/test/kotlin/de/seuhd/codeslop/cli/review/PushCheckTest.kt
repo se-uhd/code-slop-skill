@@ -9,8 +9,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The command `check-review` on the pushes of a repository with a bare remote, with the lines that Git gives the hook
- * `pre-push` (ADR 016). The reviews are unwitnessed, since the witness has tests of its own.
+ * `check-review` on pushes from a repository to a bare remote, with the lines that Git passes to the `pre-push` hook
+ * (ADR 016). The reviews are unwitnessed, because the witness has its own tests.
  */
 class PushCheckTest {
     @TempDir
@@ -559,7 +559,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `covers a review that starts at an exempt change of the push, and names no rebase`() {
+    fun `covers a review that starts at an exempt change of the push, and does not name a rebase`() {
         val config = "[review]\nrequired = true\nexempt = [{ path = \"gradle.properties\", lines = \"^version=\" }]\n"
         val (exempt, bare) = pushed("start", config)
         val old = exempt.head()
@@ -598,6 +598,55 @@ class PushCheckTest {
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(result.failures.single()).contains(old.take(12), "short-lines")
+    }
+
+    @Test
+    fun `fails when the configuration of the commit of the remote is not TOML, and names the commit`() {
+        val (broken, bare) = pushed("broken", "[review\nrequired = true\n")
+        val old = broken.head()
+        val head = broken.commit("src/app.sh", "echo two\n")
+
+        val result = check(broken, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", old))
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.single()).contains(old.take(12))
+    }
+
+    @Test
+    fun `fails for a hook where the clone cannot read the configuration of the remote commit, without a fetch`() {
+        val (early, _) = pushed("early", "[review]\nrequired = false\n")
+        val fetched = work.resolve("fetched")
+        val clone =
+            early.partialClone(work.resolve("clone"), fetched) {
+                early.commit("code-slop.toml", "[review]\nrequired = true\n")
+                early.repository.git("push", "-q", "origin", "main")
+            }
+        val remote = early.head()
+        val update = PushCheck.Update("refs/heads/main", remote, "refs/heads/main", remote)
+
+        val result = PushCheck(clone, local = true).check(update, mapOf("refs/heads/main" to remote), "origin")
+
+        assertThat(result.failures.single()).contains(remote.take(12), "git fetch")
+        assertThat(fetched).doesNotExist()
+    }
+
+    @Test
+    fun `reads the commits of a remote of review remotes from refs-remotes for a hook, without a read of the remote`() {
+        val (fork, bare) = pushed("fork", "[review]\nrequired = true\nremotes = [\"upstream\"]\n")
+        val old = fork.head()
+        val upstream = Files.createDirectories(work.resolve("upstream.git"))
+        Repository.bare(upstream)
+        fork.repository.git("remote", "add", "upstream", upstream.toString())
+        val head = fork.commit("src/app.sh", "echo upstream\n")
+        fork.repository.git("push", "-q", "upstream", "main")
+        Files.move(upstream, work.resolve("away.git"))
+        Files.move(bare, work.resolve("gone.git"))
+        val update = PushCheck.Update("refs/heads/main", head, "refs/heads/main", old)
+
+        val result = PushCheck(fork.root, local = true).check(update, mapOf("refs/heads/main" to old), "origin")
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.failures).isEmpty()
     }
 
     @Test

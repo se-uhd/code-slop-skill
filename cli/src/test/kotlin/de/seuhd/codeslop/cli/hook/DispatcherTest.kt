@@ -3,8 +3,10 @@ package de.seuhd.codeslop.cli.hook
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -290,6 +292,24 @@ class DispatcherTest {
     }
 
     @Test
+    fun `blocks a commit with a test file that the scan cannot read, and names an exclusion instead of an exemption`() {
+        val large = "src/test/kotlin/LargeTest.kt"
+        val allow = ExemptionExample(Config.EMPTY).directive()
+        repository.write(sleepyTest, sleepy)
+        repository.commit()
+        val commit = Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit -m x")
+        val finding = Dispatcher(repository.root).handle(commit)
+        repository.write(large, "class LargeTest\n" + "// x\n".repeat(LARGE_LINES))
+        repository.commit()
+
+        val unread = Dispatcher(repository.root).handle(commit)
+
+        assertThat(finding.stdout + finding.stderr).contains("[fixed-sleep]", allow)
+        assertThat(unread.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(unread.stdout + unread.stderr).contains(large, "[tests] exclude").doesNotContain(allow)
+    }
+
+    @Test
     fun `lets a turn end without output when the touched tests are clean`() {
         repository.write("README.md", "x\n")
         repository.commit()
@@ -301,7 +321,7 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `lets a turn end that touched no test, whatever the working tree holds`(client: String) {
+    fun `lets a turn end that did not touch a test, whatever the working tree holds`(client: String) {
         repository.write("src/test/kotlin/OldTest.kt", sleepy)
         repository.commit()
         repository.write("src/test/kotlin/OldTest.kt", "$sleepy// half-written by the user\n")

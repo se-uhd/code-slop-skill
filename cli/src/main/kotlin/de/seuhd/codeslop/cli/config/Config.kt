@@ -91,11 +91,20 @@ class Config(
     }
 
     companion object {
-        /** The places of the configuration file, relative to the root of the repository, in the order of lookup. */
+        /** The possible paths of the configuration file, relative to the root of the repository, in lookup order. */
         val FILE_NAMES =
             listOf("code-slop.toml", ".code-slop.toml", "config/code-slop.toml", ".claude/code-slop/code-slop.toml")
 
         val EMPTY = Config(emptyMap())
+
+        /**
+         * The configuration of a commit whose file Git cannot read without a fetch, such as a blob that a partial clone
+         * lacks. Its values are empty, and the hooks count it as one that requires review records (ADR 016).
+         */
+        val UNREADABLE = Config(emptyMap())
+
+        /** The configuration of a file that is not TOML. Its values are empty, as for a missing file. */
+        val INVALID = Config(emptyMap())
 
         /**
          * Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. Throws
@@ -115,18 +124,22 @@ class Config(
 
         /** Why a repository with the configuration files [names] has no configuration that a command can use. */
         fun conflict(names: List<String>): String =
-            "The repository has ${names.size} configuration files of code-slop, ${names.joinToString(" and ")}, " +
-                "where one is allowed. Keep the one that holds the configuration, and delete the others."
+            "The repository has ${names.size} code-slop configuration files, ${names.joinToString(" and ")}, " +
+                "but only one is allowed. Keep the one that holds the configuration, and delete the others."
 
         /**
-         * The first of [committedFiles] at [revision], HEAD by default, or [EMPTY]. The hook reads it, so that an
-         * uncommitted change of the configuration cannot turn off a check, and the `change-weakens-test` check compares
-         * with each file.
+         * The first of [committedFiles] at [revision], HEAD by default, [EMPTY] without one, or [UNREADABLE], with each
+         * Git call through [git]. The hook reads it so that an uncommitted change of the configuration cannot turn off
+         * a check. The `change-weakens-test` check compares with each file.
          */
         fun committed(
             root: Path,
-            revision: String = "HEAD"
-        ): Config = committedFiles(root, revision).firstOrNull() ?: EMPTY
+            revision: String = "HEAD",
+            git: (List<String>) -> Git.Output? = { Git.exec(root, it) }
+        ): Config {
+            val files = committedTexts(root, revision, git, count = 1)
+            return if (files == null) UNREADABLE else files.firstOrNull()?.let { parse(root, it) } ?: EMPTY
+        }
 
         /**
          * The configuration of each of [FILE_NAMES] that the commit [revision] of the worktree [root] holds, or [EMPTY]
@@ -135,31 +148,52 @@ class Config(
         fun committedFiles(
             root: Path,
             revision: String
-        ): List<Config> =
-            FILE_NAMES.filter { Git.run(root, "cat-file", "-e", "$revision:$it") != null }.map { name ->
-                val text = committedPath(root, name, revision)?.let { Git.run(root, "show", "$revision:$it") }
-                text?.let { parse(root, name, it) } ?: EMPTY
-            }
+        ): List<Config> = committedTexts(root, revision).orEmpty().map { parse(root, it) }
 
         /**
-         * The name and the text of the configuration file that the commit [revision] of the worktree [root] holds, as
-         * [committed] reads it, or null without one.
+         * The name and the text of the first [count] of [FILE_NAMES] that the commit [revision] of [root] holds, with
+         * each Git call through [git]. A link has the text of its target in the commit, or none when it leads out. A
+         * revision for which `rev-parse` exits with 1 holds no file, and any other failure of [git] gives null.
          */
-        fun committedFile(
+        fun committedTexts(
             root: Path,
-            revision: String = "HEAD"
-        ): Pair<String, String>? {
-            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "$revision:$it") != null }
-            val text = name?.let { committedPath(root, it, revision) }?.let { Git.run(root, "show", "$revision:$it") }
-            return if (name != null && text != null) name to text else null
+            revision: String,
+            git: (List<String>) -> Git.Output? = { Git.exec(root, it) },
+            count: Int = FILE_NAMES.size
+        ): List<Pair<String, String?>>? {
+            val text = { args: List<String> -> git(args)?.takeIf { it.code == 0 }?.text }
+            val verified = git(listOf("rev-parse", "-q", "--verify", "$revision^{commit}"))
+            val commit = verified?.takeIf { it.code == 0 }?.text
+            val entries =
+                commit
+                    ?.let { text(listOf("ls-tree", "-z", "--full-tree", it, "--") + FILE_NAMES) }
+                    ?.split('\u0000')
+                    ?.filter { '\t' in it }
+                    ?.associate { it.substringAfter('\t') to it.substringBefore('\t') }
+            val files =
+                if (commit == null || entries == null) {
+                    null
+                } else {
+                    FILE_NAMES.filter { it in entries }.take(count).map { blob(commit, it, entries.getValue(it), text) }
+                }
+            return when {
+                verified?.code == NO_COMMIT -> emptyList()
+                files == null || null in files -> null
+                else -> files.filterNotNull()
+            }
         }
 
-        /** The configuration of the TOML [text] of the file [name] in [root], or [EMPTY] for invalid TOML. */
+        /** The configuration of the TOML [text] of the file [name] in [root], or [INVALID] for invalid TOML. */
         fun parse(
             root: Path,
             name: String,
             text: String
-        ): Config = runCatching { Config(Toml.parse(text), root.resolve(name)) }.getOrNull() ?: EMPTY
+        ): Config = runCatching { Config(Toml.parse(text), root.resolve(name)) }.getOrNull() ?: INVALID
+
+        private fun parse(
+            root: Path,
+            file: Pair<String, String?>
+        ): Config = file.second?.let { parse(root, file.first, it) } ?: EMPTY
 
         /**
          * The configuration file of the worktree [root] that differs from the commit [revision], HEAD by default, read
@@ -180,13 +214,27 @@ class Config(
                 working != Git.run(root, "show", "$revision:$name")
             }
 
-        private fun committedPath(
-            root: Path,
+        // ADR-016 the name and the text of the file [name] with the ls-tree [entry] in [commit], or null when Git
+        // cannot read it, which the hooks count as a file that requires review records. A link is followed only to a
+        // file of the same commit
+        private fun blob(
+            commit: String,
             name: String,
-            revision: String
-        ): String? {
-            val link = Git.run(root, "ls-tree", revision, "--", name)?.substringBefore(' ') == LINK
-            return if (link) Git.run(root, "show", "$revision:$name")?.let { linked(name, it) } else name
+            entry: String,
+            git: (List<String>) -> String?
+        ): Pair<String, String?>? {
+            val (mode, _, objectName) = entry.split(' ')
+            val text = git(listOf("cat-file", "-p", objectName))
+            val target =
+                text?.takeIf { mode == LINK }?.let { linked(name, it) }?.let {
+                    git(listOf("rev-parse", "-q", "--verify", "$commit:$it"))
+                }
+            return when {
+                text == null -> null
+                mode != LINK -> name to text
+                target == null -> name to null
+                else -> git(listOf("cat-file", "-p", target))?.let { name to it }
+            }
         }
 
         private fun linked(
@@ -204,6 +252,7 @@ class Config(
 
         private const val LINK = "120000"
         private const val TABLE = "table"
+        private const val NO_COMMIT = 1
     }
 }
 

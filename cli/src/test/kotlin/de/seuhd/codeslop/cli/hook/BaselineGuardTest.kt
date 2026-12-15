@@ -19,8 +19,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The baseline guard in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to another
- * path, by an edit tool, by the shell, or by a commit. A turn may also make other changes, such as a deletion.
+ * The baseline guard in the hooks (ADR 012) against a turn that raises the baseline or moves it to another path
+ * through an edit tool, the shell, or a commit. The guard lets other changes pass, such as a deletion of the baseline.
  */
 class BaselineGuardTest {
     @TempDir
@@ -246,7 +246,8 @@ class BaselineGuardTest {
         val output = stop("claude")
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("[change-weakens-test]", "2 configuration files")
+        assertThat(output["reason"] as String)
+            .contains("[change-weakens-test]", "code-slop.toml", ".claude/code-slop/code-slop.toml")
     }
 
     @ParameterizedTest
@@ -309,6 +310,40 @@ class BaselineGuardTest {
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(output.stderr).contains("$baseline: [change-weakens-test]", "always-passing-test")
+    }
+
+    @Test
+    fun `fails the edit and the commit of a first baseline after a commit that set up code-slop without one`() {
+        repository.write(test, "class CartTest\n")
+        repository.write("code-slop.toml", "[tests]\n")
+        repository.commit()
+        dispatcher.handle(Events.parse("claude", "user-prompt-submit", repository.root))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
+
+        val edit = dispatcher.handle(Events.parse("claude", "post-tool-use-edit", repository.root, baseline))
+        repository.commit()
+        val bash = Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit")
+        val commit = dispatcher.handle(bash)
+
+        assertThat(listOf(edit, commit).map { it.exitCode }).containsOnly(CheckResult.EXIT_VIOLATIONS)
+        assertThat(listOf(edit, commit).map { it.stderr }).allMatch { "$baseline: [change-weakens-test]" in it }
+    }
+
+    @Test
+    fun `takes the baseline of the turn from the committed configuration where the one on disk is no TOML`() {
+        val config = "[tests]\nbaseline = \"custom/baseline.tsv\"\n"
+        repository.write(test, "class CartTest\n")
+        repository.write("custom/baseline.tsv", entries("fixed-sleep $test 1"))
+        repository.write("code-slop.toml", config)
+        repository.commit()
+        repository.write("code-slop.toml", "$config[tests\n")
+        dispatcher.handle(Events.parse("claude", "user-prompt-submit", repository.root))
+        repository.write("code-slop.toml", config)
+        dispatcher.handle(Events.parse("claude", "post-tool-use-edit", repository.root, "code-slop.toml"))
+
+        val output = stop("claude")
+
+        assertThat(output["decision"]).isNotEqualTo("block")
     }
 
     @ParameterizedTest

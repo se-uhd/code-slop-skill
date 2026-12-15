@@ -14,7 +14,7 @@ class NavigationTest {
     }
 
     @Test
-    fun `finds no pair for a word, for a bracket without a partner, or outside the stream`() {
+    fun `does not find a pair for a word, for a bracket without a partner, or outside the stream`() {
         val tokens = tokens("(a]")
 
         assertThat(listOf(0, 1, 2, 3, -1).map { tokens.pair(it) }).containsOnlyNulls()
@@ -77,7 +77,7 @@ class NavigationTest {
     }
 
     @Test
-    fun `finds no enclosing bracket at the first token, after the last pair, or in an empty stream`() {
+    fun `does not find an enclosing bracket at the first token, after the last pair, or in an empty stream`() {
         val tokens = tokens("f(a) b")
 
         assertThat(listOf(0, 1, 4, 5, 6).map { tokens.enclosing(it) }).containsOnlyNulls()
@@ -160,7 +160,7 @@ class NavigationTest {
     }
 
     @Test
-    fun `lists no words of a name that does not start at a word`() {
+    fun `does not list words of a name that does not start at a word`() {
         val tokens = tokens("(a).b")
 
         assertThat(listOf(-1, 0, 3, 5).map { tokens.qualified(it) }).allSatisfy { assertThat(it).isEmpty() }

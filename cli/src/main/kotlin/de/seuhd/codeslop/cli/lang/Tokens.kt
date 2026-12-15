@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.lang
 
 /**
  * A token of the code of a source file. The [text] of a string literal is its content without the quotes, and a name in
- * backticks that is no string literal, such as a Kotlin test name, is a word without the backticks.
+ * backticks that is not a string literal, such as a Kotlin test name, is a word without the backticks.
  */
 data class Token(
     val kind: Kind,
@@ -19,7 +19,7 @@ data class Token(
 
 /**
  * The tokens of the code of a source file, from the output of the lexer: words, numbers, string literals, and symbols.
- * Comments, whitespace, and line breaks separate tokens and leave no token of their own, so that a rule that matches
+ * Comments, whitespace, and line breaks separate tokens and are not tokens themselves, so that a rule that matches
  * tokens does not depend on them. [partner] gives the bracket that pairs with a bracket. A template with interpolations
  * is a string token for each literal part, with the tokens of the code of each interpolation between them. The body
  * of a heredoc is a template too, or one string token without substitutions.
@@ -185,7 +185,7 @@ private class Tokenizer(
         return tokens
     }
 
-    /** The tokens of each template by the index of each of its parts, and the text of the template. */
+    /** For the index of each template part, the tokens and the text of its template. */
     fun templates(): Map<Int, Pair<IntRange, Span>> =
         members.entries
             .flatMap { (template, indices) ->

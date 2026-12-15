@@ -1,4 +1,4 @@
-package de.seuhd.codeslop.cli.vendor
+package de.seuhd.codeslop.cli.vendored
 
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.util.RepositoryPaths
@@ -54,7 +54,7 @@ internal class Manifest(
                     "root."
             )
 
-        private fun parse(
+        fun parse(
             path: String,
             text: String,
             manages: (String) -> Boolean

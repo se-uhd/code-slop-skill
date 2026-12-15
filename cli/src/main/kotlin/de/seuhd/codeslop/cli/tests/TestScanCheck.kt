@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.util.Git
 
-/** `scan-tests` as a check: the errors of the test files of the target, or of every test file. */
+/** `scan-tests` as a check: the errors in the test files of the target, or in all test files. */
 class TestScanCheck : Check {
     override val name = "scan-tests"
 
@@ -46,11 +46,11 @@ class TestScanCheck : Check {
                 notes = reported(result) + result.notes
             )
 
-        /** The reported findings, each as `path:line: [key] message`, and a line that says why they pass. */
+        /** The reported findings, each as `path:line: [key] message`, and a line with the reason why they pass. */
         fun reported(result: ScanResult): List<String> {
             if (result.reported.isEmpty()) return emptyList()
             val note =
-                "${result.reported.size} findings of heuristic rules are reported, not errors " +
+                "${result.reported.size} findings of heuristic rules do not fail the scan " +
                     "([tests] heuristics = \"${Scanner.REPORT}\")."
             return result.reported.map { it.toString() } + note
         }

@@ -19,15 +19,15 @@ reason = "Testcontainers starts dependencies and asserts nothing."
 
 [[not-applicable]]
 id = "checks-calls-not-outcome"
-reason = "Testcontainers runs real dependencies instead of doubles, so it counts no calls."
+reason = "Testcontainers runs real dependencies instead of doubles, so it does not count calls."
 
 [[not-applicable]]
 id = "searches-console-for-log-level"
-reason = "A test reads the log of a container mostly to wait until the container is ready, which the review tells apart from a check of a log level."
+reason = "A test reads the log of a container mostly to wait until the container is ready, and the review distinguishes such a wait from a check of a log level."
 
 [[not-applicable]]
 id = "runner-skips-test-form"
-reason = "Testcontainers runs no tests, so the form of a test is a matter of the runner."
+reason = "Testcontainers does not run tests, so the runner defines the form of a test."
 
 [[not-applicable]]
 id = "assertion-without-check"
@@ -39,7 +39,7 @@ reason = "Testcontainers does not expect failures."
 
 [[not-applicable]]
 id = "retry-hides-flaky-test"
-reason = "Testcontainers retries the start of a container, never a failed test."
+reason = "Testcontainers retries a failed container start, not a failed test."
 
 [diff]
 skips = ['\bdisabledWithoutDocker\s*=\s*true\b']

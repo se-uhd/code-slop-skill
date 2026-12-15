@@ -12,8 +12,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The guard of a push in the CLI, with the events of Claude Code and Codex before a shell command, in a repository that
- * requires review records and runs its hook pre-push (ADR 016). The launcher makes the other refusals (`LauncherTest`).
+ * The push check of the guard in the CLI, with the events of Claude Code and Codex before a shell command, in a
+ * repository that requires review records and runs its pre-push hook (ADR 016). `ShellGuardTest` covers the other
+ * refusals.
  */
 class PushGuardTest {
     @TempDir
@@ -74,6 +75,7 @@ class PushGuardTest {
         "codex, GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push, GIT_CONFIG",
         "claude, HOME=/tmp/home git push, HOME=",
         "codex, env HOME=/tmp/home git push, HOME=",
+        "claude, env -0 HOME=/tmp/home git push, HOME=",
         "claude, export HOME=/tmp/home; git push, export HOME",
         "codex, GIT_CONFIG_GLOBAL=/tmp/g; git push, GIT_CONFIG_GLOBAL",
         "claude, set -a; git push, set -a",
@@ -93,6 +95,101 @@ class PushGuardTest {
 
         assertThat(decision).isEqualTo("deny")
         assertThat(reason).contains(named, "pre-push")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "env -a git git push --no-verify origin main",
+            "env --argv0 git git push --no-verify origin main",
+            "script -q git git push --no-verify origin main",
+            "sudo -u git git push --no-verify origin main"
+        ]
+    )
+    fun `refuses a push without the hook behind an option with git as its value`(command: String) {
+        val (decision, reason) = decide("claude", command)
+
+        assertThat(decision).isEqualTo("deny")
+        assertThat(reason).contains("--no-verify")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["git p origin main", "FOO='git push --no-verify' make deploy"])
+    fun `gives a push through an alias or an assignment to the user`(command: String) {
+        repository.git("config", "alias.p", "push")
+
+        assertThat(decide("claude", command).first).isEqualTo("ask")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "make push",
+            "docker push example.org/app:1",
+            "npm run push",
+            "python3 -c \"print('push')\"",
+            "awk '/git push/' sub/a.txt",
+            $$"make push; eval \"$TARGET\"",
+            "script -qc 'git push origin main' /dev/null",
+            "script -qc 'git push --no-verify origin main' /dev/null",
+            "ssh host 'git push --no-verify origin main'",
+            "python3 -c \"print('git push --no-verify')\"",
+            "perl -e 'print \"git push --no-verify origin main\\n\"'",
+            "node -e 'console.log(\"git push --no-verify\")'"
+        ]
+    )
+    fun `passes the word push outside a git push and a push in a word that the guard does not read as a line`(
+        command: String
+    ) {
+        assertThat(listOf("claude", "codex").map { decide(it, command) }).containsOnly(null to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git rebase -x 'git push' main",
+            "git rebase -x'git push' main",
+            "git rebase --ex='git push' main",
+            "git rebase --exe 'git push' main"
+        ]
+    )
+    fun `names the push that git rebase runs in each spelling of its option`(command: String) {
+        val (decision, reason) = decide("claude", command)
+
+        assertThat(decision).isEqualTo("ask")
+        assertThat(reason).contains("git push")
+    }
+
+    @Test
+    fun `refuses a push without the hook after many commands, because the bound counts only nested commands`() {
+        val command =
+            "true xargs true xargs true xargs true xargs true xargs true xargs true xargs true xargs true xargs " +
+                "true xargs true xargs true xargs true xargs true xargs true xargs true xargs; git push --no-verify"
+
+        val (decision, reason) = decide("claude", command)
+
+        assertThat(decision).isEqualTo("deny")
+        assertThat(reason).contains("--no-verify")
+    }
+
+    @Test
+    fun `gives a short option of env that the table lacks to the user and passes the flags that it has`() {
+        val commands = listOf("env -Z git push origin main", "env -0 git status", "env --null git status", "env -v ls")
+
+        val decisions = commands.map { decide("claude", it) }
+
+        assertThat(decisions.first().first).isEqualTo("ask")
+        assertThat(decisions.first().second).contains("-Z")
+        assertThat(decisions.drop(1)).containsOnly(null to "")
+    }
+
+    @Test
+    fun `refuses a push before a line that ends in an open quote`() {
+        val (decision, reason) = decide("claude", "git push --no-verify origin main\ncat <<\"X")
+
+        assertThat(decision).isEqualTo("deny")
+        assertThat(reason).contains("--no-verify")
     }
 
     @ParameterizedTest
@@ -164,6 +261,22 @@ class PushGuardTest {
         assertThat(edited.second).contains(".githooks/pre-push")
     }
 
+    @ParameterizedTest
+    @CsvSource("claude, ask", "codex, deny")
+    fun `names the missing hook for a push from a branch whose commit lacks the hooks folder`(
+        client: String,
+        expected: String
+    ) {
+        repository.git("checkout", "-q", "-b", "old")
+        repository.git("rm", "-q", "-r", ".githooks")
+        repository.commit()
+
+        val (decision, reason) = decide(client, "git push origin old")
+
+        assertThat(decision).isEqualTo(expected)
+        assertThat(reason).contains(".githooks/pre-push", repository.root.toString())
+    }
+
     @Test
     fun `reads the hook from the upstream commit, so that a commit of the agent cannot change it`() {
         repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0 # skipped\n")
@@ -201,6 +314,40 @@ class PushGuardTest {
 
         assertThat(decide("claude", command).first).isEqualTo("deny")
         assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "env -S 'sh p.sh'",
+            "foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs " +
+                "foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs foo xargs; sh p.sh"
+        ]
+    )
+    fun `G2 asks about a line with a part that the guard skipped, whatever the line names`(command: String) {
+        repository.write("p.sh", "#!/bin/sh\ngit push --no-verify origin main\n")
+
+        assertThat(decide("claude", command).first).isEqualTo("ask")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["nohup", "builtin"])
+    fun `G2 asks about a push behind more wrappers than the guard reads, without an error`(wrapper: String) {
+        val command = "$wrapper ".repeat(NESTED_WRAPPERS) + "git push --no-verify origin main"
+
+        assertThat(decide("claude", command).first).isEqualTo("ask")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @Test
+    fun `refuses a push in a branch of a case statement`() {
+        val command = "case main in main) git push --no-verify origin main;; esac"
+
+        assertThat(CLIENTS.map { decide(it, command) }).allSatisfy {
+            assertThat(it.first).isEqualTo("deny")
+            assertThat(it.second).contains("--no-verify")
+        }
     }
 
     @Test
@@ -266,14 +413,8 @@ class PushGuardTest {
         assertThat(decide("claude", command).first).isEqualTo(expected)
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["git push . HEAD:refs/remotes/origin/main", "git push origin +main:remotes/origin/x"])
-    fun `O7 refuses a push into refs-remotes, from which the guard reads the upstream`(command: String) {
-        assertThat(decide("claude", command).first).isEqualTo("deny")
-    }
-
     @Test
-    fun `leaves a push alone in a repository that requires no review records`() {
+    fun `leaves a push alone in a repository that does not require review records`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
         repository.commit()
         repository.git("push", "-q", "origin", "main")
@@ -293,5 +434,43 @@ class PushGuardTest {
 
         assertThat(decision).isEqualTo(if (client == "codex") "deny" else "ask")
         assertThat(reason).contains(repository.git("rev-parse", "origin/main").take(12))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "code-slop mutation --tests 'git push --no-verify origin main'",
+            "java -jar code-slop-cli.jar mutation --tests 'git push --no-verify origin main'",
+            "mise x -- code-slop mutation --tests 'git push --no-verify origin main'"
+        ]
+    )
+    fun `refuses a push without the hook in the test command of each form of a call of the CLI`(command: String) {
+        val (decision, reason) = decide("claude", command)
+
+        assertThat(decision).isEqualTo("deny")
+        assertThat(reason).contains("--no-verify")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex"])
+    fun `names the command that turns the hooks on, and the allowed form only for a push in another form`(
+        client: String
+    ) {
+        repository.git("config", "--unset", "core.hooksPath")
+        repository.git("config", "alias.p", "push")
+        val enable = "git config core.hooksPath .githooks"
+
+        val plain = decide(client, "git push origin main").second
+        val alias = decide(client, "git p origin main").second
+
+        assertThat(plain).contains(enable).doesNotContain(ALLOWED_FORM)
+        assertThat(alias).contains(enable, ALLOWED_FORM)
+        assertThat(decide(client, enable)).isEqualTo(null to "")
+    }
+
+    private companion object {
+        const val NESTED_WRAPPERS = 3000
+        const val ALLOWED_FORM = "git [-C <dir>] push <options> [<remote> <refspec>...]"
+        val CLIENTS = listOf("claude", "codex")
     }
 }

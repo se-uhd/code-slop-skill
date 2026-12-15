@@ -1,5 +1,4 @@
-# How the comment rules show in AppleScript. A doc comment is the comment before the first code or directly above a
-# handler.
+# The comment rules for AppleScript. A doc comment is the comment before the first code or directly above a handler.
 title = "Comments in AppleScript"
 kind = "comments"
 doc-markers = []
@@ -13,8 +12,7 @@ tool = "check-comments"
 bad = "use scripting additions\n-- Activate Mail.\ntell application \"Mail\" to activate"
 good = "use scripting additions\n-- ADR-006 Mail must be in front for the paste\ntell application \"Mail\" to activate"
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a script shows or logs: the string literals after a command in `commands`. check-messages applies
+# the writing rules of rules/writing.toml to them.
 [messages]
 commands = ["display", "log"]

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The briefs and the reports in the tool calls of the three clients. */
+/** The briefs and reports that `Handovers` reads from the tool calls of Claude Code, Codex, and pi. */
 class HandoversTest {
     @TempDir
     lateinit var work: Path
@@ -40,7 +40,7 @@ class HandoversTest {
     }
 
     @Test
-    fun `reads no brief of another tool, of an empty text, or of an encrypted message`() {
+    fun `does not read a brief of another tool, of an empty text, or of an encrypted message`() {
         val none =
             listOf(
                 event("Bash", """{"command":"gh pr create"}"""),

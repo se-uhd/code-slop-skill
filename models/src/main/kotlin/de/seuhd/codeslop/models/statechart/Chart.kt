@@ -1,15 +1,15 @@
 package de.seuhd.codeslop.models.statechart
 
 /**
- * The statechart of a model in the words of the reader.
+ * The statechart of a TLA+ model, with the labels of its [ChartView].
  *
  * @property title the title of the chart
  * @property states the states, in the order of a breadth-first search from the initial states
  * @property initial the paths of the initial states
  * @property arrows the arrows between two different states
- * @property inside the labels of the steps that stay in one chart state, by its path, which the chart does not draw
+ * @property inside the labels of the steps that stay in one chart state and that the chart does not draw, by state path
  * @property hidden the actions of the steps that the view hides
- * @property panels the titles of the panels, or none for a chart without panels
+ * @property panels the titles of the panels, or an empty list for a chart without panels
  */
 class Chart(
     val title: String,
@@ -22,8 +22,8 @@ class Chart(
 )
 
 /**
- * Builds the chart of [graph] in the words of [view] and marks the states that break a rule. When the view has panels,
- * each arrow belongs to the panel of its action.
+ * Builds the chart of [graph] with the labels of [view] and marks the states that break a rule. When the view has
+ * panels, each arrow goes to the panel that lists its action.
  *
  * @param view the labels of the states and the steps
  * @param graph the state graph of the model

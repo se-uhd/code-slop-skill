@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** TestReturns gives the kind of the return type of a function by its declaration or its expression body. */
+/** `TestReturns` gives the kind of return type of a function from its declaration or its expression body. */
 class TestReturnsTest {
     private fun kinds(text: String): List<TestReturns.Kind?> {
         val file = SourceFile("src/test/kotlin/ATest.kt", Languages.byId("kotlin")!!, text)

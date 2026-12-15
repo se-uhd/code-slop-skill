@@ -5,7 +5,7 @@ package de.seuhd.codeslop.models.statechart
  *
  * @property graph the complete state graph
  * @property rules the INVARIANTs of the configuration
- * @property broken the rules that break, in the order of the configuration, and then a deadlock
+ * @property broken the broken INVARIANTs in the order of the configuration, followed by a deadlock if there is one
  */
 class CheckResult(
     val graph: StateGraph,

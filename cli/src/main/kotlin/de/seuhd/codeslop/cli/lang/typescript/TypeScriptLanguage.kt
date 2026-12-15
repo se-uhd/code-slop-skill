@@ -7,9 +7,9 @@ import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * TypeScript and JavaScript: `*.test.*` and `*.spec.*` files, files under `__tests__`, and the configuration of
- * Playwright, which sets the retries of the tests. A `.tsx` or `.jsx` file can hold JSX elements. A file calls the
- * functions of the modules that it imports by a relative path.
+ * TypeScript and JavaScript: `*.test.*` and `*.spec.*` files, files under `__tests__`, and the Playwright
+ * configuration, which sets the test retries. A `.tsx` or `.jsx` file can hold JSX elements. A file calls the functions
+ * of the modules that it imports by a relative path.
  */
 class TypeScriptLanguage : LanguageAdapter {
     override val id = "typescript"
@@ -51,9 +51,12 @@ class TypeScriptLanguage : LanguageAdapter {
 
     /**
      * The modules that [file] imports by a relative path: the file of the path, with `.ts` in place of its extension
-     * or after it, or the `index.ts` of its directory.
+     * or after it, or the `index.ts` of its directory. A relative path starts at [file], whatever the [testDirectory].
      */
-    override fun loads(file: SourceFile): List<Regex> =
+    override fun loads(
+        file: SourceFile,
+        testDirectory: String
+    ): List<Regex> =
         file.imports.relative.mapNotNull { module ->
             LoadPaths.resolve(LoadPaths.directory(file.path), module)?.let { path ->
                 val stem = if ('.' in path.substringAfterLast('/')) path.substringBeforeLast('.') else path

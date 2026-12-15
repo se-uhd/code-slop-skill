@@ -18,8 +18,8 @@ internal class Scopes(
     }
 
     /**
-     * The classes around the token at [at], from the innermost one outward, and the superclasses of the outermost. The
-     * order of the code puts each class before the classes inside it.
+     * The classes that contain the token at [at], innermost first, followed by the superclasses of the outermost one.
+     * In source order, each class comes before its nested classes.
      */
     fun scope(
         file: SourceFile,
@@ -29,7 +29,7 @@ internal class Scopes(
         return enclosing + enclosing.lastOrNull()?.let(::supers).orEmpty()
     }
 
-    /** The superclasses of [type] that the repository declares, from the nearest one. */
+    /** The superclasses of [type] that the repository declares, nearest first. */
     fun supers(type: KotlinClass): List<KotlinClass> =
         known.getOrPut(type) { generateSequence(superOf(type)) { superOf(it) }.take(MAX_DEPTH).toList() }
 
@@ -42,8 +42,8 @@ internal class Scopes(
     }
 
     /**
-     * The innermost function of [file] whose body holds the token at [at], or null. The functions are in the order of
-     * the code, so the last one that holds the token lies inside the others.
+     * The innermost function in [file] with a body that contains the token at [at], or null. The functions are in
+     * source order, so the last one that contains the token is inside the others.
      */
     fun function(
         file: SourceFile,
@@ -62,7 +62,7 @@ internal class Scopes(
             function.name == name && index.classes(file).none { file.tokens.indexAt(function.offset) in it }
         }
 
-    /** The property or the parameter of the constructor of [type] named [name], or null. */
+    /** The property or constructor parameter [name] of [type], or null. */
     fun member(
         type: KotlinClass,
         name: String

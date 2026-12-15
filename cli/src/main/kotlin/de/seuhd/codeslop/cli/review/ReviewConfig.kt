@@ -5,25 +5,26 @@ import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The table `[review]` of `code-slop.toml` (ADR 016). Each key has the default of `docs/checks.md`, and an unknown key,
- * a value of the wrong type, and a limit below 0 throw a [ConfigException] that names the key. [stricter] merges the
- * tables of two commits into the stricter rules of both.
+ * The `[review]` table of `code-slop.toml` (ADR 016). Each key has the default that `docs/checks.md` gives. An unknown
+ * key, a value of the wrong type, or a limit below 0 throws a [ConfigException] that names the key. [stricter] merges
+ * the tables of two commits into the stricter rules of both. [requires] reads only `required` and counts a value of
+ * the wrong type as one that requires review records.
  */
 class ReviewConfig private constructor(
-    /** Whether the check of a push needs a review record. */
+    /** Whether a push needs review records that cover it. */
     val required: Boolean,
-    /** Whether a record without a witness of the subagents is refused. */
+    /** Whether an unwitnessed record is refused. */
     val witnessed: Boolean,
-    /** The remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror. */
+    /** Other remotes, such as the origin of a mirror, with commits that the check treats as already pushed. */
     val remotes: List<String>,
-    /** The paths whose changes are exempt, each with a pattern that every changed line matches, or any line. */
+    /** The exempt paths, each with a pattern that every changed line must match, or null for any line. */
     val exempt: List<Exemption>,
     val verifyLines: Int,
     val shortLines: Int,
     val remindCommits: Int,
     val remindHours: Int
 ) {
-    /** A path of `[review] exempt` with the pattern of its changed lines, or null for any line. */
+    /** An entry of `[review] exempt`: a path, and the pattern for its changed lines or null for any line. */
     class Exemption(
         private val glob: String,
         private val pattern: String?
@@ -31,13 +32,13 @@ class ReviewConfig private constructor(
         val path: Glob = Glob(glob)
         val lines: Regex? = pattern?.let(::Regex)
 
-        /** The text of the entry, by which two tables share it. */
+        /** The text of the entry, which [stricter] compares to find the entries that two tables share. */
         val key: String get() = "$glob\u0000${pattern.orEmpty()}"
     }
 
     /**
-     * The stricter rules of this table and [other]. A review is required and witnessed when one of them requires it,
-     * each limit is the lower one, and only the remotes and the exemptions of both count.
+     * The stricter rules of this table and [other]. A review is required, or must be witnessed, when either table
+     * requires it. Each limit takes the lower value, and only the remotes and exemptions in both tables apply.
      */
     fun stricter(other: ReviewConfig): ReviewConfig =
         ReviewConfig(
@@ -53,6 +54,9 @@ class ReviewConfig private constructor(
 
     companion object {
         const val TABLE = "review"
+
+        /** The key of [required] in a configuration. */
+        const val REQUIRED = "$TABLE.required"
         const val DEFAULT_VERIFY_LINES = 200
         const val DEFAULT_SHORT_LINES = 30
         const val DEFAULT_REMIND_COMMITS = 5
@@ -70,15 +74,15 @@ class ReviewConfig private constructor(
             )
         private const val EXEMPT =
             "[review] exempt is an array of globs or of tables { path = \"<glob>\", lines = \"<pattern>\" }."
-        private const val NO_REGEX = "is no regular expression."
+        private const val NO_REGEX = "is not a regular expression."
 
-        /** The table `[review]` of [config]. */
+        /** The `[review]` table of [config]. */
         operator fun invoke(config: Config): ReviewConfig {
             val table = config.table(TABLE)
             val unknown = table.values.keys - KEYS
             if (unknown.isNotEmpty()) {
                 throw ConfigException(
-                    "[review] has the keys ${unknown.sorted().joinToString()}, which it does not know."
+                    "[review] has the unknown keys ${unknown.sorted().joinToString()}."
                 )
             }
             return ReviewConfig(
@@ -92,6 +96,17 @@ class ReviewConfig private constructor(
                 remindHours = limit(table, "remind-hours", DEFAULT_REMIND_HOURS)
             )
         }
+
+        /**
+         * Whether [config] requires review records, read for the hooks and `review-record` without failing: with
+         * `required = true`, or with a value of another type (ADR 016). It reads no other key of the table.
+         */
+        fun requires(config: Config): Boolean =
+            try {
+                config.bool(REQUIRED) == true
+            } catch (_: ConfigException) {
+                true
+            }
 
         private fun limit(
             table: Config,

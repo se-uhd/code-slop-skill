@@ -14,8 +14,9 @@ internal object TestifyAssertions {
     private val OBJECTS = setOf("Assert", "Require")
 
     /**
-     * The arguments of the testify assertion [call] after its `t`, or null when the call is none. An assertion is a
-     * function of the packages, a method of the object of `assert.New(t)`, or a method of a suite or its `Require()`.
+     * The arguments of the testify assertion [call] after its `t`, or null when [call] is not a testify assertion. Such
+     * an assertion is a function of `assert` or `require`, a method of the object that `assert.New(t)` returns, or a
+     * method of a suite or of its `Require()`.
      */
     fun arguments(
         file: SourceFile,

@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.hook
 
 /**
- * A command of git as git(1) reads its words: the [directories] of `-C`, the other [globals] before the subcommand, the
- * [subcommand], and its [arguments]. A program `git-<subcommand>`, such as `git-push` of `git --exec-path`, counts as
- * `git <subcommand>`. The guard of a push reads it (ADR 016).
+ * A git command split as git(1) reads it: the [directories] of `-C`, the other global options before the subcommand
+ * ([globals]), the [subcommand], and its [arguments]. A program `git-<subcommand>`, such as `git-push` in
+ * `git --exec-path`, counts as `git <subcommand>`. The shell guard uses it (ADR 016).
  */
 data class GitCommand(
     val directories: List<String>,
@@ -25,7 +25,7 @@ data class GitCommand(
     val refspecs: List<String>
         get() = split().second.drop(1)
 
-    /** The options of a push that git push(1) does not name, which the guard cannot read. */
+    /** The push options that git push(1) does not document, which the guard cannot interpret. */
     val unknownOptions: List<String>
         get() = options.map { it.substringBefore(' ') }.filterNot(::known)
 
@@ -48,7 +48,7 @@ data class GitCommand(
     }
 
     companion object {
-        /** The command of git in [words], or null when the words do not run git. */
+        /** Parses [words] as a git command, or returns null when they do not run git. */
         fun of(words: List<String>): GitCommand? {
             val name = words.firstOrNull()?.substringAfterLast('/')
             return when {
@@ -82,7 +82,7 @@ data class GitCommand(
             return GitCommand(directories, globals, words.getOrNull(index), words.drop(index + 1))
         }
 
-        // External: https://git-scm.com/docs/git-push the options of git push, which parse-options also takes by a
+        // External: https://git-scm.com/docs/git-push the options of git push, which parse-options also accepts as a
         // unique prefix, such as --no-veri for --no-verify
         private fun known(option: String): Boolean {
             val name = option.substringBefore('=')

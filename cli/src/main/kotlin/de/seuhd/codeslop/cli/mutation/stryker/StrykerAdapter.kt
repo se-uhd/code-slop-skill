@@ -9,8 +9,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * StrykerJS and the other tools of the mutation testing report schema: `files.<path>.mutants[]` with `status`,
- * `killedBy`, and `coveredBy`, which name the IDs of the tests of `testFiles.<path>.tests[]`.
+ * Reads the reports of StrykerJS and the other tools that write the mutation testing report schema:
+ * `files.<path>.mutants[]` with `status`, `killedBy`, and `coveredBy`, which hold IDs of the tests in
+ * `testFiles.<path>.tests[]`.
  */
 class StrykerAdapter : MutationAdapter {
     override val tool = "stryker"
@@ -31,11 +32,11 @@ class StrykerAdapter : MutationAdapter {
         val unknown =
             when {
                 entries.any { (_, it) -> it["status"] == "Killed" && ids(it["killedBy"]).isEmpty() } -> {
-                    "a killed mutant of the report has no killedBy"
+                    "a killed mutant in the report has no killedBy"
                 }
 
                 names.isEmpty() -> {
-                    "the report lists no tests in testFiles"
+                    "the report does not list tests in testFiles"
                 }
 
                 else -> {

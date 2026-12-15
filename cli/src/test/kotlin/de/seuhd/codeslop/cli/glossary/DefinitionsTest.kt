@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.glossary
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The patterns of the terms and the first sentences of the definitions, as `scan_glossary.py` of ai-slop has them. */
+/** The term patterns and the first sentences of definitions, as `scan_glossary.py` of ai-slop defines them. */
 class DefinitionsTest {
     @Test
     fun `an acronym matches only in capitals, a plural follows a letter, and a hyphen stands for a space`() {

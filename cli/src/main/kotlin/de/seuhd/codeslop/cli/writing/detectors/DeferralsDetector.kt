@@ -9,12 +9,12 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The passages of a reply or a report that name a later time or open work (rule `no-deferred-work`). The hooks ask the
- * agent about them (ADR 019). A passage is a sentence with a form of `patterns`, such as `in a later PR`, or an item
- * under a label with such a form, such as `Next steps:`, and the message of its finding quotes it. Italics, an alert,
- * a checked or struck item, reported speech of `reported`, the text that a line of it shows, code, and quotations give
- * no finding. A sentence of `negations` answers the question, and an item can be done in the words of `done`. A
- * passage with a form of `reasons`, such as `waits for`, gives a [WritingFinding.reason], which an answer skips.
+ * Finds the passages of a reply or a report that put work off or leave it open (rule `no-deferred-work`), which the
+ * hooks ask the agent about (ADR 019). It quotes each sentence that matches `patterns`, such as `in a later PR`, and
+ * each item under a label that matches, such as `Next steps:`. Italics, alerts, checked or struck items, code,
+ * quotations, and reported speech that matches `reported`, with the text that it introduces, do not give a finding. A
+ * sentence that matches `negations` answers the question, and `done` marks an item as done. A passage that matches
+ * `reasons`, such as `waits for`, sets [WritingFinding.reason], which an answer skips.
  */
 class DeferralsDetector : WritingDetector {
     override val name = "deferrals"
@@ -47,7 +47,7 @@ class DeferralsDetector : WritingDetector {
         private val negations = rule.regexes("negations")
         private val reasons = rule.regexes("reasons")
 
-        /** The passages of reported speech that end with a colon, and the text that each of them shows. */
+        /** The indices of the reported-speech passages that end with a colon, and of the text that each introduces. */
         fun reported(passages: List<Passage>): Set<Int> =
             passages.indices
                 .filter { index ->
@@ -78,8 +78,8 @@ class DeferralsDetector : WritingDetector {
         }
 
         /**
-         * The name of the label that [passage] is, when the name has a form: a heading, or a paragraph or an item whose
-         * last line is in bold or ends with a colon.
+         * The name of the label that [passage] is, when the name matches a form: a heading, or a paragraph or an item
+         * with a last line that is in bold or ends with a colon.
          */
         fun label(passage: Passage): String? {
             val last =
@@ -99,7 +99,7 @@ class DeferralsDetector : WritingDetector {
         }
 
         /**
-         * The indices of the items below the label at [index]: the next items, and for a label in an item only its
+         * The indices of the items below the label at [index]: the next items, or, for a label in an item, only its
          * nested items.
          */
         fun below(
@@ -114,7 +114,7 @@ class DeferralsDetector : WritingDetector {
             }
         }
 
-        /** The findings of the [items] of [owner], or of [owner] itself, a heading without items. */
+        /** The findings for the [items] under [owner], or for [owner] itself when it is a heading without items. */
         fun items(
             owner: Passage,
             items: List<Passage>
@@ -133,8 +133,8 @@ class DeferralsDetector : WritingDetector {
         }
 
         /**
-         * The findings of the sentences of [passage] that name a form outside reported speech, without the last
-         * sentence of a [labelled] passage, whose items give the findings.
+         * The findings for the sentences of [passage] that match a form outside reported speech. The last sentence of a
+         * [labelled] passage stays out, because its items give the findings.
          */
         fun sentences(
             passage: Passage,

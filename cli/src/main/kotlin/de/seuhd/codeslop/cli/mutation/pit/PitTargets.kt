@@ -14,11 +14,11 @@ data class Change(
 )
 
 /**
- * Chooses the classes of the subproject [project] that PIT mutates after a change, from the report of the full run and
- * the classes of the build ([main], [tests]). They are the classes of each changed main file and those in which a
- * changed or deleted test or one of its subclasses killed a mutant. A class with a mutant without a test counts when a
- * changed test names it. A change outside the sources, unless [ignored], needs the full run, and so does a test file
- * with a class that other tests can use (ADR 011).
+ * Selects the classes of the subproject [project] that PIT mutates after a change, from the report of the full run and
+ * the compiled classes ([main], [tests]). It selects the classes of each changed main file and the classes in which a
+ * changed or deleted test, or a subclass of it, killed a mutant. It also selects a class with an uncovered mutant when
+ * a changed test names that class. A change outside the sources that [ignored] does not match requires a full run, and
+ * so does a test file with a class that other tests can use (ADR 011).
  */
 class PitTargets(
     private val project: String,
@@ -32,7 +32,7 @@ class PitTargets(
             val reason: String
         ) : Decision
 
-        /** Run PIT over [classes], the classes of the group that the change can affect, or over none. */
+        /** Run PIT over [classes], the classes of the group that the change can affect, or over none if it is empty. */
         data class Classes(
             val classes: List<String>
         ) : Decision
@@ -54,8 +54,9 @@ class PitTargets(
     }
 
     /**
-     * The decision for [changes] since the full run of [report], for the classes that pass [include] and [exclude].
-     * [unmutated] lists the classes of the group in which the full run made no mutant.
+     * Decides which classes PIT mutates for [changes] since the full run of [report], among the classes that pass
+     * [include] and [exclude]. [unmutated] lists the classes of the group in which the full run did not create a
+     * mutant.
      */
     fun decide(
         report: MutationReport?,
@@ -73,17 +74,17 @@ class PitTargets(
                 uncovered(report, changes, unmutated, include, exclude)
             }
         return when {
-            report == null -> Decision.All("no report of a full run can be read")
-            effects == null -> Decision.All("Git knows no commit of the full run")
-            report.mutants.isEmpty() -> Decision.All("the report of the full run holds no mutant")
-            unmutated == null -> Decision.All("no list of the classes without mutants of the full run can be read")
-            uncovered != null -> Decision.All("the full run reports no mutant of $uncovered and does not list it")
+            report == null -> Decision.All("the report of a full run is missing or cannot be read")
+            effects == null -> Decision.All("Git cannot resolve the commit of the full run")
+            report.mutants.isEmpty() -> Decision.All("the report of the full run does not contain mutants")
+            unmutated == null -> Decision.All("the list of the classes without mutants in the full run is missing")
+            uncovered != null -> Decision.All("the full run neither reports a mutant in $uncovered nor lists it")
             full != null -> Decision.All(full.reason)
             else -> Decision.Classes(classes(report, effects, include, exclude).distinct().sorted())
         }
     }
 
-    /** The classes of the group without a mutant in [report], in the order of their names. */
+    /** The top-level classes of the group without a mutant in [report], sorted by name. */
     fun unmutated(
         report: MutationReport,
         include: List<String> = emptyList(),
@@ -103,11 +104,12 @@ class PitTargets(
         val reported = report.tests.mapNotNull(::testClass).toSet()
         val gone = reported.filterNot(tests::hasTopLevel)
         val changedTests = withSubtypes(tested.flatMap { it.testClasses }.toSet() + gone)
-        // ADR-011 a test class of a new file killed no mutant of the report, unless the report names it after a move
-        val killerChanged = tested.any { !it.added } || changedTests.any { it in reported }
+        // ADR-011 a test class in a new file did not kill a mutant in the report, unless the report lists it after a
+        // move
+        val killingTestChanged = tested.any { !it.added } || changedTests.any { it in reported }
         val killedIn =
             report.mutants
-                .filter { it.detected() && responsible(it, changedTests, killerChanged) }
+                .filter { it.detected() && responsible(it, changedTests, killingTestChanged) }
                 .flatMap(main::classesOf)
         val withoutTest =
             report.mutants
@@ -162,7 +164,7 @@ class PitTargets(
             mainSource != null -> mainEffect(change, mainSource)
             testSource != null -> testEffect(change, testSource)
             ignored.any { it.matches(change.path) } -> null
-            else -> Effect.Full("${change.path} changed, and no class shows what it affects")
+            else -> Effect.Full("${change.path} changed, and no class shows what the change affects")
         }
     }
 
@@ -173,7 +175,7 @@ class PitTargets(
         val classes = main.ofSource(source).map { it.name }
         return when {
             change.status == DELETED -> null
-            classes.isEmpty() -> Effect.Full("no class of $BUILD comes from ${change.path}")
+            classes.isEmpty() -> Effect.Full("no class in $BUILD is compiled from ${change.path}")
             else -> Effect.Mutated(classes)
         }
     }
@@ -205,12 +207,12 @@ class PitTargets(
     private fun responsible(
         mutant: Mutant,
         changedTests: Set<String>,
-        killerChanged: Boolean
+        killingTestChanged: Boolean
     ): Boolean {
         val named = mutant.killingTests.ifEmpty { mutant.coveringTests }
         val classes = named.mapNotNull { testClass(it) }
         return if (classes.isEmpty() || classes.size < named.size) {
-            killerChanged
+            killingTestChanged
         } else {
             classes.any(changedTests::contains)
         }
@@ -227,8 +229,8 @@ class PitTargets(
         private val CLASS_SEGMENT = Regex("""\[class:([^]]+)]""")
 
         /**
-         * The selection for the subproject [project] of the repository [root], from the class files of its build: the
-         * directories of Gradle below `build/classes` and of Maven below `target`.
+         * The selection for the subproject [project] of the repository [root], from its class files in the Gradle
+         * directories below `build/classes` and the Maven directories below `target`.
          */
         fun forProject(
             root: Path,
@@ -244,13 +246,13 @@ class PitTargets(
             )
         }
 
-        /** The main classes of the subproject [project] of the repository [root], from the class files of its build. */
+        /** The main classes of the subproject [project] in the repository [root], read from its class files. */
         fun mainClasses(
             root: Path,
             project: String
         ): ClassIndex = ClassIndex.read(MAIN_CLASSES.map(root.resolve(project)::resolve))
 
-        /** The files of the worktree [root] that differ from the commit [since], or null when Git does not know it. */
+        /** The files in the worktree [root] that differ from the commit [since], or null if Git cannot resolve it. */
         fun changes(
             root: Path,
             since: String
@@ -277,7 +279,7 @@ class PitTargets(
             return commits.size == 2 && Git.run(root, "merge-base", "--is-ancestor", commits[0], commits[1]) != null
         }
 
-        /** The top-level test class of the name of a test in a report of PIT, or null when it names none. */
+        /** The top-level test class in the test name [test] of a PIT report, or null if the name has no class. */
         fun testClass(test: String): String? {
             val name =
                 CLASS_SEGMENT.find(test)?.groupValues?.get(1)

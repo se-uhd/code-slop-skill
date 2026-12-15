@@ -1,6 +1,6 @@
-# How the comment rules show in the unit files of systemd. A doc comment is the comment block before the first section,
-# which states what the unit does. A comment above a section or a setting is no doc comment, because the manual of
-# systemd documents each setting.
+# The comment rules for systemd unit files. A doc comment is the comment block before the first section, which states
+# what the unit does. A comment above a section or a setting is not a doc comment, because the systemd manual documents
+# each setting.
 title = "Comments in systemd units"
 kind = "comments"
 doc-markers = []

@@ -14,8 +14,8 @@ import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 /**
- * `focused-test`: a focused test turns off every other test of the file, also in `.only.each` and
- * `describe.serial.only`.
+ * `focused-test`: a focused test, such as `it.only`, `fit`, `.only.each`, or `describe.serial.only`, turns off every
+ * other test in the file.
  */
 abstract class FocusedTest(
     final override val profile: String
@@ -40,16 +40,16 @@ abstract class FocusedTest(
             }.map {
                 Finding(
                     it.tokens.line(it.start),
-                    "A focused test turns off every other test of the file. Remove .only."
+                    "A focused test turns off every other test in the file. Remove .only."
                 )
             }
 }
 
 /**
  * `skip-without-reason`: a skipped test, such as `it.skip`, `xit`, `test.skip.each`, or `test.skipIf(true)`.
- * Playwright's conditional `test.skip(condition, reason)` names its reason and passes. With [contextPosition], the
- * callback of a test takes its context at that position, and a skip of the context without a reason is a finding too,
- * such as `ctx.skip()`.
+ * The conditional Playwright `test.skip(condition, reason)` gives its reason and passes. [contextPosition] is the
+ * position of the test context among the parameters of the test callback, and a context skip without a reason, such as
+ * `ctx.skip()`, is a finding too.
  */
 abstract class SkippedTest(
     final override val profile: String,
@@ -111,9 +111,9 @@ abstract class SkippedTest(
 }
 
 /**
- * `broad-expected-failure`: a matcher that accepts any error: no argument, the base class `Error`, an empty message, or
- * a regular expression of `.*`, which matches any message. A rejection checked only for an instance of `Error` counts
- * too.
+ * `broad-expected-failure`: a `toThrow` or `toThrowError` matcher that accepts any error, with no argument, the base
+ * class `Error`, an empty message, or the regular expression `.*`. A rejection checked only with
+ * `toBeInstanceOf(Error)` counts too.
  */
 abstract class ThrowWithoutType(
     final override val profile: String
@@ -179,11 +179,11 @@ abstract class ExpectWithoutMatcher(
 }
 
 /**
- * `assertion-not-awaited`: an asynchronous assertion that nobody awaits, so its failure never reaches the test.
- * [matchers] are the asynchronous matchers of the framework, and `.resolves`, `.rejects`, and `expect.poll` are
- * asynchronous everywhere. `void` discards the promise, and so does a callback of `forEach` or of a `map` whose array
- * nobody uses. An async function that runs at once and that nobody awaits loses the failures of its assertions too, and
- * with [steps], so does a `test.step` of Playwright that nobody awaits.
+ * `assertion-not-awaited`: an asynchronous assertion that the test does not await, so its failure never reaches the
+ * test. [matchers] are the asynchronous matchers of the framework, and `.resolves`, `.rejects`, and `expect.poll` are
+ * asynchronous in every framework. `void` discards the promise, and so does a `forEach` callback or a `map` callback
+ * with an unused result. An unawaited async function that runs at once also loses the failures of its assertions, and
+ * with [steps], so does an unawaited Playwright `test.step`.
  */
 abstract class AsyncWithoutAwait(
     final override val profile: String,
@@ -243,7 +243,7 @@ abstract class AsyncWithoutAwait(
     private companion object {
         const val NO_PARTNER = -1
         const val MESSAGE =
-            "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
+            "The assertion is asynchronous and not awaited, so it never fails the test. Add await."
     }
 }
 
@@ -259,9 +259,9 @@ abstract class Snapshot(
     )
 
 /**
- * `checks-calls-not-outcome`: call counts and the order of calls, also a count of `.mock.calls.length` that `toBe`
- * compares. `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is `toHaveBeenCalledOnce`, so
- * neither is a finding.
+ * `checks-calls-not-outcome`: a check of call counts or call order, such as `toHaveBeenCalledTimes(2)`,
+ * `toHaveBeenNthCalledWith`, or `.mock.calls.length` compared with `toBe`. `toHaveBeenCalledTimes(0)` checks that
+ * nothing happened, and a count of 1 equals `toHaveBeenCalledOnce`, so neither is a finding.
  */
 abstract class CallCounts(
     final override val profile: String

@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
+import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -55,6 +56,14 @@ class SourceFileTest {
         val file = kotlin("a /* b */ c")
 
         assertThat(file.comments.map { it.start to it.end }).containsExactly(2 to 9)
+    }
+
+    @Test
+    fun `splits the commands of a shell script once for all the rules that read them`() {
+        val file = SourceFile("tests/x.bats", ShellLanguage(), "run a\n")
+        val first = file.shellCommands
+
+        assertThat(file.shellCommands).isSameAs(first)
     }
 
     @Test

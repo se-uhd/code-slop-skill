@@ -11,6 +11,7 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.writeText
+import kotlin.reflect.KClass
 
 internal fun Rule.lintSource(code: String): List<Finding> =
     visitFile(compileContentForTest(code), LanguageVersionSettingsImpl.DEFAULT)
@@ -39,6 +40,8 @@ internal class RuleConfig(
 
     override fun subConfigKeys(): Set<String> = emptySet()
 
-    @Suppress("UNCHECKED_CAST")
-    override fun <T : Any> valueOrNull(key: String): T? = values[key] as T?
+    override fun <T : Any> valueOrNull(
+        key: String,
+        type: KClass<T>
+    ): T? = values[key]?.let(type.javaObjectType::cast)
 }

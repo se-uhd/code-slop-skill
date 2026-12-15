@@ -1,9 +1,8 @@
 package de.seuhd.codeslop.cli.util
 
 /**
- * A glob over paths relative to the root of a repository, with `/` as the separator: `**` matches any number of
- * directories, `*` any characters except `/`, and `?` one such character. A glob without `/` matches the name of a
- * file in any directory.
+ * A glob for paths relative to the repository root, with `/` as the separator: `**` matches any number of directories,
+ * `*` any characters except `/`, and `?` one such character. A glob without `/` matches a file name in any directory.
  */
 class Glob(
     private val pattern: String

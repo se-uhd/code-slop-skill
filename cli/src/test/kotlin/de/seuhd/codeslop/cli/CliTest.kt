@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.Events
+import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -63,6 +64,26 @@ class CliTest {
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(out.toString() + err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `runs the push guard on a shell command with and without --guard, so that an older launcher keeps it`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write("code-slop.toml", "[review]\nrequired = true\n")
+        repository.commit()
+        val event = Events.text("claude", "pre-tool-use-bash", repository.root, command = "git push --no-verify")
+        val decision = { output: String ->
+            ((Json.parse(output) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>)["permissionDecision"]
+        }
+
+        val guarded = run("hook", "--root", repository.root.toString(), "--guard", input = event)
+        val answer = decision(out.toString())
+        out.reset()
+        val plain = run("hook", "--root", repository.root.toString(), input = event)
+
+        assertThat(listOf(guarded, plain)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(listOf(answer, decision(out.toString()))).containsOnly("deny")
+        assertThat(err.toString()).isEmpty()
     }
 
     @Test

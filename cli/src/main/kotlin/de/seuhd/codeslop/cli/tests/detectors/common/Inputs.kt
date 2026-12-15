@@ -32,8 +32,9 @@ internal class Inputs(
     }
 
     /**
-     * The parts of [text] at [span] that the test does not supply in a literal before it outside every check. Such a
-     * literal supplies a text that it contains, and a run of [MIN_RUN] words of it that no [production] phrase matches.
+     * The parts of [text] at [span] that the test does not supply in an earlier literal outside every check. Such a
+     * literal supplies all of [text] when it contains it, and a run of [MIN_RUN] or more of its words that no
+     * [production] phrase matches.
      */
     fun rest(
         span: Span,
@@ -80,8 +81,8 @@ internal class Inputs(
         private fun decoded(text: String): String = Phrases.normalize(text.replace(ESCAPES, " "))
 
         /**
-         * The characters of [file] in the expectations of its test doubles: the calls of [doubles] with the later calls
-         * of their chains, up to a call that gives the double its result.
+         * The character ranges of the expectations of test doubles in [file]. An expectation is a call that [doubles]
+         * lists as a check, with the later calls in its chain up to a call that sets the result of the double.
          */
         fun doubles(
             file: SourceFile,
@@ -130,8 +131,8 @@ internal class TestSpans(
     }
 
     /**
-     * Whether the string literal at [span] names its test, as the first argument of `it` or `test` or after `@test`
-     * does. A name is no input of the test.
+     * Whether the string literal at [span] is the name of its test, such as the first argument of `it` or `test` or the
+     * string after `@test`. A test name is not a test input.
      */
     fun names(span: Span): Boolean = maxOf(tokens.indexAt(span.start + 1) - 1, 0) in names
 

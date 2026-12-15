@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.hook
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The words of a command of git as the guard of a push reads them (ADR 016). */
+/** The words of a git command as the push guard reads them (ADR 016). */
 class GitCommandTest {
     private fun of(line: String): GitCommand = checkNotNull(GitCommand.of(line.split(' ')))
 

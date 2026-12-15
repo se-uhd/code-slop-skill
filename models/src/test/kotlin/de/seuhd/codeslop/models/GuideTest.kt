@@ -13,8 +13,8 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
- * Compiles the Kotlin examples of docs/models/jvm.md against the library. The examples of a section share a package,
- * and the resource `guide/<section>.kt` declares the code of the app that they use.
+ * Compiles the Kotlin examples in docs/models/jvm.md against the library. The examples in one section share a package,
+ * and the resource `guide/<section>.kt` declares the application code that they use.
  */
 class GuideTest {
     @Test

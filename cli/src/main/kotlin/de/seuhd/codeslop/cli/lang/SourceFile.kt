@@ -19,10 +19,10 @@ class SourceFile(
     /** The literal parts of the templates with interpolations, whose contents are among [strings]. */
     val parts: List<TemplatePart> = lexed.parts
 
-    /** The string literals that no quote opens, such as the bodies of heredocs, each a string token of its text. */
+    /** The string literals without an opening quote, such as heredoc bodies, each as a string token of its text. */
     val unquoted: List<Span> = lexed.unquoted
 
-    /** The patterns of the clauses of the `case` statements of a shell script, each with its `)`. */
+    /** The clause patterns of the `case` statements in a shell script, each with its `)`. */
     val patterns: List<Span> = lexed.patterns
 
     /** The programs of other languages in the file, such as the awk program of `awk '{ print $1 }'` in a script. */
@@ -54,12 +54,15 @@ class SourceFile(
     /** The loops, each with its header and body. */
     val loops: Loops by lazy { Loops(tokens) }
 
-    /** The named functions with a body, by the pattern of the functions of the language. */
+    /** The named functions with a body, found by the function pattern of the language. */
     val functions: List<DeclaredFunction> by lazy { Functions.of(this) }
 
+    /** The commands of a shell script, split once for all rules, with the same answers in any order of the queries. */
+    val shellCommands: ShellCommands by lazy { ShellCommands(this) }
+
     /**
-     * The string literals among [strings] that document the code, such as the docstrings of Python, in a language whose
-     * syntax has them: Each is a statement of its own.
+     * The string literals among [strings] that document the code, such as Python docstrings, in a language whose syntax
+     * has them. Each is a statement of its own.
      */
     val documentation: Set<Span> by lazy {
         if ((language.syntax as? Syntax.CLike)?.docstrings == true) tokens.documentation(strings) else emptySet()
@@ -70,7 +73,7 @@ class SourceFile(
 
     /**
      * The last line of the block that [head] opens by its indentation, as in Python: the lines after [last], the last
-     * line of the head, that are indented deeper than [head]. A blank line or a line of a comment does not end it.
+     * line of the head, that are indented deeper than [head]. A blank line or a comment line does not end the block.
      */
     fun indentedEnd(
         head: Int,

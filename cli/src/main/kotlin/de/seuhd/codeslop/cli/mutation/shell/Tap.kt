@@ -2,8 +2,8 @@ package de.seuhd.codeslop.cli.mutation.shell
 
 /**
  * The output of a test command in the Test Anything Protocol (TAP), as bats prints it with `--tap`. A failing test is
- * `<file>: <name>` when the comment after it names its file, as `# (in test file <file>, line <n>)` does. Otherwise it
- * is `<name>`.
+ * `<file>: <name>` when the comment after it names its file, as `# (in test file <file>, line <n>)` does, and `<name>`
+ * otherwise.
  */
 class Tap(
     output: String

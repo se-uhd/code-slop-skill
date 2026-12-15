@@ -1,5 +1,5 @@
-# The references of the general rules. Each entry names the page that was fetched and read, the date, and a quote that
-# supports the rules that cite it. A source that could not be read stays out.
+# The sources that the general rules cite. Each entry gives the page that was read, the date on which it was fetched,
+# and quotes that support the rules that cite it. A source that could not be read is not listed.
 
 [[reference]]
 id = "testsmells"

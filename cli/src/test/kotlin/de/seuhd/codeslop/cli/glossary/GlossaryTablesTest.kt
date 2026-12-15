@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The tables of older glossaries of ai-slop, and the tables that the parser does not read. */
+/** Tables in older ai-slop glossaries, and tables that the parser skips. */
 class GlossaryTablesTest {
     @TempDir
     private lateinit var dir: Path

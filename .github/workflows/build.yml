@@ -1,8 +1,8 @@
-# Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the check of the
-# coverage minimums, and CPD. It also runs the test scanner over the tests of this repository, the checks of the
-# Markdown files and the comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the
-# workflows, the commit messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the
-# classes of a change, after the job build, from the dependencies of Gradle that the job build downloaded.
+# Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the coverage
+# check, and CPD. It also runs the test scanner on the tests in this repository, the Markdown and comment checks, the
+# catalog check, and TLC. The other steps check the toolchain pins, the workflows, the commit messages, and the
+# baseline of the test scanner. PIT runs once a week in pitest.yml, and over the changed lines of a change on the
+# machine of its author before its pull request (ADR 021).
 name: build
 
 on:
@@ -25,24 +25,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The checks of the commit messages and of the baseline read the commits since the base.
+          # The commit message check and the baseline check read the commits since the base.
           fetch-depth: 0
           persist-credentials: false
 
-      # A pull request installs the tools afresh: It could restore a cache that an earlier run of its own merge ref
-      # wrote (ADR 011). A push to main restores and writes the cache of main.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # A pull request installs the tools from scratch, because it could otherwise restore a cache that an earlier run
+      # of its own merge ref wrote (ADR 011). A push to main restores and writes the cache of main.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: ${{ github.event_name != 'pull_request' }}
 
-      - name: Check the pins of the toolchain
+      - name: Check the toolchain pins
         run: scripts/check-toolchain-versions.sh
 
-      # actionlint checks the syntax of the workflows, and with shellcheck of mise.toml the shell of each `run:`.
+      # actionlint checks the syntax of the workflows and, with the shellcheck from mise.toml, the shell of each `run:`.
       # zizmor checks their security online with the token of the run. It also finds a pin to a commit that is not in
-      # the repository of the action or that does not match the release in its comment. The persona pedantic shows
-      # every finding, also those that the default persona hides, so each one is fixed or ignored in place with a
-      # reason.
+      # the repository of the action or that does not match the release in its comment. The pedantic persona shows
+      # every finding, including those that the default persona hides, so each finding is either fixed or ignored in
+      # place with a reason.
       - name: Check the workflows
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,17 +54,6 @@ jobs:
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
 
-      # ADR-011 the dependencies of Gradle for the jobs of PIT, so that this job alone sends requests to Maven Central
-      - name: Pack the dependencies for the jobs of PIT
-        run: scripts/pit-job.sh dependencies "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gradle-dependencies
-          path: ${{ runner.temp }}/gradle-dependencies/
-          if-no-files-found: error
-          retention-days: 1
-
       # A pull request checks its own commits, and a push to main checks the pushed commits. When the old head is
       # unknown, such as after a force push, the check covers the last commit.
       - name: Check the commit messages
@@ -74,7 +63,7 @@ jobs:
           if git rev-parse -q --verify "$BASE^{commit}" >/dev/null; then range="$BASE..HEAD"; else range="HEAD^!"; fi
           java -jar cli/build/libs/code-slop-cli-*.jar check-commit --range "$range"
 
-      - name: Check that the baseline of the test scanner only falls
+      - name: Check that the test scanner baseline does not grow
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -86,17 +75,3 @@ jobs:
         with:
           name: reports
           path: "**/build/reports/"
-
-  # ADR-011 PIT runs over the classes that the change since the newest full run of pitest.yml can affect, and over every
-  # class without the report of that run.
-  pitest:
-    name: PIT
-    needs: build
-    permissions:
-      contents: read
-      actions: read # pitest.yml lists the caches, to check the scope of a report
-    # actionlint 1.7.12, the newest release, rejects the self-repository form `$/...` of GitHub, so the call keeps `./`.
-    uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
-    with:
-      mode: changed
-      dependencies: true

@@ -10,8 +10,8 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 
 /**
- * Each detector finds its rule in the bad example of each entry of its rule and nothing in the good example. The
- * scanner selects the profiles of a test file as it does in a repository.
+ * Each detector reports its rule in the bad example of every profile entry for that rule, and nothing in the good
+ * example. The scanner selects the profiles for a test file as it does in a repository.
  */
 class ProfileExamplesTest {
     @TempDir

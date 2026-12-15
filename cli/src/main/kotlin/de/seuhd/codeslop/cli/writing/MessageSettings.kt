@@ -4,10 +4,10 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The settings of `[messages]` of `code-slop.toml`. [languages] are the languages whose messages `check-messages`
- * reads, and [calls] and [commands] join those of the comment profiles. The values of the [variables] are messages,
- * such as a table of messages by name, and so are the string literals of the [files]. An unknown key, a value of the
- * wrong type, and a pattern that is no regular expression are [problems].
+ * The settings in the `[messages]` table of `code-slop.toml`. `check-messages` reads the messages in the [languages],
+ * and [calls] and [commands] add to the calls and commands of the comment profiles. The values of the [variables], such
+ * as a table of messages by name, are messages, and so are the string literals in the [files]. [problems] names each
+ * unknown key, each value of the wrong type, and each pattern that is not a regular expression.
  */
 data class MessageSettings(
     val languages: List<String>?,
@@ -37,11 +37,11 @@ data class MessageSettings(
             )
         private val NAMES = EXAMPLES.keys.joinToString(", ")
 
-        /** The settings of `[messages]` of [config], without the values that have a problem. */
+        /** The settings in the `[messages]` table of [config], without the values that have a problem. */
         fun of(config: Config): MessageSettings =
             when (val table = config.value(TABLE)) {
                 null -> NONE
-                !is Map<*, *> -> NONE.copy(problems = listOf("[messages] is no table."))
+                !is Map<*, *> -> NONE.copy(problems = listOf("[messages] is not a table."))
                 else -> of(table)
             }
 
@@ -58,11 +58,11 @@ data class MessageSettings(
                 files = strings(table[FILES]).map(::Glob),
                 problems =
                     buildList {
-                        addAll((table.keys - EXAMPLES.keys).map { "[messages] has no setting $it, only $NAMES." })
+                        addAll((table.keys - EXAMPLES.keys).map { "[messages] takes only $NAMES, not $it." })
                         addAll(EXAMPLES.mapNotNull { (key, example) -> type(table[key], key, example) })
                         patterns.forEach { (key, values) ->
                             values.filter { it.second == null }.forEach { (pattern, _) ->
-                                add("[messages] $key holds '$pattern', which is no regular expression.")
+                                add("[messages] $key holds '$pattern', which is not a regular expression.")
                             }
                         }
                     }
@@ -77,7 +77,7 @@ data class MessageSettings(
             key: String,
             example: String
         ): String? =
-            "[messages] $key is no array of strings, as in $key = [\"$example\"].".takeUnless {
+            "[messages] $key must be an array of strings, as in $key = [\"$example\"].".takeUnless {
                 value == null || (value is List<*> && value.all { it is String })
             }
     }

@@ -4,7 +4,8 @@ code-slop-comments:
   active: true
   KDocLength:
     active: true
-  # internal: true reports the KDoc of an internal declaration too, as AGENTS.md asks. The consumers keep the default.
+  # internal: true reports the KDoc of an internal declaration too, as AGENTS.md requires.
+  # The consumers keep the default.
   PrivateKDoc:
     active: true
     internal: true
@@ -15,6 +16,14 @@ style:
   MaxLineLength:
     active: true
     excludeRawStrings: false
+  # ADR-002 a raw string holds a line break or a tab only as a literal one, so the rule reports the one-line records
+  # and fixtures that the code writes with \n and \t.
+  StringShouldBeRawString:
+    active: false
+  # ADR-002 Qodana leaves out DestructuringDeclaration because of this limit, which detekt 2.0.0-alpha.7 raises to 5.
+  DestructuringDeclarationWithTooManyEntries:
+    active: true
+    maxDestructuringEntries: 3
   UseIfInsteadOfWhen:
     active: true
   ForbiddenComment:

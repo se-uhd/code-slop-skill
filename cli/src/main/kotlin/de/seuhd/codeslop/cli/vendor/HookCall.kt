@@ -3,130 +3,66 @@ package de.seuhd.codeslop.cli.vendor
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
+import de.seuhd.codeslop.cli.vendored.Layout
 
-// ADR-016 whether an own hook pre-push runs code-slop-pre-push, read from the form of the script, with the limits of
-// docs/review-before-a-push.md, "Hooks"
 internal class HookCall(
     private val text: String
 ) {
     private val commands = ShellCommands(SourceFile(Layout.PRE_PUSH, ShellLanguage(), text)).logical
-    private val bodies = commands.map(::body)
 
-    /** Whether a command of the script runs the copy before the script ends, so that its exit code stops the push. */
-    fun found(): Boolean = commands.indices.firstNotNullOfOrNull(Reader()::step) == true
-
-    private inner class Reader {
-        private var depth = 0
-        private var skip: String? = null
-        private var operator: String? = null
-        private var errexit = SHEBANG_ERREXIT.containsMatchIn(text.lineSequence().first())
-
-        /** True when the command [index] runs the copy, false when it ends the script, and null otherwise. */
-        fun step(index: Int): Boolean? {
-            val command = commands[index]
-            val words = words(command)
-            val reserved = words.takeWhile { it in RESERVED }
-            val body = bodies[index]
-            depth += reserved.filter { it in OPENERS }.size
-            depth -= reserved.filter { it in CLOSERS }.size
-            val live = skip == null
-            if (live && body.firstOrNull() == "set") errexit = afterSet(body.drop(1), errexit)
-            val result =
-                when {
-                    live && runs(body) && stops(index) -> true
-                    live && unconditional() && ends(body) -> false
-                    else -> null
-                }
-            skip = skipping(command.operator, body)
-            operator = command.operator
-            return result
-        }
-
-        private fun unconditional(): Boolean = depth == 0 && operator !in AND_OR
-
-        // ADR-016 the exit code of the call stops the push at the end of the script, with || exit, or with set -e
-        private fun stops(index: Int): Boolean {
-            val next = bodies.getOrNull(index + 1).orEmpty()
-            return when (commands[index].operator) {
-                "&", "|", AND -> false
-                OR -> next.firstOrNull() == "exit" && next.getOrNull(1) != "0"
-                else -> bodies[index].firstOrNull() == "exec" || errexit || bodies.drop(index + 1).flatten().isEmpty()
-            }
-        }
-
-        private fun skipping(
-            next: String?,
-            body: List<String>
-        ): String? =
-            when {
-                next !in AND_OR -> null
-                skip != null -> skip.takeIf { it == next }
-                body == listOf("false") && next == AND -> AND
-                body.size == 1 && body[0] in TRUE && next == OR -> OR
-                else -> null
-            }
+    /**
+     * Whether the hook starts with a line of [SHEBANGS] and may run `set -e` or `set -eu`. It must then run the copy in
+     * one of [FORMS], word by word without quotes, or alone after `set -e` or as its last command.
+     */
+    fun stopsPush(): Boolean {
+        val errexit = SETS.any { runs(0, it) }
+        val start = if (errexit) 1 else 0
+        val alone = runs(start, ALONE) && (errexit || commands.lastIndex == 0)
+        return text.lineSequence().first().trim() in SHEBANGS && (alone || FORMS.any { runs(start, it) })
     }
 
-    private fun words(command: ShellCommands.Command): List<String> =
-        command.words.map { word -> word.filterNot { it == '"' || it == '\'' } }
+    /** Whether the script names the copy, so that `vendor` keeps a stub for each way in which it can run the copy. */
+    fun namesCopy(): Boolean = Layout.CALLED_PRE_PUSH in text
 
-    private fun body(command: ShellCommands.Command): List<String> =
-        words(command).dropWhile { it in RESERVED }.dropWhile(ASSIGNMENT::matches)
-
-    private fun afterSet(
-        options: List<String>,
-        before: Boolean
+    private fun runs(
+        from: Int,
+        form: List<Step>
     ): Boolean =
-        (options + "").zipWithNext().fold(before) { on, (option, next) ->
-            when {
-                option == "-o" && next == ERREXIT -> true
-                option == "+o" && next == ERREXIT -> false
-                SHORT_ERREXIT.matches(option) -> option.startsWith("-")
-                else -> on
-            }
+        form.withIndex().all { (offset, step) ->
+            commands.getOrNull(from + offset)?.let(step::matches) == true
         }
 
-    private fun runs(body: List<String>): Boolean {
-        val words = body.dropWhile { it in WRAPPERS }
-        val name = words.firstOrNull()?.substringAfterLast('/')
-        return name == Layout.CALLED_PRE_PUSH || (name in SHELLS && script(words.drop(1)))
-    }
-
-    private fun script(arguments: List<String>): Boolean {
-        var index = 0
-        while (OPTION.matches(arguments.getOrNull(index).orEmpty())) {
-            if (STRING_OPTION.matches(arguments[index])) return false
-            index += if (arguments[index] in VALUED) 2 else 1
+    private class Step(
+        private val words: List<String>,
+        private val operators: Set<String?>
+    ) {
+        fun matches(command: ShellCommands.Command): Boolean {
+            val actual = command.words.map(ShellCommands::unquoted)
+            return command.operator in operators && actual.size == words.size &&
+                actual.zip(words).all { (word, expected) -> word == expected || (expected == COPY && copy(word)) }
         }
-        return arguments.getOrNull(index)?.substringAfterLast('/') == Layout.CALLED_PRE_PUSH
     }
-
-    private fun ends(body: List<String>): Boolean =
-        body.firstOrNull() == "exit" ||
-            (body.firstOrNull() == "exec" && body.drop(1).firstOrNull { !REDIRECTION.matches(it) } != null)
 
     private companion object {
-        private const val AND = "&&"
-        private const val OR = "||"
-        private val AND_OR = setOf(AND, OR)
-        private val ASSIGNMENT = Regex("""[A-Za-z_][A-Za-z0-9_]*=.*""")
-        private val REDIRECTION = Regex("""[0-9]*[<>].*""")
-        private val OPENERS = setOf("if", "while", "until", "for", "select", "case", "{")
-        private val CLOSERS = setOf("fi", "done", "esac", "}")
-        private val RESERVED =
-            buildSet {
-                addAll(OPENERS)
-                addAll(CLOSERS)
-                addAll(listOf("!", "then", "else", "elif", "do"))
-            }
-        private val TRUE = setOf("true", ":")
-        private val WRAPPERS = setOf("exec", "command", "builtin", "nohup", "time")
-        private val SHELLS = setOf("sh", "bash", "dash", "ksh", "zsh")
-        private val OPTION = Regex("""[-+].+""")
-        private val STRING_OPTION = Regex("""-[^-]*c.*""")
-        private const val ERREXIT = "errexit"
-        private val SHORT_ERREXIT = Regex("""[-+][A-Za-z]*e[A-Za-z]*""")
-        private val SHEBANG_ERREXIT = Regex("""^#!\S+(\s+\S+)*\s+-[A-Za-z]*e""")
-        private val VALUED = setOf("-o", "+o", "-O", "+O", "--rcfile", "--init-file")
+        private const val COPY = "<copy>"
+        private val END = setOf(null, ";")
+        private val CALL = listOf(COPY, "$@")
+        private val EXIT = Step(listOf("exit", "1"), END)
+        private val SHEBANGS = setOf("#!/bin/sh", "#!/bin/bash", "#!/usr/bin/env sh", "#!/usr/bin/env bash")
+        private val SETS = listOf("-e", "-eu").map { listOf(Step(listOf("set", it), END)) }
+        private val ALONE = listOf(Step(CALL, END))
+        private val FORMS =
+            listOf(
+                listOf(Step(listOf("exec") + CALL, END)),
+                listOf(Step(CALL, setOf("||")), EXIT),
+                listOf(
+                    Step(listOf("refs=$(cat)"), END),
+                    Step(listOf("printf", "%s\\n", $$"$refs"), setOf("|")),
+                    Step(CALL, setOf("||")),
+                    EXIT
+                )
+            )
+
+        fun copy(word: String): Boolean = word == Layout.CALLED_PRE_PUSH || word.endsWith("/${Layout.CALLED_PRE_PUSH}")
     }
 }

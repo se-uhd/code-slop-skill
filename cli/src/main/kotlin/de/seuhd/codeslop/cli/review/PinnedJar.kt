@@ -1,16 +1,16 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.checks.markdown.Versions
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.vendor.JarPin
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The jar of code-slop that a commit pins in its mise configuration, in the data directory of mise, as the runner
- * `code-slop.sh` finds it. The check of a push runs the jar of the commit of the remote, so that a pushed commit cannot
+ * The code-slop jar that a commit pins in its mise configuration, found in the mise data directory the way the runner
+ * `code-slop.sh` finds it. The push check runs the jar that the remote commit pins, so that a pushed commit cannot
  * change the check of its own push (ADR 016).
  */
 class PinnedJar(
@@ -18,7 +18,7 @@ class PinnedJar(
     private val env: Map<String, String> = System.getenv(),
     private val running: Path? = running()
 ) {
-    /** A pin: the version and the SHA-256 of the jar, or no checksum. */
+    /** A pin: the version of the jar, and its SHA-256 when the pin has a checksum. */
     data class Pin(
         val version: String,
         val checksum: String?
@@ -49,14 +49,14 @@ class PinnedJar(
             }
         }
 
-    /** Whether [pin] names the running jar: its version, and its SHA-256 where the pin and the jar have one. */
+    /** Whether [pin] names the running jar: its version, and its SHA-256 when both the pin and the jar have one. */
     fun runs(pin: Pin): Boolean =
-        pin.version == Cli.VERSION &&
+        pin.version == BuildVersion.CURRENT &&
             (pin.checksum == null || running == null || JarPin.sha256(running) == pin.checksum)
 
     /**
-     * The pin with the strictest check of [commits]: the latest release with `check-review`, where a commit without a
-     * pin stands for this jar (null), or the latest pin when no release has the command.
+     * The pin among [commits] with the strictest check: the latest release that has `check-review`, where a commit
+     * without a pin stands for this jar (null), or the latest pin when no release has the command.
      */
     fun stricter(commits: List<String>): Pin? {
         val pins = commits.map(::at)
@@ -64,7 +64,7 @@ class PinnedJar(
             .filter { it == null || checks(it) }
             .ifEmpty { pins }
             .reduceOrNull { a, b ->
-                if ((Versions.compare(b?.version ?: Cli.VERSION, a?.version ?: Cli.VERSION) ?: 0) >
+                if ((Versions.compare(b?.version ?: BuildVersion.CURRENT, a?.version ?: BuildVersion.CURRENT) ?: 0) >
                     0
                 ) {
                     b
@@ -74,7 +74,7 @@ class PinnedJar(
             }
     }
 
-    /** The installed jar of [pin] whose SHA-256 matches the pin, or null. */
+    /** The installed jar of [pin] that matches its checksum, if it has one, or null. */
     fun jar(pin: Pin): Path? =
         dataDirs()
             .map { it.resolve("installs/http-code-slop-cli/${pin.version}") }
@@ -89,7 +89,7 @@ class PinnedJar(
                 }
             }.firstOrNull { jar -> pin.checksum == null || JarPin.sha256(jar) == pin.checksum }
 
-    // External: https://mise.jdx.dev/directories.html the data directories of mise, in the order of the runner
+    // External: https://mise.jdx.dev/directories.html the mise data directories, in the order that the runner uses
     private fun dataDirs(): List<Path> =
         listOfNotNull(
             env["MISE_DATA_DIR"],
@@ -99,10 +99,10 @@ class PinnedJar(
         ).filter { it.isNotBlank() }.map { Path.of(it) }
 
     companion object {
-        /** The first release of code-slop with `check-review`, before which a pin checks no push. */
+        /** The first code-slop release with `check-review`. A pin of an earlier release does not check a push. */
         const val FIRST_CHECK_REVIEW = "2026-12_rev4"
 
-        /** Whether the release of [pin] has `check-review`, which an unknown order of versions assumes. */
+        /** Whether the release of [pin] has `check-review`, which is assumed when the versions cannot be compared. */
         fun checks(pin: Pin): Boolean = (Versions.compare(pin.version, FIRST_CHECK_REVIEW) ?: 0) >= 0
 
         private fun running(): Path? =

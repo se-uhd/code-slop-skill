@@ -10,7 +10,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeText
 
-/** Prints the path of tla2tools.jar, so that a test can run the lookup in a JVM with an environment of its own. */
+/** Prints the path of tla2tools.jar, so that a test can run the lookup in a separate JVM with its own environment. */
 object PrintTla2tools {
     /** Prints the result of [tla2tools]. */
     @JvmStatic

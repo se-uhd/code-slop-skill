@@ -80,7 +80,7 @@ class ProseTest {
     }
 
     @Test
-    fun `a mark of inches opens no quotation, and the quotation after it stays one word`() {
+    fun `a mark of inches does not open a quotation, and the quotation after it stays one word`() {
         val lines = listOf("The screen is 12\" wide.", "The tool works \u2014 and flushes \"the cache\".")
 
         assertThat(Prose.clean(lines, values = false))
@@ -175,7 +175,7 @@ class ProseTest {
     }
 
     @Test
-    fun `a table row and a quotation hold no sentences, and a message cleans its placeholders`() {
+    fun `a table row and a quotation do not hold sentences, and a message cleans its placeholders`() {
         assertThat(Passage(TextKind.DOC, "a.md", 1, listOf("| a. B |"), Passage.Role.TABLE).sentences).isEmpty()
         assertThat(Passage(TextKind.DOC, "a.md", 1, listOf("a. B"), Passage.Role.QUOTE).sentences).isEmpty()
         assertThat(Passage(TextKind.MESSAGE, "a.kt", 1, listOf("Read %s")).prose).containsExactly("Read X")

@@ -6,13 +6,15 @@ import de.seuhd.codeslop.cli.support.isolatedGit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The pushes in the reflogs of `refs/remotes/` after the entries that a check read, which no review record covers (ADR
- * 016). The repository requires review records and has pushed main to `origin`.
+ * Pushes that no review record covers, found in the reflogs below `refs/remotes/` after the entries that the last check
+ * read (ADR 016). The repository requires review records and has pushed main to `origin`.
  */
 class PushReflogsTest {
     @TempDir
@@ -45,7 +47,7 @@ class PushReflogsTest {
         val nested = Files.createDirectories(work.resolve("nested.git"))
         Repository.bare(nested)
         reviews.repository.git("remote", "add", "team/origin", nested.toString())
-        // git remote add refuses a name that the name of another remote extends, but the configuration can hold both
+        // git remote add refuses team while team/origin exists, but the configuration can hold both remotes
         reviews.repository.git("config", "remote.team.url", work.resolve("remote.git").toString())
         reviews.repository.git("push", "-q", "team/origin", "main")
         val read = reflogs().lasts
@@ -78,7 +80,71 @@ class PushReflogsTest {
     }
 
     @Test
-    fun `names the pushes after the entry that a check read, also where a later push restores its commit`() {
+    fun `takes the default branch from the HEAD of the clone, without a read of the remote`() {
+        val start = reviews.head()
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews on main\n\n- Pause the reviews")
+        reviews.repository.git("push", "-q", "origin", "main", "$start:refs/heads/adopt")
+        reviews.repository.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        val read = reflogs().lasts
+        reviews.repository.git("checkout", "-q", "-b", "topic")
+        reviews.commit("src/app.sh", "echo topic\n")
+        reviews.repository.git("push", "-q", "origin", "topic")
+        Files.move(work.resolve("remote.git"), work.resolve("away.git"))
+
+        assertThat(reflogs().notes(read)).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `reads the rules of a new branch from main of a remote without HEAD, or else from master`(main: Boolean) {
+        val start = reviews.head()
+        reviews.repository.git("checkout", "-q", "-b", "old")
+        val paused = reviews.commit("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.git("push", "-q", "-u", "origin", "old")
+        reviews.repository.git("push", "-q", "origin", "$start:refs/heads/master")
+        reviews.git(work.resolve("remote.git"), "symbolic-ref", "HEAD", "refs/heads/master")
+        if (main) {
+            reviews.repository.git("push", "-q", "--force", "origin", "$paused:refs/heads/main")
+        } else {
+            reviews.repository.git("push", "-q", "origin", "--delete", "main")
+        }
+        val read = reflogs().lasts
+        val head = reviews.commit("src/app.sh", "echo old\n")
+        reviews.repository.git("push", "-q", "origin", "old")
+
+        val notes = reflogs().notes(read)
+
+        if (main) {
+            assertThat(notes).isEmpty()
+        } else {
+            assertThat(notes.single()).contains("refs/remotes/origin/old", head.take(12))
+        }
+    }
+
+    @Test
+    fun `names a push to a remote whose refs in the clone include no default branch as one it could not check`() {
+        reviews.repository.git("checkout", "-q", "--orphan", "plain")
+        reviews.repository.git("rm", "-q", "-r", "-f", ".")
+        reviews.commit("README.md", "# plain\n")
+        reviews.repository.git("push", "-q", "origin", "plain")
+        reviews.git(work.resolve("remote.git"), "symbolic-ref", "HEAD", "refs/heads/plain")
+        reviews.repository.git("push", "-q", "origin", "--delete", "main")
+        val read = reflogs().lasts
+        reviews.repository.git("checkout", "-q", "-b", "feat")
+        val head = reviews.commit("src/app.sh", "echo plain\n")
+        reviews.repository.git("push", "-q", "origin", "feat")
+
+        assertThat(reflogs().notes(read).single()).contains("refs/remotes/origin/feat", head.take(12))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["files", "reftable"])
+    fun `names the pushes after the entry that a check read, also where a later push restores its commit`(
+        format: String
+    ) {
+        // ADR-016 a reftable repository has no reflog files, so the reflogs come from Git
+        if (format != "files") reviews.repository.git("refs", "migrate", "--ref-format=$format")
         val first = reviews.commit("src/app.sh", "echo first\n")
         pushAt(TIME, "origin", "main")
         val read = reflogs().lasts
@@ -126,7 +192,7 @@ class PushReflogsTest {
     private companion object {
         const val TIMEOUT = 60L
 
-        /** A time of the reflogs in seconds, so that a test decides which pushes share one second. */
+        /** A reflog timestamp in seconds, so that a test controls which pushes share one second. */
         const val TIME = 2_000_000_000L
     }
 }

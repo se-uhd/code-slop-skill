@@ -1,15 +1,14 @@
-# The catalog of the writing rules of code-slop for the text of a code repository. Its kinds of text are comments,
-# commit messages, Markdown documents, the messages that a program prints or logs, the instructions of the agents, and
-# the descriptions of pull requests. Each rule
-# names the kinds of text where it applies, and most follow a trope of the catalog of tropes.fyi by ossama.is, which
-# the field `trope` gives with its status there. The wording, the lists, and the examples are code-slop's own, and the
-# catalog of tropes.fyi stays third-party text that the review skills fetch live. The general rules that code-slop
-# takes from ai-slop are in rules/ai-slop/, and the references name the rule of ai-slop that a rule applies.
+# The writing rules of code-slop for the prose of a code repository. The kinds of text are comments, commit messages,
+# Markdown documents, messages that a program prints or logs, instructions for agents, and the texts of a session, such
+# as the description of a pull request. Each rule lists the kinds that it applies to. Most rules follow a trope of the
+# tropes.fyi catalog by ossama.is, and the field `trope` gives the trope with its status there. The wording, the word
+# lists, and the examples are code-slop's own. The trope catalog stays third-party text, which the review skills
+# download at run time. The rules that code-slop takes from ai-slop are in rules/ai-slop/, and the references of a rule
+# name the ai-slop rule that it applies.
 #
-# The maintainer of a repository opts in per kind of text with [writing] kinds of code-slop.toml, and then the checks
-# of these kinds fail on the deterministic rules. The heuristic rules report candidates for the review skills. The
-# lists of words and the examples are data: this file defines the words that it lists, so the check of the avoided
-# words skips it.
+# A repository opts in for each kind of text with `[writing] kinds` in code-slop.toml. The checks of these kinds then
+# fail on the deterministic rules, and the heuristic rules report candidates for the review skills. The word lists and
+# the examples are data, so the check for avoided words skips this file.
 
 [[rule]]
 id = "no-typographic-characters"
@@ -20,26 +19,25 @@ detector = "characters"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown", "check-commit", "check-messages"]
 principle = """
-Prose in a repository must use the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
-go, `->` for an arrow, straight quotes and apostrophes, and three periods. It must contain no em dash, no arrow \
-character, no typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the \
-shift, tab, and return keys, is no arrow of prose.\
+Prose in a repository must use characters that a keyboard types: a hyphen, a colon, or a period instead of a dash, \
+`->` for an arrow, straight quotes and apostrophes, and three periods. It must not contain an em dash, an arrow \
+character, a typographic quote or guillemet, or an ellipsis character. A key symbol, such as the arrows for the shift, \
+tab, and return keys, does not count as an arrow.\
 """
 rationale = """
-The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them \
-the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed \
-hyphen into an em dash. Typographic characters come from a generator or from text that a person copies from a word \
-processor. A check finds every one.\
+Plain text in a repository uses the typed characters by convention. Searches, diffs, and terminals show them the same \
+everywhere, and a reader can type them to search for the text. A code editor does not turn a typed hyphen into an em \
+dash, so typographic characters come from a generator or from text pasted from a word processor. A check finds every \
+one.\
 """
 fix = """
 Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a colon \
 where it fits.\
 """
 exemption = """
-A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their characters. \
-The typographic quotes around a quotation still count. A passage in another language than English keeps its \
-typography. A file whose text keeps its typography, such as a copy of a third-party text, must go into \
-`[writing] exclude`.\
+Code spans, code blocks, Markdown block quotes, and the text inside a quotation keep their characters, but typographic \
+quotes around a quotation still count. A passage in a language other than English keeps its typography. To keep the \
+typography of a whole file, such as a copy of a third-party text, add the file to `[writing] exclude`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
 characters = ["\u2014", "\u2018", "\u2019", "\u201a", "\u201c", "\u201d", "\u201e", "\u00ab", "\u00bb", "\u2039", "\u203a", "\u2026"]
@@ -53,7 +51,7 @@ examples = [
 
 [[rule]]
 id = "no-emoji-in-messages"
-title = "Do not use emoji in a commit message or a message of a program"
+title = "Do not use emoji in a commit message or a program message"
 trope = "Unicode decoration (fading)"
 detection = "deterministic"
 detector = "characters"
@@ -69,12 +67,12 @@ renders differently in each terminal.\
 """
 fix = "Delete the emoji, and state the status or the kind of change in words."
 exemption = """
-A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text, such as \
-the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji after \
-an article or after `of` names the symbol, as in `a \u26a0\ufe0f entry`.\
+A message in a user interface that shows a symbol on purpose is outside the rule. A text symbol, such as the ballot X \
+`U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is not an emoji. An emoji after an \
+article or after `of` names the symbol and is allowed, as in `a \u26a0\ufe0f entry`.\
 """
 references = ["tropes.fyi, Unicode decoration"]
-# The properties Emoji_Presentation and Emoji of emoji-data.txt of Unicode 16.0, as Java 25 reads them.
+# The Emoji_Presentation and Emoji properties from emoji-data.txt of Unicode 16.0, as Java 25 reads them.
 emoji = ["231A-231B", "23E9-23EC", "23F0", "23F3", "25FD-25FE", "2614-2615", "2648-2653", "267F", "2693", "26A1", "26AA-26AB", "26BD-26BE", "26C4-26C5", "26CE", "26D4", "26EA", "26F2-26F3", "26F5", "26FA", "26FD", "2705", "270A-270B", "2728", "274C", "274E", "2753-2755", "2757", "2795-2797", "27B0", "27BF", "2B1B-2B1C", "2B50", "2B55", "1F004", "1F0CF", "1F18E", "1F191-1F19A", "1F1E6-1F1FF", "1F201", "1F21A", "1F22F", "1F232-1F236", "1F238-1F23A", "1F250-1F251", "1F300-1F320", "1F32D-1F335", "1F337-1F37C", "1F37E-1F393", "1F3A0-1F3CA", "1F3CF-1F3D3", "1F3E0-1F3F0", "1F3F4", "1F3F8-1F43E", "1F440", "1F442-1F4FC", "1F4FF-1F53D", "1F54B-1F54E", "1F550-1F567", "1F57A", "1F595-1F596", "1F5A4", "1F5FB-1F64F", "1F680-1F6C5", "1F6CC", "1F6D0-1F6D2", "1F6D5-1F6D7", "1F6DC-1F6DF", "1F6EB-1F6EC", "1F6F4-1F6FC", "1F7E0-1F7EB", "1F7F0", "1F90C-1F93A", "1F93C-1F945", "1F947-1F9FF", "1FA70-1FA7C", "1FA80-1FA89", "1FA8F-1FAC6", "1FACE-1FADC", "1FADF-1FAE9", "1FAF0-1FAF8"]
 emoji-with-selector = ["0023", "002A", "0030-0039", "00A9", "00AE", "203C", "2049", "2122", "2139", "2194-2199", "21A9-21AA", "2328", "23CF", "23ED-23EF", "23F1-23F2", "23F8-23FA", "24C2", "25AA-25AB", "25B6", "25C0", "25FB-25FC", "2600-2604", "260E", "2611", "2618", "261D", "2620", "2622-2623", "2626", "262A", "262E-262F", "2638-263A", "2640", "2642", "265F-2660", "2663", "2665-2666", "2668", "267B", "267E", "2692", "2694-2697", "2699", "269B-269C", "26A0", "26A7", "26B0-26B1", "26C8", "26CF", "26D1", "26D3", "26E9", "26F0-26F1", "26F4", "26F7-26F9", "2702", "2708-2709", "270C-270D", "270F", "2712", "2714", "2716", "271D", "2721", "2733-2734", "2744", "2747", "2763-2764", "27A1", "2934-2935", "2B05-2B07", "3030", "303D", "3297", "3299", "1F170-1F171", "1F17E-1F17F", "1F202", "1F237", "1F321", "1F324-1F32C", "1F336", "1F37D", "1F396-1F397", "1F399-1F39B", "1F39E-1F39F", "1F3CB-1F3CE", "1F3D4-1F3DF", "1F3F3", "1F3F5", "1F3F7", "1F43F", "1F441", "1F4FD", "1F549-1F54A", "1F56F-1F570", "1F573-1F579", "1F587", "1F58A-1F58D", "1F590", "1F5A5", "1F5A8", "1F5B1-1F5B2", "1F5BC", "1F5C2-1F5C4", "1F5D1-1F5D3", "1F5DC-1F5DE", "1F5E1", "1F5E3", "1F5E8", "1F5EF", "1F5F3", "1F5FA", "1F6CB", "1F6CD-1F6CF", "1F6E0-1F6E5", "1F6E9", "1F6F0", "1F6F3"]
 examples = [
@@ -84,22 +82,22 @@ examples = [
 
 [[rule]]
 id = "sentence-within-word-limit"
-title = "Limit a sentence of a comment, a message, an instruction, or a brief to 35 words"
+title = "Limit sentences in comments, messages, instructions, and briefs to 35 words"
 detection = "deterministic"
 detector = "sentence-length"
 kinds = ["comment", "message", "instruction", "brief"]
 checked-by = ["check-comments", "check-messages", "check-markdown"]
 principle = """
-A sentence of a comment, a message, an instruction, or a brief must have at most 35 words. A code span, a quotation, \
-and a placeholder of a value count as one word each. A sentence of 26 to 35 words stays when it has one point.\
+A sentence in a comment, a message, an instruction, or a brief must have at most 35 words. A code span, a quotation, \
+and a placeholder for a value count as one word each. A sentence of 26 to 35 words is fine when it makes one point.\
 """
 rationale = """
 A reader meets a comment or a message in passing, in the editor or the log. An agent or a person follows an \
 instruction or a brief step by step. In both cases, a sentence with several clauses before its point makes the reader \
-read it twice. The limit is that of Simplified Technical English (STE), which ai-slop adapts.\
+read it twice. The limit comes from Simplified Technical English (STE), which ai-slop adapts.\
 """
 fix = "Split the sentence at a clause boundary, or move a qualification into a sentence of its own."
-exemption = "A list item and a tag of a doc comment are sentences of their own, so a long list is no long sentence."
+exemption = "Each list item and doc comment tag is a sentence of its own, so a long list is not a long sentence."
 references = ["ai-slop-skill, rules-ste.md (T.short-sentences)"]
 max-words = 35
 examples = [
@@ -118,21 +116,21 @@ detector = "vocabulary"
 kinds = ["commit", "message", "post", "brief", "report", "reply"]
 candidate-kinds = ["post", "brief", "report", "reply"]
 candidate-reason = """
-An agent names branches, checks, and repositories of other projects in a post, a brief, or a reply, such as the \
-branch `gates`, and these names keep their spelling, so a review judges each use. In commit messages and messages, the \
-measurement found no false positive.\
+In a post, a brief, or a reply, an agent names branches, checks, and repositories of other projects, such as the \
+branch `gates`. These names keep their spelling, so a reviewer judges each use. In commit messages and messages, the \
+measurement did not find a false positive.\
 """
 checked-by = ["check-commit", "check-messages"]
 principle = """
-A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies must use \
-none of the avoided words. The avoided words are the words of `[vocabulary.avoid]` and of the table of vocabulary to \
-avoid of the glossary. The checks of comments and of Markdown files refuse the same words.\
+A commit message, a message, and a text that an agent posts, hands to a subagent, or replies with must not use an \
+avoided word. The avoided words are those in `[vocabulary.avoid]` and in the glossary table of vocabulary to avoid. \
+The comment check and the Markdown check refuse the same words.\
 """
 rationale = """
-A glossary that names one term for a concept does not stop the next commit message or error message from naming it \
-with another, and the reader then searches for two words. A check finds every use and names the term to use instead.\
+A glossary that sets one term for a concept does not stop the next commit message or error message from using \
+another term, and the reader then has to search for both. A check finds every use and names the term to use instead.\
 """
-fix = "Write the term that the message of the check names."
+fix = "Write the replacement that the check reports."
 exemption = "A code span and a quoted name keep their wording, and an identifier keeps its name until a rename."
 references = ["ai-slop-skill, rules-general.md (G.one-term)", "tropes.fyi, Synonym cycling"]
 examples = [
@@ -150,17 +148,17 @@ detector = "patterns"
 kinds = ["comment", "commit"]
 checked-by = ["check-comments", "check-commit"]
 principle = """
-A comment and a commit message must state what the code or the change does. They must not speak in the first person of \
-the writer, as in `I'll handle the empty case`, `let me`, or `as requested`.\
+The writer of a comment or a commit message must state what the code or the change does. The writer must not use \
+the first person, as in `I'll handle the empty case`, `let me`, or `as requested`.\
 """
 rationale = """
-The first person of an agent narrates its work in the session that wrote the text. A later reader of the code or \
-the log has no session, and the sentence tells that reader nothing about the code.\
+In the first person, an agent narrates its work in the session where it wrote the text. A later reader of the code or \
+the log does not have that session and learns nothing about the code from the sentence.\
 """
 fix = "State what the code or the change does, with the code or the change as the subject."
 exemption = """
 A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in \
-`Part I` or a type variable in `func(T, I) bool`, is no first person.\
+`Part I` or a type variable in `func(T, I) bool`, is not the first person.\
 """
 references = ["tropes.fyi, Reasoning leak"]
 scope = "line"
@@ -169,8 +167,8 @@ patterns = [
   "(?i)\\b(?:I'll|I've|I'm|I'd|let me|as requested)\\b",
 ]
 examples = [
-  { kind = "comment", bad = "I'll skip the empty lines here", good = "The empty lines carry no prose" },
-  { kind = "commit", bad = "fix(lexer): skip the empty lines\n\n- As requested, skip the empty lines", good = "fix(lexer): skip the empty lines\n\n- Skip the empty lines, which carry no prose" },
+  { kind = "comment", bad = "I'll skip the empty lines here", good = "The empty lines do not carry prose" },
+  { kind = "commit", bad = "fix(lexer): skip the empty lines\n\n- As requested, skip the empty lines", good = "fix(lexer): skip the empty lines\n\n- Skip the empty lines, which do not carry prose" },
 ]
 
 [[rule]]
@@ -187,8 +185,8 @@ A commit message or the description of a pull request must state the change. It 
 change to another one, as in `This PR replaces #162`, states a fact and stays.\
 """
 rationale = """
-Every commit adds or changes something, so the announcement carries no information, and the reader of a log of \
-one-line subjects and bullets reads it hundreds of times.\
+Every commit adds or changes something, so the announcement does not carry information. A reader who scans the \
+subjects and bullets of the log reads it hundreds of times.\
 """
 fix = "Start with the verb of the change: Add, Fix, or Remove, followed by what changes."
 exemption = "None."
@@ -209,20 +207,20 @@ detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text must state what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
+The writer must state what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
 `remarkably`.\
 """
 rationale = """
-These adverbs make an ordinary step sound subtle or powerful. In code text they hide the fact that matters, such as \
-that an error is dropped without a log line.\
+These adverbs make an ordinary step sound subtle or powerful. In the text of a repository, they hide the fact that \
+matters, such as an error that is dropped without a log line.\
 """
 fix = "Delete the adverb, or state the fact that it hints at, such as that no log line is written."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, `Quietly` and other magic adverbs"]
 candidate-words = ["quietly"]
 candidate-reason = """
-`quietly` also states the volume of speech, as in a transcript, or of the output of a program, as with `--quiet`, so a \
-review judges each use.\
+`quietly` can also describe the volume of speech, as in a transcript, or of program output, as with `--quiet`, so a \
+reviewer judges each use.\
 """
 words = { quietly = "the fact, such as without a log line", seamlessly = "nothing, or the fact", effortlessly = "nothing, or the fact", remarkably = "nothing, or the measurement", arguably = "nothing, or the argument" }
 examples = [
@@ -241,7 +239,7 @@ detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text must state a claim and its source instead of an appeal to common knowledge, such as `famously`, \
+The writer must state a claim and its source instead of an appeal to common knowledge, such as `famously`, \
 `as everyone knows`, or `a classic`.\
 """
 rationale = """
@@ -254,7 +252,7 @@ references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)", "tropes.fy
 candidate-words = ["a classic"]
 candidate-reason = """
 `a classic` also names a kind, such as the classic OAuth app of a hosting service or the classic API of a library, so \
-a review judges each use.\
+a reviewer judges each use.\
 """
 words = { famously = "the claim and its source", notoriously = "the claim and its source", "as is well known" = "the claim and its source", "a classic" = "the name of the pattern", "as everyone knows" = "the claim and its source", "as we all know" = "the claim and its source" }
 examples = [
@@ -276,7 +274,7 @@ A document, a message, or a pull request must describe what the code does instea
 `blazing fast`, `seamless`, or `production-ready`.\
 """
 rationale = """
-Praise in a README or a pull request reads as marketing, makes no claim that a reader can check, and hides the \
+Praise in a README or a pull request reads as marketing, does not make a claim that a reader can check, and hides the \
 measurement or the limit that the reader needs.\
 """
 fix = "State what the code does, with a measurement or a limit where the praise hinted at one."
@@ -284,9 +282,9 @@ exemption = "A code span, a quotation, and the name of a product keep their word
 references = ["tropes.fyi, Promotional language"]
 candidate-words = ["seamless", "elegant", "cutting-edge"]
 candidate-reason = """
-`seamless` also states that a cut or a join has no visible seam, and `elegant` is part of the term \
-`elegant variation`. `cutting-edge` also names the development version of a project. Because of these senses, a \
-review judges each use.\
+`seamless` can also mean that a cut or a join does not show a seam, and `elegant` is part of the term `elegant \
+variation`. `cutting-edge` can also name the development version of a project. Because of these senses, a reviewer \
+judges each use.\
 """
 words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "lightning-fast" = "a measurement", "lightning fast" = "a measurement", seamless = "a description of what works together", elegant = "a description of the design", "game-changing" = "the change and its effect", "enterprise-grade" = "the property that it names", "production-ready" = "the checks that it passes", "best-in-class" = "a comparison with its source", "cutting-edge" = "the version or the method", "world-class" = "a comparison with its source" }
 examples = [
@@ -304,20 +302,19 @@ detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
-A heading of a Markdown file must name its topic with a noun phrase. It must not open with Where, What, Why, or How \
-followed by a clause, as in `Why this matters` or `How it works`.\
+A Markdown heading must name its topic with a noun phrase. It must not open with Where, What, Why, or How followed by \
+a clause, as in `Why this matters` or `How it works`.\
 """
 rationale = """
-A heading in the form of a question is the default of generated documents and slides. A noun phrase tells the reader \
-the topic without the detour of a question.\
+Generated documents and slides default to headings in the form of a question. A noun phrase gives the reader the topic \
+without the detour.\
 """
 fix = "Name the topic, as in `Design of the hook` instead of `How the hook works`."
 exemption = """
-A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that asks a \
-direct question keeps its question. A direct question ends with a question mark, or its question word has `not` or a \
-verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in \
-`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a \
-decision record, keeps its question too.\
+A heading that opens with How to and an instruction, such as `How to release`, names a task and is allowed. So is a \
+direct question, which ends with a question mark or has `not` or a verb such as `do`, `is`, or `has` after its \
+question word. The verb can be negative and in any case, as in `Why doesn't the hook block` or \
+`How Has This Been Tested`. The title of a document, such as the question of a decision record, keeps its question too.\
 """
 references = ["tropes.fyi, \"Where / What / Why\" headers"]
 scope = "heading"
@@ -331,13 +328,13 @@ id = "sentence-case-headings"
 title = "Write a heading in sentence case"
 trope = "Title case headings (consistent)"
 detection = "deterministic"
-convention = "the sentence case of headings"
+convention = "sentence case for headings"
 detector = "title-case"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 candidate-kinds = ["post", "brief", "report", "reply"]
 candidate-reason = """
-A text outside the files of a repository has no Markdown files around it that show which words are proper nouns, so \
-a review judges its headings.\
+Outside a repository, a text has no Markdown files next to it that show which words are proper nouns, so a reviewer \
+judges its headings.\
 """
 checked-by = ["check-markdown"]
 principle = """
@@ -345,15 +342,14 @@ A heading must capitalize its first word and the proper nouns, and write every o
 text does. A heading in title case capitalizes every word but the short ones, such as `Running The Tests Locally`.\
 """
 rationale = """
-Title case in the headings of a Markdown file is a habit of generated documents, and it makes ordinary words look \
-like names.\
+Title case in Markdown headings is a habit of generated documents, and it makes ordinary words look like names.\
 """
 fix = "Write the heading in sentence case, and keep the capitals of the proper nouns."
 exemption = """
-In the Markdown files of the repository, a word with a capital in the middle of a sentence counts as a proper noun, \
-such as the name of a product. A heading with a word in lowercase besides the short ones is in sentence case. A part \
-of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count. The title of a \
-document keeps its capitals, because it is often the name of a product or a requirement.\
+A word that the Markdown files of the repository capitalize in the middle of a sentence counts as a proper noun, such \
+as a product name. A heading with any lowercase word besides the short ones is in sentence case. A part of a heading \
+in parentheses, such as `(American vs. British)`, is a qualifier and does not count. The title of a document keeps \
+its capitals, because it is often the name of a product or a requirement.\
 """
 references = ["tropes.fyi, Title case headings"]
 examples = [
@@ -362,15 +358,15 @@ examples = [
 
 [[rule]]
 id = "plain-location-wording"
-title = "Say where a thing is without saying that it lives there"
+title = "State where a thing is without writing that it lives there"
 trope = "\"Where it actually lives\" (new)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text must say that a function, a file, or a setting is in or is defined in a place. It must not say that it \
-`lives in` the place, or that the place is where it `actually lives`.\
+The writer must state that a function, a file, or a setting is in or is defined in a place. The writer must not \
+write that it `lives in` the place, or that the place is where it `actually lives`.\
 """
 rationale = """
 Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced, \
@@ -381,9 +377,9 @@ exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.plain-words)", "tropes.fyi, \"Where it actually lives\""]
 candidate-words = ["lives in", "live in"]
 candidate-reason = """
-People write `lives in` for the place of a file, as in `Test files live in spec/`. `live in` also takes the \
-adjective, as in `leaves the backend live in offline mode`. A review judges each of these uses, and the check fails \
-on `actually lives`, the form of the trope.\
+People write `lives in` for the location of a file, as in `Test files live in spec/`. In `live in`, live can also be \
+the adjective, as in `leaves the backend live in offline mode`. A reviewer judges these uses, and the check fails on \
+`actually lives`, the form of the trope.\
 """
 words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined", "actually live" = "are defined" }
 examples = [
@@ -400,7 +396,7 @@ detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text must state its point without a transition that promises a revelation, such as `here's the catch` or \
+The writer must state the point without a transition that promises a revelation, such as `here's the catch` or \
 `here's the thing`.\
 """
 rationale = "The transition builds suspense for a point that needs none, and it delays the point by a sentence."
@@ -424,7 +420,7 @@ detector = "words"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
-A document must name the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`, \
+The writer of a document must name the field, the tools, or the parts instead of an ornate noun such as `tapestry`, \
 `landscape`, or `synergy`.\
 """
 rationale = "The ornate noun stands for a whole that the text never lists, so the reader learns nothing from it."
@@ -446,8 +442,8 @@ detector = "patterns"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text must explain a concept in its own terms. It must not ask the reader to picture the concept as something else, \
-as in `think of the cache as a notebook`.\
+The writer must explain a concept in its own terms and must not ask the reader to picture the concept as something \
+else, as in `think of the cache as a notebook`.\
 """
 rationale = """
 The analogy assumes a reader who needs a picture, and it is often less precise than the concept. ai-slop allows one \
@@ -465,7 +461,7 @@ examples = [
 
 [[rule]]
 id = "no-imagine-openings"
-title = "Do not open a paragraph of a document with Imagine"
+title = "Do not open a paragraph with Imagine"
 trope = "\"Imagine a world where...\" (fading)"
 detection = "deterministic"
 detector = "patterns"
@@ -475,7 +471,7 @@ principle = """
 A paragraph of a document or a pull request must start with its claim. It must not invite the reader to imagine a \
 better world.\
 """
-rationale = "The invitation sells the premise before the text states it, and a reader of documentation wants the claim."
+rationale = "The invitation sells the premise before the writer states it, and a reader of documentation wants the claim."
 fix = "State the claim or the problem that the paragraph addresses."
 exemption = "None."
 references = ["tropes.fyi, \"Imagine a world where...\""]
@@ -498,12 +494,12 @@ principle = """
 The text must use is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in \
 `can serve as`, stays, because there the phrase does not replace a plain copula.\
 """
-rationale = "The phrase replaces a plain copula with a pompous one and adds no meaning."
+rationale = "The phrase replaces a plain copula with a pompous one and does not add meaning."
 fix = "Write is or are, or the verb that names what the thing does."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, The \"serves as\" dodge"]
 candidate-words = ["stands as"]
-candidate-reason = "`stands as` also means to run in an election, as in `stands as a candidate`, so a review judges each use."
+candidate-reason = "`stands as` also means to run in an election, as in `stands as a candidate`, so a reviewer judges each use."
 words = { "serves as" = "is", "stands as" = "is" }
 examples = [
   { kind = "comment", bad = "This class serves as the entry point of the command line", good = "The entry point of the command line" },
@@ -517,8 +513,8 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should state a negative claim with a negated verb, as in `does not affect the output` or \
-`does not need to change`. It should not put `no` before a noun phrase that holds the claim, as in \
+The writer should state a negative claim with a negated verb, as in `does not affect the output` or \
+`does not need to change`. The writer should not put `no` before a noun phrase that holds the claim, as in \
 `has no effect on the output`, `needs no change`, `there is no way to verify the file`, or \
 `a module with no public tests`.\
 """
@@ -529,15 +525,19 @@ After a verb other than have and be, English usually negates the verb, so `needs
 """
 fix = "Negate the verb, or make the property the subject of a clause, as in `the tests of the module are not public`."
 exemption = """
-`no` before the absent thing itself stays, as in `has no tests` or `there is no evidence that`, and so does `no` at \
-the start of a claim about a set, as in `no key appears twice`.\
+`no` before the absent thing itself stays after a form of be or have, as in `has no tests` or `there is no evidence \
+that`, and so does `no` at the start of a claim about a set, as in `no key appears twice`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.no-plus-noun)"]
 scope = "sentence"
-patterns = ['\b(?i:has|have|had|having|needs?|needed|requires?|required|makes?|made|gives?|gave|given|takes?|took|taken|provides?|provided|offers?|offered|shows?|showed|shown|with|there(?:[\x27’]s|\s+(?:\w+\s+){0,2}?(?:is|are|was|were|be|been)))\s+no\s+(?!(?:longer|more|less|matter|sooner|later|one|different|better|worse|fewer|is|are|was|were|be|and|or|but|nor|than|as|to|in|on|at|by|for|of|if|evidence|significant)\b)[A-Za-z][\w-]*']
+patterns = [
+  '\b(?i:has|have|had|having|there(?:[\x27’]s|\s+(?:\w+\s+){0,2}?(?:is|are|was|were|be|been)))\s+no\s+(?!(?:longer|more|less|matter|sooner|later|one|different|better|worse|fewer|is|are|was|were|be|and|or|but|nor|than|as|to|in|on|at|by|for|of|if|evidence|significant)\b)[A-Za-z][\w-]*',
+  '\b(?i:needs?|needed|requires?|required|makes?|made|gives?|gave|given|takes?|took|taken|provides?|provided|offers?|offered|shows?|showed|shown|with)\s+no\s+(?!(?:longer|more|less|matter|sooner|later|one|different|better|worse|fewer|is|are|was|were|be|and|or|but|nor|than|as|to|in|on|at|by|for|of|if|significant)\b)[A-Za-z][\w-]*',
+]
 examples = [
   { kind = "doc", bad = "The option has no effect on the output.", good = "The option does not affect the output." },
   { kind = "post", bad = "Renames the class, so the plugin needs no change.", good = "Renames the class, so the plugin does not need to change." },
+  { kind = "report", bad = "The log shows no evidence of a retry.", good = "The log does not show a retry." },
 ]
 
 [[rule]]
@@ -550,29 +550,29 @@ kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", 
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text must use the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have \
-no accepted sense in code text that the plain verb lacks.\
+no accepted technical sense that the plain verb lacks.\
 """
 rationale = """
-Generated text uses these verbs many times more often than people do, so they mark the text, and the plain verb says \
-the same. ai-slop restricts them in G.restricted-words, and this rule takes the ones without a technical sense.\
+Generated text uses these verbs many times more often than people do, so they mark the text as generated, and the \
+plain verb means the same. ai-slop restricts them in G.restricted-words, and this rule takes those without a technical \
+sense.\
 """
-fix = "Write the plain verb that the message names."
+fix = "Write the plain verb from the message."
 exemption = """
-A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is not in \
-the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list \
-either.\
+A code span and a quotation keep their words. The noun in `test harness` is not an inflated verb, so `harness` is not \
+in the list. The noun `utilization` names a measure of resource use, such as memory, so it is not in the list either.\
 """
 references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
 candidate-words = ["delve", "delves", "delved", "delving"]
 candidate-reason = """
-`Delve` is also the name of a debugger, so a review judges the bare verb. The check fails on `delve into` and its \
+`Delve` is also the name of a debugger, so a reviewer judges the bare verb. The check fails on `delve into` and its \
 forms.\
 """
 words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", "delve into" = "look into", "delves into" = "looks into", "delved into" = "looked into", "delving into" = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
 examples = [
   { kind = "comment", bad = "Utilizes the cache of the lexer", good = "Uses the cache of the lexer" },
   { kind = "commit", bad = "perf(scanner): reuse the lexer\n\n- Leverage the cache by leveraging the lexer", good = "perf(scanner): reuse the lexer\n\n- Reuse the lexer and its cache" },
-  { kind = "doc", bad = "The guide delves into the layers.", good = "The guide describes the layers." },
+  { kind = "doc", bad = "The guide delves into the layers.", good = "The guide covers the layers." },
   { kind = "message", bad = "Utilizing the defaults", good = "Using the defaults" },
 ]
 
@@ -585,17 +585,17 @@ detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text must state the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
+The writer must state the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
 `importantly,`.\
 """
 rationale = """
-With the lead-in, the text announces that the next words matter, which every sentence of the text claims anyway, \
-and it connects the point to nothing. ai-slop counts it as padding in G.sentence-padding.\
+The lead-in announces that the next words matter, which holds for every sentence anyway, and it does not connect the \
+point to anything. ai-slop counts it as padding in G.sentence-padding.\
 """
 fix = "Delete the lead-in, and connect the point to the sentence before it where it needs a connection."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.sentence-padding)", "tropes.fyi, \"It's worth noting\""]
-words = { "it's worth noting" = "the point", "it is worth noting" = "the point", "it bears mentioning" = "the point", "it's important to note" = "the point", "it is important to note" = "the point", "importantly," = "the point", "interestingly," = "the point", "notably," = "the point" }
+words = { "it's worth noting" = "the point", "it is worth noting" = "the point", "it bears mentioning" = "the point", "it's important to note" = "the point", "it is important to note" = "the point", "importantly," = "the point", "interestingly," = "the point" }
 examples = [
   { kind = "comment", bad = "It is worth noting that the list is sorted", good = "The list is sorted" },
   { kind = "commit", bad = "fix(vendor): sort the manifest\n\n- Sort the manifest. Importantly, keep the old order", good = "fix(vendor): sort the manifest\n\n- Sort the manifest, and keep the old order for the check" },
@@ -611,8 +611,8 @@ detector = "patterns"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text must state the steps or the parts. It must not invite the reader to break something down, walk through it, or \
-dive in, as a teacher does.\
+The writer must state the steps or the parts and must not invite the reader to break something down, walk through \
+it, or dive in, as a teacher does.\
 """
 rationale = "The invitation assumes a reader who needs guidance and delays the content by a sentence."
 fix = "Delete the invitation, and state the steps."
@@ -639,8 +639,8 @@ A comment or a commit message must not open a sentence with `In summary`, `In co
 `Overall,`. These texts are short, so a summary only repeats them.\
 """
 rationale = """
-The signpost announces a summary of a text of a few lines, which the reader just read. ai-slop allows such openings \
-only in a summary section, which a comment or a commit message does not have.\
+The signpost announces a summary of a few lines that the reader has just read. ai-slop allows such openings only in a \
+summary section, which a comment or a commit message does not have.\
 """
 fix = "Delete the sentence, or keep the point that it adds without the signpost."
 exemption = "None."
@@ -661,14 +661,14 @@ detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text must name what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
-`under the hood`, or `heavy lifting`.\
+The text must name what happens instead of using a figure of speech that agents write into the text of a repository, \
+such as `footgun`, `under the hood`, or `heavy lifting`.\
 """
 rationale = """
 The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop \
 asks for the plain word in G.plain-words and G.no-figurative-language.\
 """
-fix = "Write what the message of the check names, or state the fact that the figure stands for."
+fix = "Write the replacement that the check reports, or state the fact that the figure stands for."
 exemption = "A code span and a quotation keep their words. A repository adds its own words in `[vocabulary.avoid]`."
 references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "tropes.fyi, Forced figurative language"]
 words = { footgun = "the mistake that it allows", footguns = "the mistakes that they allow", "under the hood" = "inside, or the name of the part", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "first-class citizens" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
@@ -692,10 +692,10 @@ The text must use the plain form of the stock phrases that ai-slop lists, such a
 `need not` and `example` instead of `worked example`.\
 """
 rationale = """
-The phrases read as filler or as a stilted register, and their plain forms say the same. ai-slop lists them with \
-their replacements in G.phrases-to-avoid.\
+The phrases read as filler or as a stilted register, and their plain forms have the same meaning. ai-slop lists them \
+with their replacements in G.phrases-to-avoid.\
 """
-fix = "Write the replacement that the message names."
+fix = "Write the replacement from the message."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
 words = { "worked example" = "example", "worked examples" = "examples", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to" }
@@ -708,44 +708,48 @@ examples = [
 
 [[rule]]
 id = "no-personification"
-title = "Give a verb of a person a subject that can do its act"
+title = "Give a verb of thought, choice, or speech only to a subject that can do it"
 detection = "deterministic"
 detector = "subjects"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-A thing, such as a header, a value, a binding, or a message of a protocol, must not `know`, `decide`, or `name`. A \
-program or an act, such as a run, must not `know` or `want`, and a text must not `know` or `decide`. A verb of the \
-mind needs a person or a role, a verb of choice a person, a role, or a program, and a verb of speech also takes a \
-text. This holds also after an of-phrase, as in `the footer of a mail does not name`, and in a denial. The rule \
-reports only the subjects of its lists, so a noun of no list gives no finding.\
+A thing, such as a header, a value, a binding, or a protocol message, and a text, such as a decision record, must not \
+`know`, `decide`, `name`, or `say`. A program or an act, such as a run, must not `know` or `want`. A verb of thought \
+needs a person or a role as its subject, and a verb of choice or of speech also accepts a program. The rule also \
+applies after an of-phrase, as in `the footer of a mail does not name`, and to a negated verb. It reports only the \
+subjects in its lists, so a noun outside the lists is not a finding.\
 """
 rationale = """
-Only a person thinks, and only a person or a program chooses. A sentence that gives such an act to a thing hides the \
-person or the program that acts, and a reader has to guess the mechanism. ai-slop asks for the plain mechanism \
-instead of personification in G.no-figurative-language.\
+Only a person thinks, and only a person or a program chooses or reports. A sentence that gives such an act to a thing \
+hides the person or the program that acts, and a reader has to guess the mechanism. A text holds what its authors \
+wrote, so a sentence that gives the act of speech to the text hides its authors. ai-slop asks for the plain \
+mechanism instead of personification in G.no-figurative-language, also when the subject is a document, a section, or \
+a file.\
 """
 fix = """
 Name the person or the program that does the act, as in `the hook writes the price into the footer`, or use a verb \
-of the thing, as in `the footer holds the price`. A repository adds its own nouns in `[writing] things`, `acts`, \
-`programs`, and `texts`.\
+that fits the thing, as in `the footer holds the price`. For a text, name its authors, as in `in the decision record, \
+the maintainer states`, or state its content, as in `according to the decision record`. A repository adds its own \
+nouns in `[writing] things`, `acts`, `programs`, and `texts`.\
 """
 exemption = """
-A code span and a quotation keep their words. A subject of no list gives no finding. So does a code span, a \
-capitalized name in the middle of a sentence, a path, an identifier, and a head noun after a name. Two nouns joined \
-by `and` or `or` give a finding only when both are in the lists. The pronouns `it` and `this` give no subject, and a \
-relative `that` gives the noun before it. A verb of a program, such as `clear`, `keep`, or `show`, is no verb of a \
-person.\
+A code span and a quotation keep their words. A subject outside the lists is not reported. Neither is a subject that \
+is a code span, a capitalized name in the middle of a sentence, a path, an identifier, or a head noun after a name. \
+Two nouns joined by `and` or `or` are reported only when both are in the lists. The pronouns `it` and `this` do not \
+count as subjects, and a relative `that` stands for the noun before it. A verb for what a program does, such as \
+`clear`, `keep`, or `show`, is not a verb of a person. Neither is a verb for what a text holds or displays, such as \
+`list` or `hold`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "ai-slop-skill, rules-ste.md (T.active-voice)"]
-# The head nouns of the subjects: the programs, the closed lists of things and of acts, and the texts, such as
-# "decision record". A noun counts also in its plural, and with the word before it. The verbs count in their base form
-# after a modal verb or do, with -s, and in the past tense. A verb of naming-verbs counts only in the frame "call X Y".
-# The form with -s of a verb of noun-forms counts only before a determiner, a pronoun, or a code span, but not before
-# "that" or "which". It does not count when a form of "be" or a modal verb follows in its clause. A word after a noun
-# of name-nouns is a name, as root in "the argument root".
+# The head nouns of the subjects: programs, the closed lists of things and acts, and texts, such as "decision record".
+# A noun also counts in its plural, and with the word before it. A verb counts in its base form after a modal verb or
+# do, with -s, and in the past tense. A verb in naming-verbs counts only in the frame "call X Y". The -s form of a verb
+# in noun-forms counts only before a determiner, a pronoun, or a code span, not before "that" or "which". It does not
+# count when a form of "be" or a modal verb follows in its clause. A word after a noun in name-nouns is a name, such as
+# root in "the argument root".
 programs = ["action", "adapter", "api", "app", "application", "argument", "assertion", "autocomplete", "backend", "binary", "bot", "bridge", "calendar", "call", "callback", "class", "cli", "clone", "closure", "code", "command", "compiler", "component", "computer", "constructor", "container", "daemon", "database", "decoder", "detector", "domain", "encoder", "endpoint", "engine", "extension", "fake", "fetcher", "filter", "formatter", "framework", "frontend", "function", "generator", "hook", "implementation", "import", "inspection", "instance", "jar", "job", "lambda", "launcher", "lexer", "library", "linter", "loader", "loop", "machine", "macro", "mapping", "method", "mock", "model", "module", "mutant", "page", "parameter", "parser", "pass", "pipeline", "plugin", "poller", "process", "program", "query", "renderer", "replay", "resolver", "route", "router", "runtime", "scanner", "script", "serializer", "service", "session", "shell", "statement", "store", "stub", "subagent", "subcommand", "system", "task", "terminal", "test", "test double", "tool", "type", "updater", "variable", "view", "workflow", "wrapper"]
-texts = ["decision record", "record", "review record", "update"]
+texts = ["decision record", "document", "paper", "record", "review record", "update"]
 things = ["binding", "bye", "cache", "cap", "delay", "field", "footer", "handshake", "header", "hello", "limit", "location", "mark", "ping", "setting", "state", "time", "value", "welcome"]
 acts = ["build", "check", "click", "edit", "poll", "removal", "restart", "retry", "revocation", "run", "scan", "search", "start", "stop", "upload"]
 verbs = { mind = ["know", "want", "think", "believe", "remember", "forget", "hope", "care", "understand", "prefer", "promise", "wish", "love", "hate", "enjoy", "fear", "worry", "doubt", "regret", "realize", "suspect", "imagine", "wonder", "pretend"], choice = ["decide", "choose", "try", "expect", "attempt", "intend", "aim", "seek", "opt"], speech = ["name", "say", "tell", "label", "call", "ask", "answer", "mention", "claim", "explain", "announce", "complain", "warn", "argue", "admit", "reply", "insist", "recommend", "speak", "talk"] }
@@ -760,6 +764,7 @@ examples = [
   { kind = "instruction", bad = "Report the limit that the setting decides for each file.", good = "Report the limit that the maintainer sets for each file in the setting." },
   { kind = "message", bad = "The cache forgot the order", good = "The order is missing from the cache" },
   { kind = "brief", bad = "Keep the option that the stored value chose.", good = "Keep the option that the stored value holds." },
+  { kind = "report", bad = "The review record says that the finding is fixed.", good = "According to the review record, the finding is fixed." },
 ]
 
 [[rule]]
@@ -770,15 +775,15 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should state what a thing is. It should not first deny a claim that nobody made, as in \
+The writer should state what a thing is and should not first deny a claim that nobody made, as in \
 `This isn't a refactor; it's a fix` or `not in the parser, but in the lexer`.\
 """
 rationale = """
-The denial frames every point as a surprise. Once it can make a distinction clear, but repeated it becomes the most \
-recognized form of generated prose.\
+The denial frames every point as a surprise. Used once, it can make a distinction clear, but repeated, it is the most \
+commonly recognized sign of generated prose.\
 """
 fix = "State the positive claim, and keep the contrast only where a reader would assume the denied claim."
-exemption = "A contrast with a claim that the text or its reader makes stays."
+exemption = "A contrast with a claim that the text or its reader makes is allowed."
 references = ["tropes.fyi, Negative parallelism"]
 scope = "sentence"
 patterns = ["(?i)\\b(?:isn't|is not|aren't|are not|wasn't|was not)\\b[^.;]{0,60}[;,.] (?:it's|it is|they're|they are|this is)\\b", '(?i)\bnot (?:just |only |merely )?(?:an? |the )?[\w-]+(?: [\w-]+){0,3}, but\b']
@@ -806,7 +811,7 @@ references = ["ai-slop-skill, rules-general.md (G.paragraph-length)", "tropes.fy
 max-words = 3
 min-run = 3
 examples = [
-  { kind = "commit", bad = "feat(cli): add the scan\n\n- One jar. No setup. Fast.", good = "feat(cli): add the scan\n\n- Add the scan to the jar, which needs no setup" },
+  { kind = "commit", bad = "feat(cli): add the scan\n\n- One jar. No setup. Fast.", good = "feat(cli): add the scan\n\n- Add the scan to the jar, which does not need setup" },
   { kind = "doc", bad = "Fast. Simple. Tested.", good = "The scanner checks a repository in seconds and has tests for each rule." },
   { kind = "post", bad = "Smaller jar. Fewer classes. Faster start.", good = "Removes snakeyaml, so the jar is smaller and starts faster." },
 ]
@@ -819,12 +824,12 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit"]
 principle = """
-A comment should state what the code does, with the code as the subject. It should not narrate the code as the work of \
-a team, as in `here we check the header` or `now we call the parser`.\
+The writer of a comment should state what the code does, with the code as the subject, and should not narrate the \
+code as the work of a team, as in `here we check the header` or `now we call the parser`.\
 """
 rationale = "The narration adds a narrator that the code does not have and hides which function acts."
 fix = "Make the code the subject, as in `Checks the header`."
-exemption = "A comment that states a decision of the team, such as a convention, keeps its we."
+exemption = "A comment that states a team decision, such as a convention, keeps its we."
 references = ["tropes.fyi, Collaborative communication"]
 scope = "line"
 patterns = ['(?i)\b(?:now|here|first,|next,|then|so) we\b', '(?i)^we (?:check|call|parse|read|write|loop|iterate|create|set|get|need|have|use|return|handle|store)\b']
@@ -841,15 +846,14 @@ detection = "heuristic"
 detector = "words"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should state the effect of a change, with a measurement where it has one, instead of an intensifier such as \
+The writer should state the effect of a change, with a measurement where it has one, instead of an intensifier such as \
 `dramatically` or `critical`.\
 """
 rationale = """
-With the intensifier, the text claims an importance that it does not show, and every change of a generated log is \
-critical.\
+The intensifier claims an importance that the text does not show, and in a generated log every change is critical.\
 """
 fix = "State the effect or the measurement, or drop the intensifier."
-exemption = "A critical section, a critical path, and a level of a log or an alert keep their word."
+exemption = "A critical section, a critical path, and a log level or alert level keep the word."
 references = ["tropes.fyi, Grandiose stakes inflation"]
 words = { dramatically = "the effect", massively = "the effect", fundamentally = "the effect", greatly = "the effect", hugely = "the effect", vastly = "the effect", drastically = "the effect", tremendously = "the effect", critical = "the effect" }
 examples = [
@@ -866,7 +870,7 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should state the items. It should not announce their number, as in `This change makes three improvements:`, \
+The writer should state the items and should not announce their number, as in `This change makes three improvements:`, \
 unless a later sentence refers to the number.\
 """
 rationale = "The count is a preamble that the reader cannot use, and it breaks when an item is added or removed."
@@ -892,7 +896,7 @@ principle = """
 The text should name the source of a claim with a link or a reference. It should not rest the claim on \
 `best practice`, `the industry standard`, or `experts`.\
 """
-rationale = "An unnamed authority cannot be checked, and it often stands for the opinion of the writer."
+rationale = "An unnamed authority cannot be checked, and it often stands for the writer's opinion."
 fix = "Name the source, such as a decision record, a standard, or a measurement, or state the reason."
 exemption = "A claim with a link or a reference in the same sentence."
 references = ["tropes.fyi, Vague attributions"]
@@ -934,10 +938,10 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text must state what a thing is. It must not deny two things in a row before the point, as in \
+The writer must state what a thing is and must not deny two things in a row before the point, as in \
 `Not a framework. Not a library. Just a script.`\
 """
-rationale = "The sequence builds tension for a point that a plain sentence states at once."
+rationale = "The sequence builds tension for a point that fits into one plain sentence."
 fix = "State the point in one sentence."
 exemption = "None."
 references = ["tropes.fyi, \"Not X. Not Y. Just Z.\""]
@@ -967,7 +971,7 @@ min-run = 2
 patterns = ['(?i)^(?:the )?(?:first|second|third|fourth|fifth|sixth)\b']
 examples = [
   { kind = "commit", bad = "fix(hook): read HEAD\n\n- The first change reads HEAD\n- The second change keeps the record", good = "fix(hook): read HEAD\n\n- Read the configuration of HEAD\n- Keep the record of the session" },
-  { kind = "doc", bad = "The first layer holds the rules.\n\nThe second layer holds the profiles.", good = "The general rules name no language.\n\nThe profiles show each rule in a framework." },
+  { kind = "doc", bad = "The first layer holds the rules.\n\nThe second layer holds the profiles.", good = "The general rules apply to every language.\n\nThe profiles show each rule in a framework." },
   { kind = "post", bad = "The first fix reads HEAD.\n\nThe second fix keeps the record.", good = "Reads the configuration of HEAD.\n\nKeeps the record of the session." },
 ]
 
@@ -979,12 +983,12 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should state its point. It should not ask a question that nobody asked and answer it, as in \
+The writer should state the point and should not ask a question that nobody asked and answer it, as in \
 `The fix? A lock.`\
 """
 rationale = "The question stages a reveal for a point that needs none."
 fix = "State the point in one sentence."
-exemption = "A question that a reader asks, such as in a list of frequent questions, stays."
+exemption = "A question that readers ask, such as an entry in a FAQ, stays."
 references = ["tropes.fyi, \"The X? A Y.\""]
 scope = "passage"
 patterns = ['(?:^|[.!?] )The [\w-]+(?: [\w-]+){0,3}\? [A-Z][^.?!]{0,50}(?:[.!]|$)']
@@ -1051,8 +1055,8 @@ trope = "False vulnerability (fading)"
 detection = "heuristic"
 detector = "words"
 kinds = ["commit", "post"]
-principle = "The text must state its point without a frame such as `to be honest` or `full disclosure`."
-rationale = "The frame suggests that the rest of the text is less than honest and adds no information."
+principle = "The writer must state the point without a frame such as `to be honest` or `full disclosure`."
+rationale = "The frame suggests that the rest of the text is less than honest and does not add information."
 fix = "Delete the frame, and state the limit or the doubt as a fact."
 exemption = "None."
 references = ["tropes.fyi, False vulnerability"]
@@ -1114,8 +1118,8 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text should not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes \
-apply to any mark that stands for one.\
+The text should not use a spaced hyphen or a double hyphen as a dash between words. The ai-slop rules on dashes apply \
+to any mark used as a dash.\
 """
 rationale = "A typed substitute for a dash is still a dash, and a ban on the character moves the habit to the hyphen."
 fix = "Restructure the sentence, or use a period, a comma, or a colon where it fits."
@@ -1137,10 +1141,10 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["comment"]
 principle = """
-A doc comment must state what its declaration does or is. It must not open with `This function is responsible for` or \
-`This class is used to`.\
+The writer of a doc comment must state what the declaration does or is, and the comment must not open with \
+`This function is responsible for` or `This class is used to`.\
 """
-rationale = "The opening repeats what the position of the comment already says and delays the contract."
+rationale = "The opening repeats what the position of the comment already shows and delays the contract."
 fix = "Start with the verb of the contract, as in `Reads the configuration`."
 exemption = "None."
 references = ["tropes.fyi, Preamble"]
@@ -1162,8 +1166,8 @@ markers`. The main verb `need` with an object, as in `the tests need only a data
 """
 rationale = """
 The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list \
-of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each \
-candidate.\
+of words cannot distinguish the modal from the main verb, which the consumers use with an object, so a reviewer judges \
+each candidate.\
 """
 fix = "Write `only has to` before the verb, or `only have to` after a plural subject."
 exemption = "The main verb `need` with an object stays, and a code span and a quotation keep their words."
@@ -1183,13 +1187,13 @@ detection = "heuristic"
 detector = "sentence-length"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence of an instruction or a brief should have at most 25 words. A sentence of 26 to 35 words stays when it has \
-one point and the reader does not hold several clauses before the point. `sentence-within-word-limit` refuses a \
-sentence of more than 35 words.\
+A sentence in an instruction or a brief should have at most 25 words. A sentence of 26 to 35 words is fine when it \
+makes one point and the reader does not have to hold several clauses before that point. `sentence-within-word-limit` \
+refuses a sentence of more than 35 words.\
 """
 rationale = """
-STE aims at 25 words and keeps a sentence of up to 35 words with one point. The detector counts the words, and only \
-a reader can tell whether a sentence has one point, so a review judges each candidate.\
+STE aims at 25 words and allows up to 35 words for a sentence with one point. The detector counts the words, and only \
+a reader can judge whether a sentence has one point, so a reviewer judges each candidate.\
 """
 fix = "Split the sentence at a clause boundary, or keep it when it has one point."
 exemption = "A list item and a row of a table are sentences of their own."
@@ -1213,8 +1217,8 @@ the action, as in `make a decision`, `perform an analysis`, `carry out a check`,
 `provide an overview`.\
 """
 rationale = """
-The noun adds words, and it often hides the actor of the action. STE asks for the verb in T.verbs-not-nouns. A noun \
-can also name a thing, such as a check of the command line, so a review judges each candidate.\
+The noun adds words and often hides who acts. STE asks for the verb in T.verbs-not-nouns. A noun can also name a \
+thing, such as a check of the command line, so a reviewer judges each candidate.\
 """
 fix = "Write the verb, as in `decide` instead of `make a decision`."
 exemption = "A noun that names a thing, such as a decision record, and an established term, such as code review, stay."
@@ -1237,9 +1241,9 @@ A sentence should name the actor as its subject, as in `The script writes the re
 verb without the actor, as in `The report is written`. The passive stays when the actor is unknown.\
 """
 rationale = """
-A passive verb without its actor hides who acts, and an instruction then does not say who does the step. STE allows \
-the passive only for an unknown actor. The detector cannot tell whether the actor is unknown, so a review judges each \
-candidate.\
+A passive verb without its actor hides who acts, and the reader of an instruction then does not know who does the \
+step. STE allows the passive only for an unknown actor. The detector cannot determine whether the actor is unknown, so \
+a reviewer judges each candidate.\
 """
 fix = "Make the actor the subject, or write the step as a command, as in `Run the tests`."
 exemption = "A passive with its actor after by, and a passive for an unknown actor, stay."
@@ -1259,9 +1263,9 @@ detection = "heuristic"
 detector = "patterns"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence before a list or a block should state its claim about a subject that it names. It should not open with a \
-pronoun that points ahead to the list, as in `These hide an effect and leave the cause in place:`, which leaves the \
-claim to the lines after it.\
+A sentence that introduces a list or a block should name its subject and state its claim. It should not open with a \
+pronoun that points ahead to the list, as in `These hide an effect and leave the cause in place:`, because the \
+subject then comes only in the lines after it.\
 """
 rationale = """
 The reader meets the claim before its subject and has to hold it until the list names the subject. ai-slop asks for \
@@ -1271,7 +1275,7 @@ fix = """
 Name the subject in the sentence, as in `A retry and a catch-all handler hide an effect and leave the cause in \
 place.`, or introduce the list with its category.\
 """
-exemption = "A pronoun that points back to a subject of the sentence before stays."
+exemption = "A pronoun that refers back to a subject of the previous sentence stays."
 references = ["ai-slop-skill, rules-general.md (G.no-formulaic-openings)", "tropes.fyi, Preamble"]
 scope = "sentence"
 patterns = ['^(?:These|Those|They|Here|Below)\b[^:]*:$']
@@ -1289,26 +1293,26 @@ detector = "abbreviations"
 kinds = ["instruction", "brief"]
 checked-by = ["check-markdown"]
 principle = """
-An abbreviation of capital letters, with or without digits, must have a definition. The text defines it with its \
-words, as in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the \
-repository defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
+An abbreviation in capital letters, with or without digits, must be defined. The text spells it out, as in \
+`Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the repository glossary defines it. \
+The common abbreviations in the list `abbreviations` of this rule do not need a definition.\
 """
 rationale = """
-A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then \
-guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot \
-tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of \
-the repository must define such a name.\
+A reader cannot expand an abbreviation that the text invents, such as `RW` for a review area. An agent then guesses \
+the meaning or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot \
+distinguish an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the \
+repository glossary must define such a name.\
 """
 fix = """
 Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the \
 abbreviation in parentheses at its first use, or add a row for it to the glossary.\
 """
 exemption = """
-A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears in \
-lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list \
-`capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An \
-identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that a term or a variant \
-of the glossary holds, such as `TLA+` in `TLA+ model`, is defined.\
+A code span and a code block keep their words. A word in capitals that is not an abbreviation stays: a word that also \
+appears in lowercase in the text, such as `NEVER`, or a word of more than five letters, such as `INVARIANT`. A word in \
+the list `capitals` is in capitals by convention, such as an HTTP method or an RFC 2119 key word, and stays too. An \
+identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that is part of a \
+glossary term or variant, such as `TLA+` in `TLA+ model`, counts as defined.\
 """
 references = ["ai-slop-skill, rules-general.md (G.define-once)"]
 abbreviations = ["AI", "API", "ASCII", "CI", "CLI", "CPU", "CSS", "CSV", "DNS", "FAQ", "GB", "GPU", "GUI", "HEAD", "HTML", "HTTP", "HTTPS", "ID", "IDE", "IP", "ISO", "JDK", "JSON", "JVM", "KB", "LLM", "MB", "MIT", "OK", "OS", "PDF", "PNG", "PR", "README", "RFC", "SDK", "SHA", "SQL", "SSH", "SVG", "TCP", "TLS", "TODO", "TOML", "UI", "URI", "URL", "UTC", "UTF", "UUID", "VM", "XML", "YAML", "ZIP"]
@@ -1320,53 +1324,53 @@ examples = [
 
 [[rule]]
 id = "no-deferred-work"
-title = "Do the work now, or name in a reply or a report why a step waits"
+title = "In a reply or a report, do the work now or name why a step waits"
 detection = "deterministic"
 detector = "deferrals"
 kinds = ["report", "reply"]
 checked-by = ["check-text"]
 principle = """
-An agent must do the work that it finds in the scope of its task now. A reply or a report may keep a step for later \
-only with a reason of this list, and it must name the reason. The step needs a decision or an action that only the \
-user can make or do, such as a password that the agent does not have. A rule of the user or of the repository forbids \
-the step now, such as a push without the word of the user. The step needs an input that does not exist yet, such as \
-the result of a CI run.\
+An agent must do the work that it finds within the scope of its task right away. A reply or a report may leave a step \
+for later only for one of the following reasons, and it must name the reason. The step needs a decision or an action \
+that only the user can make or do, such as a password that the agent does not have. A rule of the user or the \
+repository forbids the step now, such as a push without the user's approval. The step needs an input that does not \
+exist yet, such as the result of a CI run.\
 """
 rationale = """
 A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the agent \
 can do now, and the user has to ask for it again. An instruction in a file did not stop this habit. Word patterns \
-cannot tell such a text from a plan that the user asked for or from a step that is done. The hooks therefore quote \
+cannot distinguish such a text from a plan that the user asked for or from a finished step. The hooks therefore quote \
 each passage that names a later time or open work, and the agent answers whether the passage leaves work for later \
 before the text goes out.\
 """
 fix = """
-A finding is a question, and it never asks for a new wording of the text. If a quoted passage leaves work of the task \
-for later, do the work now, or name the reason next to the step, such as `needs your decision`, `needs your word for \
-the push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with a plan that the \
-user asked for or a step that is done, say so in one line. Never do a step that a rule forbids only to answer the \
-question.\
+A finding is a question and never asks for a rewording of the text. If a quoted passage leaves work of the task for \
+later, do the work now, or name the reason next to the step, such as `needs your decision`, `needs your word for the \
+push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with a plan that the user \
+asked for or a finished step, say so in one line. Never do a step that a rule forbids only to answer the question.\
 """
 exemption = """
-A form in italics, such as the title of an issue, gives no finding. Neither do a quotation, code, the text of an \
-alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The text \
-after a line of reported speech with a colon at its end, as in `The handover had this:` or `The draft of the email:`, \
-gives no finding. An item with a check mark, as in `- [x]`, a struck item, and an item of a label that is done or \
-added give no finding too. A sentence that answers the question, such as `No passage leaves work of my task`, gives no \
-finding, and in the answer to the question, a sentence or an item that names a reason, such as `waits for`, gets no \
-new question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or \
-the label of a list exempts it, but an answer to the question needs no comment.\
+A form in italics, such as the title of an issue, is not a finding. Neither are a quotation, code, the text of an \
+alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The same \
+holds for the text after a line of reported speech that ends with a colon, as in `The handover had this:` or \
+`The draft of the email:`. An item under a label is not a finding when it has a check mark, as in `- [x]`, is struck \
+through, or names a finished step, such as `fixed` or `added`. A sentence that answers the question, such as \
+`No passage leaves work of my task`, is not a finding. In the answer, a sentence or an item that names a reason, such \
+as `waits for`, does not get a new question. The exemption comment \
+`<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or a list label exempts it, but an \
+answer to the question does not need the comment.\
 """
 judgment = """
-The detector finds each sentence with a form of `patterns`, such as `in a later PR`, `for now`, `follow-up`, \
-`Next steps`, `remaining`, or `TODO`, and each item under a label with such a form. Whether the passage leaves work of \
-the agent for later is a question of the meaning, so the agent answers it when the hooks ask (ADR 019). A text can \
-leave work for later without a form of the list, as in `I did not run the e2e tests`, and a review judges such a text. \
-A text can also ask whether to do work of its task instead of doing it, as with the question \
-`Should I fix the other tests too?`, or call a problem fixed without a measurement before and after.\
+The detector finds each sentence that matches `patterns`, such as `in a later PR`, `for now`, `follow-up`, \
+`Next steps`, `remaining`, or `TODO`, and each item under a label that matches. Whether the passage leaves the \
+agent's work for later depends on its meaning, so the agent answers when the hooks ask (ADR 019). A text can also \
+leave work for later without a listed form, as in `I did not run the e2e tests`, and a reviewer judges such a text. A \
+reviewer also judges a text that asks whether to do work of its task instead of doing it, as in \
+`Should I fix the other tests too?`, or that calls a problem fixed without a measurement before and after.\
 """
 references = ["ADR 018 of code-slop, the block of a reply", "ADR 019 of code-slop, a question instead of a finding"]
-# The forms of a later time and of open work. A sentence with one of them is a finding, and so is each item under a
-# label with one of them, such as `Next steps:`.
+# Phrases for a later time or for open work. A sentence that contains one is a finding, and so is each item under a
+# label that contains one, such as `Next steps:`.
 patterns = [
     '(?i)\blater (?:pull requests?|PRs?|merge requests?|MRs?|sessions?|versions?|releases?|commits?|rounds?|turns?)\b',
     '(?i)\b(?:next|future|subsequent|separate|follow-up) (?:pull requests?|PRs?|merge requests?|MRs?|sessions?)\b',
@@ -1385,19 +1389,19 @@ patterns = [
     '(?i)\b(?:I|we) (?:have not|haven[\x27’]t|did not|didn[\x27’]t) (?:yet )?(?:check|checked|run|ran|test|tested|verify|verified|fix|fixed|update|updated|make|made|write|written|add|added|look|looked)\b',
     '(?i)\b(?:is|are) (?:still )?left(?: to do)?\s*(?:[.!]|$)',
 ]
-# The forms of an item that is done: a check mark, a struck text, or a word of a finished step that no negation comes
-# before. Such an item of a label gives no finding, since the text no longer leaves it for later.
+# Forms that mark an item as done: a check mark, struck-through text, or a word for a finished step without a negation
+# before it. Such an item under a label is not a finding, because the text no longer leaves it for later.
 done = [
     '^\s*\[[xX]\]',
     '^\s*~~',
     '(?i)(?<!\bnot )(?<!\bnot yet )(?<![\x27’]t )(?<![\x27’]t yet )\b(?:done|fixed|finished|completed|resolved|closed|merged|added)\b',
     '[✅✓✔]',
 ]
-# The forms of a sentence that answers the question of the hooks with no work for later. One is a clause that starts
-# with a negation and says that nothing is left or that a step is not the task of the agent, as in
+# Forms of a sentence that answers the question of the hooks without leaving work for later. One is a clause that opens
+# with a negation and means that nothing is left or that a step is not the task of the agent, as in
 # `No passage leaves work of my task`, `Nothing is left for later`, or `Neither of the follow-ups is mine`. The others
-# are a negation of `leave work` and a `No` before a form, as in `No open items`. The negation of another clause, as in
-# `No test fails, and I'll fix the docs in a later PR`, does not count. Neither does a `No` with a comma after it, which
+# are a negated `leave work` and a `No` before a form, as in `No open items`. A negation of another clause, as in
+# `No test fails, and I'll fix the docs in a later PR`, does not count. Neither does `No` followed by a comma, which
 # answers another question, as in `No, I'll fix it in a later PR`.
 negations = [
     '(?i)(?:^\W*|[,;:] (?:and |so |but )?)(?:no|none|neither|nothing)\b(?!,)[^,.!?;:]*?\b(?:leaves?|left|remains?|(?:is|are) (?:part of )?(?:mine|my task|of my task))\b',
@@ -1405,10 +1409,10 @@ negations = [
     '(?i)\b(?:do|does|did)(?: not|n[\x27’]t) leave (?:any )?(?:open )?work\b',
     '(?i)^\W*(?:no|nothing) (?:open|remaining|deferred|follow-?ups?|next steps?|TODOs?|later)\b',
 ]
-# The forms of a reason why a step waits, as in `needs your decision`, `needs your word for the push`, or
-# `waits for the CI run of #69`. In the answer to a question of the hooks, a sentence or an item with one of them gets
-# no new question (ADR 019). Outside an answer, such a sentence still gets the question, since a text can also name a
-# reason for one step and leave another step for later.
+# Forms of a reason why a step waits, as in `needs your decision`, `needs your word for the push`, or
+# `waits for the CI run of #69`. In an answer to a question of the hooks, a sentence or an item with one of them does
+# not get a new question (ADR 019). Outside an answer, such a sentence still gets the question, because a text can name
+# a reason for one step and leave another step for later.
 reasons = [
     '(?i)\b(?:your|the user[\x27’]s) (?:decision|word|answer|approval|consent|choice|password|login)\b',
     '(?i)\b(?:waits|waiting) (?:for|on)\b',
@@ -1416,9 +1420,9 @@ reasons = [
     '(?i)\b(?:forbids?|forbidden)\b',
     '(?i)\b(?:does not|doesn[\x27’]t|do not|don[\x27’]t) exist yet\b',
 ]
-# The forms of reported speech, as in `The issue says that`, `The handover had:`, or `The template has this line:`, and
-# a text before a colon, as in `The draft of the email:`. A form of `patterns` after such a form in its sentence gives
-# no finding, and neither does the text that a line with such a form at its end shows, as in `The issue says:`.
+# Forms of reported speech, as in `The issue says that`, `The handover had:`, or `The template has this line:`, and of
+# a text before a colon, as in `The draft of the email:`. A match of `patterns` after such a form in the same sentence
+# is not a finding. Neither is the text after a line that ends with such a form, as in `The issue says:`.
 reported = [
     '(?i)\b(?:says?|said|states?|stated|wrote|mentions?|mentioned|claims?|claimed|according to|replied|answered|responded|commented|explained|quoted|titled)\b',
     '(?i)\b(?:reads?|notes?|noted|writes?|lists?|listed|shows?|showed|asks?|asked|replies|answers|responds|comments|explains|reports|reported|adds|added)(?: that\b|:)',

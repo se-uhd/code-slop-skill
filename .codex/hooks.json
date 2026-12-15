@@ -1,12 +1,12 @@
 {
-  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a text that a command is about to post before the tool call, checks a new commit or an edited file after a tool call, and checks the edited files at the end of a turn. With --session, it checks the reports of subagents and the replies, in a repository that switches these parts on in its code-slop.toml.",
+  "description": "The code-slop hook records HEAD at the start of a turn. Before a tool call, it checks a text that a command is about to post and applies the push guard. After a tool call, it checks a new commit or an edited file, and at the end of a turn, the edited files. With --session, it checks the reports of subagents and the replies, in a repository that switches these checks on in its code-slop.toml.",
   "hooks": {
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120
           }
         ]
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" --session",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
             "timeout": 120
           }
         ]
@@ -27,9 +27,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || { common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -f \"$common/code-slop/guard\" ] && printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"code-slop: the launcher .claude/hooks/code-slop-hook.sh is missing in this worktree, as on a branch from before code-slop, so the push guard cannot check the call (ADR 016). Codex cannot ask the user, so code-slop refused the call. Ask the user to run it in a terminal, or to check out a branch with the launcher.\"}}'; exit 0; }; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
-            "statusMessage": "Checking the text that the command posts"
+            "statusMessage": "Checking the shell command"
           }
         ]
       },
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || { common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -f \"$common/code-slop/guard\" ] && printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"code-slop: the launcher .claude/hooks/code-slop-hook.sh is missing in this worktree, as on a branch from before code-slop, so the push guard cannot check the call (ADR 016). Codex cannot ask the user, so code-slop refused the call. Ask the user to run it in a terminal, or to check out a branch with the launcher.\"}}'; exit 0; }; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the files that the patch writes"
           }
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the commit, the edited file, or the tests"
           }
@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" --session",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
             "timeout": 120,
             "statusMessage": "Checking the report of the subagent"
           }
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the edited files"
           }
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" --session",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
             "timeout": 120
           }
         ]

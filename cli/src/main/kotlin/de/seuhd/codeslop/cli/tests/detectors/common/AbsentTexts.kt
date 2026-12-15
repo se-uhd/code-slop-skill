@@ -13,7 +13,7 @@ import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.word
 
 internal object AbsentTexts {
-    /** The functions of Go that search the text of their first argument for the text of their second. */
+    /** The Go functions that search their first argument for their second. */
     val CONTAINS = setOf("strings.Contains", "strings.HasPrefix", "strings.HasSuffix", "bytes.Contains")
 
     private val METHODS =
@@ -65,9 +65,9 @@ internal object AbsentTexts {
     private val COUNTS = setOf("size", "length", "count")
 
     /**
-     * The characters of [file] in the texts that its tests expect to be absent, so that `repeats-production-text` does
-     * not count them. Such a text is that of a search or an operand of a comparison whose condition makes the check
-     * pass without it, as `docs/design.md` describes.
+     * The character ranges of [file] that hold texts that its tests expect to be absent, which
+     * `repeats-production-text` does not count. Such a text is the needle of a search or an operand of a comparison,
+     * and the assertion passes when the text is missing, as described in `docs/design.md`.
      */
     fun of(
         file: SourceFile,
@@ -87,13 +87,13 @@ internal object AbsentTexts {
             .map { tokens[it.first].start until tokens[it.last].end }
     }
 
-    /** Whether [call] searches a text, such as `strings.Contains`, `contains(x)`, or a search of [library]. */
+    /** Whether [call] searches a text, such as `strings.Contains`, `contains(x)`, or a method that [library] lists. */
     fun searches(
         call: Call,
         library: Profile.Searches
     ): Boolean = call.name in CONTAINS || call.simpleName in METHODS || library.searches(call.simpleName)
 
-    /** Whether the test command [command] of a shell, such as `[[ $output != *"x"* ]]`, passes without its text. */
+    /** Whether the shell test command [command], such as `[[ $output != *"x"* ]]`, passes when its text is missing. */
     fun absent(command: ShellCommands.Command): Boolean {
         val operators = command.arguments.filter { it in SHELL }
         val negations = command.words.filter { it == "!" }.size + operators.filter { it == "!=" }.size
@@ -193,8 +193,8 @@ internal object AbsentTexts {
     }
 
     /**
-     * The tokens of the calls of [file] that fail a test of Go, such as `t.Errorf` of a `*testing.T`, each with the
-     * condition of the `if` around it, or null outside an `if`.
+     * The token ranges of the calls in [file] that fail a Go test, such as `t.Errorf` on a `*testing.T`, each with the
+     * condition of the enclosing `if`, or null outside an `if`.
      */
     fun failures(file: SourceFile): List<Pair<IntRange, IntRange?>> {
         val tokens = file.tokens

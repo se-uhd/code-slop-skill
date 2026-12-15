@@ -10,11 +10,17 @@ import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * The one place that turns a path from a configuration or a manifest into a file below the root of a repository. Every
- * such path goes through [resolve] before code-slop reads, writes, or deletes the file, so that a configuration or a
- * manifest cannot make code-slop touch a file outside the repository.
+ * The only code that turns a path from a configuration or a manifest into a file below the repository root. code-slop
+ * resolves every such path with [resolve] before it reads, writes, or deletes the file, so that a configuration or a
+ * manifest cannot make it touch a file outside the repository.
  */
 object RepositoryPaths {
+    /**
+     * The size in bytes of the largest file that the test scanner reads. `change-weakens-test` applies the same limit
+     * to a file at the base and to a loaded file.
+     */
+    const val MAX_FILE_SIZE = 2_000_000L
+
     /** Why [path] is not a relative path without empty, `.`, or `..` segments, or null when it is one. */
     fun problem(path: String): String? {
         val absolute =
@@ -32,8 +38,8 @@ object RepositoryPaths {
     }
 
     /**
-     * The path of the file [path] relative to [root]. An absolute path counts by the real paths of its directory and of
-     * the root, so that a path through a symbolic link to a directory of the root names the same file.
+     * The path of the file [path] relative to [root]. For an absolute path, it compares the real paths of the parent
+     * directory and of the root, so that a symbolic link among their directories does not change the result.
      */
     fun relative(
         root: Path,
@@ -83,8 +89,8 @@ object RepositoryPaths {
 
     /**
      * Replaces the content of [file], or of the file that it links to, through a temporary file in the same directory
-     * and an atomic move, so that a reader never sees half a file. On a POSIX file system, the file gets [permissions],
-     * such as `rwxr-xr-x`, or keeps its own, and a new file gets `rw-r--r--`.
+     * and an atomic move, so that a reader never sees a partly written file. On a POSIX file system, the file gets
+     * [permissions], such as `rwxr-xr-x`, or else keeps its own, and a new file gets `rw-r--r--`.
      */
     fun write(
         file: Path,
@@ -99,7 +105,7 @@ object RepositoryPaths {
                 !posix -> null
                 permissions != null -> PosixFilePermissions.fromString(permissions)
                 Files.exists(target) -> Files.getPosixFilePermissions(target)
-                else -> PosixFilePermissions.fromString(NEW)
+                else -> PosixFilePermissions.fromString(NEW_FILE_PERMISSIONS)
             }
         val temporary = Files.createTempFile(target.parent, ".code-slop-", ".tmp")
         try {
@@ -111,7 +117,7 @@ object RepositoryPaths {
         }
     }
 
-    private const val NEW = "rw-r--r--"
+    private const val NEW_FILE_PERMISSIONS = "rw-r--r--"
 }
 
 /** A path from a configuration or a manifest that leads out of the repository. */

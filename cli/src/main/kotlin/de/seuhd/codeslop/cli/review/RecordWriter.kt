@@ -9,9 +9,10 @@ import java.time.Clock
 import java.time.Instant
 
 /**
- * Writes the record of one review: the nodes of its [ReviewRange], the findings of the report with the node from which
- * their lines exist, and the witness of [WitnessCheck], within the [FixLimits] of its kind. The changed lines and the
- * areas of a review leave out its exempt changes, and they count the untracked files of a review of the working tree.
+ * Writes the record of one review: the nodes of its [ReviewRange], the findings of the report, each with the node from
+ * which its lines exist, and the witness from [WitnessCheck]. It refuses a review beyond the [FixLimits] of its kind.
+ * The changed lines and the areas leave out exempt changes, and for a review of the working tree, they include the
+ * untracked files.
  */
 class RecordWriter(
     private val trees: Trees,
@@ -23,7 +24,7 @@ class RecordWriter(
     private val limits = ReviewConfig(config)
     private val exempt = ExemptChanges(trees, listOf(config))
 
-    /** The changed lines of a review and the areas that its changed files need. */
+    /** The number of changed lines in a review, and the review areas that its changed files need. */
     data class Scope(
         val lines: Int,
         val areas: List<String>
@@ -67,8 +68,8 @@ class RecordWriter(
                 ?: fail("${review.report} cannot be read.")
         val report = ReportFindings.ofReport(text)
         val range = ReviewRange(trees, review.base, review.head)
-        val base = range.base ?: fail("--base ${review.base} is no commit of ${trees.root}.")
-        val head = range.head ?: fail("--head ${review.head} is no commit of ${trees.root}.")
+        val base = range.base ?: fail("--base ${review.base} is not a commit in ${trees.root}.")
+        val head = range.head ?: fail("--head ${review.head} is not a commit in ${trees.root}.")
         val previous =
             review.previous?.let {
                 (store.read(it) as? RecordStore.Valid)?.record
@@ -138,14 +139,14 @@ class RecordWriter(
         val passed = store.all().first.firstOrNull { it.previous == previous.id }
         val unreadable = store.unreadable()
         val unknown =
-            "can have a verification pass among the review records ${unreadable.joinToString()}, which changed or " +
-                "lost their folder, so no further pass of it is recorded. Restore them, or ask the maintainer to " +
-                "remove each of them with its folder and its ref."
+            "may already have a verification pass among the review records ${unreadable.joinToString()}, which " +
+                "changed or lost their folder, so review-record refuses another pass of it. Restore those records, " +
+                "or ask the maintainer to remove each one together with its folder and its ref."
         return listOfNotNull(
             "ends at the tree ${previous.head.tree.take(SHORT)}, not at the base of this pass."
                 .takeIf { previous.head.tree != base.tree },
             passed?.let {
-                "has the verification pass ${it.id} already, so the next pass starts from that record: " +
+                "already has the verification pass ${it.id}, so the next pass must start from that record: " +
                     "--previous ${it.id}."
             },
             unknown.takeIf { unreadable.isNotEmpty() }
@@ -173,7 +174,7 @@ class RecordWriter(
                 .filterValues {
                     it == null
                 }.keys
-                .map { Violation(id, null, "The report gives no state of $it of ${previous?.id}.") }
+                .map { Violation(id, null, "The report does not give the state of $it from ${previous?.id}.") }
         return old.map { carry(it, states[it.id]) } + created to missing
     }
 
@@ -208,7 +209,7 @@ class RecordWriter(
         const val SHORT = 12
         const val PREVIOUS =
             "--previous <record> names the record before a verification pass, and only --kind verify has one."
-        const val UNWITNESSED = "The record is unwitnessed, so the check names it at each push."
+        const val UNWITNESSED = "The record is unwitnessed, and check-review marks it so at every push that it covers."
         private val UNCOMMITTED = Regex("0+")
     }
 }

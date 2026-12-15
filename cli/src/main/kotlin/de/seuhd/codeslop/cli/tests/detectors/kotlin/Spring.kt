@@ -9,8 +9,8 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
 /**
- * `searches-console-for-log-level`: a test that reads the console text to decide on a log line, through any capture of
- * Spring Boot.
+ * `searches-console-for-log-level`: a test that reads console output to check a log line, through a Spring Boot output
+ * capture, `System.setOut`, or `System.setErr`.
  */
 class SpringOutputCapture : Detector {
     override val rule = "searches-console-for-log-level"
@@ -52,8 +52,8 @@ class TestcontainersDisabledWithoutDocker :
     )
 
 /**
- * `weak-assertion-of-known-value`: a status matcher of Spring that accepts a whole class of statuses, such as
- * `is2xxSuccessful()` of MockMvc or of WebTestClient, where the test can expect the exact status.
+ * `weak-assertion-of-known-value`: a Spring status matcher that accepts a whole class of statuses, such as
+ * `is2xxSuccessful()` in MockMvc or WebTestClient, where the test could expect the exact status.
  */
 class SpringWeakStatus :
     PatternDetector(
@@ -65,8 +65,8 @@ class SpringWeakStatus :
     )
 
 /**
- * `assertion-without-check`: an assertion of WebTestClient that names what it checks and never calls the check, such as
- * `expectStatus()`.
+ * `assertion-without-check`: a WebTestClient assertion, or a `jsonPath` or `xpath` matcher, that selects what to check
+ * but never calls the check, such as `expectStatus()`.
  */
 class SpringAssertionWithoutCheck :
     PatternDetector(
@@ -74,5 +74,5 @@ class SpringAssertionWithoutCheck :
         "kotlin/spring-boot-test",
         """\.(?:expectStatus|expectHeader|expectCookie)\s*\(\s*\)(?!\s*\.)|""" +
             """\.(?:jsonPath|xpath)\s*\([^()\n]*\)(?!\s*[.{])""",
-        "The assertion has no check, so it checks nothing. Add the check, such as isOk() or isEqualTo()."
+        "The assertion never calls a check, so it checks nothing. Add the check, such as isOk() or isEqualTo()."
     )

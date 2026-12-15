@@ -53,7 +53,7 @@ class RuleIndexTest {
     }
 
     @Test
-    fun `a path of absent-paths may match no file, and any other path must match one`() {
+    fun `a path of absent-paths does not have to match a file, and any other path must match one`() {
         val paths = listOf("---", "description: \"d\"", "paths:", "  - \"src/**\"", "  - \"gen/out.txt\"", "---")
         val unmatched = { absent: List<String> ->
             RuleIndex(mapOf("a.md" to paths), settings.copy(absentPaths = absent), 120).unmatched(listOf("src/a.kt"))

@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.lang
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The named functions of each language with their bodies, and the calls of them. */
+/** The named functions of each language with their bodies, and the calls to them. */
 class FunctionsTest {
     private fun file(
         path: String,
@@ -92,7 +92,7 @@ class FunctionsTest {
     }
 
     @Test
-    fun `finds no function in a language without a pattern of functions, nor one at the end of a file`() {
+    fun `does not find a function in a language without a pattern of functions, or one at the end of a file`() {
         assertThat(bodies("test_cart.py", "def check(x):\n    assert x\n")).isEmpty()
         assertThat(bodies("src/test/kotlin/CartTest.kt", "fun check() =")).isEmpty()
     }

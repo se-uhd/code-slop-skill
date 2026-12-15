@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
-/** The parts of a program of jq: its directives, its definitions, the names that it calls, and its last output. */
+/** The parts of a jq program: its directives, its definitions, the names that it calls, and its last output. */
 class JqProgramTest {
     private fun program(
         text: String,
@@ -86,7 +86,7 @@ class JqProgramTest {
             "1, \"a \\(.x)\" == \"a \\(.x)\""
         ]
     )
-    fun `tells a last output that compares an expression with itself`(filter: String) {
+    fun `recognizes a last output that compares an expression with itself`(filter: String) {
         assertThat(program(filter).comparesWithItself).isTrue()
     }
 
@@ -112,7 +112,7 @@ class JqProgramTest {
             "include \"m\";"
         ]
     )
-    fun `tells a last output that is no comparison of an expression with itself`(filter: String) {
+    fun `recognizes a last output that is no comparison of an expression with itself`(filter: String) {
         assertThat(program(filter).comparesWithItself).isFalse()
     }
 }

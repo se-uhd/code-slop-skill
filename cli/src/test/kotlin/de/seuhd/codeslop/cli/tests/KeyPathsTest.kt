@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** KeyPaths gives each number of a build file the path of the keys and elements around it. */
+/** `KeyPaths` gives each number in a build file the path of the keys and elements around it. */
 class KeyPathsTest {
     @Test
     fun `follows the indentation of YAML, also back to a sibling and to the top`() {

@@ -36,7 +36,7 @@ tasks.jar {
     }
 }
 
-// ADR-008 a repository tests a build before its release with build/release as its Ivy repository
+// ADR-008 a repository can test a build before its release by using build/release as its Ivy repository
 tasks.register<Copy>("localRelease") {
     group = "distribution"
     description = "Copies the jar to build/release/<version>/ of the root, the path of the asset of a GitHub release."

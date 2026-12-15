@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` reads a threshold of a build file by the path of its keys, in XML, JSON, JavaScript, and YAML.
+ * `change-weakens-test` finds a threshold in a build file by its key path, in XML, JSON, JavaScript, and YAML.
  */
 class ThresholdFormatsTest {
     @TempDir

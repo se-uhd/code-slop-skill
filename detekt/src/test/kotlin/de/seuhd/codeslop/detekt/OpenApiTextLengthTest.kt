@@ -72,7 +72,7 @@ class OpenApiTextLengthTest {
     }
 
     @Test
-    fun `OpenApiTextLength reports no annotation outside the Swagger annotations`() {
+    fun `OpenApiTextLength does not report an annotation outside the Swagger annotations`() {
         val code = "import app.Operation\n\n@Operation(summary = ${text(200)})\nfun f() = 1"
 
         assertEquals(emptyList<String>(), reported(code))
@@ -121,7 +121,7 @@ class OpenApiTextLengthTest {
     }
 
     @Test
-    fun `OpenApiTextLength reports no call outside an annotation`() {
+    fun `OpenApiTextLength does not report a call outside an annotation`() {
         val code = "import io.swagger.v3.oas.annotations.info.Info\n\nval info = Info(title = ${text(200)})"
 
         assertEquals(emptyList<String>(), reported(code))

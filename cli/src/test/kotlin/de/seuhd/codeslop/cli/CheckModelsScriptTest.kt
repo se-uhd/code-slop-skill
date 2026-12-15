@@ -8,7 +8,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 
-/** `scripts/check-models.sh` names the jar of TLC that it misses, also when `mise where` fails. */
+/** `scripts/check-models.sh` names the missing TLC jar, also when `mise where` fails. */
 class CheckModelsScriptTest {
     @TempDir
     lateinit var work: Path

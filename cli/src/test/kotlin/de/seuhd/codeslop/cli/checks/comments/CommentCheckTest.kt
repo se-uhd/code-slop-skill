@@ -185,7 +185,7 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `without the languages in its configuration, a repository has no comment to check and the check says so`() {
+    fun `without languages in its configuration, a repository has no comment to check and the check reports this`() {
         val result = result(mapOf("bin/a.sh" to "# A narrative comment.\ntrue\n"), "[markdown]\n")
 
         assertThat(result.violations).isEmpty()

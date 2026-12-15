@@ -3,38 +3,38 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.config.Config
 
 /**
- * The types of the settings of `[writing]`. An unknown key, a value of the wrong type, and a
- * `max-sentence-words` above the maximum of the rule without a reason are problems. Each of them would turn a check
- * off or loosen it without a word in the configuration.
+ * Checks the types of the settings in `[writing]`. It reports an unknown key, a value of the wrong type, and a
+ * `max-sentence-words` above the maximum of the rule without a reason. Each of them would turn a check off or loosen
+ * it without a word of explanation in the configuration.
  */
 object WritingSettings {
-    /** The words of a sentence of `max-sentence-words`, as a number or as `{ words = <n>, reason = "<reason>" }`. */
+    /** The words per sentence that `max-sentence-words` allows, as `<n>` or `{ words = <n>, reason = "<reason>" }`. */
     fun maxSentenceWords(table: Config): Int? =
         if (table.value(MAX_WORDS) is Map<*, *>) table.table(MAX_WORDS).int("words") else table.int(MAX_WORDS)
 
-    /** The problems of the types of [table], with [max] as the maximum of a sentence that needs no reason. */
+    /** The type problems in [table]. A `max-sentence-words` above [max] needs a reason. */
     fun problems(
         table: Config,
         max: Int
     ): List<String> =
         buildList {
-            addAll((table.values.keys - KEYS).map { "[writing] has no setting $it, only ${KEYS.joinToString(", ")}." })
+            addAll((table.values.keys - KEYS).map { "[writing] takes only ${KEYS.joinToString(", ")}, not $it." })
             addAll(
                 listOfNotNull(
-                    "[writing] kinds is no array of strings, as in kinds = [\"comment\"].".takeUnless {
+                    "[writing] kinds must be an array of strings, as in kinds = [\"comment\"].".takeUnless {
                         strings(table.value("kinds"))
                     },
-                    "[writing] exclude is no array of tables.".takeUnless {
+                    "[writing] exclude must be an array of tables.".takeUnless {
                         table.value("exclude").let { it == null || it is List<*> }
                     },
-                    "[writing] conventions is no array of rule keys, as in conventions = [\"sentence-case-headings\"]."
+                    "[writing] conventions must list rule keys, as in conventions = [\"sentence-case-headings\"]."
                         .takeUnless { strings(table.value("conventions")) },
                     maxWords(table.value(MAX_WORDS), max)
                 )
             )
             addAll(
                 NounClass.entries.map { it.key }.filterNot { strings(table.value(it)) }.map {
-                    "[writing] $it is no array of nouns, as in $it = [\"<noun>\"]."
+                    "[writing] $it must be an array of nouns, as in $it = [\"<noun>\"]."
                 }
             )
             addAll(rules(table))
@@ -54,7 +54,7 @@ object WritingSettings {
             }
 
             words == null || words < 1 -> {
-                "[writing] $MAX_WORDS is no number of words, as in $MAX_WORDS = 30."
+                "[writing] $MAX_WORDS must be a positive number of words, as in $MAX_WORDS = 30."
             }
 
             value is Map<*, *> && reason < MIN_REASON_WORDS -> {
@@ -74,12 +74,12 @@ object WritingSettings {
 
     private fun rules(table: Config): List<String> {
         val rules = table.value("rules") ?: emptyMap<String, Any?>()
-        if (rules !is Map<*, *>) return listOf("[writing] rules is no table of rules.")
+        if (rules !is Map<*, *>) return listOf("[writing] rules must be a table of rules.")
         return rules.flatMap { (id, settings) ->
             val enabled = (settings as? Map<*, *>)?.get("enabled")
             listOfNotNull(
-                "[writing.rules.$id] is no table.".takeIf { settings !is Map<*, *> },
-                "[writing.rules.$id] enabled is no boolean.".takeIf { enabled != null && enabled !is Boolean }
+                "[writing.rules.$id] must be a table.".takeIf { settings !is Map<*, *> },
+                "[writing.rules.$id] enabled must be a boolean.".takeIf { enabled != null && enabled !is Boolean }
             )
         }
     }

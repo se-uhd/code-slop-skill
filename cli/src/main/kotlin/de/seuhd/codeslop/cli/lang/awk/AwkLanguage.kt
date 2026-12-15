@@ -7,8 +7,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * awk: `#` comments, strings in double quotes, and regular expressions between slashes where an expression starts, such
- * as `/^p/` or `$0 ~ /#/`. The first argument of a command of awk that is no option is its program, unless `-f` names
- * the file of the program. It has no test convention.
+ * as `/^p/` or `$0 ~ /#/`. The first argument of an awk command that is not an option is its program, unless `-f`
+ * names a program file. It has no test convention.
  */
 class AwkLanguage : LanguageAdapter {
     override val id = "awk"

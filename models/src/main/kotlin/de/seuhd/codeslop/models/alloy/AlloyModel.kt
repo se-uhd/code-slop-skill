@@ -15,9 +15,10 @@ import edu.mit.csail.sdg.translator.TranslateAlloyToKodkod
 import java.nio.file.Path
 
 /**
- * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is neither abstract nor a one sig nor
- * one of [valueSigs] is a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class. A
- * field is a property, and a function without parameters whose body is a constant is the bound of a value rule.
+ * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is not abstract, not a one sig, and
+ * not in [valueSigs] is a class. An abstract sig that one sigs extend is an enum, and another abstract sig is an
+ * abstract class. A field is a property, and a function that takes no parameters and returns a constant is the bound
+ * of a value rule.
  *
  * @property world the parsed model with its facts, assertions, functions, and commands
  * @property valueSigs the sigs that stand for values rather than classes, such as `Text`
@@ -33,21 +34,21 @@ class AlloyModel(
                 it.isAbstract == null && it.isOne == null && it.name !in valueSigs
             }
 
-    /** The abstract sigs that have one sigs and stand for enums, without the value sigs. */
+    /** The abstract sigs that have one sigs as [children], which stand for enums, except the value sigs. */
     val enumSigs: List<Sig>
         get() =
             world.allReachableUserDefinedSigs.filter {
                 it.isAbstract != null && it.name !in valueSigs && children(it.name).isNotEmpty()
             }
 
-    /** The abstract sigs that lack one sigs and stand for abstract classes, without the value sigs. */
+    /** The abstract sigs without one sigs as [children], which stand for abstract classes, except the value sigs. */
     val abstractClassSigs: List<Sig>
         get() =
             world.allReachableUserDefinedSigs.filter {
                 it.isAbstract != null && it.name !in valueSigs && children(it.name).isEmpty()
             }
 
-    /** The bounds of the value rules: the value of each function without parameters whose body is a constant. */
+    /** The bounds of the value rules: the constant that each function without parameters returns, by function name. */
     val bounds: Map<String, Any>
         get() =
             world.allFunc
@@ -69,7 +70,7 @@ class AlloyModel(
     /**
      * Runs a command of the model and returns its solution.
      *
-     * @param label the label of the command, such as the name of the assertion of a check
+     * @param label the label of the command, such as the assertion name of a `check`
      */
     fun execute(label: String): A4Solution = execute(world.allCommands.single { it.label == label })
 
@@ -82,7 +83,7 @@ class AlloyModel(
         TranslateAlloyToKodkod.execute_command(A4Reporter.NOP, world.allReachableSigs, command, A4Options())
 
     companion object {
-        /** The sigs that stand for values rather than classes, unless a model names others. */
+        /** The default value sigs, which stand for values rather than classes. */
         val VALUE_SIGS = setOf("Text", "Number", "Bool", "Instant")
 
         /**
@@ -128,10 +129,10 @@ class AlloyModel(
     }
 }
 
-/** The name of the sig without the prefix `this/` of the module. */
+/** The name of the sig without the module prefix `this/`. */
 val Sig.name: String get() = label.removePrefix("this/")
 
-/** The keyword of the multiplicity of the field: one, lone, some, set, seq, or other. */
+/** The multiplicity keyword of the field: one, lone, some, set, seq, or other. */
 val Sig.Field.multiplicity: String
     get() =
         when (val expr = decl().expr) {

@@ -11,8 +11,9 @@ data class HookOutput(
 ) {
     companion object {
         /**
-         * The output after a tool call: the violations on stderr with exit code 2, the failures with 1, and the notes
-         * as `additionalContext` of the event [eventName] on stdout with 0, with [user] as `systemMessage`.
+         * The output after a tool call: violations on stderr with exit code 2, and failures on stderr with 1. Otherwise
+         * the exit code is 0, and stdout holds the notes as `additionalContext` of [eventName] and [user] as
+         * `systemMessage`.
          */
         fun of(
             result: CheckResult,
@@ -58,9 +59,9 @@ data class HookOutput(
             }
 
         /**
-         * The output before a tool call: `permissionDecision` of `hookSpecificOutput` with its reason for a refusal or
-         * a question to the user, `additionalContext` for a note, and `systemMessage` for the user. Claude Code, Codex,
-         * and the pi extension read it in the same form.
+         * The output before a tool call: a `permissionDecision` in `hookSpecificOutput` with its reason for a refusal
+         * or a question to the user, `additionalContext` for a note, and `systemMessage` for the user. Claude Code,
+         * Codex, and the pi extension read the same form.
          */
         fun beforeTool(decision: TextGuard.Decision): HookOutput {
             val output =
@@ -89,7 +90,7 @@ data class HookOutput(
             return HookOutput(CheckResult.EXIT_CLEAN, stdout = Json.write(specific + user.orEmpty()))
         }
 
-        /** The output that adds [context] for the agent at the event [eventName], or no output without it. */
+        /** The output that adds [context] for the agent at [eventName], or empty output when [context] is empty. */
         fun context(
             context: String?,
             eventName: String

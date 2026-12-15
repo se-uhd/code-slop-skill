@@ -40,7 +40,7 @@ internal object Kotlin {
             "external"
         )
 
-    /** The annotations of [file], also each of a group in brackets such as `@[Test Tag("x")]`. */
+    /** The annotations in [file], including each annotation of a bracketed group such as `@[Test Tag("x")]`. */
     fun annotations(file: SourceFile): List<Annotation> {
         val tokens = file.tokens
         return tokens.indices.filter { tokens.isSymbol(it, "@") }.flatMap { at -> annotationsAt(file, at) }
@@ -91,7 +91,7 @@ internal object Kotlin {
         from: Int
     ): Int? = declaration(file, from)?.takeIf { file.tokens.isWord(it, "fun") }
 
-    /** The index of the first token from [from] that is no annotation and no modifier of a function, or null. */
+    /** The index of the first token from [from] that is neither an annotation nor a function modifier, or null. */
     fun declaration(
         file: SourceFile,
         from: Int
@@ -128,7 +128,7 @@ internal object Kotlin {
         return value?.let { tokens.literals.among(it) }?.joinToString("") { tokens.literals.text(it) }
     }
 
-    /** The value of the argument [range] without the name of a named argument, such as `x` of `actual = x`. */
+    /** The argument [range] without the name of a named argument, such as `x` in `actual = x`. */
     fun value(
         tokens: Tokens,
         range: IntRange

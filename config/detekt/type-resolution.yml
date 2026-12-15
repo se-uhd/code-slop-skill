@@ -6,12 +6,14 @@ style:
     active: true
   UnnecessaryFullyQualifiedName:
     active: true
-  UnnecessaryLet:
-    active: true
   UnusedImport:
-    active: true
-  UseOrEmpty:
     active: true
   VarCouldBeVal:
     active: true
     ignoreLateinitVar: true
+standard-library:
+  active: true
+  UnnecessaryLet:
+    active: true
+  UseOrEmpty:
+    active: true

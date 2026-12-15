@@ -4,18 +4,18 @@ package de.seuhd.codeslop.models.statechart
  * A TLC configuration file, split into its INVARIANTs and the other tokens.
  *
  * @property invariants the names after INVARIANT or INVARIANTS
- * @property rest the other tokens of the file, in their order
+ * @property rest the other tokens of the file, in file order
  */
 class TlcConfig(
     val invariants: List<String>,
     private val rest: List<String>
 ) {
-    /** Whether a state without a step out breaks a rule, which `CHECK_DEADLOCK FALSE` turns off. */
+    /** Whether a state without an outgoing step breaks a rule, which `CHECK_DEADLOCK FALSE` turns off. */
     val checksDeadlock: Boolean =
         rest.indexOf("CHECK_DEADLOCK").let { index -> index < 0 || rest.getOrNull(index + 1) != "FALSE" }
 
     /**
-     * Returns the text of the configuration with only the INVARIANTs [keep].
+     * Returns the text of the configuration with [keep] as its only INVARIANTs.
      *
      * @param keep the INVARIANTs for TLC to check
      */
@@ -52,9 +52,9 @@ class TlcConfig(
             setOf("CONSTRAINT", "CONSTRAINTS", "ACTION_CONSTRAINT", "ACTION_CONSTRAINTS", "PROPERTY", "PROPERTIES")
 
         /**
-         * Parses a TLC configuration file without its TLA+ comments. The command does not support a PROPERTY, which
-         * needs the check of a temporal formula. It does not support a CONSTRAINT either, with which TLC leaves out the
-         * steps from the states at the bound, so these states would count as deadlocks.
+         * Parses a TLC configuration file and drops its TLA+ comments. It rejects PROPERTY, because the command does
+         * not check temporal formulas, and CONSTRAINT, because TLC then leaves out the steps from the states at the
+         * bound, so these states would count as deadlocks.
          *
          * @param text the content of the file
          * @return the INVARIANTs and the other tokens of the file

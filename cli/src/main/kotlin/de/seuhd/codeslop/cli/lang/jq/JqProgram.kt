@@ -52,7 +52,7 @@ class JqProgram(
 
     /**
      * The names that the program calls after its directives, such as `report` in `.x | report` and `name` in
-     * `alias::name`. A field, an object key, a format such as `@csv`, a variable, and a defined name are none.
+     * `alias::name`. A field, an object key, a format such as `@csv`, a variable, and a defined name are not calls.
      */
     val calls: List<Call> by lazy { (start until tokens.size).filter(::called).map(::call) }
 

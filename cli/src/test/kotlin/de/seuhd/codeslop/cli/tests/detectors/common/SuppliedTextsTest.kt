@@ -7,10 +7,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` and `compares-incidental-prose` leave out an asserted text that the same test supplies
- * before it in a string literal outside every check, such as the input of the code under test. A text of another test,
- * of a message, of a failure, of an expectation of a test double, or of an expected value is no input. Neither is a
- * copy of a text that the production code spells out.
+ * `repeats-production-text` and `compares-incidental-prose` skip an asserted text that the same test supplies earlier
+ * in a string literal outside all checks, such as the input of the code under test. A text from another test, a
+ * message, a failure, an expectation of a test double, or an expected value is not an input. Neither is a copy of a
+ * text that the production code contains.
  */
 class SuppliedTextsTest {
     @TempDir
@@ -215,7 +215,7 @@ class SuppliedTextsTest {
     }
 
     @Test
-    fun `takes each test inside a group of TypeScript on its own and reads no expectation of a spy as an input`() {
+    fun `takes each test in a group of TypeScript alone and does not read an expectation of a spy as an input`() {
         val production = mapOf("src/channel.ts" to "export const archived = 'the channel is archived'\n")
         val text =
             """

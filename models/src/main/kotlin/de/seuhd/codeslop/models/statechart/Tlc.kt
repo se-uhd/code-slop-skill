@@ -10,9 +10,9 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
- * Runs TLC, the model checker of TLA+, in a separate JVM.
+ * Runs TLC, the TLA+ model checker, in a separate JVM.
  *
- * @property java the `java` command of the JVM for TLC
+ * @property java the `java` command that starts the JVM for TLC
  * @property jar the path of tla2tools.jar
  */
 class Tlc(
@@ -20,13 +20,13 @@ class Tlc(
     private val jar: Path
 ) {
     /**
-     * Checks the model [spec] with the configuration [config] in one run for the state graph and one run for each
+     * Checks the model [spec] with the configuration [config] in one TLC run for the state graph and one run per
      * INVARIANT. Each run works on a copy of the TLA+ modules next to [spec], because TLC reads the configuration only
-     * from the directory of the module and writes trace files there.
+     * from the module directory and writes trace files there.
      *
      * @param spec the TLA+ module of the model
      * @param config the TLC configuration of the model
-     * @param workDir the directory for the files of each run
+     * @param workDir the directory for the files of the TLC runs
      * @return the state graph and the broken rules
      */
     fun check(
@@ -100,8 +100,8 @@ class Tlc(
 }
 
 /**
- * Returns the deadlock of [graph]: each state without a step out, with the shortest path to such a state, or null when
- * each state has a step out. A step that leaves the state as it is counts as a step out. The breadth-first search
+ * Returns the deadlock in [graph], that is, the states without an outgoing step and the shortest path to one of them,
+ * or null when every state has one. A step that leaves the state unchanged counts as outgoing. The breadth-first search
  * visits each state and each step once.
  *
  * @param graph a complete state graph
@@ -142,10 +142,10 @@ private val STATE_HEADER = Regex("""^State \d+: <(\S+)""")
 private val KNOWN_ERRORS = listOf(VIOLATION, INITIAL_VIOLATION, Regex("^${Regex.escape(BEHAVIOR_LINE)}$"))
 
 /**
- * Reads each rule that TLC reports as broken, with the path that TLC prints for each state that breaks it. TLC prints
- * an initial state that breaks a rule without a path.
+ * Parses the rules that TLC reports as broken, with the path that TLC prints to each state that breaks a rule. For an
+ * initial state that breaks a rule, TLC prints only the state.
  *
- * @param output the output of one run of TLC
+ * @param output the output of one TLC run
  * @return the broken rules, in the order in which TLC reported them
  */
 fun parseViolations(output: String): List<BrokenRule> {

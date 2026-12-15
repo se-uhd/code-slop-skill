@@ -10,25 +10,25 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 
 /**
- * The Markdown files that `check-markdown` reads: the files that Git tracks or would track, and outside a Git
- * repository the files on disk without build output. The globs of `[markdown] exclude` leave out further files, also
- * files that Git tracks. An ignored file stays out in every configuration.
+ * The Markdown files that `check-markdown` reads: the files that Git tracks or would track, or, outside a Git
+ * repository, the files on disk except build output. The globs of `[markdown] exclude` remove further files, including
+ * tracked ones. The check never reads an ignored file.
  */
 object MarkdownFiles {
     /**
      * The problems of [table], the table `[markdown]`: a removed key, with a message that names its replacement, and
-     * an `exclude` that is no array of strings.
+     * an `exclude` that is not an array of strings.
      */
     fun problems(table: Config): List<String> {
         val globs = table.value(EXCLUDE)
         val typed = globs == null || (globs is List<*> && globs.all { it is String })
-        val type = "[markdown] $EXCLUDE is no array of globs, as in $EXCLUDE = [\"docs/generated/**\"]."
+        val type = "[markdown] $EXCLUDE is not an array of globs, such as $EXCLUDE = [\"docs/generated/**\"]."
         return REMOVED.filterKeys { it in table.values }.values + listOfNotNull(type.takeUnless { typed })
     }
 
     /**
-     * The paths of the Markdown files of [root], relative to it, without the globs of `exclude` in [table], and
-     * outside a Git repository without build output.
+     * The paths of the Markdown files below [root], relative to it, except the globs of `exclude` in [table] and,
+     * outside a Git repository, the build output.
      */
     fun of(
         root: Path,

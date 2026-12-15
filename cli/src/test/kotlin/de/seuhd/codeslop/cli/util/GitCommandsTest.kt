@@ -36,7 +36,7 @@ class GitCommandsTest {
     }
 
     @Test
-    fun `tells whether Git ignores a path`() {
+    fun `determines whether Git ignores a path`() {
         repository.write(".gitignore", "*.log\n")
 
         assertThat(Git.ignored(repository.root, "build.log")).isTrue()

@@ -8,10 +8,10 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * The deterministic writing rules of the kind `instruction` in the prose fields of the catalogs of a repository, the
- * files `rules/<catalog>.toml`, which `catalog --check` applies when `[writing] kinds` names `instruction`. A catalog
- * has no exemption comment, so the fix of a finding is a new wording. The check of the catalogs refuses the avoided
- * words on its own.
+ * Applies the deterministic writing rules for the kind `instruction` to the prose fields of the catalogs in a
+ * repository, the files `rules/<catalog>.toml`. `catalog --check` runs them when `[writing] kinds` names `instruction`.
+ * A catalog has no exemption comment, so the only fix for a finding is to reword the text. The catalog check rejects
+ * the avoided words by itself.
  */
 class CatalogInstructions(
     config: Config,
@@ -19,7 +19,7 @@ class CatalogInstructions(
 ) {
     private val checks = WritingChecks(config, root, vocabularyKinds = setOf(TextKind.INSTRUCTION))
 
-    /** The violations in the catalogs that Git lists in the repository, tracked or untracked, outside the ignored. */
+    /** The violations in the catalogs that Git lists as tracked, or as untracked and not ignored. */
     fun violations(): List<Violation> =
         Git
             .paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")

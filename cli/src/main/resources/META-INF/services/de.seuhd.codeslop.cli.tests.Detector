@@ -26,7 +26,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5Retry
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5UnknownReturn
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
-de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmConstraintConstant
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmControllerTestMocksServices
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmIntegrationTestMocksSubject
@@ -48,7 +48,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.TestcontainersDisabledWithoutDocker
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsAbsentLogLine
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsCheckBeforeAnd
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock
-de.seuhd.codeslop.cli.tests.detectors.shell.BatsConstraintConstant
+de.seuhd.codeslop.cli.tests.detectors.shell.BatsBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsDelayedAction
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsElapsedSeconds
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsExpectedFromModule
@@ -80,7 +80,7 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.JestTrivialExpect
 de.seuhd.codeslop.cli.tests.detectors.typescript.JestWeakExpect
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeCastIntoInternals
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeClock
-de.seuhd.codeslop.cli.tests.detectors.typescript.NodeConstraintConstant
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeFakeDiscards
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeFileWrite
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodePositionalArguments

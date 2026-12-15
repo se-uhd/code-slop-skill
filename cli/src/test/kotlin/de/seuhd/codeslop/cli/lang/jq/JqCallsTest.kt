@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
-/** The calls of jq in a shell file, with the filter that the argument of jq holds. */
+/** Calls of jq in a shell file, with the filter in the argument of jq. */
 class JqCallsTest {
     private fun file(text: String) = SourceFile("tests/x.bats", Languages.byId("shell")!!, text)
 
@@ -69,15 +69,15 @@ class JqCallsTest {
     }
 
     @Test
-    fun `finds jq after run, a negation, an assignment, a reserved word, and by its path`() {
+    fun `finds jq after run, a negation, an assignment, a reserved word, a wrapper, and by its path`() {
         val text =
             "run jq -e .a f\nrun ! jq -e .b f\n! jq -e .c f\nX=1 /usr/bin/jq -e .d f\nif jq -e .e f; then :; fi\n" +
-                "echo jq\njq\nrun -1 jq .f\n"
+                "echo jq\njq\nrun -1 jq .f\nenv LC_ALL=C jq -e .g f\n"
 
         val calls = calls(text)
 
-        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", ".f")
-        assertThat(calls.map { it.negated }).containsExactly(false, true, true, false, false, false)
+        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", ".f", ".g")
+        assertThat(calls.map { it.inverted }).containsExactly(false, true, true, false, false, false, false)
     }
 
     @ParameterizedTest
@@ -90,7 +90,7 @@ class JqCallsTest {
             $$"jq $FILTER f"
         ]
     )
-    fun `reads no call with a filter from a file or from a word with an expansion`(line: String) {
+    fun `does not read a call with a filter from a file or from a word with an expansion`(line: String) {
         assertThat(calls(line + "\n")).isEmpty()
     }
 
@@ -100,5 +100,21 @@ class JqCallsTest {
 
         assertThat(calls.map { filter(it) }).containsExactly(".a == 1", ".commands")
         assertThat(calls.map { it.program.offset }).containsExactly(4, "jq \".a == 1\" f\njq ".length)
+    }
+
+    @Test
+    fun `reads a call behind the head of a function or a reserved word`() {
+        val text =
+            "setup() { jq -L lib 'include \"m\"; f' x; }\nfunction other { jq -L lib '.a' x; }\n" +
+                "if true; then jq '.b' x; fi\nif false; then :; elif jq '.c' x; then :; fi\ntime -p jq '.d' x\n"
+
+        assertThat(calls(text).map { filter(it) }).containsExactly("include \"m\"; f", ".a", ".b", ".c", ".d")
+    }
+
+    @Test
+    fun `reads an unquoted substitution with a blank as one directory of -L, as the shell does`() {
+        val call = calls($$"jq -L $(dirname \"$BATS_TEST_FILENAME\")/../lib 'include \"m\"; f' x\n").single()
+
+        assertThat(call.libraries).containsExactly($$"$(dirname \"$BATS_TEST_FILENAME\")/../lib")
     }
 }

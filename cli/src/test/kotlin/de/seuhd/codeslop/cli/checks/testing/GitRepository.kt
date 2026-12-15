@@ -7,13 +7,13 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * A throwaway Git repository for the tests of the checks, with commits of any author. Git runs without the global and
- * the system configuration, as [Repository] runs it.
+ * A temporary Git repository for the check tests, with commits by any author. Git runs without the global and the
+ * system configuration, as in [Repository].
  */
 class GitRepository private constructor(
     val root: Path
 ) {
-    /** Commits the staged files, or an empty commit, as [email], and returns the id of the commit. */
+    /** Commits the staged files, or an empty commit, as [email], and returns the commit ID. */
     fun commit(
         email: String,
         message: String

@@ -1,22 +1,22 @@
 package de.seuhd.codeslop.cli.review
 
 /**
- * A subagent that the hooks of a session saw, from the call that started it to its last result (ADR 016). It keeps the
- * hashes of the brief and of the result, never their text, and what `review-record` needs from them.
+ * A subagent that the hooks recorded in a session, from the call that started it to its last result (ADR 016). It keeps
+ * the hashes of the brief and the result, never their text, and the data that `review-record` reads from them.
  */
 data class Subagent(
-    /** The ID of the tool call that started the subagent, or an empty text for an end before that call returned. */
+    /** The ID of the tool call that started the subagent, or empty when it ended before that call returned. */
     val call: String,
-    /** The ID of the subagent, which the end of the call and `SubagentStop` name. */
+    /** The ID of the subagent, which the response of the call and `SubagentStop` give. */
     val agent: String? = null,
     val client: String = "claude",
-    /** The name that the call of `Agent` gave the subagent, by which `SendMessage` can address it. */
+    /** The name from the `Agent` call, by which `SendMessage` can address the subagent. */
     val name: String? = null,
     /** The SHA-256 of the brief, or null when the client hides it. */
     val brief: String? = null,
-    /** The roles of [Briefs] that the brief fills, each with the text of its part of the areas. */
+    /** The roles of [Briefs] that the brief fills, each with the text in its areas placeholder. */
     val roles: Map<String, String> = emptyMap(),
-    /** The run that the line of the run of the brief names, or null without that line. */
+    /** The run that the run line of the brief names, or null when the brief has no run line. */
     val run: Briefs.Run? = null,
     /** The start and the last end as ISO-8601 instants. */
     val start: String? = null,
@@ -25,22 +25,22 @@ data class Subagent(
     val result: String? = null,
     /** The verdict of a disprover on each finding by its ID: the severity that it confirmed, or `refuted`. */
     val verdicts: Map<String, String>? = null,
-    /** The verdict of a verification pass on each finding of the previous record, by the ID of the finding. */
+    /** The verdict of a verification pass on each finding of the previous record, by finding ID. */
     val states: Map<String, String>? = null,
     /** The new findings in the result of a verification pass, `new-<n>`, each with its severity. */
     val added: Map<String, String>? = null,
-    /** The SHA-256 of each text that `SendMessage` gave the subagent after its brief, so that it is no witness. */
+    /** The SHA-256 of each `SendMessage` text sent to the subagent after its brief, which rules it out as a witness. */
     val messages: List<String> = emptyList(),
     val tokens: Long? = null,
     val millis: Long? = null
 ) {
-    /** Whether the brief names [run], with a prefix of at least 7 characters for each commit or tree. */
+    /** Whether the brief holds [run], with a prefix of at least 7 characters for each commit or tree. */
     fun belongsTo(run: Briefs.Run): Boolean {
         val named = this.run
         return named != null && named.id == run.id && same(named.base, run.base) && same(named.target, run.target)
     }
 
-    /** This subagent with its result [text]: its hash, and the verdicts, the states, and the new findings in it. */
+    /** A copy with the hash of the result [text], and the verdicts, states, and new findings that [text] contains. */
     fun withResult(text: String): Subagent {
         val verdicts = VERDICT.findAll(text).associate { it.groupValues[1] to verdict(it) }
         val states = STATE.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
@@ -112,7 +112,7 @@ data class Subagent(
             }
         }
 
-        /** The subagent of the JSON object [value], or null when it has no call. */
+        /** The subagent in the JSON object [value], or null when [value] has no call. */
         fun of(value: Any?): Subagent? {
             val fields = (value as? Map<*, *>).orEmpty()
             return (fields["call"] as? String)?.let { call ->

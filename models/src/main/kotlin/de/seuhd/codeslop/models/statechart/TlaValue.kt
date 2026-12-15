@@ -2,7 +2,7 @@ package de.seuhd.codeslop.models.statechart
 
 /**
  * The value of a TLA+ variable, as TLC prints it in a state graph or an error trace. A view reads a value with the
- * properties below, such as [int] and [items].
+ * extension properties [int], [bool], [string], and [items].
  */
 sealed interface TlaValue {
     /** An integer, such as `2`. */

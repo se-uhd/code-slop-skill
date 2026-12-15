@@ -24,10 +24,10 @@ import kotlin.io.path.readText
 
 /**
  * Checks each Markdown file of [MarkdownFiles] against its entry in the limits file of the table `[markdown]`, and
- * checks that the lists of the rule files match their front matter. With `--fix`, it writes these lists first. With
- * files, it reports the violations of these files and of the files with limits that depend on them.
- * `no-avoided-words-in-markdown` and the writing rules apply as `MarkdownWording` describes, also without a limits file
- * in a repository that names none in its configuration.
+ * checks that the generated lists of rule files match the front matter of the rule files. With `--fix`, it rewrites
+ * these lists first. Given files, it reports their violations and those of the files whose limits depend on them.
+ * `no-avoided-words-in-markdown` and the writing rules apply as `MarkdownWording` describes, also in a repository
+ * without a limits file, unless its configuration sets the path of one.
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"

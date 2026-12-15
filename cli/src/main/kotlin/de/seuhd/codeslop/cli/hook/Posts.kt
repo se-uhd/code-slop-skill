@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** A tool of an MCP server that posts a text: its name as a regular expression, and the input fields with the text. */
+/** An MCP tool that posts a text: a regular expression for its name, and the input fields that hold the text. */
 data class PostTool(
     val name: Regex,
     val fields: List<String>
@@ -34,7 +34,7 @@ data class Found(
     companion object {
         /**
          * The text [value] of the option [label], or the reason why code-slop cannot read it. [value] is null when
-         * code-slop cannot read its [source], and an expansion when only the shell can resolve it.
+         * code-slop cannot read its [source], and holds an expansion when only the shell can resolve it.
          */
         fun of(
             label: String,
@@ -51,10 +51,10 @@ data class Found(
 }
 
 /**
- * Finds the texts that a tool call posts, from the command of a shell call or the input of an MCP tool. A shell
- * command is parsed and never run (`ShellCommands`). It posts with gh and glab, with `git push` and the options of a
- * merge request, and with a call of the API of GitHub or GitLab. A text that code-slop cannot read, and a line with a
- * posting tool that the parser cannot follow, give the reasons in [Found.unreadable] (docs/design.md, posts).
+ * Finds the texts that a tool call posts, in a shell command or in the input of an MCP tool. `ShellCommands` parses a
+ * shell command and never runs it. A command posts with gh or glab, with the merge request options of `git push`, or
+ * with a call to the GitHub or GitLab API. A text that code-slop cannot read, and a line with a posting tool that the
+ * parser cannot follow, add a reason to [Found.unreadable] (docs/design.md, posts).
  */
 object Posts {
     /** The texts that [command] posts when it runs in [cwd]. */
@@ -62,44 +62,27 @@ object Posts {
         command: String,
         cwd: Path
     ): Found {
-        var directory = cwd
-        val line = ShellCommands.of(command) { read(directory, it) }
+        val line = ShellCommands.of(command, ShellFiles({ read(cwd, it) }, cwd))
         val mentioned = mentions(command)
-        val found =
-            line.commands.fold(Found()) { found, run ->
-                if (run.name == "cd") {
-                    run.arguments.firstOrNull()?.let { directory = resolve(directory, it) ?: directory }
-                    found
-                } else {
-                    found + posts(run, mentioned)
-                }
-            }
-        val unresolved =
-            line.unresolved
-                .distinct()
+        val found = line.commands.fold(Found()) { found, run -> found + posts(run, mentioned) }
+        val unchecked =
+            line.unchecked
                 .takeIf { mentioned }
                 .orEmpty()
-        return found + Found(unreadable = unresolved.map { "code-slop cannot follow this line, because $it" })
+        return found + Found(unreadable = unchecked.map { "code-slop cannot follow this line, because $it" })
     }
 
-    /** The texts in the input fields of a call of a tool of [tools] that posts. */
+    /** The texts in the input fields of [event] when its tool is one of the posting [tools]. */
     fun ofTool(
         event: HookEvent,
         tools: List<PostTool>
     ): List<Text> =
         tools.filter { it.name.matches(event.tool) }.flatMap { tool ->
-            tool.fields.mapNotNull { field -> text(event.input[field])?.let { Text("${event.tool} $field", it) } }
+            tool.fields.mapNotNull { field -> posted(event.input[field])?.let { Text("${event.tool} $field", it) } }
         }
 
-    /** Whether [line] names a tool or an option that posts a text, also inside quotes or after a backslash. */
+    /** Whether [line] contains a tool or an option that posts a text, also inside quotes or after a backslash. */
     fun mentions(line: String): Boolean = MENTION.containsMatchIn(line.replace(QUOTING, ""))
-
-    private fun text(value: Any?): String? =
-        when (value) {
-            is String -> value
-            is List<*> -> value.filterIsInstance<String>().takeIf { it.isNotEmpty() }?.joinToString("\n")
-            else -> null
-        }
 
     private fun posts(
         run: ShellLine.Command,
@@ -198,29 +181,45 @@ object Posts {
 
     internal fun read(
         directory: Path,
-        argument: String
+        argument: String,
+        home: String = home()
     ): String? {
-        val file = resolve(directory, argument) ?: return null
+        val file = resolve(directory, argument, home) ?: return null
         return runCatching {
-            if (Files.isRegularFile(file) && Files.size(file) <= MAX_FILE) Files.readString(file) else null
+            if (Files.isRegularFile(file) &&
+                Files.size(file) <= ScriptFiles.MAX_FILE
+            ) {
+                String(Files.readAllBytes(file))
+            } else {
+                null
+            }
         }.getOrNull()
     }
 
+    // ADR-016 the one expansion of ~ in the hook, with home, the directory that home() gives
     internal fun resolve(
         directory: Path,
-        argument: String
+        argument: String,
+        home: String = home()
     ): Path? {
-        val home = System.getProperty("user.home")
-        val expanded = if (argument == "~" || argument.startsWith("~/")) home + argument.substring(1) else argument
+        val expanded = if (argument.startsWith("~") && anchored(argument)) home + argument.substring(1) else argument
         return runCatching { directory.resolve(expanded).normalize() }.getOrNull()
     }
+
+    // ADR-016 whether word names a path that resolve places without the directory of the command: an absolute path, or
+    // ~ or a path below it
+    internal fun anchored(word: String): Boolean = word.startsWith("/") || word == "~" || word.startsWith("~/")
+
+    // ADR-016 the directory with which the shell expands ~: HOME of the environment of the hook, or the home of the
+    // user when HOME is not set
+    internal fun home(environment: Map<String, String> = System.getenv()): String =
+        environment["HOME"] ?: System.getProperty("user.home")
 
     private data class Verb(
         val options: Map<String, String>,
         val valued: String
     )
 
-    private const val MAX_FILE = 1L shl 20
     private const val PUSH_OPTION = "push.pushOption"
     private val QUOTING = Regex("""[\\'"]""")
     private val MENTION =
@@ -274,3 +273,10 @@ object Posts {
     private val GIT_VALUED = setOf("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
     private val MERGE_REQUEST = setOf("merge_request.title", "merge_request.description")
 }
+
+private fun posted(value: Any?): String? =
+    when (value) {
+        is String -> value
+        is List<*> -> value.filterIsInstance<String>().takeIf { it.isNotEmpty() }?.joinToString("\n")
+        else -> null
+    }

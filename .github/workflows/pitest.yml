@@ -1,58 +1,39 @@
-# Mutation testing with PIT over every class with the thresholds of gradle.properties (ADR 011), in six groups of
-# classes. The last group of cli leaves out only the packages of the other groups, so a new package runs there, and a
-# package missing from a list runs twice instead of not at all. Each group runs in shards of about the same cost, each
-# a job of its own, which split its classes by the costs in the report of the last full run. The job find names that
-# report once for all shards of a group, so that they compute the same split. scripts/pit-job.sh runs a shard, also on
-# a laptop.
+# Mutation testing with PIT over every class, with the thresholds in gradle.properties (ADR 011), once a week and on a
+# manual run (ADR 021), in six groups of classes. The last cli group excludes only the packages of the other groups, so
+# a new package runs there, and a package missing from a list runs twice instead of not at all. Each group runs in
+# shards of about equal cost, one job per shard. The shards split the classes of the group by the costs in the report
+# of the last full run on main. The job find looks up that report once for all shards of a group, so that they compute
+# the same split. scripts/pit-job.sh runs a shard, also on a laptop. Before its pull request, a change runs PIT over the
+# mutants on its changed lines on the machine of its author (ADR 021).
 #
-# - Each night, and on a manual run on main, every shard runs PIT over all of its classes. The job reports merges the
-#   reports of the shards of each group and keeps it, with its commit and its mise.toml, in the cache of main, under a
-#   key over the settings of PIT.
-# - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
-#   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches
-#   of its own merge ref, which its later runs would restore first. A shard fails when it cannot restore the report that
-#   the job find named. Without such a report, or for a change that no class explains, such as a resource or a build
-#   file, the shards run PIT over every class of the group.
-# - The release (release.yml) runs every job in full and publishes only when all of them pass.
-# - One job of each run downloads the dependencies of Gradle, and the jobs of PIT read them from an artifact of the run
-#   and run Gradle offline. Maven Central answered 429 when all six jobs downloaded them at the same time (ADR 011). In
-#   build.yml and release.yml, the job build downloads them, and in a run of the night or a manual run, the job
-#   dependencies does.
+# - On main, the job reports merges the shard reports of each group and stores the result in the cache of main, for the
+#   costs of the next run. The cache key includes a hash of the PIT settings. A manual run on another branch restores
+#   the report of main and keeps none. A shard fails when it cannot restore the report that the job find named.
+# - One job per run downloads the Gradle dependencies, and the PIT jobs read them from an artifact of the run and run
+#   Gradle offline. Maven Central answered 429 when all six jobs downloaded them at the same time (ADR 011).
 name: pitest
 
 on:
   schedule:
-    - cron: "0 2 * * *" # each night, 02:00 UTC
+    - cron: "0 2 * * 1" # each Monday, 02:00 UTC
   workflow_dispatch: {} # a manual full run, which keeps its report when it runs on main
-  workflow_call:
-    inputs:
-      mode:
-        description: "changed, for the classes that a change affects, or full"
-        type: string
-        required: true
-      dependencies:
-        description: "true when a job of the caller uploaded the artifact gradle-dependencies of scripts/pit-job.sh"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
-# A run never cancels another, because a release and the nightly run that writes the report always run in full. The
-# group of a call holds the workflow and the ref of the caller.
+# A run never cancels another, because a run on main writes the report for the costs of the next run.
 concurrency:
-  group: pitest-${{ github.workflow }}-${{ github.ref }}-${{ inputs.mode }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  # ADR-011 the branch whose full runs keep the reports, and the only scope of the cache that a report may come from
+  # ADR-011 the branch on which full runs keep their reports, and the only cache scope that a report may come from
   MAIN_REF: refs/heads/main
 
 jobs:
-  # ADR-011 the only job of a run of the night or of a manual run that sends requests to Maven Central
+  # ADR-011 the only job of a run that sends requests to Maven Central
   dependencies:
     name: Download the dependencies
-    if: ${{ !inputs.dependencies }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,12 +42,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # A full run installs the tools afresh, as the jobs of PIT do.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # The run installs the tools from scratch, as the PIT jobs do.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: false
 
-      - name: Download the dependencies of Gradle
+      - name: Download the Gradle dependencies
         run: scripts/pit-job.sh dependencies "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -76,10 +57,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # ADR-011 the key of the newest report on main of each group, for all of its shards, and only when no other ref has a
-  # cache of the same key. A failure of GitHub fails the job, so that no shard splits by other costs than the others.
+  # ADR-011 the key of the newest report on main for each group, once for all of its shards, and only when no other ref
+  # has a cache with the same key. A GitHub failure fails the job, so that no shard splits by other costs than the
+  # other shards.
   find:
-    name: Find the reports of PIT
+    name: Find the PIT reports
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,9 +78,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The key of a report: the group, the settings of PIT and of the groups, and the run that wrote it. The report
-      # holds the mise.toml of its run, which scripts/pit-job.sh compares with that of the change.
-      - name: Find the report of the newest full run on main of each group
+      # A report key consists of the group, a hash of the PIT and group settings, and the ID of the run that wrote the
+      # report. The report holds the mise.toml of its run, which scripts/pit-job.sh compares with the one of the change.
+      - name: Find the report of the newest full run on main for each group
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -112,21 +94,19 @@ jobs:
   pitest:
     name: PIT (${{ matrix.name }})
     needs: [dependencies, find]
-    # The job dependencies is skipped when the caller passes the dependencies.
-    if: ${{ !cancelled() && needs.dependencies.result != 'failure' && needs.find.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read # list the caches, to check the scope of a report
     strategy:
       fail-fast: false
-      # ADR-011 the shards of each group, from the times of the night run 47734587603. The job reports lists the same
-      # groups with their numbers of shards.
+      # ADR-011 the shards of each group, sized by the times of the nightly run 47734587603. The job reports lists the
+      # same groups with their shard counts.
       matrix:
         include:
-          - name: detekt and models
+          - name: detekt, models, and pit-lines
             id: detekt-models
-            tasks: ":detekt:pitest :models:pitest"
+            tasks: ":detekt:pitest :models:pitest :pit-lines:pitest"
           - name: cli checks
             id: cli-checks
             packages: checks
@@ -164,31 +144,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The choice of the classes compares the checkout with the commit of the report.
-          fetch-depth: 0
           persist-credentials: false
 
-      # A full run, as in a release, and a pull request install the tools afresh, so that no cache that another run
-      # wrote can change what PIT tests. Only a push to main restores the cache of main and writes it.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      # The run installs the tools from scratch, so that no cache that another run wrote can change what PIT tests.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          cache: ${{ inputs.mode == 'changed' && github.event_name == 'push' && github.ref == env.MAIN_REF }}
+          cache: false
 
-      # ADR-011 the dependencies of Gradle from the job of this run that downloaded them, and from no other run
+      # ADR-011 the Gradle dependencies from the job of this run that downloaded them, never from another run
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gradle-dependencies
           path: ${{ runner.temp }}/gradle-dependencies
 
-      # The key that the job find named for the group of this shard, or nothing when main has no report of the group.
-      - name: Name the report of the group
+      # The key that the job find returned for the group of this shard, or empty when main has no report of the group.
+      - name: Look up the report key of the group
         id: report
         env:
           KEYS: ${{ toJSON(needs.find.outputs) }}
           GROUP: ${{ matrix.id }}
         run: echo "key=$(jq -r --arg group "$GROUP" '.[$group] // ""' <<<"$KEYS")" >> "$GITHUB_OUTPUT"
 
-      # ADR-011 exactly the report that the job find named for the group, the same for each of its shards. A shard
+      # ADR-011 exactly the report that the job find named for the group, the same for all of its shards. A shard
       # without it would split the classes by other costs, so it fails instead.
       - name: Restore the report of the newest full run on main
         id: restore
@@ -199,7 +176,8 @@ jobs:
           key: ${{ steps.report.outputs.key }}
           fail-on-cache-miss: true
 
-      # A cache of the same key that a run of another ref wrote after the job find may be the one that was restored.
+      # After the job find, a run of another ref may have written a cache with the same key, and the restore may have
+      # picked that cache.
       - name: Check that the report comes from main
         if: steps.report.outputs.key != ''
         env:
@@ -214,23 +192,18 @@ jobs:
 
       - name: Mutation testing
         env:
-          MODE: ${{ inputs.mode == 'changed' && 'changed' || 'full' }}
           TASKS: ${{ matrix.tasks || ':cli:pitest' }}
           PACKAGES: ${{ matrix.packages }}
           EXCLUDED: ${{ matrix.excluded }}
-          # The commit of a report has to be on the base branch of a pull request, or on the history of a push.
-          PIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
           PIT_DEPENDENCIES: ${{ runner.temp }}/gradle-dependencies/modules-2.tar
           PIT_SHARD: ${{ matrix.shard || 1 }}/${{ matrix.shards || 1 }}
           PIT_REPORT_KEY: ${{ steps.report.outputs.key }}
-        run: scripts/pit-job.sh "$MODE" "$TASKS" "$PACKAGES" "$EXCLUDED"
+        run: scripts/pit-job.sh full "$TASKS" "$PACKAGES" "$EXCLUDED"
 
-      # Only a full run on main whose shards pass keeps the report of a group. The job reports merges the reports of
-      # the shards and writes the cache of main, which no pull request can write.
-      - name: Pass the report of the shard to the job reports
-        if: >-
-          inputs.mode != 'changed' && github.ref == env.MAIN_REF &&
-          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      # Only a run on main with passing shards keeps the report of a group. The job reports merges the shard reports
+      # and writes the cache of main, which no pull request can write.
+      - name: Upload the shard report for the job reports
+        if: github.ref == env.MAIN_REF
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pit-part-${{ matrix.id }}-${{ matrix.shard || 1 }}
@@ -238,21 +211,19 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Keep the reports of PIT
+      - name: Keep the PIT reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitest-${{ matrix.id }}-${{ matrix.shard || 1 }}
           path: "*/build/reports/pitest/"
 
-  # ADR-011 the report of each group, merged from the reports of its shards, under a new key, so that the newest one
-  # wins
+  # ADR-011 the report of each group, merged from its shard reports and saved under a new key, so that the job find
+  # picks the newest report
   reports:
-    name: Keep the report of PIT (${{ matrix.id }})
+    name: Keep the PIT report (${{ matrix.id }})
     needs: pitest
-    if: >-
-      ${{ !cancelled() && inputs.mode != 'changed' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -260,7 +231,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: detekt-models, tasks: ":detekt:pitest :models:pitest", shards: 1}
+          - {id: detekt-models, tasks: ":detekt:pitest :models:pitest :pit-lines:pitest", shards: 1}
           - {id: cli-checks, shards: 1}
           - {id: cli-tests, shards: 3}
           - {id: cli-lang, shards: 3}
@@ -271,19 +242,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Name the report of PIT
+      - name: Compute the prefix of the report key
         id: key
         env:
           PREFIX: pit-report-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', '.github/workflows/pitest.yml', 'scripts/pit-job.sh') }}-
         run: echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
 
-      # A shard that failed passed no report, and the merge then fails, so that the group keeps no report.
+      # A failed shard uploads no report, so the merge fails and the group keeps no report.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pit-part-${{ matrix.id }}-*
           path: build/pit-parts
 
-      - name: Merge the reports of the shards
+      - name: Merge the shard reports
         env:
           TASKS: ${{ matrix.tasks || ':cli:pitest' }}
           SHARDS: ${{ matrix.shards }}

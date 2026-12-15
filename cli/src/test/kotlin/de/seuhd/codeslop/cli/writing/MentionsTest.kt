@@ -6,8 +6,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The text that names a word or a symbol instead of using it. Such text is the first column of a table of short labels,
- * a symbol that is no emoji, or a sentence in the words of a specification.
+ * Text that names a word or a symbol instead of using it. Such text is the first column of a table of short labels, a
+ * symbol that is not an emoji, or a sentence with a BCP 14 keyword that keeps the wording of its specification.
  */
 class MentionsTest {
     private val rules = WritingRule.of(Catalog.bundled).associateBy { it.id }

@@ -11,9 +11,9 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 
 /**
- * The Git hooks that run the runner `code-slop.sh`: `.githooks/pre-push` of this repository, the vendored `pre-push`,
- * and the `commit-msg` of a consumer. Each test pushes to a bare remote or commits, also from a linked worktree. A
- * script in place of `java` prints its arguments and its standard input, so the test needs neither Java nor a release.
+ * The Git hooks that call the runner `code-slop.sh`: `.githooks/pre-push` of this repository, the vendored `pre-push`,
+ * and the `commit-msg` hook of a consumer. Each test pushes to a bare remote or commits, also from a linked worktree. A
+ * script in place of `java` prints its arguments and its standard input, so the tests need neither Java nor a release.
  */
 class GitHookScriptsTest {
     @TempDir
@@ -76,6 +76,48 @@ class GitHookScriptsTest {
     }
 
     @Test
+    fun `stops the push while the runner of this checkout differs from HEAD, and runs it once it is committed`() {
+        own(remote = FIRST)
+        java(exitCode = 0)
+        val runner = repository.root.resolve("plugins/code-slop/hooks/code-slop.sh")
+        Files.writeString(runner, Files.readString(runner) + "# a change that no commit holds\n")
+
+        val (changed, output) = push(repository.root, "main")
+        repository.commit()
+        val committed = push(repository.root, "main")
+
+        assertThat(changed).isNotZero()
+        assertThat(output).contains("code-slop:", "plugins/code-slop/hooks/code-slop.sh").doesNotContain("java ")
+        assertThat(committed.first).isZero()
+        assertThat(committed.second).contains(checkReview())
+    }
+
+    @Test
+    fun `names the remote in a note of this checkout without the user information of its URL`() {
+        script(".githooks/pre-push", Files.readString(checkout.resolve(".githooks/pre-push")))
+        repository.commit()
+        val head = repository.git("rev-parse", "HEAD")
+        val url = "nope://oauth2:secret-token@example.invalid/repo.git"
+        val hook = ProcessBuilder("sh", ".githooks/pre-push", "origin", url).directory(repository.root.toFile())
+        hook.environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
+        val started = hook.redirectErrorStream(true).start()
+        started.outputStream.use { it.write("refs/heads/main $head refs/heads/main ${"0".repeat(40)}\n".toByteArray()) }
+        val notes =
+            started.inputStream
+                .bufferedReader()
+                .readLines()
+                .filter { it.startsWith("code-slop:") }
+        check(started.waitFor(TIMEOUT, TimeUnit.SECONDS))
+
+        assertThat(started.exitValue()).isNotZero()
+        assertThat(notes)
+            .singleElement()
+            .asString()
+            .contains("nope://example.invalid/repo.git")
+            .doesNotContain("secret-token")
+    }
+
+    @Test
     fun `stops the push when the worktree pins an older release than the remote, also without a commit`() {
         own(remote = FIRST)
         java(exitCode = 0)
@@ -105,6 +147,45 @@ class GitHookScriptsTest {
 
         assertThat(code).isNotZero()
         assertThat(output).contains("code-slop:", lacking).doesNotContain("java ")
+    }
+
+    @Test
+    fun `runs check-review on a first push to a remote without refs only when the worktree pins a release with it`() {
+        script(".githooks/pre-push", Files.readString(checkout.resolve(".githooks/pre-push")))
+        script("plugins/code-slop/hooks/code-slop.sh", plugin("hooks/code-slop.sh"))
+        repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
+        repository.commit()
+        repository.git("config", "core.hooksPath", ".githooks")
+        repository.git("remote", "add", "origin", remote.toString())
+        val other = Files.createDirectories(work.resolve("other.git")).toRealPath().also(Repository::bare)
+        repository.git("remote", "add", "other", other.toString())
+        java(exitCode = 2)
+
+        val unpinned = push(repository.root, "main")
+        repository.write("mise.toml", pin(FIRST))
+        val (code, output) = git(repository.root, "push", "-q", "other", "main")
+
+        assertThat(unpinned.first).isZero()
+        assertThat(unpinned.second).contains("code-slop:", FIRST).doesNotContain("java ")
+        assertThat(code).isNotZero()
+        assertThat(output).contains("-jar ${installed(FIRST)} check-review --pre-push other $other")
+    }
+
+    @Test
+    fun `the note of an unchecked push gives the worktree file on a first push and the remote commits otherwise`() {
+        own(remote = BEFORE)
+        java(exitCode = 2)
+        val published = repository.git("rev-parse", "origin/main").take(12)
+        val other = Files.createDirectories(work.resolve("other.git")).toRealPath().also(Repository::bare)
+        repository.git("remote", "add", "other", other.toString())
+        val file = "${repository.root.toRealPath()}/mise.toml"
+
+        val first = git(repository.root, "push", "-q", "other", "main")
+        val later = push(repository.root, "main")
+
+        assertThat(listOf(first, later).map { it.first }).containsOnly(0)
+        assertThat(first.second).contains("code-slop:", file, other.toString()).doesNotContain(published)
+        assertThat(later.second).contains("code-slop:", published, remote.toString()).doesNotContain(file)
     }
 
     @Test
@@ -299,8 +380,8 @@ class GitHookScriptsTest {
                 "perl"
             )
 
-        // External: https://git-scm.com/docs/git#Documentation/git.txt---exec-pathpath the directory of the programs
-        // of Git, which holds the git binary itself, also where the git of the PATH is a shim such as that of mise
+        // External: https://git-scm.com/docs/git#Documentation/git.txt---exec-pathpath the directory of the Git
+        // programs, which holds the git binary itself, also where the git on the PATH is a shim, such as the mise shim
         val GIT: String =
             ProcessBuilder("git", "--exec-path").start().let { process ->
                 val dir =

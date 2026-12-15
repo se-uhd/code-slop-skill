@@ -6,11 +6,11 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
-/** The files of the state of the hooks in the directory of code-slop, which the hooks of parallel calls share. */
+/** The hook state files in the code-slop directory, which hook calls that run in parallel share. */
 object StateFiles {
     /**
-     * Runs [action] under the lock on the file [lock] of the directory [dir], which it creates. The lock lasts until
-     * the channel of the file closes.
+     * Creates [dir] and runs [action] while it holds a lock on the file [lock] in [dir]. The lock lasts until the file
+     * channel closes.
      */
     fun <T> locked(
         dir: Path,
@@ -24,7 +24,7 @@ object StateFiles {
         }
     }
 
-    /** Replaces the file [file] with [text] in one step, so that a reader never sees a part of it. */
+    /** Replaces [file] with [text] in one atomic move, so that a reader never sees a partly written file. */
     fun replace(
         file: Path,
         text: String

@@ -11,10 +11,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.io.path.readText
 
 /**
- * The confirmation of `review-tests` and `review-tests-diff` runs the tests on a copy with a Git directory of its own.
- * A container that gets only the copy can then run them, as seuhd-infra runs its tests in a container of
- * `tests/Dockerfile`. The checkout of the user is a linked worktree as in seuhd-infra on 2026-12-03: a branch with a
- * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. It stays as it was. The
+ * The review skills run the tests and tools of a repository on a copy with its own Git directory, so that a container
+ * that gets only the copy can run them. seuhd-infra, for example, runs its tests in a container from
+ * `tests/Dockerfile`. The user's checkout is a linked worktree, as in seuhd-infra on 2026-12-03, with a branch with a
+ * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. The checkout stays unchanged. The
  * verification pass of `adversarial-review-diff` brings the head of a review record into such a copy.
  */
 class SkillCopiesTest {
@@ -109,12 +109,12 @@ class SkillCopiesTest {
     }
 
     @Test
-    fun `review-tests-diff brings the changed and the untracked files into the copy and leaves the checkout`() {
+    fun `review-tests brings the changed and the untracked files into the copy and leaves the checkout`() {
         val root = checkout()
         val before = state(root)
 
         sh(block("review-tests", "git clone"), root)
-        sh(block("review-tests-diff", "ls-files"), root)
+        sh(block("review-tests", "ls-files"), root)
 
         assertThat(copy.resolve("tests/mac-agent.bats").readText()).contains("-eq 21600")
         assertThat(copy.resolve("tests/fixtures/brew-outdated.json")).exists()
@@ -125,15 +125,53 @@ class SkillCopiesTest {
     }
 
     @Test
-    fun `review-tests-diff leaves the copy as it is when the working tree has no change`() {
+    fun `review-tests leaves the copy as it is when the working tree has no change`() {
         val root = checkout()
         git(root, "add", "-A")
         git(root, "commit", "-q", "--no-verify", "-m", "test: check the cache")
 
         sh(block("review-tests", "git clone"), root)
-        sh(block("review-tests-diff", "ls-files"), root)
+        sh(block("review-tests", "ls-files"), root)
 
         assertThat(git(copy, "status", "--porcelain")).isEmpty()
+    }
+
+    private fun commentsCopy(root: Path): String {
+        sh(block("review-comments", "git clone"), root)
+        sh(block("review-comments", "tar -C"), root)
+        sh(block("review-comments", "add -A"), root)
+        return block("review-comments", "diff --name-only")
+    }
+
+    @Test
+    fun `review-comments does not list a file of the copy after a run of a tool that changes nothing`() {
+        val root = checkout()
+        val listing = commentsCopy(root)
+
+        val changed = sh(listing, root)
+
+        assertThat(changed).isEmpty()
+        assertThat(copy.resolve("tests/fixtures/brew-outdated.json")).exists()
+    }
+
+    @Test
+    fun `review-comments lists the files that a formatter changed in the copy and restores them for the next run`() {
+        val root = checkout()
+        val before = state(root)
+        val listing = commentsCopy(root)
+        Files.writeString(copy.resolve("tests/mac-agent.bats"), "@test \"cache\" { true; }\n")
+        Files.writeString(copy.resolve("mac/agent.sh"), "CACHE_SECONDS=21600\n\nRETRY_SECONDS=3600\n")
+        Files.writeString(copy.resolve("mac/generated.sh"), "true\n")
+
+        val changed = sh(listing, root)
+        sh(block("review-comments", "clean -fdq"), root)
+
+        assertThat(changed.lines())
+            .containsExactlyInAnyOrder("mac/agent.sh", "tests/mac-agent.bats", "mac/generated.sh")
+        assertThat(sh(listing, root)).isEmpty()
+        assertThat(copy.resolve("tests/mac-agent.bats")).hasSameTextualContentAs(root.resolve("tests/mac-agent.bats"))
+        assertThat(copy.resolve("tests/fixtures/brew-outdated.json")).exists()
+        assertThat(state(root)).isEqualTo(before)
     }
 
     @Test
@@ -169,8 +207,44 @@ class SkillCopiesTest {
         assertThat(state(root)).isEqualTo(before)
     }
 
+    @Test
+    fun `each skill names the step of review-tests that makes the copy by its number and its title`() {
+        val steps =
+            STEP
+                .findAll(skills.resolve("review-tests/SKILL.md").readText())
+                .associate { it.groupValues[1] to (it.groupValues[2] to it.groupValues[3]) }
+        val references =
+            listOf("review-tests", "review-tests-diff").flatMap { skill ->
+                REFERENCE.findAll(skills.resolve("$skill/SKILL.md").readText()).map { skill to it.groupValues }.toList()
+            }
+
+        assertThat(references.map { it.first }.distinct())
+            .containsExactlyInAnyOrder("review-tests", "review-tests-diff")
+        assertThat(references).allSatisfy { (_, reference) ->
+            val (title, body) = steps.getValue(reference[1])
+            assertThat(title).isEqualTo(reference[2])
+            assertThat(body).contains("git clone", "ls-files -z")
+        }
+    }
+
+    @Test
+    fun `review-comments and review-writing make the copy with the commands of review-tests`() {
+        val clone = block("review-tests", "git clone")
+        val files = block("review-tests", "ls-files")
+
+        assertThat(listOf("review-comments", "review-writing")).allSatisfy { skill ->
+            assertThat(listOf(block(skill, "git clone"), block(skill, "tar -C"))).containsExactly(clone, files)
+        }
+    }
+
     private companion object {
         const val TIMEOUT = 60L
         val BLOCK = Regex("^ *```sh\\n(.*?)^ *```$", setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL))
+        val STEP =
+            Regex(
+                """^(\d+)\. \*\*([^*]+?)\.\*\*(.*?)(?=^\d+\. \*\*|^#|\z)""",
+                setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL)
+            )
+        val REFERENCE = Regex("""step (\d+), \*\*([^*]+)\*\*""")
     }
 }

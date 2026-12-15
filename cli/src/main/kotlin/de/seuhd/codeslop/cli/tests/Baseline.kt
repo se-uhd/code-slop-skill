@@ -6,12 +6,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The committed count of the errors of each rule in each file that a repository tolerates. A count may only fall: A
- * new error fails the scan, and an old one is tolerated until someone removes it.
+ * The committed error counts per rule and file that a repository tolerates. A count may only go down: A new error
+ * fails the scan, and an old one stays tolerated until someone removes it.
  */
 class Baseline(
     val counts: Map<Key, Int>,
-    /** The numbers of the lines that are no entry, such as a line with spaces instead of tabs, which allow nothing. */
+    /** The numbers of the lines that are not valid entries, such as a line with spaces instead of tabs. */
     val malformed: List<Int> = emptyList()
 ) {
     data class Key(
@@ -29,8 +29,8 @@ class Baseline(
     fun allowed(key: Key): Int = counts[key] ?: 0
 
     /**
-     * The entries that allow more than [base], after the files that [renames] moved get their new paths in both, by
-     * path and rule. `scan-tests --check-baseline-against` and the hooks compare a baseline this way (ADR 012).
+     * The entries that allow more than [base], sorted by path and rule, after both baselines take the new paths of
+     * [renames]. `scan-tests --check-baseline-against` and the hooks compare baselines this way (ADR 012).
      */
     fun raisesOver(
         base: Baseline,
@@ -44,7 +44,7 @@ class Baseline(
             .sortedWith(compareBy({ it.key.path }, { it.key.rule }))
     }
 
-    /** The baseline with the paths that [renames] moved replaced by their new paths, with the counts added up. */
+    /** The baseline with the old paths of [renames] replaced by the new ones, adding up counts that share a key. */
     fun renamed(renames: Map<String, String>): Baseline =
         Baseline(
             counts.entries
@@ -53,11 +53,10 @@ class Baseline(
             malformed
         )
 
-    /** A failure for each line of [malformed] in the baseline at [path], which names the line. */
+    /** A failure for each line of [malformed], prefixed with [path] and the line number. */
     fun problems(path: String): List<String> =
         malformed.map {
-            "$path:$it: The line is no entry of the baseline, which holds a rule, a file, and a count, separated " +
-                "by tabs."
+            "$path:$it: The line is not a baseline entry: a rule, a file, and a count, separated by tabs."
         }
 
     fun write(file: Path) {
@@ -76,7 +75,7 @@ class Baseline(
                 "only fall (scan-tests --update-baseline)."
         private const val FIELDS = 3
 
-        /** The path of the baseline that `[tests] baseline` of [config] names, or [DEFAULT_PATH]. */
+        /** The baseline path that `[tests] baseline` sets in [config], or [DEFAULT_PATH]. */
         fun path(config: Config): String = config.string("tests.baseline") ?: DEFAULT_PATH
 
         /** The entries of [text], where a line may end with whitespace, and the numbers of its malformed lines. */
@@ -96,7 +95,7 @@ class Baseline(
             return Baseline(counts, malformed)
         }
 
-        /** Whether [file] starts with the header of a baseline, so that a command may replace it. */
+        /** Whether [file] starts with the baseline header, so that a command may overwrite it. */
         fun isBaseline(file: Path): Boolean =
             Files.isRegularFile(file) && Files.newBufferedReader(file).use { it.readLine() } == HEADER
 

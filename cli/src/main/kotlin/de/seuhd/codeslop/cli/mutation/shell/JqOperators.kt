@@ -3,10 +3,10 @@ package de.seuhd.codeslop.cli.mutation.shell
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The operators of jq, which change the code of a module or of a jq program in a shell script. `boundary` swaps `<` and
- * `<=`, and `>` and `>=`. `and` puts `and` for `or`. `select` deletes a `select(...)`, and `alternative` deletes a
- * `// x` up to the end of its operand. `unique` puts `unique` for `unique_by(...)`. `limit` adds 1 to a number that
- * limits a slice or `range`. `anchor` deletes `\A` or `\z` from a pattern in a string.
+ * The jq operators, which change the code of a jq module or of a jq program in a shell script. `boundary` swaps `<` and
+ * `<=`, and `>` and `>=`. `and` replaces `or` with `and`. `select` replaces a `select(...)` with `.`, and `alternative`
+ * deletes a `// x` up to the end of its operand. `unique` replaces `unique_by(...)` with `unique`. `limit` adds 1 to a
+ * number that bounds a slice or a `range`. `anchor` deletes `\A` or `\z` from a pattern in a string.
  */
 object JqOperators : Operators {
     private val comparison = Regex("""<=|>=|<|>""")

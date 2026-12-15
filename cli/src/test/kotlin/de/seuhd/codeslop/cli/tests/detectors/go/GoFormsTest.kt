@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of the second adversarial review of the Go detectors. */
+/** The forms that the second adversarial review of the Go detectors found. */
 class GoFormsTest {
     @TempDir
     lateinit var root: Path

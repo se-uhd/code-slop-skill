@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * A kind of text, as the field `kinds` of a rule of `rules/writing.toml` holds it. The files and the commits of a
- * repository hold some kinds. The others are the texts of a session: what an agent posts, such as a pull request, what
- * it hands to a subagent or gets back from one, and what it replies.
+ * A kind of text, as listed in the field `kinds` of a rule in `rules/writing.toml`. Some kinds are in the files and
+ * commits of a repository. The others are session texts: what an agent posts, such as a pull request, its briefs to
+ * subagents, their reports, and its replies.
  */
 enum class TextKind(
     val key: String
@@ -13,14 +13,14 @@ enum class TextKind(
     DOC("doc"),
     MESSAGE("message"),
 
-    /** A text that tells an agent or a person what to do, such as a skill, `AGENTS.md`, or a rule of a catalog. */
+    /** A text with directions for an agent or a person, such as a skill, `AGENTS.md`, or a rule of a catalog. */
     INSTRUCTION("instruction"),
     POST("post"),
     BRIEF("brief"),
     REPORT("report"),
     REPLY("reply");
 
-    /** Whether the text is Markdown outside the files of a repository, whose examples are those of [DOC]. */
+    /** Whether the text is session Markdown outside the repository files. It also uses the examples of [DOC]. */
     val session: Boolean get() = this == POST || this == BRIEF || this == REPORT || this == REPLY
 
     companion object {
@@ -29,10 +29,10 @@ enum class TextKind(
 }
 
 /**
- * A piece of prose of one [kind], such as a comment group, a block of a Markdown file, a bullet of a commit message,
- * or a message that a program prints. [line] is the line of its first line in the file, or in the commit message.
- * [indent] counts the spaces before the mark of a list item of a Markdown file, so that a nested item has more.
- * [alert] tells whether the passage is the text of a GitHub alert, such as `> [!NOTE]`.
+ * A piece of prose of one [kind], such as a comment group, a Markdown block, a bullet of a commit message, or a
+ * message that a program prints. [line] is the number of its first line in the file or the commit message. [indent]
+ * counts the spaces before the marker of a Markdown list item, so a nested item has more. [alert] is true for the text
+ * of a GitHub alert, such as `> [!NOTE]`.
  */
 data class Passage(
     val kind: TextKind,
@@ -44,23 +44,26 @@ data class Passage(
     val alert: Boolean = false
 ) {
     /**
-     * The part of a document that a passage is. A [Role.TITLE] is a heading of the first level. A table row and a
-     * quotation hold no sentences of the writer.
+     * The part of a document that a passage is. A [Role.TITLE] is a first-level heading. A table row and a quotation
+     * do not hold sentences by the writer.
      */
     enum class Role { TEXT, TITLE, HEADING, ITEM, TABLE, QUOTE }
 
-    /** Whether the passage is a heading of any level, the title of the document included. */
+    /** Whether the passage is a heading of any level, including the document title. */
     val heading: Boolean get() = role == Role.TITLE || role == Role.HEADING
 
-    /** The lines without code spans, links, URLs, and quotations, each replaced by one word, as [Prose.clean] does. */
+    /**
+     * The lines as [Prose.clean] cleans them, with each code span, URL, and quotation replaced by one word, and each
+     * link replaced by its text.
+     */
     val prose: List<String> by lazy { Prose.clean(lines, values = kind == TextKind.MESSAGE) }
 
-    /** Whether the passage is in English, or too short to tell, as [English] reads it. */
+    /** Whether [English] reads the passage as English or finds it too short for a decision. */
     val english: Boolean by lazy { English.reads(prose) != false }
 
     /**
-     * The lines in another language than English, such as the original above its translation. A line too short to tell
-     * takes the language of the passage.
+     * The lines in a language other than English, such as an original above its translation. A line too short for a
+     * decision takes the language of the passage.
      */
     val otherLines: Set<Int> by lazy {
         prose
@@ -70,7 +73,7 @@ data class Passage(
             .toSet()
     }
 
-    /** The sentences of the passage with their lines. A `\\n` of a message breaks its line. */
+    /** The sentences of the passage with their line numbers. In a message, a `\\n` breaks the line. */
     val sentences: List<Sentence> by lazy {
         if (role == Role.TABLE || role == Role.QUOTE) {
             emptyList()
@@ -80,7 +83,7 @@ data class Passage(
     }
 }
 
-/** A sentence of a passage, and the line where it starts. [segment] counts the paragraphs and items of the passage. */
+/** A sentence of a passage and the line where it starts. [segment] is the index of its paragraph or item. */
 data class Sentence(
     val text: String,
     val line: Int,
@@ -89,15 +92,15 @@ data class Sentence(
     val words: List<String> get() = text.split(' ').filter { word -> word.any(Char::isLetterOrDigit) }
 }
 
-/** The text of a writing rule that a [WritingDetector] found, at a line of a file or of a commit message. */
+/** A finding of a writing rule that a [WritingDetector] reports at a line of a file or a commit message. */
 data class WritingFinding(
     val rule: String,
     val path: String,
     val line: Int,
     val message: String,
-    /** Whether a review judges the finding: a finding of a heuristic rule, or of a candidate kind of its rule. */
+    /** Whether a review judges the finding, as for a heuristic rule or a candidate kind of its rule. */
     val candidate: Boolean = false,
-    /** The line of the label of the list of the finding, whose exemption comment exempts the finding too. */
+    /** The line of the label above the list that holds the finding. An exemption comment there exempts it too. */
     val label: Int? = null,
     /** Whether the passage names a reason why a step waits, which the hooks skip in an answer to their question. */
     val reason: Boolean = false
@@ -105,9 +108,9 @@ data class WritingFinding(
     override fun toString(): String = "$path:$line: $message"
 }
 
-/** How the detectors read prose: the cleaned lines and the sentences. */
+/** Cleans prose and splits it into sentences for the detectors. */
 object Prose {
-    /** The word that stands for a code span, a link target, a URL, a quotation, or a placeholder of a value. */
+    /** The word that stands in for a code span, a link target, a URL, a quotation, or a value placeholder. */
     const val PLACEHOLDER = "X"
 
     private val CODE = Regex("`+[^`]*`+")
@@ -119,9 +122,9 @@ object Prose {
     private val VALUE = Regex("""\$\{[^}]*}|\$\w+|%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]|\{\d*}""")
 
     /**
-     * [line] with each code span, HTML element of code such as `<kbd>`, URL, quotation, and reference of a doc comment
-     * replaced by one word, and the text of a link without its target. A quotation keeps the mark that ends it, and a
-     * URL keeps none of the marks after it. With [values], a placeholder of a value in a message is one word too.
+     * [line] with each code span, HTML code element such as `<kbd>`, URL, quotation, and reference in a doc comment
+     * replaced by one word, and each link replaced by its text. A quotation keeps its closing mark, and punctuation
+     * after a URL stays. With [values], a value placeholder in a message becomes one word too.
      */
     fun clean(
         line: String,
@@ -140,9 +143,9 @@ object Prose {
     }
 
     /**
-     * [lines] cleaned as [clean] cleans one line. A code span or a quotation that a line opens and a later line of its
-     * paragraph closes is one word on the line that opens it, and [Quotations] tells the quotes apart. Each cleaned
-     * line stays at the line of its text.
+     * [lines], each cleaned as [clean] cleans one line. A code span or a quotation that continues on later lines of its
+     * paragraph becomes one word on the line where it opens, and [Quotations] distinguishes the quotes. The result has
+     * one cleaned line for each line of [lines].
      */
     fun clean(
         lines: List<String>,
@@ -190,8 +193,8 @@ object Prose {
     }
 
     /**
-     * The sentences of [lines] from line [first]. A blank line, an item, a tag, a row of a table with a gap of two
-     * spaces, and a line after a row or a colon start a paragraph. A sentence ends at `.`, `!`, or `?` before a
+     * The sentences of [lines], numbered from line [first]. A paragraph starts at a blank line, an item, a tag, a row
+     * with a gap of two spaces, and a line after such a row or a colon. A sentence ends at `.`, `!`, or `?` before a
      * space, except after an abbreviation such as `e.g.`. With [escapes], a `\\n` breaks a line as a line break does.
      */
     fun sentences(

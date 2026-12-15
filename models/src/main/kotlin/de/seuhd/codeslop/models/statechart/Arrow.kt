@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.models.statechart
 
 /**
- * An arrow of a chart, which stands for every step between two chart states.
+ * An arrow of a chart, which stands for all steps from one chart state to another.
  *
  * @property from the path of the state at the start of the arrow
  * @property to the path of the state at the end of the arrow

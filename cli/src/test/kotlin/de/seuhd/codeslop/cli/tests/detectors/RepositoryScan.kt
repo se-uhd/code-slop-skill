@@ -8,8 +8,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Scans the test files of a repository in [root] with every detector and every profile, as a scan of the repository
- * does, without Git and without a baseline. The files of the repository are the files that a call writes.
+ * Scans the test files of a repository in [root] with every detector and every profile, as a repository scan does,
+ * without Git and without a baseline. The repository holds only the files that a call writes.
  */
 class RepositoryScan(
     private val root: Path,
@@ -28,7 +28,7 @@ class RepositoryScan(
         return Scanner(root, config, files = files.keys.toList()).scan(paths, Baseline(emptyMap()))
     }
 
-    /** The lines of the errors of [rule] in the test file [path] with [text], next to the [production] files. */
+    /** The error lines of [rule] in the test file [path] with [text], next to the [production] files. */
     fun errors(
         rule: String,
         path: String,
@@ -36,7 +36,7 @@ class RepositoryScan(
         production: Map<String, String> = emptyMap()
     ): List<Int> = scan(production + (path to text), listOf(path)).errors.filter { it.rule == rule }.map { it.line }
 
-    /** The lines of the candidates of [rule] in the test file [path] with [text], next to the [production] files. */
+    /** The candidate lines of [rule] in the test file [path] with [text], next to the [production] files. */
     fun candidates(
         rule: String,
         path: String,

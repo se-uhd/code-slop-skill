@@ -32,6 +32,13 @@ class ShellLexerTest {
     }
 
     @Test
+    fun `reads a text that ends in a backslash`() {
+        val text = "echo a \\"
+
+        assertThat(Lexer.lex(text, Syntax.Shell).code).isEqualTo(text)
+    }
+
+    @Test
     fun `blanks the body of a heredoc up to its delimiter line`() {
         val text = $$"cat <<EOF\nhello $x\nEOF\necho done"
 

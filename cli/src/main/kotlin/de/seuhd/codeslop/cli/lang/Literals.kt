@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.lang
 /**
  * The string literals of the tokens of a file, each as the range of its tokens. A plain literal is one string token,
  * and a template spans the tokens from its first literal part to its last, with the code of its interpolations.
- * [templates] gives the tokens and the text of the template of each of its parts by the index of the part.
+ * [templates] maps the index of each template part to the tokens and the text of its template.
  */
 class Literals(
     private val tokens: Tokens,

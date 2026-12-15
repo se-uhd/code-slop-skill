@@ -9,8 +9,9 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
 /**
- * The operators of the shell sampler, with the real cases of `mac/agent.sh` and `lib/mac-report.jq` of seuhd-infra at
- * 1181d5c. A mutant changes one place of the code, and none changes a string, a comment, or an awk or perl program.
+ * The mutation operators of the shell sampler, with real cases from `mac/agent.sh` and `lib/mac-report.jq` of
+ * seuhd-infra at 1181d5c. Each mutant changes one place in the code, and no mutant changes a string, a comment, or an
+ * awk or perl program.
  */
 class SamplerOperatorsTest {
     private fun mutants(
@@ -49,7 +50,7 @@ class SamplerOperatorsTest {
     }
 
     @Test
-    fun `adds no guard to true, or inside a test or arithmetic, also nested or open to the end`() {
+    fun `does not add a guard to true, or inside a test or arithmetic, also nested or open to the end`() {
         val script =
             $$"[[ $a == 1 || b == 2 ]] || log one\n" +
                 "(( (a) > 1 || b )) || log two\n" +

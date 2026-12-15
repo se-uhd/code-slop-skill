@@ -12,9 +12,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The lines of third-party text that the review of 2026-11-29 found among the false findings of the deterministic
- * writing rules, and the lines of the same rules that stay findings. Each finding names its line and whether it is a
- * candidate.
+ * Lines of third-party text that the review of 2026-11-29 found among the false findings of the deterministic writing
+ * rules, and lines that remain findings of the same rules. Each finding gives its line and whether it is a candidate.
  */
 class RuleSensesTest {
     @TempDir
@@ -121,6 +120,15 @@ class RuleSensesTest {
             3 to false,
             3 to false
         )
+    }
+
+    @Test
+    fun `no-worth-noting-phrases passes the transitions notably and crucially, which the general rules allow`() {
+        val transitions = doc("Notably, the cache holds the prices.\n\nCrucially, the lock is held until the commit.")
+        val leadIn = doc("Importantly, the cache holds the prices.")
+
+        assertThat(found("no-worth-noting-phrases", transitions)).isEmpty()
+        assertThat(found("no-worth-noting-phrases", leadIn)).containsExactly(1 to false)
     }
 
     @Test

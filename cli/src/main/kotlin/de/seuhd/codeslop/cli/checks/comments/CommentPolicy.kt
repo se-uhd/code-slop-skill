@@ -7,15 +7,15 @@ import java.util.regex.PatternSyntaxException
 /**
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
  *
- * @property languages the languages to check, which the configuration of a repository names, or null when it names none
+ * @property languages the languages of the check in the configuration, or null when the configuration lists none
  * @property rules the rules that the check applies, all of [RULES] by default
  * @property adrDirectory the folder of the decision records, or null to take the first of [ADR_DIRECTORIES] that exists
  * @property pointers the kinds of pointer that `comment-is-a-pointer` takes: `adr`, `adr-draft`, `doc`, and `external`
  * @property externalPrefix the text that opens the pointer to an external constraint, before its link
  * @property onePointerLine whether a pointer has one line, unless it is external or starts with an exemption comment
- * @property maxDocLines the lines of a doc comment, or null for no limit, as `short-doc-comment` has no default
- * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
- * @property maxLineLength the characters of a line with a comment, or null for no limit (`short-comment-lines`)
+ * @property maxDocLines the maximum lines of a doc comment, or null for no limit, as `short-doc-comment` has no default
+ * @property maxPackageLines the maximum lines of a package comment, [maxDocLines] unless the table sets it
+ * @property maxLineLength the maximum characters of a line with a comment, or null for no limit (`short-comment-lines`)
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
@@ -38,14 +38,14 @@ data class CommentPolicy(
     val externalPrefix: String = EXTERNAL_PREFIX,
     val maxLineLength: Int? = null
 ) {
-    /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
+    /** This policy for a run with `--drafts` when [drafts] is true, which accepts drafts if [draftFlag] allows it. */
     fun withDrafts(drafts: Boolean): CommentPolicy =
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
     /**
      * The problems of the table: a rule that `check-comments` does not have, `short-doc-comment` or
-     * `short-comment-lines` in [rules] without a limit, or a directive that is no pattern. [named] tells whether the
-     * table names its rules.
+     * `short-comment-lines` in [rules] without a limit, or a directive that is not a valid pattern. [named] is true
+     * when the table lists its rules.
      */
     fun problems(named: Boolean = false): List<String> =
         listOfNotNull(
@@ -58,7 +58,7 @@ data class CommentPolicy(
             }
         ) + directives.mapNotNull(::invalid)
 
-    /** The patterns of [directives]. Throws [ConfigException] for a pattern that is no regular expression. */
+    /** The patterns of [directives]. Throws [ConfigException] for a pattern that is not a valid regular expression. */
     fun directivePatterns(): List<Regex> =
         directives.map { pattern -> invalid(pattern)?.let { throw ConfigException(it) } ?: Regex(pattern) }
 
@@ -67,11 +67,11 @@ data class CommentPolicy(
             Regex(pattern)
             null
         } catch (e: PatternSyntaxException) {
-            "[comments] directives holds \"$pattern\", which is no regular expression: ${e.description}."
+            "[comments] directives holds \"$pattern\", which is not a valid regular expression: ${e.description}."
         }
 
     companion object {
-        /** The policy of the table [config]. Throws [ConfigException] for a wrong type or a maximum below 1. */
+        /** Reads the policy from the table [config]. Throws [ConfigException] for a wrong type or a maximum below 1. */
         fun from(config: Config): CommentPolicy {
             val maxDocLines = maximum(config, "max-doc-lines")
             return CommentPolicy(
@@ -98,7 +98,7 @@ data class CommentPolicy(
             key: String
         ): Int? =
             config.int(key)?.also {
-                if (it < 1) throw ConfigException("[comments] $key is $it, and a maximum is at least 1.")
+                if (it < 1) throw ConfigException("[comments] $key is $it, but a maximum must be at least 1.")
             }
 
         /** The rules of `check-comments`. */
@@ -112,7 +112,7 @@ data class CommentPolicy(
                 "short-comment-lines"
             )
 
-        /** The folders of decision records of the common layouts, in the order in which the check looks for them. */
+        /** The usual folders of decision records, in the order in which the check looks for them. */
         val ADR_DIRECTORIES = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")
 
         private const val EXTERNAL_PREFIX = "External: "

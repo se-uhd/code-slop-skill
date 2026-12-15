@@ -13,11 +13,11 @@ import kotlin.io.path.name
  * and the trailers as the last paragraph. With [body] [BodyStyle.BULLETS], the body holds only bullets, after an
  * optional summary. With [subjectStyle] [SubjectStyle.PLAIN], the subject is text without a type and a scope.
  *
- * @property maxSubject the characters of the subject, or null for no limit
- * @property maxLine the characters of a line of the body, or null for no limit
+ * @property maxSubject the maximum length of the subject in characters, or null for no limit
+ * @property maxLine the maximum length of a body line in characters, or null for no limit
  * @property subjectPeriod whether the subject may end with a period
- * @property skipAuthors globs over the author email of a commit that a range leaves out, in which only `*` is special
- * @property checkMerges whether a message file is checked while Git records a merge
+ * @property skipAuthors globs of the author emails whose commits a range skips, in which only `*` is special
+ * @property checkMerges whether the check reads a message file while Git records a merge
  * @property advice the line that follows the violations, or null for none
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
  * @property scopes the allowed scopes, or null for any scope that matches [scopePattern]
@@ -78,7 +78,7 @@ data class CommitFormat(
 
     val subject = Regex("""^($typeAlternatives)(\($scope\))${if (scopeRequired) "" else "?"}!?: [^ ]""")
 
-    /** The form of [subject] with any scope, so that a message can name the scope when only the scope is wrong. */
+    /** [subject] with any scope, so that a message can name the scope when only the scope is wrong. */
     val subjectWithAnyScope = Regex("""^($typeAlternatives)\([^()]*\)!?: [^ ]""")
 
     /** The types for a message, such as `feat, fix, or docs`. */
@@ -88,8 +88,9 @@ data class CommitFormat(
     val scopeList: String = scopes?.let(::list) ?: "the pattern $scopePattern"
 
     /**
-     * The format with the scopes of [scopeDirectories] in the worktree at [root] added to [scopes]. A pattern adds the
-     * name of each directory at its `*` that holds the rest of the pattern, so that a new directory is a scope.
+     * This format with [scopes] extended by the directories that [scopeDirectories] match in the worktree at [root]. A
+     * pattern adds the name of each directory at its `*` that contains the rest of the pattern, so a new directory is a
+     * scope.
      */
     fun withScopesOf(root: Path): CommitFormat =
         if (scopeDirectories.isEmpty()) {
@@ -98,7 +99,7 @@ data class CommitFormat(
             copy(scopes = (scopes.orEmpty() + scopeDirectories.flatMap { directories(root, it) }).distinct().sorted())
         }
 
-    /** Whether a range leaves out the commits of the author with [email]. */
+    /** Whether a range skips the commits of the author with [email]. */
     fun skips(email: String): Boolean = skipAuthors.any { glob(it).matches(email) }
 
     companion object {
@@ -111,7 +112,7 @@ data class CommitFormat(
         /** A token and `: ` or ` #`, with `BREAKING CHANGE` as a token, as in the footers of Conventional Commits. */
         const val DEFAULT_TRAILER = """^(?:BREAKING CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #).+"""
 
-        /** Whether the configuration [config] of a repository sets a format, with a table `[commit]`. */
+        /** Whether [config] sets a format with a table `[commit]`. */
         fun chosen(config: Config): Boolean = config.value("commit") is Map<*, *>
 
         /**
@@ -159,7 +160,7 @@ data class CommitFormat(
                     ?: SubjectStyle.CONVENTIONAL
             val conventional = CONVENTIONAL_KEYS.filter { config.value(it) != null }
             require(style == SubjectStyle.CONVENTIONAL || conventional.isEmpty()) {
-                "[commit] subject = \"plain\" has no type and no scope, so it takes no ${list(conventional)}."
+                "[commit] subject = \"plain\" has no type and no scope, so it does not allow ${list(conventional)}."
             }
             return style
         }
@@ -213,9 +214,9 @@ data class CommitFormat(
 }
 
 /**
- * How a message is cleaned up before the checks.
+ * How the check cleans up a message before it checks it.
  *
- * @property commentLinesAlways whether `#` lines leave every message (`comment-lines = "always"`) or a message file
+ * @property commentLinesAlways whether `#` lines go from every message (`comment-lines = "always"`) or a message file
  * @property scissors whether a message file ends at the scissors line of `git commit --verbose`
  * @property trimTrailingWhitespace whether a line loses its trailing whitespace, as Git stores a message
  */

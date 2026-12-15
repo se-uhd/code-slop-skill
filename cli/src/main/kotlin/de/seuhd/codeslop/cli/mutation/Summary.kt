@@ -1,9 +1,9 @@
 package de.seuhd.codeslop.cli.mutation
 
 /**
- * The numbers of a mutation report that the review skills use. The mutation score counts the killed of all valid
- * mutants, and the test strength the killed of the covered ones. The tests that kill no mutant and the surviving
- * mutants follow.
+ * The figures from a mutation report that the review skills use. The mutation score is the share of valid mutants that
+ * the tests killed, and the test strength is the share of covered mutants that they killed. [format] then lists the
+ * tests that do not kill a mutant and the surviving mutants.
  */
 data class Summary(
     val total: Int,
@@ -12,7 +12,10 @@ data class Summary(
     val noCoverage: Int,
     val score: Double,
     val strength: Double,
-    /** The tests that kill no mutant, or null when the report cannot tell, for the reason in [unknownKillingTests]. */
+    /**
+     * The tests that do not kill a mutant, or null when the report does not show them, for the reason in
+     * [unknownKillingTests].
+     */
     val testsWithoutKill: List<String>?,
     val survivors: List<Mutant>,
     val unknownKillingTests: String? = null
@@ -22,9 +25,9 @@ data class Summary(
             appendLine("Mutants: $total, killed $killed, survived $survived, without coverage $noCoverage")
             appendLine("Mutation score: ${percent(score)}, test strength: ${percent(strength)}")
             if (testsWithoutKill == null) {
-                appendLine("Tests that kill no mutant: unknown, because $unknownKillingTests")
+                appendLine("Tests that do not kill a mutant: unknown, because $unknownKillingTests")
             } else {
-                appendLine("Tests that kill no mutant (${testsWithoutKill.size}):")
+                appendLine("Tests that do not kill a mutant (${testsWithoutKill.size}):")
                 testsWithoutKill.forEach { appendLine("  $it") }
             }
             appendLine("Surviving mutants (${survivors.size}):")

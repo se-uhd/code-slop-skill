@@ -1,9 +1,9 @@
-# How the comment rules show in TypeScript and JavaScript. A doc comment starts with /** and is not /**/.
+# The comment rules for TypeScript and JavaScript. A doc comment starts with /** and is not /**/.
 title = "Comments in TypeScript and JavaScript"
 kind = "comments"
 doc-markers = ["/**"]
 # The directives of TypeScript, ESLint, Prettier, Biome, Istanbul, c8, Vitest, Deno, TSLint, JSX, Flow, Vite, webpack,
-# and source maps, and the comments of ESLint and JSHint that only a block comment holds.
+# and source maps, and the ESLint and JSHint directives that only a block comment can hold.
 directives = [
   '^/[/*]+\s?(?:@ts-|<reference |eslint\b|prettier-|#region|#endregion|biome-ignore\b|istanbul ignore\b|c8 ignore\b)',
   '^/[/*]+\s?(?:v8 ignore\b|deno-(?:lint|fmt)-ignore|tslint:|@jsx|@flow\b|@vite-ignore|webpack[A-Z]\w*:)',
@@ -28,9 +28,8 @@ tool = "ESLint: no-warning-comments"
 bad = "// TODO: remove the retry"
 good = "const retries = 0;"
 
-# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
-# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
-# (rules/writing.toml).
+# The messages that a program prints, logs, or throws: the string literals in a call whose simple or qualified name
+# matches a pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
 [messages]
 calls = [
   'console\.(?:log|info|warn|error|debug)', '[A-Z]\w*Error', '(?:\w+\.)*(?:log|logger)\.(?:trace|debug|info|warn|error)',

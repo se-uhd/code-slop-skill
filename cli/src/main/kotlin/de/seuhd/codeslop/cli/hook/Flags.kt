@@ -5,15 +5,15 @@ internal class Flags(
     private val valued: String = "",
     private val valuedLong: Set<String> = emptySet()
 ) {
-    /** The wanted options of a command line as pairs of the key and the value, and the words that are no options. */
+    /** The wanted options of a command line as key and value pairs, and its positional arguments. */
     data class Parsed(
         val options: List<Pair<String, String>>,
         val positional: List<String>
     )
 
     /**
-     * The options of [args] as pflag, the parser of gh and glab, reads them. In a group of short options such as
-     * `-db value`, each letter before the first one that takes a value is a switch.
+     * Parses [args] as pflag, the option parser of gh and glab, does. In a group of short options such as
+     * `-db value`, each letter before the first letter that takes a value is a switch.
      */
     fun parse(args: List<String>): Parsed {
         val options = mutableListOf<Pair<String, String>>()

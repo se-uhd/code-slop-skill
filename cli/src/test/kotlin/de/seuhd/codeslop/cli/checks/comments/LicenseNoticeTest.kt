@@ -17,7 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
-/** The license notice of a file, which is no comment for the comment rules and no prose for the writing rules. */
+/** The license notice of a file, which neither the comment rules nor the writing rules check. */
 class LicenseNoticeTest {
     @TempDir
     private lateinit var dir: Path
@@ -50,7 +50,7 @@ class LicenseNoticeTest {
     }
 
     @Test
-    fun `a license notice that documents the package keeps no limit of a doc comment`() {
+    fun `a license notice that documents the package does not keep a limit of a doc comment`() {
         val code =
             "// Copyright 2017 The Go Authors. All rights reserved.\n// Use of this source code is governed by a " +
                 "BSD-style\n// license that can be found in the LICENSE file.\npackage p\n"

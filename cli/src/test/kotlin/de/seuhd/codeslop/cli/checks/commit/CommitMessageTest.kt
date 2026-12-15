@@ -6,12 +6,12 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
 // runs compare
 
 /**
- * The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption, with the format of
- * a required body of bullets and lowercase scopes that their `[commit]` tables set.
+ * The cases of `scripts/test-check-commit-message.sh` in coffee-kitty and campus-coffee-consumption, with the format
+ * that their `[commit]` tables set: a required body of bullets and lowercase scopes.
  */
 class CommitMessageTest {
     private val checker = CommitMessage(BULLETS)
@@ -111,7 +111,7 @@ class CommitMessageTest {
     }
 
     @Test
-    fun `with trailers after the subject, two blank lines before the trailers still leave no bullet`() {
+    fun `with trailers after the subject, two blank lines before the trailers still do not leave a bullet`() {
         val checker = CommitMessage(BULLETS.copy(trailersAfterSubject = true))
 
         assertThat(checker.check("docs: fix\n\n\nCo-Authored-By: A\n", fromFile = false))
@@ -217,7 +217,7 @@ class CommitMessageTest {
     }
 
     @Test
-    fun `with trailers after the subject, a body of trailers needs no body unless the configuration requires one`() {
+    fun `with trailers after the subject, a body of trailers needs a body only when the configuration requires one`() {
         val message = "fix(ext): keep it\n\nCo-Authored-By: A\n"
 
         assertThat(CommitMessage(CommitFormat(trailersAfterSubject = true)).check(message, false)).isEmpty()

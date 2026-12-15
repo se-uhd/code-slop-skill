@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -8,8 +9,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` compares the tests with the production code, not with the tools in a directory whose name
- * starts with a dot.
+ * `repeats-production-text` compares the tests with the production code, not with the tools in a directory with a name
+ * that starts with a dot.
  */
 class ToolDirectoriesTest {
     @TempDir
@@ -37,5 +38,14 @@ class ToolDirectoriesTest {
         ).containsExactly(5)
         assertThat(TestFiles(root, Config.EMPTY).isProduction(".github/scripts/release.ts"))
             .isFalse()
+    }
+
+    @Test
+    fun `an expansion of a source path matches each production script and no script of a tool directory`() {
+        val paths = listOf("lib/.lock.sh", "mac/.agent.sh", "lib/x.sh", ".claude/hooks/a.sh", "src/.cache/b.sh")
+        val pattern = checkNotNull(ShellLanguage.sourcePattern($$"$REPO_DIR/$1", "tests", "tests"))
+        val production = paths.filter(TestFiles(root, Config.EMPTY)::isProduction)
+
+        assertThat(paths.filter(pattern::matches)).containsExactlyElementsOf(production)
     }
 }

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of the status of a command, of a check, and of the clock that the review of a repository of Bats found. */
+/** The forms of command status, checks, and clock reads that the review of a Bats repository found. */
 class BatsChecksTest {
     @TempDir
     lateinit var root: Path
@@ -40,9 +40,30 @@ class BatsChecksTest {
                 ! grep -q error log
             }
             @test "inline" { ! grep -q error log; echo done; }
+
+            quiet() {
+                ! grep -q error log &>/dev/null
+            }
             """
 
         assertThat(lines(BatsIgnoredNegation(), text)).containsExactly(3, 11, 18)
+    }
+
+    @Test
+    fun `does not take a negated command with or false as ignored, the form that its message suggests`() {
+        val text =
+            $$"""
+            @test "the log has no error" {
+                run deploy
+                ! grep -q error <<<"$output" || false
+                ! grep -q warning <<<"$output" || false || true
+                ! grep -q notice <<<"$output" ||
+                    false
+                [ "$status" -eq 0 ]
+            }
+            """
+
+        assertThat(lines(BatsIgnoredNegation(), text)).containsExactly(4)
     }
 
     @Test
@@ -81,6 +102,9 @@ class BatsChecksTest {
                 kill "$pid" || true
                 [ -s dump.sql ] || return 1
                 test -e lock || false
+                command grep -q done log || true
+                env LC_ALL=C grep -q done log || true
+                command [ -s dump.sql ] || command true
             }
 
             cleanup() {
@@ -88,7 +112,7 @@ class BatsChecksTest {
             }
             """
 
-        assertThat(lines(BatsSwallowedCheck(), text)).containsExactly(2, 3, 4, 5, 6, 7, 8)
+        assertThat(lines(BatsSwallowedCheck(), text)).containsExactly(2, 3, 4, 5, 6, 7, 8, 13, 14, 15)
     }
 
     @Test
@@ -108,9 +132,19 @@ class BatsChecksTest {
                 run deploy
                 ! grep -q error <<<"$output"
             }
+
+            @test "the log has no warning" {
+                run deploy
+                ! env LC_ALL=C grep -q warning <<<"$output"
+            }
+
+            @test "the log has no notice" {
+                run deploy
+                ! command grep -q notice <<<"$output"
+            }
             """
 
-        assertThat(lines(BatsNegatedGrep(), text)).containsExactly(3, 12)
+        assertThat(lines(BatsNegatedGrep(), text)).containsExactly(3, 12, 17, 22)
     }
 
     @Test

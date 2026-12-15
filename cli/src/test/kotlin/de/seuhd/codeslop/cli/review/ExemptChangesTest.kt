@@ -1,14 +1,19 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.vendor.Vendor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
-/** The changes of a tree that need no review: those of the update of a consumer and of `[review] exempt` (ADR 016). */
+/**
+ * The changes in a tree that do not need a review: those of a consumer update and those that `[review] exempt` covers
+ * (ADR 016).
+ */
 class ExemptChangesTest {
     @TempDir
     lateinit var work: Path
@@ -343,7 +348,7 @@ class ExemptChangesTest {
         }
         val both = config("")
         val claude = config("[vendor]\nskills-dir = \".claude/skills\"\n")
-        val texts = Vendor(reviews.root, both, version = Cli.VERSION).files()
+        val texts = Vendor(reviews.root, both, version = BuildVersion.CURRENT).files()
         val change = { path: String, configs: List<Config> ->
             val from = commit(path, "# old\n")
             ExemptChanges(Trees(reviews.root), configs).exempt(from, commit(path, checkNotNull(texts[path])))
@@ -390,6 +395,26 @@ class ExemptChangesTest {
         assertThat(exempt("code-slop.toml", "[review]\nrequired = true\n", "[review]\nrequired = false\n")).isFalse()
     }
 
+    private fun deletion(config: String): Boolean {
+        commit("code-slop.toml", config)
+        val path = ".claude/code-slop/catalog/rules/x.toml"
+        val from = commit(path, "x = 1\n")
+        reviews.repository.git("rm", "-q", path)
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: delete x\n\n- Delete it")
+        val to = reviews.head()
+        return ExemptChanges(Trees(reviews.root), listOf(Config.committed(reviews.root, to))).exempt(from, to)
+    }
+
+    @Test
+    fun `exempts the deletion of a file below the data folder of vendor for a configuration that vendor accepts`() {
+        assertThat(deletion("[review]\nrequired = true\n")).isTrue()
+    }
+
+    @Test
+    fun `does not exempt a deletion below the data folder of vendor for a configuration that vendor refuses`() {
+        assertThat(deletion("[vendor]\nskills-dir = \"/opt/skills\"\n")).isFalse()
+    }
+
     private companion object {
         const val OTHER_LINE = "<sha256 value=\"1\"/>"
         const val GITLINK = 40
@@ -398,5 +423,16 @@ class ExemptChangesTest {
         const val SKILL = "<dir>/review-tests/SKILL.md"
         const val RELEASE =
             "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar"
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/opt/skills", ""])
+    fun `takes a configuration with a skills-dir that vendor refuses as one that does not vendor a file`(dir: String) {
+        val from = commit("code-slop.toml", "[vendor]\nskills-dir = \"$dir\"\n")
+        val to = commit("README.md", "# Notes\n")
+
+        val exempt = ExemptChanges(Trees(reviews.root), listOf(Config.committed(reviews.root, to))).exempt(from, to)
+
+        assertThat(exempt).isFalse()
     }
 }

@@ -171,7 +171,7 @@ class NodeTestMockTimersTest {
     }
 
     @Test
-    fun `reports no beforeEach of a group without tests next to the mocks of two tests`() {
+    fun `does not report a beforeEach of a group without tests next to the mocks of two tests`() {
         val text =
             """
             test("connects again after 1 s", () => mock.timers.enable());
@@ -215,7 +215,7 @@ class NodeTestMockTimersTest {
     }
 
     @Test
-    fun `takes no test of a regular expression for a test, only a test of node test or of a context`() {
+    fun `does not take a test of a regular expression for a test, only a test of node test or of a context`() {
         val regex =
             """
             describe("the parser", () => {

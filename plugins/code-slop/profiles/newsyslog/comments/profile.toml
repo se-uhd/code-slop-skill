@@ -1,6 +1,6 @@
-# How the comment rules show in newsyslog.conf. A doc comment is the comment block at the start of the file, which
-# states what the file rotates. Its last line can name the fields of the entries, as in the files of macOS. A comment
-# above or after an entry is no doc comment, because the manual newsyslog.conf(5) documents each field.
+# The comment rules for newsyslog.conf. A doc comment is the comment block at the start of the file, which states what
+# the file rotates. Its last line can list the fields of the entries, as the files that macOS installs do. A comment
+# above or after an entry is not a doc comment, because the manual newsyslog.conf(5) documents each field.
 title = "Comments in newsyslog.conf"
 kind = "comments"
 doc-markers = []

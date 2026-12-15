@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The limits of the short reviews and the verification passes over the chain since the last full review, with the
+ * The limits for short reviews and verification passes over the chain of records since the last full review, with the
  * defaults `short-lines = 30` and `verify-lines = 200` (ADR 016). The records hold trees such as `t1`.
  */
 class FixLimitsTest {

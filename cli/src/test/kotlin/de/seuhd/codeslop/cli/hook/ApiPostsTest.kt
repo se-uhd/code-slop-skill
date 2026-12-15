@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The texts that a call of the API of GitHub or GitLab writes, from `gh api`, `glab api`, and `curl`. */
+/** The texts that a GitHub or GitLab API call posts through `gh api`, `glab api`, or `curl`. */
 class ApiPostsTest {
     @TempDir
     lateinit var work: Path
@@ -64,7 +64,7 @@ class ApiPostsTest {
             "gh api repos/o/r/issues -f labels=bug"
         ]
     )
-    fun `finds nothing in a call that reads, deletes, or writes no text`(command: String) {
+    fun `finds nothing in a call that reads, deletes, or does not write a text`(command: String) {
         assertThat(found(command)).isEqualTo(Found())
     }
 
@@ -238,7 +238,7 @@ class ApiPostsTest {
             "curl -o out.json -X POST https://api.github.com/repos/o/r/issues/1/labels -d '{\"labels\": [\"x\"]}'"
         ]
     )
-    fun `finds nothing in curl that reads or writes no text of GitHub or GitLab`(command: String) {
+    fun `finds nothing in curl that reads or does not write a text of GitHub or GitLab`(command: String) {
         assertThat(found(command)).isEqualTo(Found())
     }
 

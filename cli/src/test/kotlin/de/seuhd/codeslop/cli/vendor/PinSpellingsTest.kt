@@ -9,8 +9,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The readers of the pin of `http:code-slop-cli` accept the spellings that [JarPin] accepts: the regular expression
- * `pin` of `docs/design.md` and `models/README.md`, and `scripts/update-consumer.py`.
+ * The readers of the `http:code-slop-cli` pin accept the spellings that [JarPin] accepts: the regular expression `pin`
+ * in `docs/design.md` and `models/README.md`, and `scripts/update-consumer.py`.
  */
 class PinSpellingsTest {
     @TempDir

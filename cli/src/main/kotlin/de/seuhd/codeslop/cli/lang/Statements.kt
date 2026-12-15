@@ -36,8 +36,8 @@ private val OPEN_LINES = setOf("(", "[")
 
 /**
  * Whether the statement goes on from the token at [before] to the token at [after]. A line break between them ends the
- * statement when no parenthesis or bracket is open. The line must also end with no operator that needs a right
- * operand, such as `==` or `\` of Python, and the next line must start with no operator that continues it, such as `.`.
+ * statement when no parenthesis or bracket is open. The line must also not end with an operator that needs a right
+ * operand, such as `==` or `\` of Python, and the next line must not start with a continuing operator, such as `.`.
  */
 fun Tokens.continues(
     before: Int,
@@ -86,7 +86,7 @@ private fun Tokens.boundary(
         !continues(previous, current)
 
 /**
- * The spans among [strings] of the string literals that are statements of their own, such as the docstrings of Python.
+ * The spans among [strings] of the string literals that are statements of their own, such as Python docstrings.
  * No bracket is open around such a literal, and a statement ends before it and after it. A prefix such as `r` belongs
  * to the literal.
  */

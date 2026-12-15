@@ -16,11 +16,11 @@ import de.seuhd.codeslop.cli.hook.TextRules
 import java.nio.file.Path
 
 /**
- * The writing rules for the texts that the hooks check outside of the files of a repository (`TextRules`). Each text
- * gets the rules of its kind, such as `post` or `brief`, and the avoided words as notes. The rules that refuse a text
- * of a kind are those of `hooks/texts.toml` of the plugin, and every other finding is a note. `no-deferred-work` finds
- * only where `[session] deferred-work` is true (ADR 019). An exemption comment in an HTML comment exempts a line or a
- * block, the label of a list also the items of the list, and `allow-file` outside of code every text of the call.
+ * Applies the writing rules to the texts that the hooks check outside the repository files (`TextRules`). Each text
+ * gets the rules of its kind, such as `post` or `brief`, and the avoided words as notes. Only the rules that
+ * `hooks/texts.toml` in the plugin lists for a kind block a text, and every other finding is a note. `no-deferred-work`
+ * reports only when `[session] deferred-work` is true (ADR 019). An exemption comment in an HTML comment exempts a line
+ * or a block, on the label of a list also its items, and with `allow-file` outside code every text of the call.
  */
 class WritingTexts(
     private val catalog: Catalog = Catalog.bundled,
@@ -101,7 +101,7 @@ class WritingTexts(
         private const val DEFERRED_WORK = "no-deferred-work"
         private const val DEFERRED_WORK_SWITCH = "session.deferred-work"
 
-        /** The passages of [text] in the kind of [kind]: Markdown blocks, or one line for a title. */
+        /** The passages of [text] with the text kind of [kind]: Markdown blocks, or one line for a title. */
         fun passages(
             kind: SessionText,
             text: Text

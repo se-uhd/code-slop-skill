@@ -7,10 +7,10 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. The
- * lines of a valid exemption comment that starts the text of its line, as [exemptionComment] parses it, are no comment
- * text. A group can be the license notice of the file. The comments of a program of another language in the file, such
- * as an awk program in a shell script, follow the conventions of that language from [programSyntax]. No comment of a
- * program documents the file.
+ * lines of a valid exemption comment that starts the text of its line, as [exemptionComment] parses it, are not comment
+ * text. A group can be the license notice of the file. The comments of a program in another language inside the file,
+ * such as an awk program in a shell script, follow the conventions of that language from [programSyntax], and none of
+ * them documents the file.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,

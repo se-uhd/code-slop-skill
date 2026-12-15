@@ -11,11 +11,11 @@ import de.seuhd.codeslop.cli.tests.Scanner
 import java.nio.file.Path
 
 /**
- * The end of a turn. It scans the test files that the session touched (ADR 010), and the texts of the touched files
- * where `[hook] stop-texts` asks for it. It compares the baseline with the one at the start of the turn (ADR 012). The
- * [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs to the worktree of its `cwd`, or to
- * the project when the agent ended the turn outside of it. The notes of the [PushWatch] and the [Reminder] go only to
- * the user (ADR 016), where the turn or the upstream commit of the branch requires review records.
+ * Handles the end of a turn. It scans the test files that the session touched (ADR 010), and with `[hook] stop-texts`
+ * it checks the text of each touched file. It compares the baseline with the one at the start of the turn (ADR 012),
+ * and the [StopGuard] decides whether the agent goes on (ADR 003). A turn belongs to the worktree of its `cwd`, or to
+ * the project when the agent ended it outside the project. Where the push guard applies ([ReviewHooks.guarded]), the
+ * [PushWatch] and [Reminder] notes go only to the user (ADR 016).
  */
 class StopHook(
     private val worktrees: Worktrees,
@@ -63,10 +63,10 @@ class StopHook(
                 }
             }
         // ADR-016 the notes for the user only, which the Stop guard of ADR 003 never counts as findings
-        val required = ReviewHooks.required(root, config)
-        val watch = if (required || PushWatch.audited(root)) PushWatch(root, config) else null
+        val guarded = ReviewHooks.guarded(root, record)
+        val watch = if (guarded || PushWatch.audited(root)) PushWatch(root, config) { guarded } else null
         val pushes = watch?.notes().orEmpty()
-        val user = pushes + listOfNotNull(Reminder(root).takeIf { required }?.note(config, event.sessionId))
+        val user = pushes + listOfNotNull(Reminder(root).takeIf { guarded }?.note(config, event.sessionId))
         val output = HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user)?.let(Json::write).orEmpty())
         watch?.shown(pushes)
         return output
@@ -101,7 +101,7 @@ class StopHook(
         root: Path,
         touched: Map<Path, List<String>>
     ): CheckResult {
-        // ADR-012 the worktree of the turn also without touched files, since a raise through the shell counts as well
+        // ADR-012 the worktree of the turn also without touched files, since a shell command can raise the baseline too
         val groups = touched.toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
             val config = record.config(worktree)

@@ -4,9 +4,10 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The exemptions of a test file, as [ExemptionComment] parses them. A comment `code-slop: allow <key> <reason>` covers
- * its own line, or the statement after its comment with its blocks, as [TestStatements] reads it, and `allow-file`
- * covers the file. Without [classBodies], a comment above a class or a `describe` block covers only its head.
+ * The exemptions in a test file, as [ExemptionComment] parses them. A comment `code-slop: allow <key> <reason>` after
+ * code covers its line. On a line of its own, it covers the next statement with its blocks, as [TestStatements] reads
+ * it. `allow-file` covers the whole file. Without [classBodies], a comment above a class or a `describe` block covers
+ * only its head.
  */
 class Allowances(
     private val file: SourceFile,
@@ -47,7 +48,7 @@ class Allowances(
         return covering.isNotEmpty()
     }
 
-    /** Each exemption comment with rules of [rules] that covered no finding, at the line of the comment. */
+    /** A finding at each exemption comment that names a rule of [rules] but did not cover a finding of that rule. */
     fun unused(rules: Set<String>): List<Finding> =
         allowances.mapNotNull { allowance ->
             val unused = (allowance.rules intersect rules).minus(allowance.used).sorted()
@@ -57,7 +58,7 @@ class Allowances(
             } else {
                 Finding(
                     allowance.line,
-                    "The exemption comment covers no finding of $names."
+                    "The exemption comment does not cover a finding of $names."
                 )
             }
         }

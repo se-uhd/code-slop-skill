@@ -3,8 +3,9 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.config.Config
 
 /**
- * A class of the head noun of the subject of a verb (rule `no-personification`). [key] names the list of its nouns in
- * the rule and in `[writing]` of a repository. A noun of no list gives no finding.
+ * A class of nouns that can head the subject of a verb (rule `no-personification`). [key] names the list of these
+ * nouns in the rule and in the `[writing]` table of a repository. A noun that is on none of the lists does not give a
+ * finding.
  */
 enum class NounClass(
     val key: String
@@ -17,7 +18,7 @@ enum class NounClass(
     TEXT("texts");
 
     companion object {
-        /** The nouns of each list of [config], such as `programs`, in lowercase. */
+        /** The nouns in each list of [config], such as `programs`, in lowercase. */
         fun lists(config: Config): Map<NounClass, Set<String>> =
             entries.associateWith { noun ->
                 config
@@ -30,8 +31,8 @@ enum class NounClass(
 }
 
 /**
- * A class of the verbs of a person (rule `no-personification`) with the classes of the listed nouns that cannot do its
- * act as subjects, and the words of a message for the subjects that can.
+ * A class of verbs that name what a person does (rule `no-personification`). [unable] holds the noun classes that
+ * cannot be the subject of such a verb, and [wording] names in a message the subjects that can.
  */
 enum class VerbClass(
     val key: String,
@@ -40,7 +41,7 @@ enum class VerbClass(
 ) {
     MIND("mind", NounClass.entries.toSet(), "a person or a role"),
     CHOICE("choice", setOf(NounClass.THING, NounClass.TEXT), "a person, a role, or a program"),
-    SPEECH("speech", setOf(NounClass.THING), "a person, a role, a text, or a program");
+    SPEECH("speech", setOf(NounClass.THING, NounClass.TEXT), "a person, a role, or a program");
 
     companion object {
         fun of(key: String): VerbClass? = entries.firstOrNull { it.key == key }
