@@ -12,7 +12,7 @@ zizmor = '1.33.1'
 shellcheck = '0.12.0'
 # The latest code-slop release. The Git hook .githooks/pre-push runs check-review from this jar, so that the jar built
 # from this checkout does not check its own push (ADR 016). Move the pin after each release, as docs/release.md says.
-"http:code-slop-cli" = { version = "2026-12_rev4", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:27271ea242b20606ae7095c9fe9919d7bf050ceb0684e4093c79a852ffad416d" }
+"http:code-slop-cli" = { version = "2026-12_rev5", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:909ef5272710a4d507bb1f1500c1282441d4ae46e14a42e454951c649ff9da6d" }
 # TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
 # against the checksum.
 "http:tla2tools" = { version = "1.7.4", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" }
