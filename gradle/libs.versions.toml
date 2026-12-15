@@ -6,7 +6,7 @@ java = "25"
 # The Java major of the class files and of the JDK API that the jars use. A repository runs the jars on its own JVM, and
 # Java 17 is the oldest JVM that the Alloy Analyzer and most builds of the JVM support.
 java-target = "17"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 junit = "6.1.3"
 assertj = "3.27.7"
 # The YAML parser of the limits files and the front matter of the rule files. The build-logic of coffee-kitty and
