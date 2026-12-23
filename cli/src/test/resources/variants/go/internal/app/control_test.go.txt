@@ -6,32 +6,32 @@ import (
 	"time"
 )
 
-func Testfoo(t *testing.T) {} // variant - undiscovered-test
+func Testfoo(t *testing.T) {}
 
-func TestSkip(t *testing.T) { t.Skip() } // variant - skip-without-reason
+func TestSkip(t *testing.T) { t.Skip() } // variant - neverfail-test
 
-func TestLogs(t *testing.T) { // variant - logs-instead-of-failing
-	if err := Find("x"); err != nil { // variant - logs-instead-of-failing
+func TestLogs(t *testing.T) { // variant - neverfail-test
+	if err := Find("x"); err != nil { // variant - neverfail-test
 		t.Logf("got %v", err)
 	}
 }
 
-func TestSleep(t *testing.T) { time.Sleep(time.Second) } // variant - fixed-sleep
+func TestSleep(t *testing.T) { time.Sleep(time.Second) } // variant - fixed-wait
 
 func TestTiming(t *testing.T) {
 	c := &Client{}
-	c.pollTimeout = 1 // variant - sets-unit-configuration
+	c.pollTimeout = 1 // variant - neverfail-test
 }
 
 func TestSentinel(t *testing.T) {
-	if err := Find("x"); err.Error() != ErrNotFound.Error() { // variant - compares-error-by-text
+	if err := Find("x"); err.Error() != ErrNotFound.Error() { // variant - sensitive-equality
 		t.Fatal("wrong")
 	}
 }
 
 func TestSame(t *testing.T) {
 	x := 1
-	if x != x { // variant - always-passing-test
+	if x != x { // variant - neverfail-test
 		t.Fatal("x")
 	}
 }

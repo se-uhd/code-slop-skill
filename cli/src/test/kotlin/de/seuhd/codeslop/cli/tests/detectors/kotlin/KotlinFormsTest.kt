@@ -75,7 +75,7 @@ class KotlinFormsTest {
     }
 
     @Test
-    fun `finds a catch of AssertionFailedError and a runCatching around an assertion that nobody reads`() {
+    fun `finds a catch of AssertionFailedError and an unread runCatching of an assertion, also in a first function`() {
         val catches = "try { check() } catch (e: AssertionFailedError) { }\ntry { check() } catch (e: IOException) { }"
         val text =
             """
@@ -95,6 +95,15 @@ class KotlinFormsTest {
 
         assertThat(lines(Junit5CatchesAssertionError(), catches)).containsExactly(1)
         assertThat(lines(JvmRunCatchingAssertion(), text)).containsExactly(2, 6, 10)
+        assertThat(lines(JvmRunCatchingAssertion(), "fun last() {\n$LAST_CHECK\n}\n")).containsExactly(2)
+    }
+
+    @Test
+    fun `finds an unread runCatching of an assertion at the end of an extension with a nullable receiver`() {
+        val generic = "fun <T> List<T>?.last() {\n$LAST_CHECK\n}\n"
+
+        assertThat(lines(JvmRunCatchingAssertion(), "fun Cart?.last() {\n$LAST_CHECK\n}\n")).containsExactly(2)
+        assertThat(lines(JvmRunCatchingAssertion(), generic)).containsExactly(2)
     }
 
     @Test
@@ -114,7 +123,7 @@ class KotlinFormsTest {
     }
 
     @Test
-    fun `a runCatching that ends a block other than a function body, or the text, does not give a finding`() {
+    fun `a runCatching that ends a block other than a function body, or the text, does not give an issue`() {
         val block =
             """
             fun check(ok: Boolean) {
@@ -126,6 +135,8 @@ class KotlinFormsTest {
 
         assertThat(lines(JvmRunCatchingAssertion(), block)).isEmpty()
         assertThat(lines(JvmRunCatchingAssertion(), "runCatching { assertThat(total).isEqualTo(3) }")).isEmpty()
+        assertThat(lines(JvmRunCatchingAssertion(), "check(total) {\n$LAST_CHECK\n}\n")).isEmpty()
+        assertThat(lines(JvmRunCatchingAssertion(), "fun check(ok: Boolean) { if (ok) {$LAST_CHECK } }\n")).isEmpty()
     }
 
     @Test
@@ -322,5 +333,6 @@ class KotlinFormsTest {
 
     private companion object {
         const val STAR = "import org.assertj.core.api.Assertions.*\n"
+        const val LAST_CHECK = "    runCatching { assertThat(total).isEqualTo(3) }"
     }
 }

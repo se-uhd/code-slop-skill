@@ -43,7 +43,8 @@ configure<KtlintExtension> {
     version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
 }
 
-// ADR-002 the ktlint report names each file by its absolute path, so the cache key includes the checkout path
+// External: https://github.com/JLLeitschuh/ktlint-gradle/issues/532 the files of the ktlint report hold absolute
+// paths, so the cache key includes the checkout path
 tasks.withType<BaseKtLintCheckTask>().configureEach {
     inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }
@@ -89,8 +90,8 @@ typeResolved.configureEach {
 }
 tasks.named("check") { dependsOn(typeResolved) }
 
-// ADR-002 detekt reads its friend paths, but no task dependency orders it after the tasks that write them, so it can
-// read a jar among them while the jar is written, as happened with shadowJar. gradle.properties keeps jars out.
+// External: https://kotlinlang.org/docs/whatsnew2020.html the Kotlin plugin adds the jar of a subproject to the friend
+// paths, and detekt may read them while the jar is written. gradle.properties keeps jars out
 tasks.withType<Detekt>().configureEach {
     val friends = friendPaths
     doFirst {
@@ -106,7 +107,7 @@ jacoco {
     toolVersion = libs.findVersion("jacoco").get().requiredVersion
 }
 
-// ADR-017 the test classes run in parallel JVMs, one per two processors, so that a build on a shared machine leaves
+// ADR-010 the test classes run in parallel JVMs, one per two processors, so that a build on a shared machine leaves
 // processors for other work. -PtestForks=<n> sets the number. The test tasks of the subprojects share one slot,
 // because Gradle would otherwise run them at the same time.
 val testSlot = gradle.sharedServices.registerIfAbsent("testSlot", TestSlot::class) { maxParallelUsages.set(1) }
@@ -164,10 +165,10 @@ val coverageCheck =
                     minimum = branches
                 }
             }
-            // ADR-011 the tests must run at least one line of every function, as in Coffee Kitty
+            // ADR-007 the tests must run at least one line of every function, as in Coffee Kitty
             rule {
                 element = "METHOD"
-                // ADR-011 the methods that Kotlin adds for default arguments, which a call with all arguments skips
+                // ADR-007 the methods that Kotlin adds for default arguments, which a call with all arguments skips
                 excludes = listOf("*lambda*", $$"*$default(*", "*DefaultConstructorMarker*")
                 limit {
                     counter = "LINE"

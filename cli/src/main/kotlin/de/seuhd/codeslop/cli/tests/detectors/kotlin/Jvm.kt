@@ -12,7 +12,7 @@ import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.qualified
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -23,19 +23,20 @@ import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 private const val PROFILE = "kotlin/jvm"
 
 /**
- * `fixed-sleep`: a fixed sleep, including `LockSupport.parkNanos`, the reference `Thread::sleep`, `await` with a
+ * `fixed-wait`: a fixed sleep, including `LockSupport.parkNanos`, the reference `Thread::sleep`, `await` with a
  * timeout on a new `CountDownLatch` that nothing else can count down, and an Awaitility `pollDelay`. A coroutine
  * `delay` counts where it runs in real time: in `runBlocking`, and in `withContext`, `launch`, or `async` on
  * `Dispatchers.Default` or `Dispatchers.IO`.
  */
 class JvmSleep : Detector {
-    override val rule = "fixed-sleep"
+    override val rule = "fixed-wait"
     override val profile = PROFILE
+    override val standIn get() = true
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val real =
             file.calls
@@ -55,7 +56,7 @@ class JvmSleep : Detector {
         return (calls + references)
             .sorted()
             .filter { !file.loops.polling(tokens[it].start) }
-            .map { Finding(tokens.line(it), MESSAGE) }
+            .map { DetectorIssue(tokens.line(it), MESSAGE) }
             .distinct()
     }
 
@@ -108,23 +109,23 @@ class JvmSleep : Detector {
 }
 
 /**
- * `reaches-into-internals`: reflection into the internals of the code under test, also through the Commons Lang
- * `FieldUtils`, and a `@Suppress` of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which gives access to internal
+ * `testing-implementation-details`: reflection into the internals of the system under test, also through the Commons
+ * Lang `FieldUtils`, and a `@Suppress` of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which gives access to internal
  * members.
  */
 class JvmReflection : Detector {
-    override val rule = "reaches-into-internals"
+    override val rule = "testing-implementation-details"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         return tokens.indices
             .filter { index -> named(file, index) || opened(tokens, index) }
             .map {
-                Finding(
+                DetectorIssue(
                     tokens.line(it),
                     "The test reads internals through reflection. Test through the public interface."
                 )
@@ -174,12 +175,12 @@ class JvmReflection : Detector {
 }
 
 /**
- * `searches-source-text`: a test that reads production source files by a path relative to the working directory, also
- * below `..` or after `System.getProperty("user.dir")`. The path can also start with a variable that holds the working
- * directory, such as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
+ * `testing-implementation-details`: a test that reads production source files by a path relative to the working
+ * directory, also below `..` or after `System.getProperty("user.dir")`. The path can also start with a variable that
+ * holds the working directory, such as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
  */
 class JvmSourceText : Detector {
-    override val rule = "searches-source-text"
+    override val rule = "testing-implementation-details"
     override val profile = PROFILE
 
     private val source = Regex("""^(?:\./|\.\./)*(?:[\w.-]+/)*src/main(?:/|$)""")
@@ -188,7 +189,7 @@ class JvmSourceText : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val directories = workingDirectories(file)
         return file.calls
@@ -204,7 +205,7 @@ class JvmSourceText : Detector {
                 strings
                     .firstOrNull()
                     ?.takeIf { source.containsMatchIn(relative ?: path) }
-                    ?.let { Finding(tokens.line(it.first), MESSAGE) }
+                    ?.let { DetectorIssue(tokens.line(it.first), MESSAGE) }
             }.distinct()
     }
 
@@ -244,7 +245,7 @@ class JvmSourceText : Detector {
     }
 }
 
-/** `uncontrolled-clock-or-locale`: the wall clock. */
+/** `flaky-test`: the wall clock. */
 class JvmClock :
     ClockDetector(
         PROFILE,
@@ -253,28 +254,28 @@ class JvmClock :
         "The test reads the wall clock. Pass a fixed clock if an assertion depends on the time."
     )
 
-/** `swallowed-failure`: runCatching around the code under test can swallow a failure. */
+/** `neverfail-test`: runCatching around the system under test can swallow a failure. */
 class JvmRunCatching :
     PatternDetector(
-        "swallowed-failure",
+        "neverfail-test",
         PROFILE,
         """\brunCatching\s*\{""",
-        "runCatching can swallow the failure of the code under test.",
-        Severity.CANDIDATE
+        "runCatching can swallow the failure of the system under test.",
+        Severity.WARNING
     )
 
 /**
- * `swallowed-failure`: a `runCatching` statement around an assertion with a discarded result, so the error of a failed
- * assertion is lost. [JvmRunCatching] reports the other uses of `runCatching` as candidates.
+ * `neverfail-test`: a `runCatching` statement around an assertion with a discarded result, so the error of a failed
+ * assertion is lost. [JvmRunCatching] reports the other uses of `runCatching` as warnings.
  */
 class JvmRunCatchingAssertion : Detector {
-    override val rule = "swallowed-failure"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         return file.calls
             .filter { it.position == 0 && it.simpleName == "runCatching" && it.chain.links.size == 1 }
@@ -286,9 +287,9 @@ class JvmRunCatchingAssertion : Detector {
                     }
                 asserts && statement(tokens, call.chain.start) && discarded(tokens, call.chain.end + 1)
             }.map {
-                Finding(
+                DetectorIssue(
                     it.line,
-                    "runCatching swallows the error of the failed assertion, so the test passes. Remove runCatching."
+                    "runCatching swallows the error of the failed assertion and lets the test pass. Remove runCatching."
                 )
             }
     }
@@ -309,43 +310,42 @@ class JvmRunCatchingAssertion : Detector {
         val after = tokens.getOrNull(next) ?: return false
         val open = if (after.isSymbol("}")) tokens.partner(next) else -1
         val parameters = if (tokens.isSymbol(open - 1, ")")) tokens.partner(open - 1) else -1
-        val function = parameters > 0 && (1..MAX_FUN_DISTANCE).any { tokens.isWord(parameters - it, "fun") }
+        val function = parameters > 0 && Kotlin.declaresFunction(tokens, parameters)
         return (tokens.line(next) != tokens.line(next - 1) && !after.isSymbol("}") && !after.isSymbol(".")) ||
             after.isSymbol(";") || function
     }
 
     private companion object {
         private val ASSERTION = Regex("^(?:assert\\w*|verify|fail|expect\\w*|should\\w*)$")
-        const val MAX_FUN_DISTANCE = 4
     }
 }
 
-/** `rewrites-own-expected-output`: a test that writes a file, which may be its own golden file. */
+/** `production-logic-in-test`: a test that writes a file, which may be its own golden file. */
 class JvmFileWrite :
     PatternDetector(
-        "rewrites-own-expected-output",
+        "production-logic-in-test",
         PROFILE,
         """(?i)\b(?:golden|snapshot|expected|fixture)\w*\b.*\b(?:writeText|Files\.write(?:String)?)\s*\(|""" +
             """\b(?:writeText|Files\.write(?:String)?)\s*\(.*\b(?:golden|snapshot|expected|fixture)""",
         "The test writes a file. Check that it never rewrites its own golden file.",
-        Severity.CANDIDATE
+        Severity.WARNING
     )
 
 /**
- * `boundary-from-production-constant`: the test takes a boundary value (`BoundaryValues`) from the constant that the
+ * `production-logic-in-test`: the test takes a boundary value (`BoundaryValues`) from the constant that the
  * production check uses, that is, a production `const val` with a limit word in its name, such as `MAX`. The reference
  * may be qualified by its class or object, imported under an alias, or inside `with(Owner)`, `Owner.run`,
  * `Owner.apply`, `Owner.let` as `it`, an extension of `Owner`, or a function with `context(Owner)`. A bare name counts
  * in the package of a top-level constant. The option `prefixes` adds name prefixes that mark a limit.
  */
 class JvmBoundaryConstant : Detector {
-    override val rule = "boundary-from-production-constant"
+    override val rule = "production-logic-in-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val prefixes = context.ruleConfig(rule).strings("prefixes").orEmpty()
         val constants = Constants.of(context, prefixes)
         if (constants.isEmpty()) return emptyList()
@@ -366,7 +366,7 @@ class JvmBoundaryConstant : Detector {
         val starts = reads.map { it.first }
         return reads
             .filter { (start, end) -> BoundaryValues.boundary(file, start, end, starts, expectedFirst = true) }
-            .map { (_, end, name) -> Finding(tokens.line(end), message(name)) }
+            .map { (_, end, name) -> DetectorIssue(tokens.line(end), message(name)) }
             .distinct()
     }
 
@@ -495,16 +495,14 @@ class JvmBoundaryConstant : Detector {
         declaration: Int
     ): List<String> {
         val close =
-            (
-                declaration - 1 downTo
-                    maxOf(
-                        0,
-                        declaration - MAX_MODIFIERS
-                    )
-            ).firstOrNull { tokens.isSymbol(it, ")") }
+            (declaration - 1 downTo 0)
+                .firstOrNull {
+                    tokens.word(
+                        it
+                    ) == null
+                }?.takeIf { tokens.isSymbol(it, ")") }
         val open = close?.let { tokens.partner(it) }?.takeIf { it > 0 && tokens.isWord(it - 1, "context") }
-        val modifiers = close != null && ((close + 1) until declaration).all { tokens.word(it) != null }
-        return if (open == null || !modifiers) emptyList() else tokens.arguments(open).mapNotNull { owner(tokens, it) }
+        return if (open == null) emptyList() else tokens.arguments(open).mapNotNull { owner(tokens, it) }
     }
 
     private fun body(
@@ -537,12 +535,8 @@ class JvmBoundaryConstant : Detector {
     }
 
     private fun message(name: String) =
-        "The test takes the limit $name from the production code, so a wrong value of $name passes. Write the " +
-            "expected value as a literal."
-
-    private companion object {
-        const val MAX_MODIFIERS = 6
-    }
+        "The test takes the limit $name from the production code, which lets a wrong value of $name pass. " +
+            "Write the expected value as a literal."
 }
 
 internal object Constants {

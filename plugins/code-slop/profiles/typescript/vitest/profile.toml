@@ -6,21 +6,26 @@ header = "import { expect, test, vi } from 'vitest'"
 file = "package.json"
 contains = '"vitest"'
 
-[[rule]]
-id = "focused-test"
-bad = '''
-it.only('adds the prices', () => {
-  expect(total([1, 2])).toBe(3)
-})
-'''
-good = '''
-it('adds the prices', () => {
-  expect(total([1, 2])).toBe(3)
-})
-'''
+[[native]]
+tool = "@vitest/eslint-plugin"
+configured = [{ file = "package.json", contains = '"@vitest/eslint-plugin"' }]
+rules = [
+  "vitest/no-focused-tests",
+  "vitest/valid-expect",
+  "vitest/no-restricted-matchers with toBeDefined and toBeTruthy",
+  "vitest/no-large-snapshots",
+]
+covers = ["neverfail-test", "fragile-test"]
+
+[[native]]
+tool = "typescript-eslint"
+configured = [{ file = "package.json", contains = '"(?:typescript-eslint|@typescript-eslint/eslint-plugin)"' }]
+rules = ["no-floating-promises with ignoreVoid: false", "no-misused-promises"]
+covers = ["neverfail-test"]
 
 [[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 it.skip('adds the prices', () => {})
 xit('rounds the total', () => {})
@@ -32,7 +37,8 @@ it('adds the prices', () => {
 '''
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 expect(() => order(-1)).toThrow()
 '''
@@ -42,38 +48,7 @@ expect(() => order(1)).not.toThrow()
 '''
 
 [[rule]]
-id = "assertion-without-check"
-bad = '''
-expect(total([1, 2]))
-'''
-good = '''
-expect(total([1, 2])).toBe(3)
-'''
-
-[[rule]]
-id = "assertion-not-awaited"
-bad = '''
-it('loads the order', () => {
-  expect(load(7)).resolves.toEqual(order)
-})
-'''
-good = '''
-it('loads the order', async () => {
-  await expect(load(7)).resolves.toEqual(order)
-})
-'''
-
-[[rule]]
-id = "unread-large-snapshot"
-bad = '''
-expect(render(page)).toMatchSnapshot()
-'''
-good = '''
-expect(render(page).title).toBe('Orders')
-'''
-
-[[rule]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 bad = '''
 expect(save).toHaveBeenCalledTimes(2)
 '''
@@ -83,7 +58,8 @@ expect(remove).toHaveBeenCalledTimes(0)
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 expect(true).toBe(true)
 expect(total).toEqual(total)
@@ -93,16 +69,8 @@ expect(total([1, 2])).toBe(3)
 '''
 
 [[rule]]
-id = "weak-assertion-of-known-value"
-bad = '''
-expect(order.id).toBeDefined()
-'''
-good = '''
-expect(order.id).toBe(7)
-'''
-
-[[rule]]
-id = "retry-hides-flaky-test"
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
 bad = '''
 test('adds the prices', { retry: 3 }, () => {
   expect(total([100, 200])).toBe(300)
@@ -116,8 +84,8 @@ test('adds the prices', () => {
 
 # Testing Library queries search for an element by its text, and the DOM method `querySelector` by a selector, such as
 # one that names its label. The jest-dom matcher passes when the query finds the element. With `.not` before the
-# matcher, `repeats-production-text` reads the check as a check of absence.
-[searches]
+# matcher, `fragile-test` reads the check as a check of absence.
+[queries]
 calls = ['(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)', 'querySelector(?:All)?']
 present = ["toBeInTheDocument"]
 

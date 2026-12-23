@@ -1,8 +1,10 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -22,12 +24,16 @@ class TestFilesTest {
         value = [
             "tests/nas-acme/iptables | #!/usr/bin/env bash | shell",
             "test/stub | #!/bin/sh | shell",
+            "spec/nas-acme/iptables | #!/usr/bin/env bash | shell",
+            "specs/stub | #!/bin/sh | shell",
             "tests/nas-acme/helper.sh | #!/usr/bin/env bash | ''",
             "bin/iptables | #!/usr/bin/env bash | ''",
             "testsuite/iptables | #!/usr/bin/env bash | ''",
             "tests/notes | plain text | ''",
             "tests/fake | #!/usr/bin/env lua | ''",
-            "tests/excluded/stub | #!/usr/bin/env bash | ''"
+            "tests/excluded/stub | #!/usr/bin/env bash | ''",
+            "src/test/resources/fixtures/stub | #!/bin/sh | shell",
+            "cli/src/main/resources/tests/stub | #!/bin/sh | ''"
         ]
     )
     fun `takes a script without an extension in a directory of the tests by its shebang as a support file`(
@@ -51,6 +57,28 @@ class TestFilesTest {
         assertThat(files.isProduction("src/main/kotlin/A.kt")).isTrue()
         assertThat(files.isProduction("src/test/kotlin/ATest.kt")).isFalse()
         assertThat(files.isProduction("README.md")).isFalse()
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "cli/src/main/kotlin/app/tests/Scanner.kt | true",
+            "src/commonMain/kotlin/fixtures/Orders.kt | true",
+            "src/main/kotlin/mocks/Server.kt | true",
+            "tests/Scanner.kt | false",
+            "src/fixtures/Orders.kt | false",
+            "spec/support/helper.ts | false",
+            "specs/helpers/server.ts | false",
+            ".github/scripts/Release.kt | false"
+        ]
+    )
+    fun `counts a test directory below a production source set as production code`(
+        path: String,
+        production: Boolean
+    ) {
+        assertThat(files.isProduction(path)).isEqualTo(production)
+        assertThat(TestFiles.inSupportDirectory(path)).isEqualTo(!production)
     }
 
     @Test
@@ -77,11 +105,11 @@ class TestFilesTest {
     }
 
     @Test
-    fun `excludes nothing with a plain glob or an entry without a path or a reason of two words`() {
+    fun `excludes nothing with a plain glob or an entry without a path or a reason`() {
         val exclude =
             listOf(
                 "a/**",
-                mapOf("path" to "b/**", "reason" to "copies"),
+                mapOf("path" to "b/**", "reason" to " "),
                 mapOf("path" to " ", "reason" to "copies of tests"),
                 mapOf("reason" to "copies of tests"),
                 mapOf("path" to "e/**", "reason" to "copies of tests")
@@ -94,6 +122,23 @@ class TestFilesTest {
         assertThat(exclusions.map { it.path }).containsExactly("a/**", "b/**", "", "", "e/**")
         assertThat(listOf("a", "b", "e").map { TestFiles(root, config).isTest("$it/ATest.kt") })
             .containsExactly(true, true, false)
+    }
+
+    @Test
+    fun `refuses an exclude that is no array of globs and tables, and a path or a reason that is no string`() {
+        val values =
+            listOf(
+                "gen/**" to "[tests] exclude",
+                listOf(3) to "[tests] exclude",
+                listOf(mapOf("path" to 3)) to "[tests.exclude] path",
+                listOf(mapOf("path" to "a/**", "reason" to 1)) to "[tests.exclude] reason"
+            )
+
+        assertThat(values).allSatisfy { (value, key) ->
+            assertThatThrownBy { TestFiles.exclusions(Config(mapOf("tests" to mapOf("exclude" to value)))) }
+                .isInstanceOf(ConfigException::class.java)
+                .hasMessageStartingWith("$key ")
+        }
     }
 
     @Test

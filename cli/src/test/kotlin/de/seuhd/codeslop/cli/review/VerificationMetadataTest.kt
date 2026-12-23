@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 
-/** Compares two versions of `gradle/verification-metadata.xml` element by element (ADR 016). */
+/** Compares two versions of `gradle/verification-metadata.xml` element by element (ADR 009). */
 class VerificationMetadataTest {
     private fun file(
         configuration: String,

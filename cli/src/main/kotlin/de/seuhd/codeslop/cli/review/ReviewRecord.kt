@@ -17,26 +17,18 @@ data class Node(
 }
 
 /**
- * A finding in a chain of review records, with its [state] and the [record] that found it. Its lines exist from the
- * [node] of that record on. A verification pass can confirm that the finding may be accepted ([acceptable]).
- * `--accepted` adds the [reason], and with `--maintainer`, it records an acceptance by the [maintainer] without that
- * confirmation. `--fixed` names the [fixed] commit.
+ * An issue of a review record with its status [state], which the report of a later review with `--previous` sets, also
+ * to `accepted` when the verifier confirms the reason for the risk acceptance.
  */
-data class RecordFinding(
+data class RecordIssue(
     val id: String,
     val title: String,
     val severity: String,
     val places: List<Place>,
-    val state: String,
-    val node: Int,
-    val record: String,
-    val acceptable: Boolean = false,
-    val reason: String? = null,
-    val fixed: String? = null,
-    val maintainer: Boolean = false
+    val state: String
 ) {
-    /** Whether the finding blocks a push, which it does while it is open or closed in part. */
-    val blocks: Boolean get() = state != ReportFindings.CLOSED && state != ReportFindings.ACCEPTED
+    /** Whether the issue stops a push, which it does while it is open or closed in part. */
+    val open: Boolean get() = state != ReportIssues.CLOSED && state != ReportIssues.ACCEPTED
 
     fun json(): Map<String, Any?> =
         linkedMapOf(
@@ -44,17 +36,11 @@ data class RecordFinding(
             "title" to title,
             "severity" to severity,
             "places" to places.map { it.toString() },
-            "state" to state,
-            "node" to node,
-            "record" to record,
-            "acceptable" to acceptable,
-            "reason" to reason,
-            "fixed" to fixed,
-            "maintainer" to maintainer
+            "state" to state
         )
 
     companion object {
-        fun of(value: Any?): RecordFinding? {
+        fun of(value: Any?): RecordIssue? {
             val fields = (value as? Map<*, *>).orEmpty()
             val id = fields["id"] as? String
             val severity = fields["severity"] as? String
@@ -62,18 +48,12 @@ data class RecordFinding(
             return if (id == null || severity == null || state == null) {
                 null
             } else {
-                RecordFinding(
+                RecordIssue(
                     id = id,
                     title = (fields["title"] as? String).orEmpty(),
                     severity = severity,
                     places = (fields["places"] as? List<*>).orEmpty().filterIsInstance<String>().map(Place::stored),
-                    state = state,
-                    node = (fields["node"] as? Long)?.toInt() ?: 0,
-                    record = (fields["record"] as? String).orEmpty(),
-                    acceptable = fields["acceptable"] == true,
-                    reason = fields["reason"] as? String,
-                    fixed = fields["fixed"] as? String,
-                    maintainer = fields["maintainer"] == true
+                    state = state
                 )
             }
         }
@@ -81,101 +61,64 @@ data class RecordFinding(
 }
 
 /**
- * The cost of a review, taken from the events of its subagents: their number, the minutes from the first start to the
- * last stop, and the tokens when the client reports them.
- */
-data class Cost(
-    val subagents: Int,
-    val minutes: Long?,
-    val tokens: Long?
-) {
-    override fun toString(): String {
-        val time = minutes?.let { "$it min" } ?: "time unknown"
-        return "$subagents subagents, $time, ${tokens?.let { "$it tokens" } ?: "tokens unknown"}"
-    }
-
-    fun json(): Map<String, Any?> = mapOf("subagents" to subagents, "minutes" to minutes, "tokens" to tokens)
-
-    companion object {
-        val UNKNOWN = Cost(0, null, null)
-
-        fun of(value: Any?): Cost {
-            val fields = value as? Map<*, *> ?: return UNKNOWN
-            val count = (fields["subagents"] as? Long)?.toInt() ?: 0
-            return Cost(count, fields["minutes"] as? Long, fields["tokens"] as? Long)
-        }
-    }
-}
-
-/**
- * The record of a review (ADR 016), with its [kind], the [nodes] from the base to the head, and the findings of the
- * chain that ends with this record. The [subagents] witnessed the review, and the list is empty for an unwitnessed
- * record. For a review of the working tree, the head is the tree of the tracked and staged files, and [untracked]
- * holds the other files.
+ * The record of a review (ADR 027): its [kind], the [base] and the [head] of the reviewed change, the hash of its
+ * [report], and the status of each issue. With [previous], the base is that of the previous record, so the record
+ * covers the change from there. For a review of the working tree, the head is the tree of the tracked and staged files,
+ * and [untracked] holds the other files. [json] gives the fields that the hash of the record covers.
  */
 data class ReviewRecord(
     val id: String,
     val kind: String,
     val previous: String?,
-    /** The run ID that the run line of each brief in the review names. */
-    val run: String?,
     val time: String,
-    val nodes: List<Node>,
+    val base: Node,
+    val head: Node,
     val worktree: Boolean,
     val untracked: Map<String, String>,
-    val findings: List<RecordFinding>,
-    val witnessed: Boolean,
-    val client: String?,
-    val session: String?,
-    val subagents: List<Subagent>,
-    val cost: Cost,
-    val lines: Int,
+    val issues: List<RecordIssue>,
     val report: String
 ) {
-    val base: Node get() = nodes.first()
-    val head: Node get() = nodes.last()
-
     fun json(): Map<String, Any?> =
-        linkedMapOf(
+        linkedMapOf<String, Any?>(
             "id" to id,
             "kind" to kind,
             "previous" to previous,
-            "run" to run,
             "time" to time,
-            "nodes" to nodes.map { it.json() },
+            BASE to base.json(),
+            HEAD to head.json(),
             "worktree" to worktree,
             "untracked" to untracked,
-            "findings" to findings.map { it.json() },
-            "witnessed" to witnessed,
-            "client" to client,
-            "session" to session,
-            "subagents" to subagents.map { it.json() },
-            "cost" to cost.json(),
-            "lines" to lines,
+            ISSUES to issues.map { it.json() },
             "report" to report
         )
 
     companion object {
         const val FULL = "full"
         const val SHORT = "short"
-        const val VERIFY = "verify"
-        val KINDS = listOf(FULL, SHORT, VERIFY)
+        const val FOLLOW_UP = "follow-up"
+
+        /** The review types that `--type` takes. */
+        val KINDS = listOf(FULL, SHORT, FOLLOW_UP)
+
+        private const val BASE = "base"
+        private const val HEAD = "head"
+        private const val ISSUES = "issues"
 
         fun of(value: Any?): ReviewRecord? {
             val fields = (value as? Map<*, *>).orEmpty()
-            val nodes = (fields["nodes"] as? List<*>).orEmpty().mapNotNull(Node::of)
             val id = fields["id"] as? String
             val kind = fields["kind"] as? String
-            return if (id == null || kind == null || nodes.isEmpty()) {
+            val range = Node.of(fields[BASE])?.let { base -> Node.of(fields[HEAD])?.let { base to it } }
+            return if (id == null || kind == null || range == null) {
                 null
             } else {
                 ReviewRecord(
                     id = id,
                     kind = kind,
                     previous = fields["previous"] as? String,
-                    run = fields["run"] as? String,
                     time = (fields["time"] as? String).orEmpty(),
-                    nodes = nodes,
+                    base = range.first,
+                    head = range.second,
                     worktree = fields["worktree"] == true,
                     untracked =
                         (fields["untracked"] as? Map<*, *>)
@@ -183,13 +126,7 @@ data class ReviewRecord(
                             .entries
                             .mapNotNull { (path, blob) -> (blob as? String)?.let { path.toString() to it } }
                             .toMap(),
-                    findings = (fields["findings"] as? List<*>).orEmpty().mapNotNull(RecordFinding::of),
-                    witnessed = fields["witnessed"] == true,
-                    client = fields["client"] as? String,
-                    session = fields["session"] as? String,
-                    subagents = (fields["subagents"] as? List<*>).orEmpty().mapNotNull(Subagent::of),
-                    cost = Cost.of(fields["cost"]),
-                    lines = (fields["lines"] as? Long)?.toInt() ?: 0,
+                    issues = (fields[ISSUES] as? List<*>).orEmpty().mapNotNull(RecordIssue::of),
                     report = (fields["report"] as? String).orEmpty()
                 )
             }

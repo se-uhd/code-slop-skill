@@ -1,10 +1,10 @@
 #!/bin/sh
-# Checks the message of a new commit with code-slop check-commit, built from this checkout. The hook skips a merge, as
-# check-commit does in a revision range. Git runs the hook in the root of the worktree, and mise install enables it
-# with `git config core.hooksPath .githooks`. Before each check, Gradle builds the jar for the version in
-# gradle.properties, so that an older jar in cli/build/libs cannot check the message with older rules. The plugin
-# runner runs the jar in cli/build/libs, as for the agent hooks, through a hard link that stays on this jar when a later
-# install replaces it.
+# Checks the message of a new commit with git-sumi and config/sumi.toml: the subject of Conventional Commits and the
+# length of the lines. After a passed check, the copy of the commit format check of ai-slop in .ai-slop/, which
+# install-lint-hooks of ai-slop writes, counts the bullets, their lines, and their words with
+# .ai-slop/commit-format.json. The hook skips a merge. Git runs the hook in the root of the worktree, and mise install
+# enables it with `git config core.hooksPath .githooks`. No check runs with exec, so that a line that another tool
+# appends to the hook runs after the passed checks.
 git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
-mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
-CODE_SLOP_JAR=cli/build/libs exec sh plugins/code-slop/hooks/code-slop.sh check-commit --message-file "$1"
+mise exec -- git-sumi --config config/sumi.toml --file "$1" || exit 1
+python3 .ai-slop/check_commit_format.py "$1" || exit 1

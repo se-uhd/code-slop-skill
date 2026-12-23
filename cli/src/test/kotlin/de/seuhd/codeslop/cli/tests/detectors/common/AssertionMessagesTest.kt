@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` compares the condition of an assertion, not its message, in Python `assert` statements and
+ * `fragile-test` compares the condition of an assertion, not its message, in Python `assert` statements and
  * in shell scripts.
  */
 class AssertionMessagesTest {
@@ -33,7 +33,7 @@ class AssertionMessagesTest {
                 assert (total == 3), "the order is empty"
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "tests/test_plan.py", text, production)).containsExactly(3)
+        assertThat(scan.errors("fragile-test", "tests/test_plan.py", text, production)).containsExactly(3)
     }
 
     @Test
@@ -54,6 +54,6 @@ class AssertionMessagesTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "test/order.bats", text, production)).containsExactly(3, 4)
+        assertThat(scan.errors("fragile-test", "test/order.bats", text, production)).containsExactly(3, 4)
     }
 }

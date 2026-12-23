@@ -10,7 +10,6 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 object GoBuild {
     private const val BUILD = "//go:build"
     private const val PLUS_BUILD = "// +build"
-    private const val MAX_FREE_TAGS = 12
 
     private val OPERATING_SYSTEMS =
         setOf(
@@ -111,16 +110,21 @@ object GoBuild {
 
     /**
      * Whether [expression] is false for every combination of the tags that a run can set, with all other tags unset.
-     * An expression with more than 12 such tags counts as one that can hold.
+     * It splits the cases one tag at a time and stops at the first combination that holds.
      */
-    fun neverHolds(expression: Expression): Boolean {
-        val free = expression.tags().filter(::settable).distinct()
-        if (free.size > MAX_FREE_TAGS) return false
-        return (0 until (1 shl free.size)).none { bits ->
-            val set = free.filterIndexed { index, _ -> bits and (1 shl index) != 0 }.toSet()
+    fun neverHolds(expression: Expression): Boolean =
+        !holdsFor(expression, expression.tags().filter(::settable).distinct(), emptySet())
+
+    private fun holdsFor(
+        expression: Expression,
+        free: List<String>,
+        set: Set<String>
+    ): Boolean =
+        if (free.isEmpty()) {
             expression.holds(set)
+        } else {
+            holdsFor(expression, free.drop(1), set + free.first()) || holdsFor(expression, free.drop(1), set)
         }
-    }
 
     private fun settable(tag: String): Boolean =
         tag in PLATFORM || RELEASE.matches(tag) || tag.startsWith("goexperiment.")

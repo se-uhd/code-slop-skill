@@ -1,9 +1,11 @@
 package de.seuhd.codeslop.cli.mutation
 
+import de.seuhd.codeslop.cli.check.row
+
 /**
  * The figures from a mutation report that the review skills use. The mutation score is the share of valid mutants that
- * the tests killed, and the test strength is the share of covered mutants that they killed. [format] then lists the
- * tests that do not kill a mutant and the surviving mutants.
+ * the tests killed, and the test strength is the share of covered mutants that they killed. [format] prints them as
+ * rows, then a row for each test that passes with every mutant and for each surviving mutant.
  */
 data class Summary(
     val total: Int,
@@ -22,22 +24,27 @@ data class Summary(
 ) {
     fun format(): String =
         buildString {
-            appendLine("Mutants: $total, killed $killed, survived $survived, without coverage $noCoverage")
-            appendLine("Mutation score: ${percent(score)}, test strength: ${percent(strength)}")
+            appendLine(row(COUNT, "Mutants: $total, killed $killed, survived $survived, without coverage $noCoverage"))
+            appendLine(row(SCORE, "Mutation score: ${percent(score)}, test strength: ${percent(strength)}"))
             if (testsWithoutKill == null) {
-                appendLine("Tests that do not kill a mutant: unknown, because $unknownKillingTests")
+                appendLine(row(UNKNOWN, "$PASSING: unknown, because $unknownKillingTests"))
             } else {
-                appendLine("Tests that do not kill a mutant (${testsWithoutKill.size}):")
-                testsWithoutKill.forEach { appendLine("  $it") }
+                testsWithoutKill.forEach { appendLine(row(PASSING_TEST, it)) }
             }
-            appendLine("Surviving mutants (${survivors.size}):")
-            survivors.forEach { appendLine("  ${it.file}:${it.line}: ${it.mutator}") }
+            survivors.forEach { appendLine(row(SURVIVOR, it.mutator, it.file, it.line)) }
         }
 
     private fun percent(value: Double) = "%.1f%%".format(value * PERCENT)
 
     companion object {
         private const val PERCENT = 100
+
+        private const val PASSING = "Tests that pass with every mutant"
+        private const val COUNT = "mutant-count"
+        private const val SCORE = "mutation-score"
+        private const val UNKNOWN = "unknown-mutant-killing-tests"
+        private const val PASSING_TEST = "test-that-passes-with-every-mutant"
+        private const val SURVIVOR = "surviving-mutant"
 
         fun of(report: MutationReport): Summary {
             val valid = report.mutants.filter { it.status != MutantStatus.INVALID }

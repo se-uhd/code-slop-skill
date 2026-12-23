@@ -59,7 +59,7 @@ class CatalogTest {
 
     @Test
     fun `reads the bundled catalogs and profiles of the plugin`() {
-        assertThat(Catalog.bundled["always-passing-test"]?.catalog).isEqualTo("tests")
+        assertThat(Catalog.bundled["neverfail-test"]?.catalog).isEqualTo("tests")
         assertThat(Profile.bundled.map { it.id }).contains("kotlin/junit5")
     }
 
@@ -68,7 +68,7 @@ class CatalogTest {
         write(
             "profiles/kotlin/junit5/profile.toml",
             "markers = [\"org\\\\.junit\"]\n[[build]]\nfile = \"build.gradle.kts\"\ncontains = \"junit\"\n" +
-                "[[rule]]\nid = \"always-passing-test\"\n[[not-applicable]]\nid = \"undiscovered-test\"\n" +
+                "[[rule]]\nid = \"neverfail-test\"\n[[not-applicable]]\nid = \"undiscovered-test\"\n" +
                 "reason = \"r\"\n"
         )
         write("profiles/kotlin/comments/profile.toml", "kind = \"comments\"\n")
@@ -86,8 +86,8 @@ class CatalogTest {
         assertThat(build.file).isEqualTo("build.gradle.kts")
         assertThat(build.contains.containsMatchIn("testImplementation(junit)")).isTrue()
         assertThat(build.contains.containsMatchIn("testImplementation(kotest)")).isFalse()
-        assertThat(junit.entries).containsExactly("always-passing-test")
-        assertThat(junit.notApplicable).containsExactly("undiscovered-test")
+        assertThat(junit.entries).containsExactly(Profile.Ref("neverfail-test"))
+        assertThat(junit.notApplicable).containsExactly(Profile.Ref("undiscovered-test"))
         assertThat(profiles.getValue("kotlin/comments").kind).isEqualTo("comments")
     }
 

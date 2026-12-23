@@ -1,16 +1,20 @@
 # Version catalog of the Gradle build and of build-logic.
 [versions]
 # The Java major version of the toolchain and the Kotlin jvmTarget. mise.toml and gradle/gradle-daemon-jvm.properties
-# pin the same major by hand, and scripts/check-toolchain-versions.sh compares them.
+# pin the same major by hand, and scripts/check-java-versions.sh compares them.
 java = "25"
-# The Java major of the class files and of the JDK API that the jars use. A repository runs the jars on its own JVM, and
-# Java 17 is the oldest JVM that the Alloy Analyzer and most builds of the JVM support.
-java-target = "17"
+# The Java major of the class files and of the JDK API that the jars use, the major of the toolchain (ADR 001). A
+# repository runs the jars on its own JVM, so it needs this Java or a later one.
+java-target = "25"
 kotlin = "2.4.21"
 junit = "6.1.3"
 assertj = "3.27.7"
-# The YAML parser of the limits files and the front matter of the rule files. The build-logic of coffee-kitty and
-# campus-coffee-consumption, which check-markdown replaces, used the same version.
+# The CommonMark parser with which write-review-record reads the headings, the lists, and the code blocks of a review
+# report (ADR 030).
+commonmark = "0.33.0"
+# The YAML parser of the tests that read the front matter of the skills and the detekt configuration of the Kotlin
+# comment profile. The build-logic of coffee-kitty and campus-coffee-consumption, which check-markdown replaces, used
+# the same version.
 snakeyaml = "2.7"
 # `ktlint-plugin` is the version of the ktlint Gradle plugin by jlleitschuh, and `ktlint-tool` is the version of ktlint
 # that the plugin runs. ktlint runs on the Kotlin compiler of `ktlint-kotlin`, independent of `kotlin`.
@@ -25,21 +29,17 @@ jacoco = "0.8.16"
 pitest-tool = "1.30.2"
 pitest-junit5 = "1.2.3"
 pitest-plugin = "1.19.0"
-# Shadow builds the jar of the CLI with its dependencies, and relocates snakeyaml (ADR 009).
+# Shadow builds the jar of the CLI with its dependencies (ADR 001).
 shadow = "9.6.1"
 # PMD holds the copy-paste detector (CPD).
 pmd = "7.30.0"
-# The MIT build of PlantUML and the Alloy Analyzer, against which the models library compiles. A repository that uses
-# the library declares both itself, so that it chooses their versions.
-plantuml = "1.2026.10"
-alloy = "6.2.0"
-slf4j = "2.0.20"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 # The API of detekt, against which the rules of the subproject detekt compile, and the utilities that compile a
 # Kotlin snippet for their tests.
@@ -49,7 +49,8 @@ kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", v
 ktlint-gradle-plugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlint-plugin" }
 detekt-gradle-plugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-plugin" }
-# The plugin interface of PIT, against which the filter of the changed lines in pit-lines compiles (ADR 021).
+# The plugin interface of PIT, against which the filter of the changed lines in pitest-changed-lines-plugin compiles
+# (ADR 012).
 pitest-entry = { module = "org.pitest:pitest-entry", version.ref = "pitest-tool" }
 # Declared only so that Dependabot checks these versions, which the build passes to the plugins.
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint-tool" }
@@ -58,12 +59,6 @@ pitest = { module = "org.pitest:pitest", version.ref = "pitest-tool" }
 pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5" }
 pmd-cli = { module = "net.sourceforge.pmd:pmd-cli", version.ref = "pmd" }
 pmd-kotlin = { module = "net.sourceforge.pmd:pmd-kotlin", version.ref = "pmd" }
-plantuml-mit = { module = "net.sourceforge.plantuml:plantuml-mit", version.ref = "plantuml" }
-alloy-core = { module = "org.alloytools:org.alloytools.alloy.core", version.ref = "alloy" }
-slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
-# The Kotlin compiler and kotlin-reflect, with which a test of the models library compiles the examples of its guide.
-kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
-kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

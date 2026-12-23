@@ -1,1 +1,0 @@
-{"hook_event_name":"PreToolUse","session_id":"s-pi","tool_name":"bash","tool_input":{"command":"{{COMMAND}}"},"tool_use_id":"{{ID}}","cwd":"{{CWD}}","client":"pi","has_ui":true}

@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.check
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.util.Glob
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -10,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** `CheckedFiles` chooses the files for the comment check, the message check, and the writing rules. */
+/** `CheckedFiles` chooses the files for the comment check. */
 class CheckedFilesTest {
     @TempDir
     lateinit var dir: Path
@@ -18,32 +19,37 @@ class CheckedFilesTest {
     private fun config(toml: String) = Config(Toml.parse(toml))
 
     @Test
-    fun `leaves out the copies of vendor, test data, generated files, and the files of the writing exclusions`() {
+    fun `leaves out the copies of install, test data, and generated files`() {
         val files =
             CheckedFiles(
                 dir,
                 config(
-                    "[vendor]\nlauncher = 'tools/hook.sh'\n" +
-                        "[writing]\nexclude = [{ path = 'copy/**', reason = 'a copy of a text' }]\n"
+                    "[install]\nplugin-dir = 'tools/code-slop'\nskills-dir = ['${InstallLayout.SKILLS}']\n"
                 )
             )
 
         assertThat(
             listOf(
-                ".claude/hooks/code-slop-hook.sh",
-                ".claude/hooks/code-slop.sh",
-                ".claude/code-slop/catalog/mutation/shell-sampler/mutation-run.sh",
+                "tools/code-slop/mutation/pitest/README.md",
+                "tools/code-slop/.gitattributes",
                 ".claude/skills/review-tests/SKILL.md",
-                "tools/hook.sh",
+                "tools/code-slop/hooks/run-code-slop.sh",
                 "web/fixtures/a.ts",
                 "cli/src/test/resources/a.kt",
-                "dist/app.js",
-                "copy/a.kt"
+                "dist/app.js"
             ).filter(files::reads)
         ).isEmpty()
-        assertThat(listOf("bin/deploy.sh", "web/dist/app.js", ".claude/hooks/own.sh", "README.md").all(files::reads))
-            .isTrue()
-        assertThat(files.exclusions.map { it.path }).containsExactly("copy/**")
+        assertThat(
+            listOf(
+                "bin/deploy.sh",
+                "web/dist/app.js",
+                ".claude/hooks/own.sh",
+                ".claude/hooks/run-code-slop.sh",
+                "tools/code-slop/notes.md",
+                "README.md",
+                "copy/a.kt"
+            ).all(files::reads)
+        ).isTrue()
     }
 
     @Test
@@ -64,13 +70,13 @@ class CheckedFilesTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("bin/deploy.sh", "#!/bin/sh\n")
         repository.write("lib/common.sh", "#!/bin/sh\n")
-        repository.write(".claude/hooks/code-slop-hook.sh", "#!/bin/sh\n")
-        val files = CheckedFiles(repository.root, Config.EMPTY)
+        repository.write(InstallLayout.WRAPPER_SCRIPT, "#!/bin/sh\n")
+        val files = CheckedFiles(repository.root, config("[install]\n${InstallLayout.TOML}"))
         val requested =
             listOf(
                 repository.root.resolve("lib/common.sh"),
                 Path.of("bin/./deploy.sh"),
-                Path.of(".claude/hooks/code-slop-hook.sh")
+                Path.of(InstallLayout.WRAPPER_SCRIPT)
             )
 
         assertThat(files.of(null)).containsExactly("bin/deploy.sh", "lib/common.sh")

@@ -15,7 +15,6 @@ import java.nio.file.Path
  */
 class StrykerAdapter : MutationAdapter {
     override val tool = "stryker"
-    override val languages = setOf("typescript")
     override val names = listOf("Stryker", "StrykerJS", "Stryker.NET")
 
     override fun parse(report: Path): MutationReport {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mock as nodeMock, test } from "node:test";
 
 test("without options, the launcher connects again after 1 s and then after 2 s", async () => {
-  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N16 order-dependent-tests
+  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N16 order-dependent-test
   try {
     nodeMock.timers.tick(1_000);
     await until(() => reads === 2);
@@ -14,7 +14,7 @@ test("without options, the launcher connects again after 1 s and then after 2 s"
 });
 
 test("without options, a connection without welcome closes after 30 s", async () => {
-  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N17 order-dependent-tests
+  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N17 order-dependent-test
   try {
     nodeMock.timers.tick(30_000);
     await until(() => closed);

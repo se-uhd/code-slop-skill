@@ -1,19 +1,20 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.support.Repository
-import de.seuhd.codeslop.cli.vendor.JarPin
+import de.seuhd.codeslop.cli.support.finish
+import de.seuhd.codeslop.cli.util.sha256
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.concurrent.TimeUnit
 
 /**
- * The Git hooks that call the runner `code-slop.sh`: `.githooks/pre-push` of this repository, the vendored `pre-push`,
- * and the `commit-msg` hook of a consumer. Each test pushes to a bare remote or commits, also from a linked worktree. A
- * script in place of `java` prints its arguments and its standard input, so the tests need neither Java nor a release.
+ * The Git hooks that call the wrapper script `run-code-slop.sh`: `.githooks/pre-push` of this repository, and the
+ * `pre-push` and `post-commit` hooks of a consumer. Each test pushes to a bare remote or commits, also from a
+ * linked worktree. A script in place of `java` prints its arguments and its standard input, so the tests need
+ * neither Java nor a release.
  */
 class GitHookScriptsTest {
     @TempDir
@@ -29,8 +30,8 @@ class GitHookScriptsTest {
     private val tools by lazy { tools() }
 
     @Test
-    fun `lets a push go with a note while the commit of the remote pins a release without check-review`() {
-        own(remote = BEFORE)
+    fun `lets a push go with a note while the commit of the remote pins no release`() {
+        own(remote = null)
         java(exitCode = 2)
 
         val main = push(repository.root, "main")
@@ -38,8 +39,19 @@ class GitHookScriptsTest {
 
         assertThat(listOf(main, topic)).allSatisfy { (code, output) ->
             assertThat(code).isZero()
-            assertThat(output).contains("code-slop:", FIRST).doesNotContain("java ")
+            assertThat(output).contains("code-slop:", "mise.toml").doesNotContain("java ")
         }
+    }
+
+    @Test
+    fun `runs check-review of a release before 2026-12_rev4 that the remote pins, as of any other release`() {
+        own(remote = BEFORE)
+        java(exitCode = 2)
+
+        val (code, output) = push(repository.root, "main")
+
+        assertThat(code).isNotZero()
+        assertThat(output).contains("-jar ${installed(BEFORE)} check-review --pre-push origin $remote")
     }
 
     @Test
@@ -52,12 +64,12 @@ class GitHookScriptsTest {
         val passed = push(repository.root, "main")
 
         assertThat(refused).isNotZero()
-        assertThat(output).contains(checkReview(), "refs/heads/main ")
+        assertThat(output).contains(ownCheck(), "refs/heads/main ")
         assertThat(passed.first).isZero()
     }
 
     @Test
-    fun `stops the push with the note of the runner when Java or the jar is missing, or the jar differs`() {
+    fun `stops the push with the note of the wrapper script when Java or the jar is missing, or the jar differs`() {
         own(remote = FIRST)
         val noJava = push(repository.root, "main")
         java(exitCode = 0)
@@ -70,26 +82,26 @@ class GitHookScriptsTest {
             assertThat(code).isNotZero()
             assertThat(output).contains("code-slop:").doesNotContain("java ", "is not checked")
         }
-        assertThat(noJava.second).contains("Java 17")
+        assertThat(noJava.second).contains("Java 25")
         assertThat(missing.second).contains(FIRST).doesNotContain(installed(FIRST).toString())
         assertThat(stale.second).contains(installed(FIRST).toString())
     }
 
     @Test
-    fun `stops the push while the runner of this checkout differs from HEAD, and runs it once it is committed`() {
+    fun `stops the push while the wrapper script of this checkout differs from HEAD, and runs it after its commit`() {
         own(remote = FIRST)
         java(exitCode = 0)
-        val runner = repository.root.resolve("plugins/code-slop/hooks/code-slop.sh")
-        Files.writeString(runner, Files.readString(runner) + "# a change that no commit holds\n")
+        val wrapper = repository.root.resolve("plugins/code-slop/hooks/run-code-slop.sh")
+        Files.writeString(wrapper, Files.readString(wrapper) + "# a change that no commit holds\n")
 
         val (changed, output) = push(repository.root, "main")
         repository.commit()
         val committed = push(repository.root, "main")
 
         assertThat(changed).isNotZero()
-        assertThat(output).contains("code-slop:", "plugins/code-slop/hooks/code-slop.sh").doesNotContain("java ")
+        assertThat(output).contains("code-slop:", "plugins/code-slop/hooks/run-code-slop.sh").doesNotContain("java ")
         assertThat(committed.first).isZero()
-        assertThat(committed.second).contains(checkReview())
+        assertThat(committed.second).contains(ownCheck())
     }
 
     @Test
@@ -100,16 +112,11 @@ class GitHookScriptsTest {
         val url = "nope://oauth2:secret-token@example.invalid/repo.git"
         val hook = ProcessBuilder("sh", ".githooks/pre-push", "origin", url).directory(repository.root.toFile())
         hook.environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
-        val started = hook.redirectErrorStream(true).start()
-        started.outputStream.use { it.write("refs/heads/main $head refs/heads/main ${"0".repeat(40)}\n".toByteArray()) }
-        val notes =
-            started.inputStream
-                .bufferedReader()
-                .readLines()
-                .filter { it.startsWith("code-slop:") }
-        check(started.waitFor(TIMEOUT, TimeUnit.SECONDS))
+        val ended =
+            hook.redirectErrorStream(true).finish(TIMEOUT, "refs/heads/main $head refs/heads/main ${"0".repeat(40)}\n")
+        val notes = ended.output.lines().filter { it.startsWith("code-slop:") }
 
-        assertThat(started.exitValue()).isNotZero()
+        assertThat(ended.code).isNotZero()
         assertThat(notes)
             .singleElement()
             .asString()
@@ -118,20 +125,24 @@ class GitHookScriptsTest {
     }
 
     @Test
-    fun `stops the push when the worktree pins an older release than the remote, also without a commit`() {
+    fun `checks the push with the release of the worktree, also an older one, and stops it without a pin`() {
         own(remote = FIRST)
-        java(exitCode = 0)
+        java(exitCode = 2)
         repository.write("mise.toml", pin(BEFORE))
 
+        val older = push(repository.root, "main")
+        repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
         val (code, output) = push(repository.root, "main")
 
+        assertThat(older.first).isNotZero()
+        assertThat(older.second).contains("-jar ${installed(BEFORE)} check-review --pre-push origin $remote")
         assertThat(code).isNotZero()
-        assertThat(output).contains("code-slop:", FIRST, BEFORE).doesNotContain("java ")
+        assertThat(output).contains("code-slop:", "mise.toml").doesNotContain("java ")
     }
 
     @Test
     fun `stops a new branch with a note to fetch when the clone lacks the default branch, also without a pin`() {
-        own(remote = BEFORE)
+        own(remote = FIRST)
         java(exitCode = 0)
         val other = work.resolve("other")
         repository.git("clone", "-q", remote.toString(), other.toString())
@@ -150,9 +161,9 @@ class GitHookScriptsTest {
     }
 
     @Test
-    fun `runs check-review on a first push to a remote without refs only when the worktree pins a release with it`() {
+    fun `runs check-review on a first push to a remote without refs only when the worktree pins a release`() {
         script(".githooks/pre-push", Files.readString(checkout.resolve(".githooks/pre-push")))
-        script("plugins/code-slop/hooks/code-slop.sh", plugin("hooks/code-slop.sh"))
+        script("plugins/code-slop/hooks/run-code-slop.sh", plugin("hooks/run-code-slop.sh"))
         repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
         repository.commit()
         repository.git("config", "core.hooksPath", ".githooks")
@@ -166,14 +177,14 @@ class GitHookScriptsTest {
         val (code, output) = git(repository.root, "push", "-q", "other", "main")
 
         assertThat(unpinned.first).isZero()
-        assertThat(unpinned.second).contains("code-slop:", FIRST).doesNotContain("java ")
+        assertThat(unpinned.second).contains("code-slop:", "mise.toml").doesNotContain("java ")
         assertThat(code).isNotZero()
         assertThat(output).contains("-jar ${installed(FIRST)} check-review --pre-push other $other")
     }
 
     @Test
     fun `the note of an unchecked push gives the worktree file on a first push and the remote commits otherwise`() {
-        own(remote = BEFORE)
+        own(remote = null)
         java(exitCode = 2)
         val published = repository.git("rev-parse", "origin/main").take(12)
         val other = Files.createDirectories(work.resolve("other.git")).toRealPath().also(Repository::bare)
@@ -189,29 +200,14 @@ class GitHookScriptsTest {
     }
 
     @Test
-    fun `an own pre-push that calls the copy of vendor lets a push go once vendor keeps it as a hook that exits 0`() {
-        script(".githooks/code-slop-pre-push", plugin("hooks/pre-push-stub"))
-        vendored("pre-push" to $$"#!/bin/sh\n\"$(dirname \"$0\")/code-slop-pre-push\" \"$@\" || exit 1\n")
-        java(exitCode = 2)
-
-        val (code, output) = push(repository.root, "main")
-
-        assertThat(code).isZero()
-        assertThat(output).doesNotContain("java ")
-    }
-
-    @Test
-    fun `an own pre-push that runs the copy of vendor through sh passes the refs on to check-review`() {
-        script(".githooks/code-slop-pre-push", plugin("hooks/pre-push"))
-        vendored(
-            "pre-push" to $$"#!/bin/sh\nsh \"$(dirname \"$0\")/code-slop-pre-push\" \"$@\" || exit 1\n"
-        )
+    fun `the pre-push of a consumer that runs the copy of the plugin script passes the refs on to check-push`() {
+        vendored("pre-push" to PRE_PUSH)
         java(exitCode = 2)
 
         val (code, output) = push(repository.root, "main")
 
         assertThat(code).isNotZero()
-        assertThat(output).contains(checkReview(), "refs/heads/main ")
+        assertThat(output).contains(vendoredCheck(), "refs/heads/main ")
     }
 
     @Test
@@ -222,12 +218,12 @@ class GitHookScriptsTest {
         val (code, output) = push(worktree("topic"), "topic")
 
         assertThat(code).isZero()
-        assertThat(output).contains(checkReview(), "refs/heads/topic ")
+        assertThat(output).contains(ownCheck(), "refs/heads/topic ")
     }
 
     @Test
     fun `the vendored pre-push runs the pinned jar from a linked worktree, also when CODE_SLOP_JAR names another`() {
-        vendored("pre-push" to plugin("hooks/pre-push"))
+        vendored("pre-push" to PRE_PUSH)
         java(exitCode = 0)
         val other = Files.writeString(work.resolve("code-slop-cli-other.jar"), "other")
 
@@ -236,14 +232,14 @@ class GitHookScriptsTest {
 
         assertThat(listOf(main, topic)).allSatisfy { (code, output) ->
             assertThat(code).isZero()
-            assertThat(output).contains(checkReview())
+            assertThat(output).contains(vendoredCheck())
         }
         assertThat(main.second).doesNotContain(other.toString())
     }
 
     @Test
-    fun `the commit-msg of a consumer checks a commit from a linked worktree with the jar that it pins`() {
-        vendored("commit-msg" to fixture(".githooks/commit-msg"))
+    fun `the post-commit of a consumer scans a commit from a linked worktree with the jar that it pins`() {
+        vendored("post-commit" to fixture(".githooks/post-commit"))
         java(exitCode = 0)
         val topic = worktree("topic")
         Files.writeString(topic.resolve("change.txt"), "a change in the linked worktree\n")
@@ -251,18 +247,19 @@ class GitHookScriptsTest {
         val (code, output) = git(topic, "commit", "-q", "-a", "-m", "docs: change a file in a linked worktree")
 
         assertThat(code).isZero()
-        assertThat(output).contains("-jar ${installed(FIRST)} check-commit --message-file")
+        assertThat(output).contains("-jar ${installed(FIRST)} scan-commit-tests HEAD")
     }
 
-    private fun own(remote: String) {
+    private fun own(remote: String?) {
         script(".githooks/pre-push", Files.readString(checkout.resolve(".githooks/pre-push")))
-        script("plugins/code-slop/hooks/code-slop.sh", plugin("hooks/code-slop.sh"))
-        published(pin(remote))
+        script("plugins/code-slop/hooks/run-code-slop.sh", plugin("hooks/run-code-slop.sh"))
+        published(remote?.let { pin(it) } ?: "[tools]\njava = 'temurin-25'\n")
     }
 
     private fun vendored(hook: Pair<String, String>) {
         script(".githooks/${hook.first}", hook.second)
-        script(".claude/hooks/code-slop.sh", plugin("hooks/code-slop.sh"))
+        script("$PLUGIN_DIR/hooks/run-code-slop.sh", plugin("hooks/run-code-slop.sh"))
+        script("$PLUGIN_DIR/hooks/pre-push", plugin("hooks/pre-push"))
         published(pin(FIRST))
     }
 
@@ -289,7 +286,10 @@ class GitHookScriptsTest {
     private fun fixture(path: String): String =
         checkNotNull(javaClass.getResource("/variants/hooks/$path.txt")).readText()
 
-    private fun checkReview(): String = "-jar ${installed(FIRST)} check-review --pre-push origin $remote"
+    // ADR-009 .githooks/pre-push runs the push check of the release that mise.toml pins, by its name in that release
+    private fun ownCheck(): String = "-jar ${installed(FIRST)} check-review --pre-push origin $remote"
+
+    private fun vendoredCheck(): String = "-jar ${installed(FIRST)} check-push origin $remote"
 
     private fun installed(version: String): Path =
         data.resolve("installs/http-code-slop-cli/$version/code-slop-cli-$version.jar")
@@ -307,7 +307,7 @@ class GitHookScriptsTest {
 
     private fun pin(
         version: String,
-        checksum: String = JarPin.sha256(jar(version)),
+        checksum: String = sha256(jar(version)),
         java: String = "temurin-25"
     ): String {
         val url = "https://example.org/{{ version }}/code-slop-cli-{{ version }}.jar"
@@ -342,10 +342,8 @@ class GitHookScriptsTest {
             put("GIT_CONFIG_NOSYSTEM", "1")
             putAll(environment)
         }
-        val started = process.start()
-        val output = started.inputStream.bufferedReader().readText()
-        check(started.waitFor(TIMEOUT, TimeUnit.SECONDS))
-        return started.exitValue() to output
+        val ended = process.finish(TIMEOUT)
+        return ended.code to ended.output
     }
 
     private fun tools(): String {
@@ -363,6 +361,8 @@ class GitHookScriptsTest {
         const val TIMEOUT = 60L
         const val BEFORE = "2026-12_rev3"
         const val FIRST = "2026-12_rev4"
+        const val PLUGIN_DIR = ".claude/code-slop"
+        const val PRE_PUSH = "#!/bin/sh\nexec sh $PLUGIN_DIR/hooks/pre-push \"$@\"\n"
         val TOOLS =
             listOf(
                 "sh",
@@ -383,14 +383,9 @@ class GitHookScriptsTest {
         // External: https://git-scm.com/docs/git#Documentation/git.txt---exec-pathpath the directory of the Git
         // programs, which holds the git binary itself, also where the git on the PATH is a shim, such as the mise shim
         val GIT: String =
-            ProcessBuilder("git", "--exec-path").start().let { process ->
-                val dir =
-                    process.inputStream
-                        .bufferedReader()
-                        .readText()
-                        .trim()
-                check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) { "git --exec-path" }
-                Path.of(dir, "git").toString()
+            ProcessBuilder("git", "--exec-path").finish(TIMEOUT).let { ended ->
+                check(ended.code == 0) { "git --exec-path: ${ended.error}" }
+                Path.of(ended.output.trim(), "git").toString()
             }
     }
 }

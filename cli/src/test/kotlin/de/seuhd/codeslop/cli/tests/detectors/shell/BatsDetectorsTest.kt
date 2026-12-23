@@ -1,7 +1,10 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
+import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -9,282 +12,336 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Path
 
+/** The Bats detectors on the syntax tree of shfmt, each with the forms that it reports and the forms that it leaves. */
 class BatsDetectorsTest {
     @TempDir
     lateinit var root: Path
 
     private fun lines(
         detector: Detector,
-        text: String
-    ) = Detection(root).lines(detector, "deploy.bats", text)
+        text: String,
+        config: Config = Config.EMPTY
+    ) = Detection(root, config).lines(detector, "tests/deploy.bats", text)
 
     @Test
-    fun `finds a check before && that another check follows, and not a check that guards a command`() {
+    fun `finds a check before && that does not give the status of the body, and not a guard of a command`() {
         val text =
-            """
+            $$"""
             setup() {
-                [ -f config ] && echo found
+                [ -f config ] && [ -f other ]
+                echo set
             }
             @test "deploy refuses an unsigned tag" {
                 run deploy v1.0.0
-                [ -f refused ] && grep -q refused log
-                [[ -f a && -f b ]]
-                test -f out && echo ok
-                grep -q a log && true
-                (( count > 0 )) && echo yes
-                echo done && true
-                [ -f last ] && echo last
-            }
-            @test "the last check" {
-                [ -f only ] && echo only
-
+                [ "$status" -eq 1 ] && grep -q refused <<<"$output"
+                [ -f lock ] && rm lock
+                if [ "$status" -eq 1 ] && [ -f x ]; then :; fi
+                x=$([ -f a ] && [ -f b ])
+                ! [ -f a ] && [ -f b ]
+                [ "$output" = x ] && [ -f y ] || false
+                [ "$status" -eq 0 ] && [ "$output" = x ]
             }
             """.trimIndent()
 
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6)
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(2, 7)
     }
 
     @Test
-    fun `finds a check of a list over lines before a later command, and not one that ends the test with its list`() {
-        val later =
-            $$"@test \"checks over lines\" {\n    run deploy\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ] &&\n" +
-                "        echo checked\n    echo after\n}\n"
-        val last =
-            $$"@test \"checks at the end\" {\n    run deploy\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ] &&\n" +
-                "        echo checked\n}\n"
+    fun `takes a list at the end of a branch at the end of the test as the status of the test`() {
+        val text =
+            $$"@test \"t\" {\n    run a\n    if true; then\n        [ \"$status\" -eq 0 ] && [ -f x ]\n    fi\n}\n"
 
-        assertThat(lines(BatsCheckBeforeAnd(), later)).containsExactly(3)
-        assertThat(lines(BatsCheckBeforeAnd(), last)).isEmpty()
+        assertThat(lines(BatsCheckBeforeAnd(), text)).isEmpty()
     }
 
-    @ParameterizedTest
-    @CsvSource(
-        delimiter = '|',
-        value = [
-            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ]; echo done | 3",
-            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ]\\n    echo done | 3",
-            $$"[ \"$status\" -eq 0 ] && [ \"$output\" = x ] | ",
-            $$"if true; then\\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ]\\n    fi | ",
-            $$"if true; then\\n    ! [ \"$status\" -eq 1 ] && [ \"$output\" = x ]\\n    fi | ",
-            $$"if true; then\\n    [ \"$status\" -eq 0 ] && [ \"$output\" = x ]; echo done\\n    fi | 4"
-        ]
-    )
-    fun `finds a check before && by where its status goes, whatever the lines of the list`(
-        body: String,
-        line: Int?
+    @ParameterizedTest(name = "bash = {0}")
+    @CsvSource("'', ''", "3.2, 3", "4.0.44, 3", "4.1, ''", "5.2.21, ''")
+    fun `finds a conditional in the middle of a test only below Bash 4_1`(
+        bash: String,
+        line: String
     ) {
-        val text = "@test \"checks\" {\n    run deploy\n    ${body.replace("\\n", "\n")}\n}\n"
-
-        assertThat(lines(BatsCheckBeforeAnd(), text)).isEqualTo(listOfNotNull(line))
-    }
-
-    @Test
-    fun `finds a check in a list that a closed subshell continues before a sibling command`() {
         val text =
-            "@test \"checks in a subshell\" {\n    run deploy\n" +
-                $$"    ( [ \"$status\" -eq 0 ] && (cd out && true); echo after )\n    echo done\n}\n"
+            $$"@test \"t\" {\n    run a\n    [[ $output == *done* ]]\n    [[ $output != *E:* ]] || false\n" +
+                "    echo ok\n}\n"
+        val config = Config(Toml.parse(if (bash.isEmpty()) "" else "[tests.bats]\nbash = \"$bash\"\n"))
 
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(3)
+        assertThat(lines(BatsCheckBeforeAnd(), text, config)).isEqualTo(listOfNotNull(line.toIntOrNull()))
     }
 
     @Test
-    fun `skips the functions that a test defines`() {
+    fun `finds a run whose result the test never reads or only prints, and not a run that a check or a helper reads`() {
         val text =
             $$"""
-            @test "stubs curl" {
-                curl() {
-                    echo ${1} > out
-                    [ -f stub ] && grep -q stub out
-                }
-                function wget {
-                    run stub
-                }
-                run curl
-                [ -f out ] && grep -q curl out
-                assert_success
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(10)
-        assertThat(lines(BatsUnreadRun(), text)).isEmpty()
-    }
-
-    @Test
-    fun `skips a function of a test whose brace opens on the next line`() {
-        val text =
-            """
-            @test "stubs curl" {
-                curl()
-                {
-                    [ -f stub ] && grep -q stub out
-                }
-                run curl
-                [ -f out ] && grep -q curl out
-                assert_success
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(7)
-    }
-
-    @Test
-    fun `counts the call of a function that reads the status as a read, and not of one that only prints`() {
-        val text =
-            """
-            check_deploy() {
-                assert_success
-            }
-            announce() {
-                echo "deploying"
-            }
-            @test "reads the status in a function" {
-                run deploy
-                check_deploy
-            }
-            @test "only announces" {
-                run deploy
-                announce
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsUnreadRun(), text)).containsExactly(12)
-    }
-
-    @Test
-    fun `counts the call of a function of a loaded file that reads the output as a read, also through another one`() {
-        val helper =
-            $$"""
-            output_has() {
-                local text
-                text=$(say "$@") || return 1
-                [[ $output == *"$text"* ]] || return 1
-            }
-            has_both() { output_has "$1" && output_has "$2"; }
-            show() {
-                printf '%s\n' "$output"
-            }
-            """.trimIndent()
-        val text =
-            """
-            setup() {
-                load helper
-            }
-            @test "greets" {
-                run greet
-                output_has hello
-            }
-            @test "greets twice" {
-                run greet
-                has_both hello world
-            }
-            @test "only shows the output" {
-                run greet
-                show
-            }
-            """.trimIndent()
-
-        val lines =
-            Detection(root).lines(BatsUnreadRun(), "tests/greet.bats", text, mapOf("tests/helper.bash" to helper))
-
-        assertThat(lines).containsExactly(13)
-    }
-
-    @Test
-    fun `reads the status after a case whose branch ends on a line of its own`() {
-        val text =
-            $$"""
-            @test "deploys on linux" {
-                case "$OS" in
-                    linux)
-                        run deploy
-                        ;;
-                esac
-                assert_success
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsUnreadRun(), text)).isEmpty()
-    }
-
-    @Test
-    fun `finds a run whose status and output the test never reads or only prints`() {
-        val text =
-            $$"""
-            @test "backup writes a dump" {
+            output_has() { [[ $output == *"$1"* ]]; }
+            @test "unread" {
                 run backup
-            }
-            @test "reads the status" {
+                echo "$output"
                 run backup
                 [ "$status" -eq 0 ]
             }
-            @test "two runs" {
-                run first
-                run second
+            @test "piped and read by a helper" {
+                run backup
+                echo "$output" | grep -q dump
+                run backup
+                output_has dump
+                run -1 backup
+                run ! backup
+                run backup
                 assert_success
             }
-            @test "negated run" {
-                run ! backup
-                run -1 backup
-            }
-            @test "reads the lines" {
-                run backup
-                echo "${lines[0]}"
-            }
             """.trimIndent()
 
-        assertThat(lines(BatsUnreadRun(), text)).containsExactly(2, 9, 18)
+        assertThat(lines(BatsUnreadRun(), text)).containsExactly(3)
     }
 
     @Test
-    fun `finds a fixed sleep only outside a loop`() {
-        val text =
-            """
-            @test "the service starts" {
-                sleep 1
-                while ! ready; do
-                    sleep 0.1
-                done
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsSleep(), text)).containsExactly(2)
-    }
-
-    @Test
-    fun `finds a fixed sleep in a substitution over lines at the line of the sleep`() {
-        val text =
-            """
-            @test "the service starts" {
-                out=$(
-                    start_server
-                    sleep 2
-                )
-                now=$(
-                    sleep 1
-                )
-            }
-            """.trimIndent()
-
-        assertThat(lines(BatsSleep(), text)).containsExactly(4, 7)
-    }
-
-    @Test
-    fun `counts the call of a function that reads the output behind do or then as a read`() {
+    fun `takes a read of the result of run without a dollar, in arithmetic, or after other options of run as a read`() {
         val text =
             $$"""
-            output_has() {
-                [[ $output == *"$1"* ]]
-            }
-            @test "reads in a loop" {
-                run deploy
-                for name in alpha beta; do output_has "$name"; done
-            }
-            @test "reads in a branch" {
-                run deploy
-                if true; then output_has alpha; fi
+            status_ok() { (( status == 0 )); }
+            @test "reads" {
+                run app
+                [ "${#lines[@]}" -eq 2 ]
+                run app
+                (( status == 0 ))
+                run app
+                [ $((status)) -eq 0 ]
+                run app
+                status_ok
+                run app
+                grep -q done <<<"$output"
+                run --separate-stderr -0 app
+                run --keep-empty-lines ! app
             }
             """.trimIndent()
 
         assertThat(lines(BatsUnreadRun(), text)).isEmpty()
+    }
+
+    @Test
+    fun `finds each check before && whose failure the list loses`() {
+        val text =
+            $$"@test \"t\" {\n    run a\n    [ \"$status\" -eq 0 ] &&\n        [ \"$output\" = x ] &&\n" +
+                "        echo done\n    echo after\n}\n"
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(3, 4)
+    }
+
+    @Test
+    fun `finds a negation that ShellCheck does not report, in a branch, before &&, or in a function of a Bats file`() {
+        val text =
+            $$"""
+            check() {
+                ! grep -q a log
+                echo
+            }
+            @test "t" {
+                case q in
+                    q) ! grep -q b log ;;
+                esac
+                if true; then
+                    ! grep -q c log
+                fi
+                { ! grep -q d log; }
+                ! grep -q e log && echo
+                ! grep -q f log
+                ! grep -q g log || false
+                if ! grep -q h log; then :; fi
+                x=$(! grep -q i log)
+                echo
+            }
+            @test "last" {
+                if true; then
+                    ! grep -q j log
+                fi
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsIgnoredNegation(), text)).containsExactly(2, 7, 10, 12, 13)
+        assertThat(Detection(root).lines(BatsIgnoredNegation(), "tests/helper.bash", text)).isEmpty()
+    }
+
+    @Test
+    fun `finds a declaration whose value hides a command substitution that ShellCheck does not report`() {
+        val text =
+            $$"""
+            @test "t" {
+                local end=$(($(date +%s) + 60))
+                local name=${NAME:-$(hostname)}
+                local all=( $(ls) )
+                local out=$(render)
+                local text="at $(date)"
+                local twice=$(echo $(render))
+                local plain=1
+                echo
+            }
+            top=$(( $(date +%s) + 1 ))
+            """.trimIndent()
+
+        assertThat(lines(BatsMaskedStatus(), text)).containsExactly(2, 3, 4)
+    }
+
+    @Test
+    fun `finds the three forms that neither ShellCheck nor the other detectors report`() {
+        val text =
+            $$"""
+            #!/usr/bin/env bats
+
+            @test "negation in a case branch" {
+              run echo "error: disk full"
+              case quiet in
+                quiet) ! grep -q error <<<"$output" ;;
+              esac
+              [ "$status" -eq 0 ]
+            }
+
+            @test "negation in an if branch" {
+              run echo "error: disk full"
+              if true; then
+                ! grep -q error <<<"$output"
+              fi
+              [ "$status" -eq 0 ]
+            }
+
+            @test "declaration around an arithmetic substitution" {
+              local end=$(($(false) + 89 * 86400))
+              echo "$end"
+            }
+            """.trimIndent()
+
+        assertThat(RepositoryScan(root).errors("neverfail-test", "test/gap.bats", text)).containsExactly(6, 14, 20)
+    }
+
+    @Test
+    fun `finds a skip without a reason`() {
+        assertThat(lines(BatsSkipWithoutReason(), "@test \"t\" {\n    skip\n    skip ''\n    skip \"slow\"\n}\n"))
+            .containsExactly(2, 3)
+    }
+
+    @Test
+    fun `finds a fixed sleep outside a polling loop and the background, and a sleep in the background as a warning`() {
+        val text =
+            """
+            @test "t" {
+                sleep 2
+                x=$(sleep 1; echo)
+                until [ -f ready ]; do sleep 1; done
+                ( sleep 1; release ) &
+                /bin/sleep 3
+                sleep
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsSleep(), text)).containsExactly(2, 3, 6)
+        assertThat(lines(BatsDelayedAction(), text)).containsExactly(5)
+    }
+
+    @Test
+    fun `finds a check that compares a value with itself, and not a negated one or one with the expected value`() {
+        val text =
+            $$"""
+            @test "t" {
+                [ "$output" = "$output" ]
+                [[ ${status} -eq $status ]]
+                assert_equal "$output" "$output"
+                ! [ "$output" = "$output" ]
+                [ "$output" = "x" ]
+                test "$status" -eq 0
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsSelfComparison(), text)).containsExactly(2, 3, 4)
+    }
+
+    @Test
+    fun `finds a date that reads the clock as the first command of a substitution`() {
+        val text = "@test \"t\" {\n    now=$(date +%s)\n    fixed=$(date -d 2025-11-27T10:00:00Z +%s)\n    date\n}\n"
+
+        assertThat(lines(BatsClock(), text)).containsExactly(2)
+    }
+
+    @Test
+    fun `finds a check whose failure a command after an or swallows in a test, and not a cleanup or a guard`() {
+        val text =
+            $$"""
+            guard() { [[ -n $1 ]] || return 0; }
+            @test "t" {
+                [ -s dump.sql ] || true
+                grep -q done log && echo ok || :
+                grep done log || true
+                kill "$pid" || true
+                [ -f a ] || fail "no a"
+                assert_success || echo failed
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsSwallowedCheck(), text)).containsExactly(3, 4, 8)
+    }
+
+    @Test
+    fun `finds a negated grep that ends a test or a function, and not run ! grep or a negation before the end`() {
+        val text =
+            """
+            @test "last" {
+                ! grep -q a keys
+            }
+            @test "run" {
+                run ! grep -q a keys
+            }
+            @test "middle" {
+                ! grep -q a keys
+                echo done
+            }
+            helper() { ! grep -q b keys; }
+            """.trimIndent()
+
+        assertThat(lines(BatsNegatedGrep(), text)).containsExactly(2, 11)
+    }
+
+    @Test
+    fun `finds a check that reads SECONDS, and not a polling loop that SECONDS limits`() {
+        val text =
+            $$"""
+            @test "t" {
+                SECONDS=0
+                ((SECONDS < 10))
+                while ((SECONDS < 10)); do sleep 1; done
+                echo "$SECONDS"
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsElapsedSeconds(), text)).containsExactly(3)
+    }
+
+    @Test
+    fun `finds the absence of a log text that the production code spells out`() {
+        val text =
+            $$"""
+            @test "t" {
+                run install_cert new.crt
+                [[ $output != *"the import stopped or restarted"* ]]
+                [[ $output != *"some other text here"* ]]
+            }
+            """.trimIndent()
+        val production = mapOf("lib/import.sh" to "log \"ERROR: the import stopped or restarted \$unit\"\n")
+
+        val found = Detection(root).lines(BatsAbsentLogLine(), "tests/deploy.bats", text, production)
+
+        assertThat(found).containsExactly(3)
+    }
+
+    @Test
+    fun `finds an argument read by its position from the end in code and in double quotes, not in single quotes`() {
+        val text = $$"curl() {\n    out=${@: -2:1}\n    cp a \"${@: -2:1}\"\n    echo '${@: -1}'\n}\n"
+
+        assertThat(lines(BatsPositionalArguments(), text)).containsExactly(2, 3)
+    }
+
+    @Test
+    fun `notes a shell file that shfmt cannot parse, whose detectors read nothing`() {
+        val result = RepositoryScan(root).scan(mapOf("tests/a.bats" to "@test \"t\" {\n    echo \"open\n}\n"))
+
+        assertThat(result.notes).anyMatch { it.contains("unread-shell-file") && it.contains("tests/a.bats") }
+        assertThat(result.errors).isEmpty()
     }
 }

@@ -1,0 +1,102 @@
+# Mutation testing with PIT over every class, with the thresholds in gradle.properties (ADR 007), once a week and on a
+# manual run (ADR 012), in six jobs, one per group of classes. The last cli group excludes only the packages of the
+# other groups, so a new package runs there, and a package missing from a list runs twice instead of not at all.
+# scripts/run-pitest-job.sh runs a job, also on a laptop. Before its pull request, a change runs PIT over the mutants on
+# its changed lines on the machine of its author (ADR 012).
+#
+# One job per run downloads the Gradle dependencies, and the PIT jobs read them from an artifact of the run and run
+# Gradle offline. Maven Central answered 429 when all six jobs downloaded them at the same time (ADR 007).
+name: run pitest
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # each Monday, 02:00 UTC
+  workflow_dispatch: {} # a manual full run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ADR-007 the only job of a run that sends requests to Maven Central
+  download-pitest-dependencies:
+    name: Download the dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The run installs the tools from scratch, as the PIT jobs do.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          cache: false
+
+      - name: Download the Gradle dependencies
+        run: scripts/download-pitest-dependencies.sh "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies/
+          if-no-files-found: error
+          retention-days: 1
+
+  run-pitest:
+    name: PIT (${{ matrix.name }})
+    needs: download-pitest-dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      # ADR-007 the groups of classes, sized by the times of the scheduled run 47734587603 of 2026-12-07
+      matrix:
+        include:
+          - name: detekt and pitest-changed-lines-plugin
+            id: detekt-plugin
+            tasks: ":detekt:pitest :pitest-changed-lines-plugin:pitest"
+          - {name: cli checks, id: cli-checks, packages: checks}
+          - {name: cli tests, id: cli-tests, packages: tests}
+          - {name: cli lang, id: cli-lang, packages: lang}
+          - name: cli catalog, hook, mutation, and config
+            id: cli-catalog-hook
+            packages: catalog hook mutation config
+          - name: cli other packages
+            id: cli-other
+            excluded: checks tests lang catalog hook mutation config
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The run installs the tools from scratch, so that no cache that another run wrote can change what PIT tests.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          cache: false
+
+      # ADR-007 the Gradle dependencies from the job of this run that downloaded them, never from another run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies
+
+      - name: Mutation testing
+        env:
+          TASKS: ${{ matrix.tasks || ':cli:pitest' }}
+          PACKAGES: ${{ matrix.packages }}
+          EXCLUDED: ${{ matrix.excluded }}
+          PITEST_DEPENDENCIES: ${{ runner.temp }}/gradle-dependencies/modules-2.tar
+        run: scripts/run-pitest-job.sh "$TASKS" "$PACKAGES" "$EXCLUDED"
+
+      - name: Keep the PIT reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pitest-${{ matrix.id }}
+          path: "*/build/reports/pitest/"

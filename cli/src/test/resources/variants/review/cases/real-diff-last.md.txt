@@ -1,0 +1,57 @@
+# Follow-up
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+### I1. The sync hangs
+- Severity: major
+- Files: `a.txt:1`
+- Status: closed
+- Verification: the rerun ends after 30 s.
+- Evidence: the hunk of `docs/release.md`:
+
+```diff
+diff --git a/docs/release.md b/docs/release.md
+index 52b023bd..3d0a8e7c 100644
+--- a/docs/release.md
++++ b/docs/release.md
+@@ -12,20 +12,22 @@ re-publish a release. When a release has a wrong asset, publish a successor with
+ ## Steps
+ 
+ 1. On an up-to-date `main` with a clean working tree, run `gradle build`, which has to pass. The newest weekly run of
+-   `pitest.yml` on `main` has to have passed, and each pull request since then has passed `scripts/pit-lines.sh` or
+-   listed with its table the equivalent mutants that keep it below 90% (ADR 021).
+-2. Choose the version: `YYYY-MM` for the first release of a month, then `YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on.
++   `run-pitest.yml` on `main` has to have passed, and each pull request since then has passed
++   `scripts/check-mutation-score.sh` or listed with its table the equivalent mutants that keep it below 90%
++   ([ADR 012](adr/012-mutants-on-the-changed-lines.md)).
++2. Choose the version: `YYYY-0M` for the first release of a month, then `YYYY-0M_rev1`, `YYYY-0M_rev2`, and so
++   on.
+ 3. Set the version in `gradle.properties`, `plugins/code-slop/.claude-plugin/plugin.json`,
+    `.claude-plugin/marketplace.json`, the `metadata.version` of each `SKILL.md`, and the pin example of `README.md`.
+    Rename `## [Unreleased]` in `CHANGELOG.md` to `## [<version>] - <date>` above a new empty `## [Unreleased]`.
+    `VersionTest` fails while one of these places or the newest version heading of `CHANGELOG.md` differs from
+    `gradle.properties`.
+ 4. Commit these files as `chore(release): <version>`. This commit is the release commit. Ask the maintainer before
+-   this commit, the tag, and the push (AGENTS.md).
++   this commit, the tag, and the push ([AGENTS.md](../AGENTS.md)).
+ 5. Build the jars of the release commit locally and keep their checksums:
+ 
+    ```shell
+-   gradle clean localRelease
++   gradle clean copyReleaseJars
+    shasum -a 256 build/release/<version>/*.jar
+    ```
+ 
+```
+
+## 4. Deterministic checks
+
+None.

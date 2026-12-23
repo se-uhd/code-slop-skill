@@ -18,7 +18,7 @@ class MutationAdapterTest {
 
     @Test
     fun `reads the killing and succeeding tests of PIT`() {
-        val summary = summary("pit", "mutations.xml")
+        val summary = summary("pitest", "mutations.xml")
 
         assertThat(
             listOf(summary.total, summary.killed, summary.survived, summary.noCoverage)
@@ -30,11 +30,11 @@ class MutationAdapterTest {
 
     @Test
     fun `reports that a report of PIT without the full mutation matrix cannot show which tests do not kill a mutant`() {
-        val summary = summary("pit", "mutations-without-matrix.xml")
+        val summary = summary("pitest", "mutations-without-matrix.xml")
 
         assertThat(summary.killed).isEqualTo(1)
         assertThat(summary.testsWithoutKill).isNull()
-        assertThat(summary.format()).contains("unknown")
+        assertThat(summary.format().lines()).anyMatch { it.startsWith("[unknown-mutant-killing-tests] ") }
     }
 
     @Test
@@ -61,23 +61,12 @@ class MutationAdapterTest {
         assertThat(summary.testsWithoutKill).isNull()
     }
 
-    @Test
-    fun `reads the results and the list of tests of the shell sampler`() {
-        val summary = summary("shell-sampler", "results.tsv")
-
-        assertThat(summary.score).isEqualTo(0.5)
-        assertThat(summary.testsWithoutKill).containsExactly("tests/a.bats: the c test")
-    }
-
-    @Test
-    fun `keeps two tests of the shell sampler with the same name in two files apart`() {
-        val summary = summary("shell-sampler", "same-name/results.tsv")
-
-        assertThat(summary.testsWithoutKill).containsExactly("tests/b.bats: works")
-    }
-
     @ParameterizedTest
-    @CsvSource("pit, mutations.xml", "stryker, mutation.json", "gremlins, gremlins.json", "shell-sampler, results.tsv")
+    @CsvSource(
+        "pitest, mutations.xml",
+        "stryker, mutation.json",
+        "gremlins, gremlins.json"
+    )
     fun `names the tool in the report that it parses`(
         tool: String,
         report: String

@@ -1,0 +1,27 @@
+# Follow-up
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+### I1. The sync hangs
+- Severity: major
+- Files: `a.txt:1`
+- Status: closed
+- Verification: the rerun ends after 30 s.
+
+__I2. The guard passes__
+
+- __Severity__: major
+- __Files__: `a.txt:2`
+- __Status__: open
+
+## 4. Deterministic checks
+
+None.

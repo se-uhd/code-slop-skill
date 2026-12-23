@@ -1,14 +1,17 @@
 package de.seuhd.codeslop.cli
 
+import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.concurrent.TimeUnit
 
-/** `scripts/check-models.sh` names the missing TLC jar, also when `mise where` fails. */
+/**
+ * `scripts/check-models.sh` names the missing TLC jar, also when `mise where` fails, and the description of the Gradle
+ * task that runs it names the models that it checks.
+ */
 class CheckModelsScriptTest {
     @TempDir
     lateinit var work: Path
@@ -20,24 +23,39 @@ class CheckModelsScriptTest {
         val bin = Files.createDirectories(work.resolve("bin"))
         Files.writeString(bin.resolve("mise"), "#!/bin/sh\nexit 1\n")
         Files.setPosixFilePermissions(bin.resolve("mise"), PosixFilePermissions.fromString("rwxr-xr-x"))
-        val process =
+        val ended =
             ProcessBuilder("sh", script.toString())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .apply {
                     environment().clear()
                     environment()["PATH"] = "$bin:/usr/bin:/bin"
                     environment()["HOME"] = work.toString()
                     environment()["MISE_DATA_DIR"] = Files.createDirectories(work.resolve("data")).toString()
-                }.start()
-        val finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        val stderr = process.errorStream.bufferedReader().readText()
+                }.finish(TIMEOUT_SECONDS)
 
-        assertThat(finished).isTrue()
-        assertThat(process.exitValue()).isEqualTo(1)
-        assertThat(stderr).contains("tla2tools.jar")
+        assertThat(ended.code).isEqualTo(1)
+        assertThat(ended.error).contains("tla2tools.jar")
+        assertThat(ended.output).isEmpty()
+    }
+
+    @Test
+    fun `names each TLA+ model of the test sources in the description of the Gradle task that checks them`() {
+        val cli = Path.of(System.getProperty("user.dir"))
+        val models =
+            Files.list(cli.resolve("src/test/tla")).use { files ->
+                files.map { it.fileName.toString() }.filter { it.endsWith(".tla") }.toList()
+            }
+        val task = Files.readString(cli.resolve("build.gradle.kts")).substringAfter("register<Exec>(\"checkModels\")")
+
+        val description = checkNotNull(DESCRIPTION.find(task)).groupValues[1]
+        val named = MODEL.findAll(description).map { it.value }.toList()
+
+        assertThat(models).isNotEmpty()
+        assertThat(named).containsExactlyInAnyOrderElementsOf(models)
     }
 
     private companion object {
         const val TIMEOUT_SECONDS = 60L
+        val DESCRIPTION = Regex("description = \"([^\"]*)\"")
+        val MODEL = Regex("\\w+\\.tla")
     }
 }

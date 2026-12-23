@@ -3,7 +3,10 @@ package de.seuhd.codeslop.cli.config
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The single reader of the Git hooks directory, which `vendor`, the exemptions, and the push guard share. */
+/**
+ * The single reader of the Git hooks directory, which `install-vendored-copy`, the exemptions, and the push guard
+ * share.
+ */
 class GitHooksPathTest {
     @Test
     fun `reads the directory of hook git-hooks-path, and the default without the key`() {

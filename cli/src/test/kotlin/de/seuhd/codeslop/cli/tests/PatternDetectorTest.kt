@@ -13,7 +13,7 @@ class PatternDetectorTest {
 
     private class Sleeps(
         inImports: Boolean
-    ) : PatternDetector("fixed-sleep", Detector.ANY, """\bsleep\b""", "A sleep.", inImports = inImports)
+    ) : PatternDetector("fixed-wait", Detector.ANY, """\bsleep\b""", "A sleep.", inImports = inImports)
 
     @Test
     fun `leaves out a match in an import statement unless the detector reads the imports`() {

@@ -11,14 +11,14 @@ function-lead = '(?<![\w$@%&])sub\s+[A-Za-z_]\w*\s*'
 # The directives of Perl::Critic and perltidy.
 directives = ['^##\s?(?:no|use) critic\b', '^#(?:<<<|>>>)']
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "use strict;\nfor my $pid (@ARGV) {\n    # Ask the kernel for the path of the process.\n    print \"$pid\\n\";\n}"
 good = "use strict;\nfor my $pid (@ARGV) {\n    # ADR-015 proc_pidpath of macOS through syscall 336\n    print \"$pid\\n\";\n}"
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = """
 use strict;

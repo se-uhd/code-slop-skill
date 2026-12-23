@@ -14,31 +14,29 @@ directives = [
   '^#\s?yaml-language-server:', '^#\s?yamllint (?:disable|enable)', '^#\s?zizmor:', '^#\s?v?\d+(?:\.\d+)+\s*$',
 ]
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = '''
-lineLength: 120
-files:
-  - path: CLAUDE.md
-    maxLines: 200 # The documentation of Claude Code advises less than 200 lines per CLAUDE.md file.'''
+extends: metric
+formula: words
+condition: "> 1666" # According to Sall (2013), Medium posts of 7 minutes get the most reading time.'''
 good = '''
-lineLength: 120
-files:
-  - path: CLAUDE.md
-    maxLines: 200 # ADR-010 the limit of the documentation of Claude Code'''
+extends: metric
+formula: words
+condition: "> 1666" # ADR-010 a reading time of 7 minutes at 238 words per minute'''
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = '''
-# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
-# mise run check (.claude/code-slop/code-slop.toml). Every Markdown file that Git tracks or would track needs an entry,
-# and the first entry that matches a file applies. Each entry names the source of its limits, which the message of a
-# violation repeats. In every file, a line of prose has at most lineLength characters, as in the other repositories
-# of se-uhd. When a file breaks a size limit, move text verbatim to another file. A limit is not raised to fit a file.
-lineLength: 120'''
+# The word limit of a README, which Vale checks in the build on the Markdown files that Git tracks or would track,
+# with the version that mise.toml pins. The limit is a reading time of 7 minutes (Sall 2013) at 238 words per
+# minute for the silent reading of English non-fiction (Brysbaert 2019), so 7 x 238 = 1,666 words. Vale counts the
+# words of the paragraphs, the list items, and the quotes, and it leaves out the headings, the tables, and the code.
+# When a README breaks the limit, move text into a linked document. A limit is not raised to fit a file.
+extends: metric'''
 good = '''
-# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
-# mise run check. Every Markdown file that Git tracks needs an entry, and the first entry that matches a file applies.
-lineLength: 120'''
+# The word limit of a README: a reading time of 7 minutes (Sall 2013) at 238 words per minute (Brysbaert 2019).
+# When a README breaks the limit, move text into a linked document.
+extends: metric'''

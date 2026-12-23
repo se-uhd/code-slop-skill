@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 /**
- * `boundary-from-production-constant` in Bats, where a test reads a limit constant of a production script that it
+ * `production-logic-in-test` in Bats, where a test reads a limit constant of a production script that it
  * sources. On 2026-12-03, `tests/mac-agent.bats` of seuhd-infra read `CACHE_SECONDS` of `mac/agent.sh` this way.
  */
 class BatsConstantsTest {
@@ -27,7 +27,7 @@ class BatsConstantsTest {
         test: String,
         files: Map<String, String> = mapOf("mac/agent.sh" to agent),
         config: Config = Config.EMPTY
-    ): List<Int> = RepositoryScan(root, config).errors(RULE, "tests/mac-agent.bats", test, files)
+    ): List<Int> = RepositoryScan(root, config, BOUNDARY).errors(RULE, "tests/mac-agent.bats", test, files)
 
     @Test
     fun `finds the constants of the script that a function of the test sources, as in seuhd-infra`() {
@@ -50,6 +50,15 @@ class BatsConstantsTest {
             """.trimIndent()
 
         assertThat(lines(test)).containsExactly(7, 8, 9, 10, 11, 13)
+    }
+
+    @Test
+    fun `reads a constant of a command in a group in a pipe as of a command in a pipe`() {
+        val test =
+            $$"@test \"t\" {\n  source \"$ROOT/mac/agent.sh\"\n  send \"$SEND_SECONDS\" | cat\n" +
+                $$"  { send \"$LOCK_SECONDS\"; } | cat\n}"
+
+        assertThat(lines(test)).containsExactly(3, 4)
     }
 
     @Test
@@ -107,7 +116,6 @@ class BatsConstantsTest {
                 advance_clock "$RETRY_SECONDS"
                 [ "$(age)" -lt "$RETRY_SECONDS" ]
                 section brew $((1000 + $CACHE_SECONDS)) yes
-                x=$(( 1 +
             }
             """.trimIndent()
 
@@ -179,7 +187,11 @@ class BatsConstantsTest {
                 "tests/mac-agent.bats" to test
             )
 
-        val errors = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).errors.filter { it.rule == RULE }
+        val errors =
+            RepositoryScan(root, detectors = BOUNDARY).scan(files, listOf("tests/mac-agent.bats")).errors.filter {
+                it.rule ==
+                    RULE
+            }
 
         assertThat(errors.map { it.path to it.line }).containsExactly("tests/helpers/common.bash" to 4)
     }
@@ -197,7 +209,11 @@ class BatsConstantsTest {
                 "tests/mac-agent.bats" to test
             )
 
-        val errors = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).errors.filter { it.rule == RULE }
+        val errors =
+            RepositoryScan(root, detectors = BOUNDARY).scan(files, listOf("tests/mac-agent.bats")).errors.filter {
+                it.rule ==
+                    RULE
+            }
 
         assertThat(errors.map { it.path to it.line }).containsExactly("tests/helpers/common.bash" to 4)
     }
@@ -219,7 +235,7 @@ class BatsConstantsTest {
                 $$"    [ \"$status\" -eq 0 ]\n}\n"
         val config =
             Config(
-                Toml.parse("[tests.rules.boundary-from-production-constant]\nprefixes = [\"MM_\"]\n")
+                Toml.parse("[rules.neverfail-test]\nprefixes = [\"MM_\"]\n")
             )
         val common = "MM_BACKUP_KEEP=7\nGITLAB_KEEP=2\n"
 
@@ -253,13 +269,18 @@ class BatsConstantsTest {
             $$"@test \"x\" {\n    source \"$ROOT/mac/agent.sh\"\n    run x $((CACHE_SECONDS + RETRY_SECONDS))\n}\n"
         val files = mapOf("mac/agent.sh" to agent, "tests/a.bats" to test)
 
-        val errors = RepositoryScan(root).scan(files, listOf("tests/a.bats")).errors.filter { it.rule == RULE }
+        val errors =
+            RepositoryScan(root, detectors = BOUNDARY).scan(files, listOf("tests/a.bats")).errors.filter {
+                it.rule ==
+                    RULE
+            }
 
         assertThat(errors.map { it.line }).containsExactly(3)
         assertThat(errors.single().message).contains("CACHE_SECONDS", "RETRY_SECONDS", "mac/agent.sh")
     }
 
     private companion object {
-        const val RULE = "boundary-from-production-constant"
+        const val RULE = "production-logic-in-test"
+        val BOUNDARY = listOf(BatsBoundaryConstant())
     }
 }

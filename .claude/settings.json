@@ -1,50 +1,44 @@
 {
   "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
-      },
-      {
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" --session" }]
-      }
-    ],
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || { common=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -f \"$common/code-slop/guard\" ] && printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"code-slop: the launcher .claude/hooks/code-slop-hook.sh is missing in this worktree, as on a branch from before code-slop, so the push guard cannot check the call (ADR 016).\"}}'; exit 0; }; exec sh \"$f\"" }]
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; c=$(jq -r '(.tool_input.command // \"\") | select(gsub(\"\\\\\\\\\\n\"; \"\") | gsub(\"[$](?=[\\\"\\u0027])\"; \"\") | gsub(\"[\\\"\\u0027\\\\\\\\]\"; \"\") | test(\"--no-v|hookspath|code-slop\"; \"i\"))'); [ -z \"$c\" ] || { printf '%s\\n' \"$c\" | CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-shell-command --root \"$CLAUDE_PROJECT_DIR\"; [ $? -ne 1 ] || exit 2; }"
+          }
+        ]
       },
       {
-        "matcher": "Agent|SendMessage|SubagentHandback",
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
-      },
-      {
-        "matcher": "SubagentHandback",
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" --session" }]
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; f=$(jq -j '.tool_input.file_path // .tool_input.notebook_path // empty'; printf x); f=${f%x}; [ -n \"$f\" ] || exit 0; CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-git-directory-paths --root \"$CLAUDE_PROJECT_DIR\" -- \"$f\"; [ $? -ne 1 ] || exit 2"
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|Agent",
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash|PowerShell|Monitor",
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id, .tool_input.file_path' | { read -r s; read -r f; CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-files --root \"$CLAUDE_PROJECT_DIR\" --session \"$s\" -- \"$f\"; [ $? -ne 1 ] || exit 2; }"
+          }
+        ]
       }
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\"" }]
-      },
-      {
-        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/code-slop-hook.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" --session" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id' | { read -r s; CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files --root \"$CLAUDE_PROJECT_DIR\" --session \"$s\"; [ $? -ne 1 ] || exit 2; }"
+          }
+        ]
       }
     ]
   }

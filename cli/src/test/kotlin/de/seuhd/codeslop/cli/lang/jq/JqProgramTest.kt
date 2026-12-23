@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.lang.jq
 
+import de.seuhd.codeslop.cli.lang.CommentLanguages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -11,7 +12,7 @@ class JqProgramTest {
     private fun program(
         text: String,
         offset: Int = 0
-    ) = JqProgram(SourceFile("x.jq", JqLanguage(), text), offset)
+    ) = JqProgram(SourceFile("x.jq", CommentLanguages.JQ, text), offset)
 
     @Test
     fun `reads the modules that include and import load, but not the data of an import`() {

@@ -59,11 +59,11 @@ class SourceFileTest {
     }
 
     @Test
-    fun `splits the commands of a shell script once for all the rules that read them`() {
+    fun `reads the syntax tree of a shell script once for all the rules that read it`() {
         val file = SourceFile("tests/x.bats", ShellLanguage(), "run a\n")
-        val first = file.shellCommands
+        val first = file.shellTree
 
-        assertThat(file.shellCommands).isSameAs(first)
+        assertThat(file.shellTree).isSameAs(first)
     }
 
     @Test

@@ -40,11 +40,11 @@ launchctl() {
 @test "each mode of the tool passes" {
     run bin/tool.sh
     case $MODE in
-        fast) [ "$status" -eq 0 ] && [ "$output" = "x" ] ;; # variant K01 ignored-check-status
-        slow) sleep 2 ;; # variant K02 fixed-sleep
-        (*x* | *y*) [[ $output == *x* ]] || true ;; # variant K03 swallowed-failure
-        quiet) ! grep -q error <<<"$output" ;& # variant K04 ignored-check-status
-        *) skip ;; # variant K05 skip-without-reason
+        fast) [ "$status" -eq 0 ] && [ "$output" = "x" ] ;; # variant K01 neverfail-test
+        slow) sleep 2 ;; # variant K02 fixed-wait
+        (*x* | *y*) [[ $output == *x* ]] || true ;; # variant K03 neverfail-test
+        quiet) ! grep -q error <<<"$output" ;& # variant K04 neverfail-test
+        *) skip ;; # variant K05 neverfail-test
     esac
     [ "$status" -eq 0 ]
 }

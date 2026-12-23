@@ -15,10 +15,10 @@ user agrees. Without that agreement, the agent must skip the mutation step and s
 ## Read
 
 ```sh
-code-slop mutation --tool gremlins gremlins.json
+code-slop summarize-mutants --tool gremlins gremlins.json
 ```
 
 Gremlins reports `KILLED`, `LIVED`, `NOT COVERED`, `TIMED OUT`, or `NOT VIABLE` for each mutation, and it leaves the
 mutants that are not viable out of its numbers. It does not name the tests, so the summary prints
-`Tests that do not kill a mutant: unknown`. To find the tests that do not kill a mutant, run the tests of one package
-per mutant, as the shell sampler does.
+`[unknown-mutant-killing-tests] Tests that pass with every mutant: unknown`. To find the tests that pass with every
+mutant, run the tests of one package per mutant.

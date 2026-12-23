@@ -4,30 +4,22 @@ import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Path
 
 /**
- * A check of a repository, such as the check of commit messages. The command line runs a check as a subcommand, and the
- * hook dispatcher runs it after a tool call of an agent. The interface is described in docs/design.md.
+ * A check of a repository, such as the check of Markdown files. The command line runs a check as a subcommand, and
+ * `check-files` and `check-changed-files` run it on the files of an edit. The interface is described in docs/design.md.
  */
 interface Check {
-    /** The name of the subcommand, such as `check-commit`. */
+    /** The name of the command, such as `check-markdown`. */
     val name: String
 
-    /** Checks the target of [request] and returns the violations, the failures, and the notes. */
+    /** Checks the target of [request] and returns the issues, the failures, and the notes. */
     fun check(request: CheckRequest): CheckResult
 }
 
-/**
- * The input of a check: the root of the worktree, the configuration of the repository, and the target. With [fix], a
- * check writes what it can generate, such as the lists of the rule files, before it checks. [only] names one part of a
- * check, such as `rule-index` of `check-markdown`. With [drafts], a comment may point to a draft decision record where
- * the configuration allows it.
- */
+/** The input of a check: the root of the worktree, the configuration of the repository, and the target. */
 data class CheckRequest(
     val root: Path,
     val config: Config,
-    val target: CheckTarget,
-    val fix: Boolean = false,
-    val only: String? = null,
-    val drafts: Boolean = false
+    val target: CheckTarget
 )
 
 /** What a check inspects. */
@@ -44,54 +36,65 @@ sealed interface CheckTarget {
     data class Commits(
         val range: String
     ) : CheckTarget
-
-    /** The file that holds the message of a commit that Git is about to make, as the commit-msg hook receives it. */
-    data class MessageFile(
-        val path: Path
-    ) : CheckTarget
 }
 
 /**
- * A violation of a rule, which the command line prints as `path:line: message`, or as `path: message` when the rule
- * concerns the whole file or a commit.
+ * An issue of a rule, which the command line prints as a row ([row]) with its [kind], the name of what the check found.
+ * [suppressible] is true when a suppression comment can cover it (ADR 005).
  */
-data class Violation(
+data class Issue(
     val path: String,
     val line: Int?,
-    val message: String
+    val message: String,
+    val suppressible: Boolean = false,
+    val kind: String = ""
 ) {
-    override fun toString(): String =
-        when {
-            path.isEmpty() -> message
-            line == null -> "$path: $message"
-            else -> "$path:$line: $message"
-        }
+    override fun toString(): String = row(kind, message, path, line)
+}
+
+/**
+ * A row of the output of a command: `path:line: [kind] message`, `path: [kind] message` without a line, or
+ * `[kind] message` without a place. The [kind] names what the row found, such as `missing-file`.
+ */
+fun row(
+    kind: String,
+    message: String,
+    path: String = "",
+    line: Int? = null
+): String {
+    val text = if (kind.isEmpty()) message else "[$kind] $message"
+    return when {
+        path.isEmpty() -> text
+        line == null -> "$path: $text"
+        else -> "$path:$line: $text"
+    }
 }
 
 /**
  * The result of a check. A failure is the reason why a check could not run, such as a file that it could not read. A
- * note does not block and goes to the agent as additional context, such as the advice to enable the Git hooks.
+ * note goes with the issues, such as the advice to enable the Git hooks, and does not change the exit code.
  */
 data class CheckResult(
-    val violations: List<Violation> = emptyList(),
+    val issues: List<Issue> = emptyList(),
     val failures: List<String> = emptyList(),
     val notes: List<String> = emptyList()
 ) {
-    /** The exit code of a hook of Claude Code: 2 for violations, which block, 1 for a failed check, and 0 otherwise. */
+    /** The exit code of a command (ADR 017): 1 for issues, 2 for a check that could not run, and 0 otherwise. */
     val exitCode: Int
         get() =
             when {
-                violations.isNotEmpty() -> EXIT_VIOLATIONS
+                issues.isNotEmpty() -> EXIT_ISSUES
                 failures.isNotEmpty() -> EXIT_FAILURE
                 else -> EXIT_CLEAN
             }
 
     operator fun plus(other: CheckResult): CheckResult =
-        CheckResult(violations + other.violations, failures + other.failures, notes + other.notes)
+        CheckResult(issues + other.issues, failures + other.failures, notes + other.notes)
 
     companion object {
+        // ADR-017 0 for no issue, 1 for an issue or a refusal, and 2 for a usage error or a check that could not run
         const val EXIT_CLEAN = 0
-        const val EXIT_FAILURE = 1
-        const val EXIT_VIOLATIONS = 2
+        const val EXIT_ISSUES = 1
+        const val EXIT_FAILURE = 2
     }
 }

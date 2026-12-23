@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
+import java.math.BigInteger
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -8,19 +9,15 @@ import java.time.format.DateTimeParseException
  * The structure of an ADR as its template defines it: the sections in their order, the metadata headings, the statuses,
  * and a date, people, and options where the template has them. A status or a date is the text below its heading, the
  * rest of a line such as `Date:` in the template of Michael Nygard, or a key of the front matter, as in MADR.
- *
- * @property source where the limits come from, which the size messages repeat
  */
 class AdrStructure(
     template: List<String>,
-    private val settings: AdrSettings,
-    private val source: String
+    private val settings: AdrSettings
 ) {
     private val template = AdrTemplate(template)
-    private val fileName = Regex(settings.fileName)
 
     /**
-     * Returns the violations of an ADR.
+     * Returns the issues of an ADR.
      *
      * @param path the path of the ADR, relative to the root of the repository
      * @param allAdrPaths the paths of all ADRs, which the links of a status must name
@@ -29,72 +26,70 @@ class AdrStructure(
         path: String,
         lines: List<String>,
         allAdrPaths: Set<String>
-    ): List<Violation> {
+    ): List<Issue> {
         val prose = withoutComments(MarkdownLines(lines).prose().map { it.second })
         val record = FrontMatter(lines)
         return buildList {
-            addAll(headingViolations(path, prose))
-            addAll(metadataViolations(prose, record, allAdrPaths))
-            addAll(sizeViolations(prose))
-        }.map { Violation(path, null, it) }
+            addAll(headingIssues(path, prose))
+            addAll(metadataIssues(prose, record, allAdrPaths))
+            addAll(optionIssues(prose))
+        }.map { (kind, message) -> Issue(path, null, message, kind = kind) }
     }
 
-    private fun headingViolations(
+    private fun headingIssues(
         path: String,
         prose: List<String>
-    ): List<String> {
-        val violations = mutableListOf<String>()
-        if (!fileName.matches(path.substringAfterLast('/'))) {
-            violations += "the name of an ADR matches '${settings.fileName}'."
+    ): List<Pair<String, String>> {
+        val issues = mutableListOf<Pair<String, String>>()
+        if (!FILE_NAME.matches(path.substringAfterLast('/'))) {
+            issues += WRONG_FILE_NAME to "the name of an ADR matches '${AdrSettings.FILE_NAME}'."
         }
         val title = prose.firstOrNull { it.isNotBlank() }?.startsWith("# ") == true
         if (!title || prose.filter { it.startsWith("# ") }.size != 1) {
-            violations += "an ADR starts with its title as the only heading '# '."
+            issues += WRONG_TITLE to "an ADR starts with its title as the only heading '# '."
         }
         if (!template.ordered(prose.filter { it.startsWith("## ") })) {
-            violations += "the sections are ${template.sections.joinToString { it.label }}, in this order, as in " +
+            issues += SECTION_OUT_OF_ORDER to
+                "the sections are ${template.sections.joinToString { it.label }}, in this order, as in " +
                 "${settings.template}."
         }
         if (headingsBelow(prose, METADATA) != template.metadata) {
-            violations += "the metadata has the headings ${template.metadata.joinToString()}, in this order."
+            issues += WRONG_METADATA_HEADING to
+                "the metadata has the headings ${template.metadata.joinToString()}, in this order."
         }
-        return violations
+        return issues
     }
 
-    private fun metadataViolations(
+    private fun metadataIssues(
         prose: List<String>,
         record: FrontMatter,
         allAdrPaths: Set<String>
-    ): List<String> {
-        val violations = mutableListOf<String>()
+    ): List<Pair<String, String>> {
+        val issues = mutableListOf<Pair<String, String>>()
         template.status?.let { place ->
             val status = read(place, prose, record)
-            if (!template.skips(place, status) && !valid(status, allAdrPaths)) {
-                violations += settings.statusMessage ?: template.statusMessage(settings.template)
-            }
+            val kind = if (template.skips(place, status)) null else statusKind(status, allAdrPaths)
+            if (kind != null) issues += kind to template.statusMessage(settings.template)
         }
         template.date?.let { place ->
             val date = read(place, prose, record, paragraph = false)
-            if (!template.skips(place, date) && date?.let(::isDate) != true) violations += "the date is YYYY-MM-DD."
+            if (!template.skips(place, date) && date?.let(::isDate) != true) {
+                issues += MALFORMED_DATE to "the date is YYYY-MM-DD."
+            }
         }
         val involved = template.involved
-        if (involved != null && body(prose, involved).none(::isBullet)) violations += "Involved lists a person."
-        return violations
+        if (involved != null && body(prose, involved).none(::isBullet)) {
+            issues += MISSING_PERSON to "Involved lists a person."
+        }
+        return issues
     }
 
-    private fun sizeViolations(prose: List<String>): List<String> {
-        val violations = mutableListOf<String>()
+    private fun optionIssues(prose: List<String>): List<Pair<String, String>> {
         val count = body(prose, OPTIONS).filter(::isBullet).size
         val max = settings.maxOptions
-        if (template.options && outside(count, max)) {
-            val range = if (max == null) "at least ${settings.minOptions}" else "${settings.minOptions} to $max"
-            violations += "the ADR has $count considered options, not $range ($source)."
-        }
-        settings.maxSectionLines.forEach { (name, limit) ->
-            val size = body(prose, "## $name").filter { it.isNotBlank() }.size
-            if (size > limit) violations += "the section $name has $size lines, more than $limit ($source)."
-        }
-        return violations
+        if (!template.options || !outside(count, max)) return emptyList()
+        val range = if (max == null) "at least ${settings.minOptions}" else "${settings.minOptions} to $max"
+        return listOf(WRONG_NUMBER_OF_OPTIONS to "the ADR has $count considered options, not $range.")
     }
 
     private fun outside(
@@ -102,50 +97,93 @@ class AdrStructure(
         max: Int?
     ): Boolean = count < settings.minOptions || (max != null && count > max)
 
-    private fun isBullet(line: String): Boolean = settings.bullets.any { line.startsWith(it) }
+    private fun isBullet(line: String): Boolean = BULLETS.any { line.startsWith(it) }
 
-    private fun valid(
+    private fun statusKind(
         status: String?,
         allAdrPaths: Set<String>
-    ): Boolean {
+    ): String? {
         val folder = settings.template.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
         val numbers = allAdrPaths.filter { it.startsWith(folder) }.mapNotNull(::number).toSet()
         val links = status?.let { LINK.findAll(it).all { link -> folder + link.groupValues[1] in allAdrPaths } }
         val ids =
             status?.takeIf { template.bare }?.let {
-                BARE.findAll(LINK.replace(it, "")).all { id -> id.groupValues[1].toInt() in numbers }
+                BARE.findAll(LINK.replace(it, "")).all { id -> id.groupValues[1].toBigInteger() in numbers }
             }
-        return status != null && template.form(status) && links == true && ids != false
+        return when {
+            status.isNullOrBlank() || links != true || ids == false -> MISSING_STATUS
+            !template.form(status) -> UNKNOWN_STATUS
+            else -> null
+        }
     }
 
     companion object {
+        private const val WRONG_FILE_NAME = "wrong-file-name"
+        private const val WRONG_TITLE = "wrong-title"
+        private const val SECTION_OUT_OF_ORDER = "section-out-of-order"
+        private const val WRONG_METADATA_HEADING = "wrong-metadata-heading"
+        private const val MISSING_STATUS = "missing-status"
+        private const val UNKNOWN_STATUS = "unknown-status"
+        private const val MALFORMED_DATE = "malformed-date"
+        private const val MISSING_PERSON = "missing-person"
+        private const val WRONG_NUMBER_OF_OPTIONS = "wrong-number-of-options"
+        private const val SKIPPED_NUMBER = "skipped-adr-number"
+        private const val DUPLICATE_NUMBER = "duplicate-adr-number"
         private val NUMBER = Regex("""(?:^|/)(\d+)-[^/]*$""")
+        private val FILE_NAME = Regex(AdrSettings.FILE_NAME)
 
-        private fun number(path: String): Int? =
+        private fun number(path: String): BigInteger? =
             NUMBER
                 .find(path)
                 ?.groupValues
                 ?.get(1)
-                ?.toInt()
+                ?.toBigInteger()
 
         /**
-         * Returns a violation when the numbers of the ADRs in a folder do not run from 1 to the highest without a gap
-         * or a duplicate. The message pads the numbers to the digits of the longest number in a file name.
+         * Returns an issue of a folder of ADRs whose numbers skip a number from 1 to the highest, and one whose numbers
+         * name several ADRs. The message pads the numbers to the digits of the longest number in a file name. A number
+         * may have any count of digits, such as a timestamp.
          */
-        fun checkNumbering(adrPaths: Collection<String>): List<Violation> =
-            adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().mapNotNull { (folder, paths) ->
-                val found = paths.mapNotNull { NUMBER.find(it)?.groupValues?.get(1) }
-                val numbers = found.map { it.toInt() }
-                val last = numbers.maxOrNull() ?: 0
-                val width = found.maxOfOrNull(String::length) ?: 0
-                if (numbers.sorted() == (1..last).toList()) {
-                    null
-                } else {
-                    val first = "%0${width}d".format(1)
-                    val highest = "%0${width}d".format(last)
-                    Violation(folder, null, "the ADRs are numbered $first to $highest without a gap or a duplicate.")
-                }
+        fun checkNumbering(adrPaths: Collection<String>): List<Issue> =
+            adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().flatMap { (folder, paths) ->
+                numbering(folder, paths.mapNotNull { NUMBER.find(it)?.groupValues?.get(1) })
             }
+
+        private fun numbering(
+            folder: String,
+            found: List<String>
+        ): List<Issue> {
+            if (found.isEmpty()) return emptyList()
+            val numbers = found.map { it.toBigInteger() }
+            val last = numbers.max()
+            val width = found.maxOf(String::length)
+            val pad = { number: BigInteger -> "%0${width}d".format(number) }
+            val distinct = numbers.toSet()
+            val skipped =
+                generateSequence(BigInteger.ONE) { it.inc() }.takeWhile { it <= last }.firstOrNull { it !in distinct }
+            val outside = distinct.filter { it < BigInteger.ONE }.sorted()
+            val duplicates =
+                numbers
+                    .groupingBy { it }
+                    .eachCount()
+                    .filterValues { it > 1 }
+                    .keys
+                    .sorted()
+            val range = "the ADRs are numbered ${pad(BigInteger.ONE)} to ${pad(last)}"
+            val gap =
+                when {
+                    skipped != null -> "no ADR has the number ${pad(skipped)}"
+                    outside.isNotEmpty() -> "${outside.joinToString { pad(it) }} is outside this range"
+                    else -> null
+                }
+            val twice = "more than one ADR has the number ${duplicates.joinToString { pad(it) }}"
+            return listOfNotNull(
+                gap?.let { Issue(folder, null, "$range without a gap, but $it.", kind = SKIPPED_NUMBER) },
+                duplicates.takeIf { it.isNotEmpty() }?.let {
+                    Issue(folder, null, "$range without a duplicate, but $twice.", kind = DUPLICATE_NUMBER)
+                }
+            )
+        }
     }
 }
 
@@ -309,7 +347,8 @@ private const val INVOLVED = "Involved"
 private const val SUPERSEDED = "Superseded"
 private const val AMENDED_BY = "amended by"
 private const val LINK_FORM = """\[ADR-\d+]\(\d+-[a-z0-9-]+\.md\)"""
-private val LINK = Regex("""\[[^]]*]\(([^)\s]+\.md)\)""")
+private val BULLETS = listOf("- ", "* ")
+private val LINK = Regex("""\[[^\[\]]*+]\(([^()\s]+\.md)\)""")
 private val BARE = Regex("""\bADR-(\d+)\b""")
 private val KEY_LINE = Regex("""^([A-Za-z][\w-]*):\s*(.*)$""")
 private val OPTIONAL_COMMENT = Regex("""^\s*#.*optional""", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))

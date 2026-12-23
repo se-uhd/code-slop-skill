@@ -18,8 +18,8 @@ class MockkTest {
 
     @Test
     fun `counts and orders calls`() {
-        verify(exactly = 2) { store.save(1) } // variant - checks-calls-not-outcome
-        verifyOrder { // variant - checks-calls-not-outcome
+        verify(exactly = 2) { store.save(1) } // variant - overcoupled-test
+        verifyOrder { // variant - overcoupled-test
             store.load(1)
             store.save(1)
         }

@@ -32,9 +32,9 @@ vm_keeps_section() {
 @test "J04 a probe repeats the sentence of the module" {
     run jq -nr -L "$SOURCE_DIR/lib" 'include "mac-report"; missing'
     [ "$status" -eq 0 ]
-    [ "$output" = "the receiver keeps no report of an unknown schema" ] # variant J04 repeats-production-text
+    [ "$output" = "the receiver keeps no report of an unknown schema" ] # variant J04 fragile-test
 }
 
 @test "J05 a probe compares a value with itself in the filter of jq -e" {
-    jq -e -n '"x" as $x | $x == $x' # variant J05 always-passing-test
+    jq -e -n '"x" as $x | $x == $x' # variant J05 neverfail-test
 }

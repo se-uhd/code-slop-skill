@@ -5,9 +5,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Duration
 
 class GitTest {
     @TempDir
@@ -26,19 +24,6 @@ class GitTest {
     }
 
     @Test
-    fun `gives up on a Git call that takes longer than its timeout`() {
-        val monitor = Files.writeString(work.resolve("slow-monitor.sh"), "#!/bin/sh\nsleep 5\n")
-        monitor.toFile().setExecutable(true)
-        repository.git("config", "core.fsmonitor", monitor.toString())
-        val started = System.nanoTime()
-
-        val output = Git.run(repository.root, "status", "--porcelain", timeout = Duration.ofSeconds(1))
-
-        assertThat(output).isNull()
-        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4))
-    }
-
-    @Test
     fun `names the ignored paths among many in one call, also those that Git quotes`() {
         repository.write(".gitignore", "*.log\n")
         repository.write("tracked.log", "x\n")
@@ -52,6 +37,27 @@ class GitTest {
 
         assertThat(ignored).containsExactlyInAnyOrder("b.log", "\u00c4pfel.log", "Tab\t.log")
         assertThat(Git.ignored(repository.root, listOf("a.txt"))).isEmpty()
+    }
+
+    @Test
+    fun `reads a path with an asterisk, a question mark, a bracket, and a leading colon as itself`() {
+        listOf(":a*?[b.txt", "a1x[b.txt", "ab.txt").forEach { repository.write(it, "x\n") }
+        repository.commit()
+
+        assertThat(Git.paths(repository.root, "ls-files", "-z", "--", ":a*?[b.txt")).containsExactly(":a*?[b.txt")
+        assertThat(Git.paths(repository.root, "ls-files", "-z", "--", "a*")).isEmpty()
+    }
+
+    @Test
+    fun `names the ignored paths with glob characters or a leading colon as themselves, and never a tracked one`() {
+        repository.write("ab", "tracked\n")
+        repository.write("t.ign", "tracked\n")
+        repository.commit()
+        repository.write(".gitignore", ":ign\na\\*\nq\\?\\[\n*.ign\n")
+
+        val ignored = Git.ignored(repository.root, listOf(":ign", "a*", "ab", "q?[", "t.ign", "u.ign", "v.txt"))
+
+        assertThat(ignored).containsExactlyInAnyOrder(":ign", "a*", "q?[", "u.ign")
     }
 
     @Test

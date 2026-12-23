@@ -40,13 +40,14 @@ class TypeScriptLanguage : LanguageAdapter {
 
     /**
      * `function name(`, and a constant or a variable that holds a function, such as `const check = (x) =>`. A
-     * parameter may hold one level of parentheses, such as the type `() => boolean`.
+     * parameter may hold one level of parentheses, such as the type `() => boolean`. A type annotation ends before the
+     * next `const`, `let`, or `var`, so that a line of many takes linear time.
      */
     override val functions =
         Regex(
-            """(?:\bfunction\b[ \t]*\*?[ \t]*(?=[\w$]+[ \t]*[<(])|\b(?:const|let|var)[ \t]+(?=[\w$]+[ \t]*""" +
-                """(?::[^=\n]+)?=[ \t]*(?:async\b[ \t]*)?(?:function\b|\((?:[^()]|\([^()]*\))*\)[ \t]*""" +
-                """(?::[^=\n]+)?=>|[\w$]+[ \t]*=>)))(?<name>[\w$]+)"""
+            """(?:\bfunction\b[ \t]*\*?[ \t]*(?=[\w$]+[ \t]*[<(])|\b(?:const|let|var)[ \t]++(?=[\w$]+[ \t]*""" +
+                """(?::$TYPE)?=[ \t]*(?:async\b[ \t]*)?(?:function\b|\((?:[^()]|\([^()]*\))*\)[ \t]*""" +
+                """(?::$TYPE)?=>|[\w$]+[ \t]*=>)))(?<name>[\w$]+)"""
         )
 
     /**
@@ -64,3 +65,5 @@ class TypeScriptLanguage : LanguageAdapter {
             }
         }
 }
+
+private const val TYPE = """(?:(?!\b(?:const|let|var)[ \t])[^=\n])+"""

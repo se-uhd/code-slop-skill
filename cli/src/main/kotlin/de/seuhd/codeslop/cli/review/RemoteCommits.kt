@@ -1,14 +1,15 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
- * The remote commits that `check-review` reads for a push (ADR 016): the commit of the ref and of the default branch.
+ * The remote commits that `check-push` reads for a push (ADR 009): the commit of the ref and of the default branch.
  * The stricter configuration and pin of the two apply, so that an old ref cannot weaken the rules, and the pushed
  * commits start after them. The check stops when the clone lacks one of these commits. Only a push to a remote without
  * refs is a first push. The default branch is the first of HEAD, main, and master ([default]): in the refs that the
- * remote advertises for `check-review`, and in `refs/remotes/<remote>/` for the hooks ([defaults]).
+ * remote advertises for `check-push`, and in `refs/remotes/<remote>/` for the hooks ([defaults]).
  */
 class RemoteCommits(
     private val trees: Trees
@@ -17,7 +18,8 @@ class RemoteCommits(
 
     /**
      * The remote commits for the check of one update: the commit of the ref and of the default branch, or none for a
-     * first push. Their configurations apply, and the pushed commits start after them. A [failure] stops the check.
+     * first push. Their configurations apply, and the pushed commits start after them. The row of a [failure] stops the
+     * check.
      */
     data class Source(
         val commits: List<String>,
@@ -30,7 +32,11 @@ class RemoteCommits(
         url: String
     ): Source =
         advertised(url)?.let { source(update, it, url) }
-            ?: failure("${update.remoteRef}: git ls-remote ${redacted(url)} failed, so [review] is unknown.")
+            ?: failure(
+                UNREACHABLE,
+                "[review] is unknown, because git ls-remote ${redacted(url)} failed.",
+                update.remoteRef
+            )
 
     /**
      * The [Source] for [update] on the remote [name], given its [refs] by ref name as the remote advertises them, such
@@ -50,15 +56,14 @@ class RemoteCommits(
             }
 
             lacking.isNotEmpty() -> {
-                failure(
-                    "${update.remoteRef}: the remote has $lacking, which this clone lacks. $FETCH"
-                )
+                failure(MISSING_COMMITS, "the remote has $lacking, which this clone lacks. $FETCH", update.remoteRef)
             }
 
             known.isEmpty() -> {
                 failure(
-                    "${update.remoteRef}: the refs of ${redacted(name)} include no default branch, so [review] is " +
-                        "unknown."
+                    NO_DEFAULT_BRANCH,
+                    "[review] is unknown, because the refs of ${redacted(name)} include no default branch.",
+                    update.remoteRef
                 )
             }
 
@@ -81,11 +86,20 @@ class RemoteCommits(
         }
     }
 
-    private fun failure(message: String): Source = Source(emptyList(), message)
+    private fun failure(
+        kind: String,
+        message: String,
+        ref: String
+    ): Source = Source(emptyList(), row(kind, message, ref))
 
     companion object {
+        // External: https://docs.kernel.org/process/submitting-patches.html a commit ID shortened to its
+        // first 12 characters
         private const val SHORT = 12
         private const val FETCH = "Run git fetch, and push again."
+        private const val UNREACHABLE = "unreachable-remote"
+        private const val MISSING_COMMITS = "missing-remote-commits"
+        private const val NO_DEFAULT_BRANCH = "remote-without-default-branch"
         private const val HEAD = "HEAD"
         private val LOCAL = mapOf("GIT_NO_LAZY_FETCH" to "1")
         private val USER_INFO = Regex("://[^/@]*@")
@@ -137,7 +151,7 @@ class RemoteCommits(
             fetch: Boolean = false
         ): (List<String>) -> Git.Output? = { Git.exec(dir, it, env = if (fetch) emptyMap() else LOCAL) }
 
-        // ADR-016 a Git call of the hooks reads only the objects in the clone, without a fetch of a missing object, so
+        // ADR-009 a Git call of the hooks reads only the objects in the clone, without a fetch of a missing object, so
         // that no hook waits for a remote
         internal fun local(
             dir: Path,

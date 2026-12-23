@@ -1,9 +1,9 @@
 #!/bin/sh
-# code-slop vendor writes this hook in a repository with [review] required = true. Git runs it before a push, or the
-# existing pre-push hook of the repository runs it as code-slop-pre-push from the same directory. It gets the name and
-# the URL of the remote as arguments and one line per pushed ref on stdin. code-slop check-review refuses the push when
-# the review records do not cover every pushed commit, and names the missing review (ADR 016 of code-slop). The runner
-# finds Java and the jar that the mise configuration pins. The hook unsets CODE_SLOP_JAR, so that no other jar decides.
+# The push check of a repository with [review] required = true. code-slop install-vendored-copy copies this script into
+# [install] plugin-dir, and the Git hook pre-push of the repository runs it with `exec sh <plugin-dir>/hooks/pre-push
+# "$@"`. It gets the name and the URL of the remote as arguments and one line per pushed ref on stdin. code-slop
+# check-push refuses the push unless a review record without an open issue covers the tree of each pushed tip, and names
+# the missing review (ADR 009 and ADR 027 of code-slop). The wrapper script next to this script finds Java and the jar
+# that the mise configuration pins. The script unsets CODE_SLOP_JAR, so that no other jar decides.
 unset CODE_SLOP_JAR
-root=$(git rev-parse --show-toplevel) || exit 1
-exec sh "$root/.claude/hooks/code-slop.sh" check-review --pre-push "$1" "$2"
+exec sh "$(dirname "$0")/run-code-slop.sh" check-push "$1" "$2"

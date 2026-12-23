@@ -1,0 +1,15 @@
+# The word limit of a README and of each other document: a reading time of 7 minutes, a decision of the maintainer of
+# code-slop in its ADR 013. The maintainer weighed Sall (2013), "The Optimal Post is 7 Minutes", Medium Data Lab,
+# https://medium.com/data-lab/the-optimal-post-is-7-minutes-74b9f41509b, in which the Medium posts of 7 minutes had the
+# highest average total reading time, and the content guidelines of the Godot documentation, according to which
+# writers should "keep documents under 1000 words in length" as a soft target,
+# https://docs.godotengine.org/en/4.4/contributing/documentation/content_guidelines.html. No study of software
+# documentation gives a limit for a page. At 238 words per minute for the silent reading of English
+# non-fiction (Brysbaert 2019), 7 x 238 = 1,666 words. Vale counts the words of the paragraphs, the list items, and the
+# quotes, and it leaves out the headings, the tables, and the code.
+extends: metric
+message: "The file has %s words, more than 1,666, a reading time of 7 minutes. Split it into linked documents."
+link: https://osf.io/preprints/psyarxiv/xynwg
+level: error
+formula: words
+condition: "> 1666"

@@ -106,6 +106,8 @@ class DataFilesTest {
         assertThat(DataFiles.values("protocol/schema.json", text))
             .containsExactly("object", "a close of the connection", "hello", "bye", "nested text")
         assertThat(DataFiles.values("tsconfig.json", "{ // a comment\n}")).isEmpty()
+        val deep = "[".repeat(100_000) + "\"x\"" + "]".repeat(100_000)
+        assertThat(DataFiles.values("deep.json", deep)).containsExactly("x")
     }
 
     @Test
@@ -114,7 +116,7 @@ class DataFilesTest {
             listOf(
                 "tests/fixtures/feed.json",
                 "src/test/resources/cases.json",
-                ".claude/code-slop/baseline.tsv",
+                ".claude/code-slop/baseline.csv",
                 "web/node_modules/lib/package.json",
                 "data/table.CSV"
             )

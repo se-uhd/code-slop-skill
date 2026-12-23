@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The scanner skips the packages of Python that a project vendors or installs, as it skips `node_modules`. */
+/** `scan-tests` skips the packages of Python that a project vendors or installs, as it skips `node_modules`. */
 class VendoredPackagesTest {
     @TempDir
     lateinit var root: Path

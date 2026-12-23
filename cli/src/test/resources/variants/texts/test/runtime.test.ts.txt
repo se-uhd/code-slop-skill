@@ -15,7 +15,7 @@ class FakeHost implements Host {
   }
 
   expectConnected(): void {
-    expect(this.notices.includes("info: Mattermost: this session is connected to the channel.")).toBe(true); // variant K44 repeats-production-text: a search through this
+    expect(this.notices.includes("info: Mattermost: this session is connected to the channel.")).toBe(true); // variant K44 fragile-test: a search through this
   }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 # The programs of perl, awk, and jq in the commands of the tests, with the real cases of seuhd-infra at 1181d5c: the
-# lock of take_lock in mac/agent.sh, which perl polls up to a deadline, gives no fixed-sleep, and neither do the lines
+# lock of take_lock in mac/agent.sh, which perl polls up to a deadline, gives no fixed-wait, and neither do the lines
 # of the awk program of listeners_now. A sleep of the shell after a program on the same line stays a finding.
 
 @test "the lock waits for the other run" {
@@ -26,5 +26,5 @@
 @test "the report waits for the next run" {
     run jq -n '{sent_at: 1}'
     [ "$status" -eq 0 ]
-    jq -n '{a: 1}' >"$BATS_TEST_TMPDIR/out"; sleep 2 # variant P01 fixed-sleep
+    jq -n '{a: 1}' >"$BATS_TEST_TMPDIR/out"; sleep 2 # variant P01 fixed-wait
 }

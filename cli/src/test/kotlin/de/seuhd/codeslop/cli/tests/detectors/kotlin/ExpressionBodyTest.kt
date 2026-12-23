@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `runner-skips-test-form` decides the type of an expression body from its last call, as JUnit, kotlin.test, and
+ * `neverfail-test` decides the type of an expression body from its last call, as JUnit, kotlin.test, and
  * AssertJ document it.
  */
 class ExpressionBodyTest {
@@ -16,7 +16,7 @@ class ExpressionBodyTest {
 
     private val path = "src/test/kotlin/OrderTest.kt"
 
-    private val scan by lazy { RepositoryScan(root) }
+    private val scan by lazy { RepositoryScan(root, detectors = listOf(Junit5RejectedTest(), Junit5UnknownReturn())) }
 
     @Test
     fun `takes an assertion that returns Unit, also as the last statement of a scope function, for a test that runs`() {
@@ -55,8 +55,8 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("runner-skips-test-form", path, text)).isEmpty()
-        assertThat(scan.candidates("runner-skips-test-form", path, text)).isEmpty()
+        assertThat(scan.errors("neverfail-test", path, text)).isEmpty()
+        assertThat(scan.candidates("neverfail-test", path, text)).isEmpty()
     }
 
     @Test
@@ -95,8 +95,8 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("runner-skips-test-form", path, text)).containsExactly(8, 11, 14, 17, 20, 23, 26, 29)
-        assertThat(scan.candidates("runner-skips-test-form", path, text)).isEmpty()
+        assertThat(scan.errors("neverfail-test", path, text)).containsExactly(8, 11, 14, 17, 20, 23, 26, 29)
+        assertThat(scan.candidates("neverfail-test", path, text)).isEmpty()
     }
 
     @Test
@@ -127,7 +127,7 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("runner-skips-test-form", path, text)).isEmpty()
-        assertThat(scan.candidates("runner-skips-test-form", path, text)).containsExactly(6, 9, 15, 18, 21)
+        assertThat(scan.errors("neverfail-test", path, text)).isEmpty()
+        assertThat(scan.candidates("neverfail-test", path, text)).containsExactly(6, 9, 15, 18, 21)
     }
 }

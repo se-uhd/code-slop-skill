@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` compares Python tests with the strings in the production code, but not with its
+ * `fragile-test` compares Python tests with the strings in the production code, but not with its
  * docstrings.
  */
 class DocstringsTest {
@@ -51,7 +51,7 @@ class DocstringsTest {
 
         assertThat(
             scan.errors(
-                "repeats-production-text",
+                "fragile-test",
                 "tests/test_totals.py",
                 text,
                 mapOf("shop/totals.py" to production)

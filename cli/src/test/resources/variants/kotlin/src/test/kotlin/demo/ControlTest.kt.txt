@@ -7,53 +7,53 @@ import org.junit.jupiter.api.assertThrows
 
 class ControlTest {
     @Test
-    fun n1() = assertThat(Rating(1).stars).isEqualTo(1) // variant - runner-skips-test-form
+    fun n1() = assertThat(Rating(1).stars).isEqualTo(1) // variant - neverfail-test
 
     @Test
     fun n4() {
-        assertThat(Rating(1).stars) // variant - assertion-without-check
+        assertThat(Rating(1).stars) // variant - neverfail-test
     }
 
     @Test
     fun t3() {
         val x = Rating(1)
-        assertThat(x).isEqualTo(x) // variant - always-passing-test
-        assertThat(true).isTrue() // variant - always-passing-test
+        assertThat(x).isEqualTo(x) // variant - neverfail-test
+        assertThat(true).isTrue() // variant - neverfail-test
     }
 
-    @Disabled // variant - skip-without-reason
+    @Disabled // variant - neverfail-test
     @Test
     fun n5() {}
 
     @Test
     fun n9() {
-        assertThrows<Exception> { Rating(9) } // variant - broad-expected-failure
+        assertThrows<Exception> { Rating(9) } // variant - neverfail-test
     }
 
     @Test
     fun n8() {
-        try { Rating(9) } catch (e: Throwable) { } // variant - swallowed-failure
+        try { Rating(9) } catch (e: Throwable) { } // variant - neverfail-test
     }
 
     @Test
     fun i5() {
-        Thread.sleep(100) // variant - fixed-sleep
+        Thread.sleep(100) // variant - fixed-wait
     }
 
     @Test
     fun t2b() {
-        assertThat(Limits.MAX_CUPS).isEqualTo(3) // variant - boundary-from-production-constant
+        assertThat(Limits.MAX_CUPS).isEqualTo(3) // variant - production-logic-in-test
     }
 
     @Test
     fun i1() {
         val e = assertThrows<IllegalArgumentException> { Rating(9) }
-        assertThat(e.message).isEqualTo("The rating has too many stars for this coffee") // variant - repeats-production-text
+        assertThat(e.message).isEqualTo("The rating has too many stars for this coffee") // variant - fragile-test
     }
 
     @Test
     fun mvc() {
-        mvc.perform(get("/rating")).andExpect(jsonPath("$.message").value("The rating has too many stars for this coffee")) // variant - repeats-production-text
+        mvc.perform(get("/rating")).andExpect(jsonPath("$.message").value("The rating has too many stars for this coffee")) // variant - fragile-test
     }
 
     @Test
@@ -64,19 +64,19 @@ class ControlTest {
     }
 
     @Test
-    fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1) // variant - runner-skips-test-form
+    fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1) // variant - neverfail-test
 
     @Test
     fun `checks that Kotlin reads as properties, and a single element`() {
         assertThat(Rating(1)).isNotNull
         assertThat(listOf(Rating(1))).singleElement()
         assertThat(listOf(Rating(1))).`as`("the ratings").isNotEmpty
-        assertThat(listOf(Rating(1))).extracting("stars") // variant - assertion-without-check
+        assertThat(listOf(Rating(1))).extracting("stars") // variant - neverfail-test
     }
 
     @Test
     fun nested() {
-        listOf(1, 2).forEach { n -> run { assertThat(n) } } // variant - assertion-without-check
+        listOf(1, 2).forEach { n -> run { assertThat(n) } } // variant - neverfail-test
     }
 }
 

@@ -15,7 +15,7 @@ class ProseInAssertionTest {
     fun `counts an empty string at the end of an assertion as a text when min-words is 0`() {
         val config =
             Config(
-                mapOf("tests" to mapOf("rules" to mapOf("compares-incidental-prose" to mapOf("min-words" to 0L))))
+                mapOf("rules" to mapOf("fragile-test" to mapOf("min-words" to 0L)))
             )
         val text = "fun total() {\n    assertEquals(total, \"\")\n}\n"
 
@@ -28,7 +28,7 @@ class ProseInAssertionTest {
     fun `counts each empty string that a test of Go compares when min-words is 0, as no input of the next one`() {
         val config =
             Config(
-                mapOf("tests" to mapOf("rules" to mapOf("compares-incidental-prose" to mapOf("min-words" to 0L))))
+                mapOf("rules" to mapOf("fragile-test" to mapOf("min-words" to 0L)))
             )
         val text =
             """
@@ -83,7 +83,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `does not give a candidate for the parts of a text that the test supplies before its check`() {
+    fun `gives a candidate only for three or more words of a text that the test does not supply`() {
         val text =
             """
             import { test } from "node:test";
@@ -100,6 +100,6 @@ class ProseInAssertionTest {
             });
             """.trimIndent()
 
-        assertThat(Detection(root).lines(ProseInAssertion(), "test/send.test.ts", text)).containsExactly(11)
+        assertThat(Detection(root).lines(ProseInAssertion(), "test/send.test.ts", text)).containsExactly(10, 11)
     }
 }

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` finds a threshold in a build file by its key path, in XML, JSON, JavaScript, and YAML.
+ * `workaround` finds a threshold in a build file by its key path, in XML, JSON, JavaScript, and YAML.
  */
 class ThresholdFormatsTest {
     @TempDir
@@ -43,16 +43,17 @@ class ThresholdFormatsTest {
             repository.write(change.first, before.getValue(change.first).replace(change.second, new))
         }
 
-        val violations = Weakening(repository.root, Config.EMPTY, "HEAD").violations(before.keys.toList())
-        val messages = violations.map { it.message }
+        val issues = Weakening(repository.root, Config.EMPTY, "HEAD").issues(before.keys.toList())
+        val messages = issues.map { it.message }
 
-        assertThat(messages).containsExactlyInAnyOrder(
-            "[change-weakens-test] The change lowers rules.rule.limit.minimum from 0.9 to 0.8.",
-            "[change-weakens-test] The change lowers module.exports.coverageThreshold.global.branches from 80.0 to " +
-                "70.0.",
-            "[change-weakens-test] The change lowers coverage.status.project.default.target from 80.0 to 70.0.",
-            "[change-weakens-test] The change lowers lines from 90.0 to 85.0.",
-            "[change-weakens-test] The change lowers thresholds.break from 50.0 to 40.0."
+        assertThat(issues.map { it.kind }).containsOnly("lowered-threshold")
+        assertThat(issues.map { it.path }).containsExactlyInAnyOrderElementsOf(before.keys)
+        assertThat(messages.map { it.substringAfter(" lowers ") }).containsExactlyInAnyOrder(
+            "rules.rule.limit.minimum from 0.9 to 0.8.",
+            "module.exports.coverageThreshold.global.branches from 80.0 to 70.0.",
+            "coverage.status.project.default.target from 80.0 to 70.0.",
+            "lines from 90.0 to 85.0.",
+            "thresholds.break from 50.0 to 40.0."
         )
     }
 }

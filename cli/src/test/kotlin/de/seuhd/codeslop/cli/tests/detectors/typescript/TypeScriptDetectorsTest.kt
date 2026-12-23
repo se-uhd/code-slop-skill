@@ -18,133 +18,6 @@ class TypeScriptDetectorsTest {
     ) = Detection(root).lines(detector, path, text)
 
     @Test
-    fun `finds expect without a matcher`() {
-        val text =
-            """
-            expect(total)
-            expect(total).toBe(300)
-            expect(total)
-              .toBe(300)
-            chai.expect(total)
-            expect(total
-            """.trimIndent()
-
-        assertThat(lines(VitestExpectWithoutMatcher(), text)).containsExactly(1)
-    }
-
-    @Test
-    fun `finds an asynchronous assertion that nobody awaits`() {
-        val text =
-            """
-            test('loads', async () => {
-              expect(load()).resolves.toBe(1)
-              await expect(load()).resolves.toBe(1)
-              expect(load()).rejects.toThrow()
-              return expect(load()).resolves.toBe(1)
-            })
-            test('waits', async () => {
-              void expect(load()).resolves.toBe(1)
-              await
-                expect(load()).resolves.toBe(1)
-              expect(total).toBe(1)
-              const pending = () => expect(load()).resolves.toBe(1)
-              expect.poll(() => count()).toBe(1)
-              expect.soft(load()).resolves.toBe(1)
-              expect(load(
-            })
-            """.trimIndent()
-
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 4, 8, 13, 14)
-    }
-
-    @Test
-    fun `finds an asynchronous matcher of Playwright that nobody awaits`() {
-        val text =
-            """
-            test('shows the cart', async ({ page }) => {
-              expect(page.locator('h1')).toBeVisible()
-              await expect(page).toHaveTitle('Cart')
-              expect(page).toHaveURL(/cart/)
-              expect(count).toBe(1)
-            })
-            """.trimIndent()
-
-        assertThat(lines(PlaywrightAsyncWithoutAwait(), text)).containsExactly(2, 4)
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).isEmpty()
-    }
-
-    @Test
-    fun `finds an assertion in a callback of forEach, in each form of a function`() {
-        val text =
-            """
-            test('loads', async () => {
-              items.forEach(item => expect(load(item)).resolves.toBe(1))
-              items.forEach((item) => expect(load(item)).resolves.toBe(1))
-              items.forEach(async function (item) {
-                await expect(load(item)).resolves.toBe(1)
-              })
-              items.forEach(async function check(item) {
-                await expect(load(item)).resolves.toBe(1)
-              })
-              for (const item of items) {
-                await expect(load(item)).resolves.toBe(1)
-              }
-            })
-            """.trimIndent()
-
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 3, 5, 8)
-    }
-
-    @Test
-    fun `finds the assertions in a Promise all that nobody awaits`() {
-        val text =
-            """
-            test('loads', async () => {
-              Promise.all([
-                expect(load(1)).resolves.toBe(1),
-                expect(load(2)).resolves.toBe(2),
-              ])
-              await Promise.all([
-                expect(load(1)).resolves.toBe(1),
-                expect(load(2)).resolves.toBe(2),
-              ])
-            })
-            """.trimIndent()
-
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(3, 4)
-    }
-
-    @Test
-    fun `follows a statement over line breaks, but not into the statement before`() {
-        val text =
-            """
-            test('loads', () => {
-              return ready
-                ? expect(load()).resolves.toBe(1)
-                : expect(load()).rejects.toThrow('closed')
-            })
-            test('saves', async () => {
-              await save(load())
-              expect(load()).resolves.toBe(1)
-            })
-            """.trimIndent()
-
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(8)
-    }
-
-    @Test
-    fun `finds a test that fit or fdescribe focuses`() {
-        val text =
-            """
-            fit('adds the prices', () => {})
-            fdescribe('cart', () => {})
-            it('rounds the total', () => {})
-            """.trimIndent()
-
-        assertThat(lines(JestFocusedTest(), text)).containsExactly(1, 2)
-    }
-
-    @Test
     fun `finds a skipIf that always skips and a runIf that never runs`() {
         val text =
             """
@@ -173,22 +46,6 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
-    fun `finds retries above 0 in the configuration of Playwright`() {
-        val text =
-            """
-            export default defineConfig({
-              retries: 0,
-              projects: [
-                { name: 'chromium', retries: isCI() ? 2 : 0 },
-                { name: 'firefox', retries: parseInt(process.env.RETRIES ?? '0', 10) },
-              ],
-            })
-            """.trimIndent()
-
-        assertThat(lines(PlaywrightRetry(), text, "playwright.config.ts")).containsExactly(4)
-    }
-
-    @Test
     fun `finds an assertion of node test that passes for any error`() {
         val text =
             """
@@ -204,17 +61,6 @@ class TypeScriptDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(NodeTestAnyError(), text)).containsExactly(1, 3, 5, 6, 8)
-    }
-
-    @Test
-    fun `finds a focused test after an import on the same line`() {
-        val text =
-            """
-            import { test } from "node:test"; test.only("first", () => {});
-            import { only } from "./describe.js"; only.skip("x");
-            """.trimIndent()
-
-        assertThat(lines(NodeTestFocusedTest(), text)).containsExactly(1)
     }
 
     @Test
@@ -265,11 +111,12 @@ class TypeScriptDetectorsTest {
             await sleep(0)
             await new Promise((resolve) => clock.setTimeout(resolve, 100))
             await new Promise((resolve) => setTimeout(() => { resolve(); done = true }, 100))
+            const late = count > ((resolve) => setTimeout(resolve, 100))
             """.trimIndent()
         val imports = "import { promisify } from \"node:util\"\nimport { scheduler } from \"node:timers/promises\"\n"
 
         assertThat(lines(NodeSleep(), imports + text).map { it - 2 }).containsExactly(1, 2, 3, 9, 10)
-        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7, 13)
+        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7, 13, 14)
     }
 
     @Test

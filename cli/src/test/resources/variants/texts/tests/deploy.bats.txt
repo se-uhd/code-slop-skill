@@ -3,18 +3,18 @@
 @test "reports the order" {
   run bin/deploy.sh
   echo "Your order needs a signature"
-  [ "$output" = "Your order is on its way" ] # variant M7c repeats-production-text
+  [ "$output" = "Your order is on its way" ] # variant M7c fragile-test
 }
 
 @test "reports the order of a local value" {
   run bin/deploy.sh
-  expected="Your order is on its way" # variant M7r repeats-production-text: a local value that a test command reads
+  expected="Your order is on its way" # variant M7r fragile-test: a local value that a test command reads
   [ "$output" = "$expected" ]
 }
 
 @test "reports the order of a local value to an assertion" {
   run bin/deploy.sh
-  local expected='Your order is on its way' # variant M7s repeats-production-text: a local value that bats-assert reads
+  local expected='Your order is on its way' # variant M7s fragile-test: a local value that bats-assert reads
   assert_output "${expected}"
 }
 
@@ -28,7 +28,7 @@
 }
 
 @test "counts the order in the log" {
-  assert_equal "$(grep -c "Your order is on its way" log)" 1 # variant M7u repeats-production-text: the text of a search
+  assert_equal "$(grep -c "Your order is on its way" log)" 1 # variant M7u fragile-test: the text of a search
 }
 
 @test "reports no order without one" {
@@ -38,17 +38,17 @@
 
 @test "K05 refuses a tag without a signature, as deploy.bats:235 of seuhd-infra" {
   run bin/deploy.sh v1.2.0
-  [[ $output == *"v1.2.0 has no valid SSH signature"* ]] # variant K05 repeats-production-text: a value before the start of a phrase
+  [[ $output == *"v1.2.0 has no valid SSH signature"* ]] # variant K05 fragile-test: a value before the start of a phrase
 }
 
 @test "K06 names the certificate to restore, as nas-acme.bats:974 of seuhd-infra" {
   run bin/deploy.sh
-  [[ ${lines[-1]} == *"ERROR: in Control"*"make godbzN the default again, and then delete"* ]] # variant K06 repeats-production-text: a value between two phrases
+  [[ ${lines[-1]} == *"ERROR: in Control"*"make godbzN the default again, and then delete"* ]] # variant K06 fragile-test: a value between two phrases
 }
 
 @test "K07 refuses the signers, as commands.bats:682 of seuhd-infra" {
   run bin/deploy.sh
-  [[ $output == *"ERROR: $SIGNERS is missing or can be changed by others than root"* ]] # variant K07 repeats-production-text
+  [[ $output == *"ERROR: $SIGNERS is missing or can be changed by others than root"* ]] # variant K07 fragile-test
 }
 
 @test "K08 records a command line, which is no prose" {

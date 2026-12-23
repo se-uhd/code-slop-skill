@@ -45,8 +45,8 @@ class CommentLineLengthTest {
         vararg files: Pair<String, String>
     ): List<String> =
         result(toml, *files)
-            .violations
-            .filter { it.message.endsWith("($RULE).") }
+            .issues
+            .filter { it.kind == KIND }
             .map { "${it.path}:${it.line}" }
 
     @Test
@@ -57,7 +57,7 @@ class CommentLineLengthTest {
         val unlimited = result(LANGUAGES, "a.sh" to script, "b.toml" to toml)
 
         assertThat(unlimited.failures).isEmpty()
-        assertThat(unlimited.violations.map { it.message }).noneMatch { it.endsWith("($RULE).") }
+        assertThat(unlimited.issues.map { it.kind }).doesNotContain(KIND)
         assertThat(long(LIMITED, "a.sh" to script, "b.toml" to toml)).containsExactly("a.sh:2")
     }
 
@@ -72,7 +72,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `a directive, a link, and the start of a pointer to an external constraint pass, and a longer pointer fails`() {
+    fun `a directive, a link, and the start of an external reference pass, and a longer reference fails`() {
         val script =
             "#!/bin/sh\n# shellcheck disable=SC2034,SC2154 # the variables of the sourced file\nx=1\n\n" +
                 "# https://example.org/a/very/long/path/to/a/page\n\n" +
@@ -83,7 +83,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `the start of a pointer to an external constraint has the prefix of the repository`() {
+    fun `the start of a reference to an external constraint has the prefix of the repository`() {
         val script =
             "#!/bin/sh\nx=1\n# Constraint: https://example.org/limits/of/the/api reason\n\ny=2\n" +
                 "# External: https://example.org/limits/of/the/api reason\n\nz=3\n"
@@ -92,7 +92,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `an exemption comment exempts the lines of its comment`() {
+    fun `a suppression comment exempts the lines of its comment`() {
         val script =
             "#!/bin/sh\nx=1\n# code-slop: allow $RULE the table of the ports stays whole\n#\n" +
                 "# port  service  notes of the port in a table\n# port  service  notes of the port in a table\n" +
@@ -102,12 +102,12 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `a doc comment and a comment of a program in the file have the same maximum`() {
+    fun `a doc comment has the maximum, and a comment of a program in a string is text of the string`() {
         val script =
             "#!/bin/sh\n# Prints the second field of each line of a file.\nsecond() {\n    awk '\n" +
                 $$"        # the second field of each line of a file\n        { print $2 }\n    ' \"$1\"\n}\n"
 
-        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:2", "a.sh:5")
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:2")
     }
 
     @Test
@@ -119,7 +119,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `a line with several comments gives one violation`() {
+    fun `a line with several comments gives one issue`() {
         val code = "call(/* force = */ true, /* retries = */ 3); // see the note\n"
 
         assertThat(long(LIMITED, "a.ts" to code)).containsExactly("a.ts:1")
@@ -145,7 +145,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `after code, a link and the start of a pointer fail, and a later line of the comment does not`() {
+    fun `after code, a link and the start of a reference fail, and a later line of the comment does not`() {
         val script =
             "#!/bin/sh\nx=1 # https://example.org/a/very/long/path/to/a/page\n" +
                 "z=3 # External: https://example.org/limits/of/the/api reason\n"
@@ -193,7 +193,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `the start of a pointer with a second link and a word after the first word fails`() {
+    fun `the start of a reference with a second link and a word after the first word fails`() {
         val script =
             "#!/bin/sh\nx=1\n" +
                 "# External: https://example.org/a see https://example.org/very/long/path/of/the/manual here\n\ny=2\n"
@@ -202,7 +202,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `only the first line of a pointer to an external constraint passes, where the repository takes them`() {
+    fun `only the first line of a reference to an external constraint passes, where the repository takes them`() {
         val later =
             "#!/bin/sh\nx=1\n# The client keeps the limits.\n# External: https://example.org/limits/of/the/api reason\n"
         val first = "#!/bin/sh\nx=1\n# External: https://example.org/limits/of/the/api reason\n\ny=2\n"
@@ -210,7 +210,7 @@ class CommentLineLengthTest {
         val files = arrayOf("a.sh" to later, "b.sh" to first, "c.sh" to doc)
 
         assertThat(long(LIMITED, *files)).containsExactly("a.sh:4", "c.sh:3")
-        assertThat(long(LIMITED + "pointers = [\"adr\"]\n", *files)).containsExactly("a.sh:4", "b.sh:3", "c.sh:3")
+        assertThat(long(LIMITED + "references = [\"adr\"]\n", *files)).containsExactly("a.sh:4", "b.sh:3", "c.sh:3")
     }
 
     @ParameterizedTest
@@ -224,7 +224,7 @@ class CommentLineLengthTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["max-pointer-lines", "max-doc-lines", "max-package-lines", "max-line-length"])
+    @ValueSource(strings = ["max-reference-lines", "max-doc-lines", "max-package-lines", "max-line-length"])
     fun `each maximum of the comment rules is at least 1`(key: String) {
         assertThat(CommentPolicy.from(Config(mapOf(key to 1L))).problems()).isEmpty()
         assertThatThrownBy { CommentPolicy.from(Config(mapOf(key to 0L))) }
@@ -251,7 +251,7 @@ class CommentLineLengthTest {
     fun `a table that names the rule needs a maximum, and a table without the rule does not report a long line`() {
         val script = "#!/bin/sh\n# one two three four five six seven eight nine\nx=1\n"
         val named = result(LANGUAGES + "rules = [\"$RULE\"]\n", "a.sh" to script)
-        val other = "rules = [\"no-avoided-words-in-comments\"]\n"
+        val other = "rules = [\"comment-is-a-reference\"]\n"
 
         assertThat(named.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(named.failures.single()).contains(RULE, "max-line-length")
@@ -261,6 +261,7 @@ class CommentLineLengthTest {
 
     private companion object {
         const val RULE = "short-comment-lines"
+        const val KIND = "long-comment-line"
 
         const val SURROGATE_PAIR_LETTER = "\uD835\uDD38"
         const val LANGUAGES = "[comments]\nlanguages = [\"shell\", \"typescript\"]\n"

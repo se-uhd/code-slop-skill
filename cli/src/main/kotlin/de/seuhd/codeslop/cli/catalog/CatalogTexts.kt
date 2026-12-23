@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
-import de.seuhd.codeslop.cli.check.AvoidedWords
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 
@@ -10,12 +9,17 @@ internal class CatalogTexts(
     private val catalog: Catalog,
     private val profiles: List<Profile>
 ) {
-    fun citations(): List<Violation> {
+    fun citations(): List<Issue> {
         val shared = Config(Toml.parse(resources.list("rules")["references.toml"].orEmpty())).referenceIds()
         val ofRules =
-            catalog.rules.flatMap { rule ->
+            catalog.all.flatMap { rule ->
                 unknownReferences(rule.config, shared).map {
-                    Violation("rules/${rule.catalog}.toml", null, "${rule.id}: names the unknown reference $it")
+                    Issue(
+                        "rules/${rule.catalog}.toml",
+                        null,
+                        "${rule.id}: names the unknown reference $it",
+                        kind = UNKNOWN
+                    )
                 }
             }
         val ofProfiles =
@@ -23,7 +27,12 @@ internal class CatalogTexts(
                 val known = shared + profile.config.referenceIds()
                 (profile.config.tables("rule") + profile.config.tables("native")).flatMap { entry ->
                     unknownReferences(entry, known).map {
-                        Violation("profiles/${profile.id}/profile.toml", null, "names the unknown reference $it")
+                        Issue(
+                            "profiles/${profile.id}/profile.toml",
+                            null,
+                            "names the unknown reference $it",
+                            kind = UNKNOWN
+                        )
                     }
                 }
             }
@@ -37,52 +46,39 @@ internal class CatalogTexts(
         known: Set<String>
     ): List<String> = entry.strings("references").orEmpty().filter { REFERENCE_ID.matches(it) && it !in known }
 
-    fun vocabulary(vocabulary: Vocabulary): List<Violation> {
-        val groups =
+    fun vocabulary(vocabulary: Vocabulary): List<Issue> {
+        val categories =
             catalog.rules.map { it.catalog }.distinct().flatMap { name ->
                 val source = Config(Toml.parse(resources.list("rules")["$name.toml"].orEmpty()))
-                source.tables("group").flatMap { group ->
-                    group.values
+                source.tables("category").flatMap { category ->
+                    category.values
                         .filterKeys { it != "id" }
                         .flatMap { (field, value) -> texts(value).map { field to it } }
                         .flatMap { (field, text) ->
                             val place = if (field == "title") "" else "the $field of "
                             vocabulary.find(text).map {
-                                Violation("rules/$name.toml", null, "${place}the group ${group.string("id")} names $it")
+                                Issue(
+                                    "rules/$name.toml",
+                                    null,
+                                    "$place$RULE_CATEGORY ${category.string("id")} names $it",
+                                    kind = NAME
+                                )
                             }
                         }
                 }
             }
-        return groups +
-            catalog.rules.flatMap { rule ->
+        return categories +
+            catalog.all.flatMap { rule ->
                 rule.config.values
                     .filterKeys { it !in UNCHECKED_FIELDS }
                     .flatMap { (field, value) -> texts(value).map { field to it } }
                     .flatMap { (field, text) ->
                         vocabulary.find(text).map {
-                            Violation("rules/${rule.catalog}.toml", null, "${rule.id}: the $field names $it")
+                            Issue("rules/${rule.catalog}.toml", null, "${rule.id}: the $field names $it", kind = NAME)
                         }
                     }.distinct()
             }
     }
-
-    fun avoided(words: AvoidedWords): List<Violation> =
-        listOf("rules", "profiles").flatMap { directory ->
-            resources
-                .list(directory)
-                .filterKeys { it.endsWith(".toml") && !(directory == "rules" && it == WORD_LISTS) }
-                .flatMap { (name, text) ->
-                    text.lines().withIndex().flatMap { (index, line) ->
-                        words.find(line).map {
-                            Violation(
-                                "$directory/$name",
-                                index + 1,
-                                "uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}."
-                            )
-                        }
-                    }
-                }
-        }
 
     private fun texts(value: Any?): List<String> =
         when (value) {
@@ -99,22 +95,11 @@ internal class CatalogTexts(
                 "references",
                 "baseline",
                 "checked-by",
-                "detector",
-                "kinds",
-                "patterns",
-                "scope",
-                "characters",
-                "ranges",
-                "trope",
-                "abbreviations",
-                "capitals",
-                "done",
-                "negations",
-                "reasons",
-                "reported"
+                "scope"
             )
-        private const val WORD_LISTS = "writing.toml"
 
         private val REFERENCE_ID = Regex("[a-z0-9][a-z0-9-]*")
+        const val UNKNOWN = "unknown-reference"
+        const val NAME = "name-of-a-language-or-tool"
     }
 }

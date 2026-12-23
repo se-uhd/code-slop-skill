@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.lang.jq.JqCall
 import de.seuhd.codeslop.cli.lang.jq.JqCalls
 import de.seuhd.codeslop.cli.lang.jq.JqProgram
 import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
+import de.seuhd.codeslop.cli.lang.shell.ShellWord
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
@@ -64,17 +65,15 @@ object JqModules {
 
     private fun path(
         name: String,
-        libraries: List<String>,
+        libraries: List<ShellWord>,
         paths: Set<String>,
         directory: String,
         testDirectory: String
     ): String? {
         val files = listOf("$name.jq", "$name/${name.substringAfterLast('/')}.jq")
         val patterns =
-            libraries.ifEmpty { listOf("") }.flatMap { dir ->
-                files.mapNotNull { file ->
-                    ShellLanguage.sourcePattern("$dir/$file", directory, testDirectory)
-                }
+            libraries.ifEmpty { listOf(null) }.flatMap { library ->
+                files.mapNotNull { file -> ShellLanguage.sourcePattern(library, directory, testDirectory, "/$file") }
             }
         return paths.sorted().firstOrNull { path -> patterns.any { it.matches(path) } }
     }

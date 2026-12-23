@@ -1,6 +1,7 @@
-# Dependabot keeps the GitHub Actions and the Gradle dependencies up to date. It proposes a release only 7 days after
-# its publication (cooldown), because a hijacked release is usually withdrawn within days. Security updates are not
-# delayed. Dependabot does not support mise, so .github/workflows/mise-outdated.yml checks the pins in mise.toml.
+# Dependabot keeps the GitHub Actions, the Gradle dependencies, and the packages of markdownlint-cli2 up to date. It
+# proposes a release only 7 days after its publication (cooldown), because a hijacked release is usually withdrawn
+# within days. Security updates are not delayed. Dependabot does not support mise, so
+# .github/workflows/report-outdated-version-pins.yml checks the pins in mise.toml.
 version: 2
 updates:
   # Every action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment, which Dependabot
@@ -19,7 +20,7 @@ updates:
         patterns: ["*"]
 
   # The version catalog gradle/libs.versions.toml, for the root build and build-logic. detekt and its Kotlin compiler
-  # have to be updated together by hand, and scripts/check-toolchain-versions.sh checks that they match.
+  # have to be updated together by hand, and scripts/check-detekt-kotlin-version.sh checks that they match.
   - package-ecosystem: gradle
     directory: /
     commit-message:
@@ -29,7 +30,18 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 10
     groups:
       gradle-minor-and-patch:
         update-types: ["minor", "patch"]
+
+  # markdownlint-cli2 and the packages that it needs, which config/markdownlint/package-lock.json pins with their
+  # integrity hashes. scripts/lint-markdown-files.sh installs them with npm ci for gradle build.
+  - package-ecosystem: npm
+    directory: /config/markdownlint
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

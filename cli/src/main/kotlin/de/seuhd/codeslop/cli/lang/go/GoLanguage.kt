@@ -21,5 +21,6 @@ class GoLanguage : LanguageAdapter {
         )
 
     /** `func name(`, also of a method, such as `func (s *suite) check(`, or with type parameters. */
-    override val functions = Regex("""\bfunc[ \t]+(?:\([^)\n]*\)[ \t]*)?(?<name>\w+)(?=[ \t]*[\[(])""")
+    override val functions =
+        Regex("""\bfunc[ \t]++(?:\((?:(?!\bfunc[ \t])[^)\n])*+\)[ \t]*+)?(?<name>\w+)(?=[ \t]*[\[(])""")
 }

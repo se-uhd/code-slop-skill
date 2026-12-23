@@ -30,6 +30,16 @@ class PathArgumentsTest {
     }
 
     @Test
+    fun `a folder whose name holds glob characters and a leading colon gives its own files`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write(":d*?[/A.kt", "class A\n")
+        repository.write("dx/B.kt", "class B\n")
+        repository.commit()
+
+        assertThat(PathArguments.files(repository.root, listOf(":d*?["))).containsExactly(":d*?[/A.kt")
+    }
+
+    @Test
     fun `an absolute folder gives its files relative to the root`() {
         val repository = Repository(work.resolve("repo"))
         repository.write("src/A.kt", "class A\n")

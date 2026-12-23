@@ -1,117 +1,22 @@
-# The code-slop settings for this repository (docs/checks.md). Checks without a table here use their defaults.
+# The code-slop settings for this repository (docs/consumers/configuration.md). Checks without a table here use their
+# defaults.
 
-# In these languages, check-comments applies only `no-avoided-words-in-comments` and `short-comment-lines`, because
-# detekt checks the comment rules for Kotlin (ADR 006) and the scripts keep the header comments that describe them. A
-# line with a comment has at most 120 characters, the same limit as for Kotlin code and Markdown files. The limit also
-# covers the catalogs and the workflows, because no formatter wraps the comments in TOML or YAML.
+# In these languages, check-comments applies only `short-comment-lines`, because detekt checks the comment rules for
+# Kotlin (ADR 006) and the scripts keep the header comments that describe them. A line with a comment has at most 120
+# characters, the same limit as for Kotlin code and Markdown files. The limit also covers the catalogs and the
+# workflows, because no formatter wraps the comments in TOML or YAML.
 [comments]
 languages = ["kotlin", "shell", "python", "typescript", "toml", "yaml"]
-rules = ["no-avoided-words-in-comments", "short-comment-lines"]
+rules = ["short-comment-lines"]
 max-line-length = 120
 
-# The commit message format from AGENTS.md. The body is required and holds 1 to 5 bullets, after an optional summary
-# of one sentence. The scope has lowercase letters, digits, and hyphens, a line has at most 72 characters, and the
-# subject does not end with a period.
-[commit]
-body = "bullets"
-body-required = true
-scope-pattern = "[a-z0-9-]+"
-max-subject = 72
-max-line = 72
-subject-period = false
+# ADR 016 of Coffee Kitty: a decision record with a single option records no choice.
+[rules.architecture-decision-record]
+min-options = 2
 
-# Words that the prose in this repository avoids, each with what to write instead (GLOSSARY.md). check-markdown applies
-# the list to the Markdown files, check-comments to the comments in the languages above, and catalog --check to the
-# catalogs and the profiles. Entries match whole words only, so each plural needs its own entry.
-[vocabulary.avoid]
-"escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <key> <reason>`"
-hatch = "exemption"
-hatches = "exemptions"
-gate = "the name of the check and its threshold, such as the coverage check with a minimum of 90% of the lines"
-gates = "the names of the checks and their thresholds"
-gated = "the name of the check and its threshold"
-gating = "the name of the check and its threshold"
-drift = "a statement that the copy no longer matches the original"
-drifts = "a statement that the copy no longer matches the original"
-drifted = "a statement that the copy no longer matches the original"
-drifting = "a statement that the copy no longer matches the original"
-lands = "is merged, or is on main"
-landed = "was merged, or is on main"
-lab = "variant, for the variants of the test scanner"
-labs = "variants"
-ratchet = "baseline"
-ratchets = "baselines"
-floor = "minimum"
-floors = "minimums"
-ceiling = "maximum"
-ceilings = "maximums"
-dogfood = "a statement that the repository checks itself with its own checks"
-dogfooding = "a statement that the repository checks itself with its own checks"
-surface = "show, or report"
-surfaces = "shows, or reports"
-surfaced = "showed, or reported"
-surfacing = "showing, or reporting"
-bite = "what happens, such as fails"
-bites = "what happens, such as fails"
-rot = "what happens, such as loses kills"
-rots = "what happens, such as loses kills"
-"wave through" = "passes unnoticed"
-"waves through" = "passes unnoticed"
-"slip past" = "passes unnoticed"
-"slips past" = "passes unnoticed"
-load-bearing = "important"
-heads-up = "the fact, or nothing"
-quietly = "the fact, or nothing"
-"keeping it honest" = "the fact, or nothing"
-"work tree" = "working tree for the checked-out files, or worktree for a checkout that git worktree manages"
-"→" = "to or becomes in prose, and -> in code"
-
-# The kinds of text for which the deterministic rules in plugins/code-slop/rules/writing.toml fail the checks
-# (docs/checks.md). The kind `instruction` covers the skills, AGENTS.md, and the prose fields of the catalogs. The copy
-# of the ai-slop rules is excluded because it quotes the words and characters that the rules replace. The checks skip
-# test data without an entry here.
-[writing]
-kinds = ["comment", "commit", "doc", "message", "instruction"]
-# This repository follows the ai-slop conventions for sentence-case headings and for the plain forms of stock phrases.
-conventions = ["sentence-case-headings", "no-stock-phrases"]
-# The texts and things that the prose of this repository discusses most, beside the lists of no-personification, so
-# that the checks report them as the subject of a verb of speech, choice, or thought.
-texts = ["report", "brief", "finding", "profile", "configuration", "description", "summary"]
-things = ["line", "ref", "refs", "tree"]
-exclude = [
-    { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
-]
-
-# Repositories that use code-slop or that it was measured on. catalog --check rejects their names in a general rule, as
-# it rejects the names of languages and tools (ADR 004). The references of a rule may still name them.
-[catalog]
-repositories = [
-    "coffee-kitty",
-    "campus-coffee-consumption",
-    "campus",
-    "mattermost-plugins",
-    "Mattermost",
-    "thesis",
-    "pi-mail",
-    "seuhd-infra",
-    "lecture-cut",
-    "hallucite",
-    "pymarkdown-skill",
-    "code-quality-mentor",
-]
-
-# Constructors in code-slop with string arguments that a user reads as messages, in addition to the calls that the
-# comment profiles list.
-[messages]
-calls = ["Violation", "CheckResult", "UsageException", "UnsafePathException", "HookOutput"]
-
-# With no-deferred-work, the hooks ask the agent about each passage of a report or a reply that names a later time or
-# open work. They ask before the report is returned or the turn ends (ADR 019). The other rules for reports and replies
-# stay off.
-[session]
-deferred-work = true
-
-# Each push needs a review record for its changes (ADR 016). check-review reads this table from the commit on the
-# remote. .githooks/pre-push runs check-review once that commit pins 2026-12_rev4 or later, the first release with it.
+# Each push needs a review record for its changes (ADR 009). check-push reads this table from the commit on the
+# remote. .githooks/pre-push runs the push check of the release that the commits of the remote pin.
 [review]
 required = true
+# The instructions for agents in this repository: AGENTS.md, CLAUDE.md, and the skills with their references.
+instructions = ["AGENTS.md", "CLAUDE.md", "plugins/code-slop/skills/**/*.md"]

@@ -1,16 +1,14 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
-import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 
 /**
- * A repository with `[review] required = true` for the review record tests, with reports, a session witness, and
- * review records. The reports and the remotes are outside the repository.
+ * A repository with `[review] required = true` for the review record tests, with reports and review records. The
+ * reports and the remotes are outside the repository.
  */
 class Reviews(
     private val work: Path,
@@ -36,87 +34,71 @@ class Reviews(
         return head()
     }
 
+    /**
+     * Commits each of [texts] in turn as [path] on the current branch with one `git fast-import`, resets the working
+     * tree to the last of them, and returns the commits, oldest first.
+     */
+    fun commits(
+        path: String,
+        texts: List<String>
+    ): List<String> {
+        val branch = repository.git("symbolic-ref", "HEAD")
+        val stream =
+            buildString {
+                texts.forEachIndexed { index, text ->
+                    val message = "feat: change $path ${index + 1}\n\n- Change $path\n"
+                    append("commit $branch\ncommitter Test <test@example.org> ${EPOCH + index} +0000\n")
+                    append("data ${message.toByteArray().size}\n$message")
+                    if (index == 0) append("from ${head()}\n")
+                    append("M 100644 inline $path\ndata ${text.toByteArray().size}\n$text\n")
+                }
+            }
+        val fastImport = isolatedGit(root, listOf("fast-import", "--quiet")).redirectErrorStream(true)
+        val ended = fastImport.finish(TIMEOUT, stream)
+        check(ended.code == 0) { "git fast-import: ${ended.output}" }
+        repository.git("reset", "-q", "--hard")
+        return repository.git("rev-list", "--reverse", "-n", texts.size.toString(), "HEAD").lines()
+    }
+
     fun head(): String = repository.git("rev-parse", "HEAD")
 
     fun tree(revision: String): String = repository.git("rev-parse", "$revision^{tree}")
 
     /**
-     * A report with findings in the form `id severity place state`, such as `F1 major src/app.sh:1 open`. The `Areas:`
-     * line of finding `F<n>` holds the reviewer ID `area-<n>`, or the ID after ` @`, as in
-     * `F2 minor a.sh:1 open @new-1`.
+     * A report with issues in the form `id severity place state`, such as `I1 major src/app.sh:1 open`. The line
+     * `Categories:` of issue `I<n>` holds the reviewer ID `robustness-<n>`, or the ID after ` @`, as in
+     * `I2 minor a.sh:1 open @security-1`.
      */
     fun report(
         name: String,
-        vararg findings: String
+        vararg issues: String
     ): String {
         val body =
-            findings.joinToString("\n") { line ->
+            issues.joinToString("\n") { line ->
                 val (id, severity, rest) = line.split(' ', limit = 3)
                 val (place, stated) = rest.split(' ', limit = 2)
                 val state = stated.substringBefore(" @")
-                val area = stated.substringAfter(" @", "area-${id.removePrefix("F")}")
+                val category = stated.substringAfter(" @", "robustness-${id.removePrefix("I")}")
                 "### $id. A defect at $place\n\n- Severity: $severity\n- Files: `$place`\n- Status: $state\n" +
-                    "- Areas: $area. Disproving pass: confirmed as $severity.\n"
+                    "- Categories: $category\n- Verdict: confirmed as $severity\n"
             }
         val file = work.resolve("reports/$name.md")
         Files.createDirectories(file.parent)
         Files.writeString(
             file,
-            "# Review\n\n## 1. Scope\n\nComplete.\n\n## 3. Findings\n\n$body\n## 4. Checks\n\nNone.\n"
+            "# Review\n\n## 1. Scope\n\nComplete.\n\n## 3. Issues\n\n$body\n## 4. Checks\n\nNone.\n"
         )
         return file.toString()
     }
 
-    /** Records a review from [base] to [head] with the findings of [report], unwitnessed, in a pi session. */
+    /** Records a review from [base] to [head] with the issues of [report]. */
     fun record(
         base: String,
         head: String,
         kind: String = ReviewRecord.FULL,
         report: String = report("r-${base.take(7)}-${head.take(7)}"),
-        previous: String? = null,
-        env: Map<String, String> = UNWITNESSED,
-        run: String = RUN
-    ): Recorder.Outcome = Recorder(root, env).record(RecordWriter.Review(report, base, head, kind, previous, run))
-
-    /** The run of a review from [base] to [target] with the run ID [id], as the run line of a brief holds it. */
-    fun run(
-        base: String,
-        target: String,
-        id: String = RUN
-    ): Briefs.Run = Briefs.Run(id, base, target)
-
-    /** Stores the [subagents] in the hook session record [id]. */
-    fun witness(
-        id: String,
-        vararg subagents: Subagent
-    ) {
-        val dir = Session.stateDir(Git.commonDir(root)!!)
-        Session(dir, id).update { it.copy(subagents = it.subagents + subagents) }
-    }
-
-    /** A subagent of the session that ended with a result, in the [roles] of the [run], with its verdicts. */
-    fun subagent(
-        call: String,
-        roles: Map<String, String>,
-        run: Briefs.Run,
-        verdicts: Map<String, String>? = null,
-        states: Map<String, String>? = null,
-        added: Map<String, String>? = null
-    ): Subagent =
-        Subagent(
-            call = call,
-            agent = "agent-$call",
-            brief = "b-$call",
-            roles = roles,
-            run = run.copy(base = run.base.take(SHORT), target = run.target.take(SHORT)),
-            start = "2026-12-05T10:00:00Z",
-            end = "2026-12-05T10:12:30Z",
-            result = "r-$call",
-            verdicts = verdicts,
-            states = states,
-            added = added,
-            tokens = 1000
-        )
+        previous: String? = null
+    ): Recorder.Outcome = Recorder(root).record(RecordWriter.Review(report, base, head, kind, previous))
 
     /** A bare repository outside the working directory of the repository, as the remote `origin`. */
     fun remote(): Path {
@@ -156,23 +138,13 @@ class Reviews(
         dir: Path,
         vararg args: String
     ) {
-        val process = isolatedGit(dir, args.toList()).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) {
-            "git ${args.toList()}: $output"
-        }
+        val ended = isolatedGit(dir, args.toList(), repository.date).redirectErrorStream(true).finish(TIMEOUT)
+        check(ended.code == 0) { "git ${args.toList()}: ${ended.output}" }
     }
 
-    companion object {
-        /** The run ID of the reviews in these tests. */
-        const val RUN = "20261205T100000Z"
-
-        /** A pi session, which leaves its records unwitnessed. */
-        val UNWITNESSED = mapOf(WitnessCheck.PI_SESSION to "p-1")
-
-        /** The list of areas in the brief of a reviewer who checks all seven areas, as in a short review. */
-        val ALL_AREAS: String = ReviewAreas.ALL.entries.joinToString { (key, title) -> "$key ($title)" }
-        private const val SHORT = 9
-        private const val TIMEOUT = 60L
+    private companion object {
+        const val TIMEOUT = 60L
+        const val EPOCH = 1_700_000_000L
+        val VERDICT = Regex("""- Categories: robustness-(\d+)\n- Verdict: (.+)""")
     }
 }

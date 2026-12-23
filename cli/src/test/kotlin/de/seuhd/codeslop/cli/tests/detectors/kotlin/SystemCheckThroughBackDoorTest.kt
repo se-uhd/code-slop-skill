@@ -1,15 +1,17 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
 import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `system-test-checks-back-door` follows the checked value of a system test through its local values and the helpers
+ * `back-door-manipulation` follows the checked value of a system test through its local variables and the helpers
  * of its class and superclasses to a component of the production code or to the database. It passes a value that a
- * request reads, a gray-box test, and the setup.
+ * request reads, a layer-crossing test, and the setup.
  */
 class SystemCheckThroughBackDoorTest {
     @TempDir
@@ -100,6 +102,42 @@ class SystemCheckThroughBackDoorTest {
             )
 
         assertThat(found).containsExactly(6)
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `finds a component of a superclass of a superclass, also when two superclasses extend each other`() {
+        val shop = "package shop.system\n\nabstract class AbstractShopTest : AbstractBaseTest()\n"
+        val base =
+            "package shop.system\n\nimport shop.OrderService\n\nabstract class AbstractBaseTest%s {\n" +
+                "    @Autowired\n    protected lateinit var orders: OrderService\n}\n"
+        val text =
+            """
+            package shop.system
+
+            class OrderSystemTest : AbstractShopTest() {
+                @Test
+                fun `an order adds a line`() {
+                    assertThat(orders.all()).isNotEmpty()
+                }
+            }
+            """.trimIndent()
+        val service = "src/main/kotlin/shop/OrderService.kt" to "package shop\n\ninterface OrderService"
+
+        val found =
+            listOf("", " : AbstractShopTest()").map { extends ->
+                lines(
+                    "src/test/kotlin/shop/system/OrderSystemTest.kt",
+                    text,
+                    mapOf(
+                        "src/test/kotlin/shop/system/AbstractShopTest.kt" to shop,
+                        "src/test/kotlin/shop/system/AbstractBaseTest.kt" to base.format(extends),
+                        service
+                    )
+                )
+            }
+
+        assertThat(found).containsExactly(listOf(6), listOf(6))
     }
 
     @Test
@@ -510,7 +548,7 @@ class SystemCheckThroughBackDoorTest {
     }
 
     private companion object {
-        const val RULE = "system-test-checks-back-door"
+        const val RULE = "back-door-manipulation"
         val PRODUCTION =
             mapOf(
                 "src/main/kotlin/OrderService.kt" to

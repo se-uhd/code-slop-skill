@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.checks.comments
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckTarget
-import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.check.SuppressionComment
 import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
@@ -22,7 +22,7 @@ class ContractsTest {
     @TempDir
     private lateinit var dir: Path
 
-    private val exemptionComment = ExemptionComment(emptyList(), setOf("contract-has-doc-comment"))
+    private val suppressionComment = SuppressionComment(emptyList(), setOf("contract-has-doc-comment"))
 
     private fun undocumented(
         path: String,
@@ -31,7 +31,7 @@ class ContractsTest {
     ): List<Int> {
         val syntax = CommentSyntax.of(language, emptyList())
         val file = SourceFile(path, checkNotNull(Languages.byId(language)), text)
-        return Contracts(syntax).undocumented(file, CommentExtractor(syntax, exemptionComment).groups(file)).map {
+        return Contracts(syntax).undocumented(file, CommentExtractor(syntax, suppressionComment).groups(file)).map {
             it.first
         }
     }
@@ -44,8 +44,8 @@ class ContractsTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(path, text)
         val request = CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
-        return CommentCheck().check(request).violations.map {
-            "${it.path}:${it.line} ${it.message.substringAfterLast('(').removeSuffix(").")}"
+        return CommentCheck().check(request).issues.map {
+            "${it.path}:${it.line} ${it.kind}"
         }
     }
 
@@ -81,24 +81,24 @@ class ContractsTest {
     }
 
     @Test
-    fun `check-comments reports the contract by default and leaves it to an exemption comment or to the rules`() {
+    fun `check-comments reports the contract by default and leaves it to a suppression comment or to the rules`() {
         val library =
             "# shellcheck shell=bash\n\nwarn() { :; }\n" +
                 "# code-slop: allow contract-has-doc-comment the tests replace it\nfail() { :; }\n"
 
         val default = check("lib/common.sh", library)
         val others =
-            check("lib/common.sh", library, "[comments]\nlanguages = [\"shell\"]\nrules = [\"short-pointer\"]\n")
+            check("lib/common.sh", library, "[comments]\nlanguages = [\"shell\"]\nrules = [\"short-reference\"]\n")
 
-        assertThat(default).containsExactly("lib/common.sh:3 contract-has-doc-comment")
+        assertThat(default).containsExactly("lib/common.sh:3 contract-without-doc-comment")
         assertThat(others).isEmpty()
     }
 
     @Test
     fun `the bad example of contract-has-doc-comment of the shell profile is a library without its contract`() {
         val rule =
-            Profile.bundled.single { it.id == "shell/comments" }.config.tables("rule").single {
-                it.string("id") == "contract-has-doc-comment"
+            Profile.bundled.single { it.id == "shell/comments" }.config.tables("convention").single {
+                it.string("check") == "contract-has-doc-comment"
             }
 
         assertThat(undocumented("lib/common.sh", rule.string("bad")!!)).hasSize(1)

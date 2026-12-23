@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.catalog.RuleSwitches
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -103,8 +104,11 @@ class ScanContext(
     /** The source files of the scan, each lexed once, so that the rules share their tokens and shell commands. */
     val sources = SourceFiles(::read)
 
-    /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
-    fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
+    /** Which rules `[rules]` turns on or off (ADR 021). */
+    val switches: RuleSwitches by lazy { RuleSwitches(config) }
+
+    /** The options of the rule [id], from the table `[rules.<id>]`. */
+    fun ruleConfig(id: String): Config = switches.options(id)
 
     /**
      * Whether the profile [id] applies to [file] through a marker in the file, a build file, or the language. Every
@@ -126,9 +130,9 @@ class ScanContext(
     fun testProfiles(file: SourceFile): List<Profile> = profiles.filter { applies(it.id, file) }
 
     /**
-     * The text of [path], relative to the root, or null when the file cannot be read, is over the size limit, or has a
-     * symbolic link on its path. With [strict], an unreadable or oversized file without a link on its path throws.
-     * Invalid UTF-8 bytes become the replacement character, so that the scan still reads a file in another encoding.
+     * The text of [path], relative to the root, or null when the file cannot be read or has a symbolic link on its
+     * path. With [strict], an unreadable file without a link on its path throws. Invalid UTF-8 bytes become the
+     * replacement character, so that the scan still reads a file in another encoding.
      */
     fun read(
         path: String,
@@ -136,20 +140,8 @@ class ScanContext(
     ): String? {
         val file = root.resolve(path)
         val regular = !link(path) && Files.isRegularFile(file)
-        val size = if (regular) Files.size(file) else 0L
-        val text =
-            if (regular && size <= RepositoryPaths.MAX_FILE_SIZE) {
-                runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull()
-            } else {
-                null
-            }
-        check(text != null || !regular || !strict) {
-            if (size > RepositoryPaths.MAX_FILE_SIZE) {
-                "it has $size bytes in the working tree, over the limit of ${RepositoryPaths.MAX_FILE_SIZE} bytes"
-            } else {
-                "it cannot be read in the working tree"
-            }
-        }
+        val text = if (regular) runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull() else null
+        check(text != null || !regular || !strict) { "it cannot be read in the working tree" }
         return text
     }
 
@@ -169,12 +161,12 @@ class ScanContext(
     /**
      * The normalized phrases in the string literals, without documentation, of the production files that a test in
      * [language] runs, and in the values of the data files that those files name. These are the files in [language] and
-     * in each language that lists it in `testedThrough`, such as jq modules for a shell test.
+     * in each language that its adapter lists in `alsoRuns`, such as jq modules for a shell test.
      */
     fun productionPhrases(language: String): Set<Phrase> =
         phrases.getOrPut(language) {
-            val tested = languages.filter { language in it.testedThrough }.map { it.id }
-            val files = (listOf(language) + tested).flatMap { production(it) }
+            val runs = languages.firstOrNull { it.id == language }?.alsoRuns.orEmpty()
+            val files = (listOf(language) + runs).flatMap { production(it) }
             (files.flatMap(Phrases::of) + data.of(files).flatMap(data::phrases)).toSet()
         }
 
@@ -201,12 +193,11 @@ class ScanContext(
 }
 
 /**
- * The searches of the profiles that apply to [file] and of `[tests.searches]` in the configuration, which
- * `repeats-production-text` reads to find checks that a text is absent. The configured searches apply to every test
- * file.
+ * The queries of the profiles that apply to [file] and of `[tests.queries]` in the configuration, which
+ * `fragile-test` reads to find checks that a text is absent. The configured queries apply to every test file.
  */
-fun ScanContext.searches(file: SourceFile): Profile.Searches =
-    testProfiles(file).fold(shared(SearchSettings.TABLE) { SearchSettings.of(config) }) { all, profile ->
+fun ScanContext.searches(file: SourceFile): Profile.Queries =
+    testProfiles(file).fold(shared(QuerySettings.TABLE) { QuerySettings.of(config) }) { all, profile ->
         all + profile.searches
     }
 
@@ -231,12 +222,12 @@ class SourceFiles(
 }
 
 /**
- * The searches of every profile of [language] and of `[tests.searches]`. They include profiles that do not apply to a
+ * The queries of every profile of [language] and of `[tests.queries]`. They include profiles that do not apply to a
  * file, such as the Testing Library queries in a `node:test` test.
  */
-fun ScanContext.searchesOf(language: String): Profile.Searches =
+fun ScanContext.searchesOf(language: String): Profile.Queries =
     shared("searches:$language") {
-        profiles.filter { it.language == language }.fold(SearchSettings.of(config)) { all, profile ->
+        profiles.filter { it.language == language }.fold(QuerySettings.of(config)) { all, profile ->
             all + profile.searches
         }
     }

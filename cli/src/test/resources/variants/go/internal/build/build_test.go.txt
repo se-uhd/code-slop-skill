@@ -5,4 +5,4 @@ import (
 	"time"
 )
 
-func Testlower(t *testing.T) { time.Sleep(time.Second) } // variant G11 undiscovered-test,fixed-sleep
+func Testlower(t *testing.T) { time.Sleep(time.Second) } // variant G11 fixed-wait

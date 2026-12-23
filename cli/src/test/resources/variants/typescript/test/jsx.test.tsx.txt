@@ -1,13 +1,13 @@
 import { expect, it, test } from "vitest";
 import { render } from "@testing-library/react";
 
-// code-slop: allow skip-without-reason the first test needs a browser API
+// code-slop: allow neverfail-test the first test needs a browser API
 it.skip("first", () => render(<p>it's</p>));
-it.skip("second", () => {}); // variant V16 skip-without-reason
+it.skip("second", () => {}); // variant V16 neverfail-test
 test("jsx", () => {
   const x = 1;
-  render(<p>hi</p>); expect(x).toBe(x); // variant V15 always-passing-test
-  render(<a href="/x" title={`${x}`}>don't // text</a>); expect(x).toBe(x); // variant V17 always-passing-test
-  const label = "x' // code-slop: allow-file always-passing-test the text of a string";
-  expect(label).toBe(label); // variant V18 always-passing-test
+  render(<p>hi</p>); expect(x).toBe(x); // variant V15 neverfail-test
+  render(<a href="/x" title={`${x}`}>don't // text</a>); expect(x).toBe(x); // variant V17 neverfail-test
+  const label = "x' // code-slop: allow-file neverfail-test the text of a string";
+  expect(label).toBe(label); // variant V18 neverfail-test
 });

@@ -1,23 +1,17 @@
 package de.seuhd.codeslop.cli.catalog
 
-import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckResult
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.writing.CatalogInstructions
-import de.seuhd.codeslop.cli.writing.WritingDetector
-import de.seuhd.codeslop.cli.writing.WritingDetectors
-import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
  * Checks the rules, profiles, detectors, and adapters against each other, as described in `docs/design.md`. Each
- * detector, profile entry, reference, and adapter must name something that exists, and each rule needs a known
- * detection class. Each profile must detect each deterministic rule or declare it not applicable. A general rule must
- * not name a language, a framework, or a tool, no catalog or profile may use an avoided word of [words], and the
- * generated documents must be current. A writing rule needs known kinds of text, a bad and a good example of each, and
- * candidate words from its own words. [Keys] checks the keys, and the catalog prose fields must pass [instructions].
+ * detector, profile entry, reference, and adapter must name something that exists, and each rule needs a known value
+ * of the field `detection`. Each profile must detect each deterministic rule or declare it not applicable. A rule must
+ * not name a language, a framework, or a tool, and the generated documents must be current. [Keys] checks the keys.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -25,77 +19,53 @@ class CatalogCheck(
     private val mutationAdapters: List<MutationAdapter>,
     private val languages: List<LanguageAdapter>,
     private val implementations: Implementations = Implementations(null),
-    private val words: AvoidedWords = AvoidedWords(emptyMap()),
-    private val writingDetectors: List<WritingDetector> = WritingDetectors.all,
-    private val instructions: CatalogInstructions? = null,
     private val repositories: List<String> = emptyList()
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
-    private val ids = catalog.rules.map { it.id }.toSet()
+    private val ids = catalog.ids
     private val profileIds = profiles.map { it.id }.toSet()
     private val languageIds = languages.map { it.id }.toSet()
     private val detectorRules = detectors.map { it.rule }.toSet()
-    private val writingDetectorNames = writingDetectors.map { it.name }.toSet()
     private val texts = CatalogTexts(resources, catalog, profiles)
 
-    /** Checks the layers and compares [documents], the files in `docs/catalog/` by path, with the rendered ones. */
+    /** Checks the layers, and compares [documents], the files in `docs/catalog/` by path, with the rendered ones. */
     fun check(documents: Map<String, String>): CheckResult =
         CheckResult(
-            violations =
+            issues =
                 buildList {
                     addAll(references())
-                    addAll(detection())
+                    addAll(Variations(catalog, profiles, detectorRules).issues())
                     addAll(checkedBy())
                     addAll(profileEntries())
+                    addAll(tools())
                     addAll(texts.citations())
-                    addAll(Coverage(catalog.rules, profiles, detectors).gaps())
+                    addAll(Coverage(catalog, profiles, detectors).gaps())
                     addAll(examples())
                     addAll(mutation())
                     addAll(texts.vocabulary(Vocabulary(names() + repositories)))
-                    addAll(texts.avoided(words))
-                    addAll(writing())
                     addAll(documents(documents))
-                    addAll(Keys(resources, catalog, writingDetectors).violations(documents))
-                    addAll(instructions?.violations().orEmpty())
+                    addAll(Keys(resources, catalog).issues())
                 }
         )
 
-    private fun references(): List<Violation> =
+    private fun references(): List<Issue> =
         detectors.flatMap { detector ->
             val name = detector.javaClass.name
             listOfNotNull(
-                Violation(name, null, "names the unknown rule ${detector.rule}").takeIf { detector.rule !in ids },
-                Violation(name, null, "names the unknown profile ${detector.profile}").takeIf {
+                Issue(name, null, "names the unknown rule ${detector.rule}", kind = UNKNOWN_RULE)
+                    .takeIf { detector.rule !in ids },
+                Issue(name, null, "names the unknown profile ${detector.profile}", kind = UNKNOWN_RULE).takeIf {
                     detector.profile != Detector.ANY && detector.profile !in profileIds
                 }
             )
         } +
             catalog.rules.groupBy { it.id }.filterValues { it.size > 1 }.keys.map {
-                Violation("rules/", null, "defines the rule $it more than once")
+                Issue("rules/", null, "defines the rule $it more than once", kind = DUPLICATE)
             }
 
-    private fun detection(): List<Violation> =
-        catalog.rules.mapNotNull { rule ->
-            val path = "rules/${rule.catalog}.toml"
-            when (rule.detection) {
-                null -> {
-                    val value = rule.config.string("detection").orEmpty()
-                    Violation(path, null, "${rule.id}: the detection class '$value' is not one of $CLASSES")
-                }
-
-                Detection.JUDGMENT if rule.id in detectorRules -> {
-                    Violation(path, null, "${rule.id}: a judgment rule has a detector")
-                }
-
-                else -> {
-                    null
-                }
-            }
-        }
-
-    private fun checkedBy(): List<Violation> =
-        catalog.rules
+    private fun checkedBy(): List<Issue> =
+        catalog.all
             .filter { rule ->
                 rule.detection == Detection.DETERMINISTIC &&
                     (rule.catalog != TESTS || rule.config.strings("checked-by") != null)
@@ -103,42 +73,103 @@ class CatalogCheck(
                 val path = "rules/${rule.catalog}.toml"
                 val entries = rule.config.strings("checked-by").orEmpty()
                 if (entries.isEmpty()) {
-                    listOf(Violation(path, null, "${rule.id}: a deterministic rule must name its checks in checked-by"))
+                    listOf(
+                        Issue(
+                            path,
+                            null,
+                            "${name(rule)}: a deterministic rule must name its checks in checked-by",
+                            kind = CHECKED_BY
+                        )
+                    )
                 } else {
                     entries.filterNot(implementations::exists).map {
-                        Violation(path, null, "${rule.id}: checked-by names $it, which does not exist")
+                        Issue(
+                            path,
+                            null,
+                            "${name(rule)}: checked-by names $it, which does not exist",
+                            kind = CHECKED_BY
+                        )
                     }
                 }
             }
 
-    private fun profileEntries(): List<Violation> =
+    private fun profileEntries(): List<Issue> =
         profiles.flatMap { profile ->
             val path = "profiles/${profile.id}/profile.toml"
             val covered = profile.config.tables("native").flatMap { it.strings("covers").orEmpty() }
             val unknown =
                 buildList {
-                    addAll(profile.entries)
-                    addAll(profile.notApplicable)
+                    addAll(profile.entries.map { it.id })
+                    addAll(profile.notApplicable.map { it.id })
                     addAll(covered)
-                }.filter { it !in ids }
-            val language = profile.language.takeIf { it !in languageIds }
-            unknown.map { Violation(path, null, "names the unknown rule $it") } +
-                listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
+                }.filter { it !in ids }.distinct()
+            val language = profile.language.takeIf { it !in languageIds && profile.kind != ToolSuggestions.TOOLS }
+            unknown.map { Issue(path, null, "names the unknown rule $it", kind = PROFILE_REFERENCE) } +
+                listOfNotNull(
+                    language?.let {
+                        Issue(path, null, "names the language $it, which has no adapter", kind = PROFILE_REFERENCE)
+                    }
+                )
         }
 
-    private fun examples(): List<Violation> =
+    // ADR-022 a tool has a name, and a variation that its field variations names keeps no detector of code-slop
+    private fun tools(): List<Issue> =
+        profiles.flatMap { profile ->
+            val path = "profiles/${profile.id}/profile.toml"
+            profile.config.tables("native").flatMap { native ->
+                val tool = native.string("tool")
+                val unnamed =
+                    listOfNotNull(
+                        Issue(path, null, "has a tool without a name", kind = TOOL_WITHOUT_NAME)
+                            .takeIf { tool.isNullOrBlank() }
+                    )
+                unnamed +
+                    decided(profile, native).map { (id, title) ->
+                        Issue(
+                            path,
+                            null,
+                            "the tool $tool decides the variation \"$title\" of $id, which a detector of code-slop " +
+                                "still reports. Remove the detector and its profile entry.",
+                            kind = TOOL_VARIATION
+                        )
+                    }
+            }
+        }
+
+    private fun decided(
+        profile: Profile,
+        native: Config
+    ): List<Pair<String, String>> {
+        val titles = native.strings("variations").orEmpty()
+        return native.strings("covers").orEmpty().flatMap { id ->
+            val rules = catalog.reporting(id)
+            val detected = detectors.any { it.rule == id && it.profile == profile.id }
+            catalog
+                .variationsOf(id)
+                .filter { variation ->
+                    variation.title in titles && detected && profile.entries.any { it.names(variation, rules) }
+                }.map { id to it.title }
+        }
+    }
+
+    private fun examples(): List<Issue> =
         detectors
             .flatMap { detector ->
                 if (detector.profile == Detector.ANY) {
                     listOf(
-                        Violation("profiles/", null, "has no bad and good example of ${detector.rule}").takeIf {
+                        Issue(
+                            "profiles/",
+                            null,
+                            "has no bad and good example of ${detector.rule}",
+                            kind = EXAMPLES
+                        ).takeIf {
                             profiles.none { complete(it, detector.rule) }
                         }
                     )
                 } else {
                     profiles.filter { it.id == detector.profile && !complete(it, detector.rule) }.map {
                         val path = "profiles/${it.id}/profile.toml"
-                        Violation(path, null, "has no bad and good example of ${detector.rule}")
+                        Issue(path, null, "has no bad and good example of ${detector.rule}", kind = EXAMPLES)
                     }
                 }
             }.filterNotNull()
@@ -152,52 +183,7 @@ class CatalogCheck(
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
 
-    private fun writing(): List<Violation> {
-        val rules = WritingRule.of(catalog)
-        val named = rules.map { it.detector }.toSet()
-        val path = "rules/${WritingRule.CATALOG}.toml"
-        return rules.flatMap { rule ->
-            val detector =
-                Violation(path, null, "${rule.id}: names the unknown writing detector ${rule.detector}")
-                    .takeIf { rule.detection != Detection.JUDGMENT && rule.detector !in writingDetectorNames }
-            val kinds =
-                rule.unknownKinds.map {
-                    Violation(
-                        path,
-                        null,
-                        "${rule.id}: names the unknown kind of text $it"
-                    )
-                } +
-                    rule.unknownVerbClasses.map {
-                        Violation(path, null, "${rule.id}: names the unknown class of verbs $it")
-                    }
-            val examples =
-                rule.kinds
-                    .filter { kind ->
-                        rule.examples.none {
-                            it.kind in WritingRule.exampleKinds(kind) && it.bad != null &&
-                                it.good != null
-                        }
-                    }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
-            val candidates =
-                (rule.candidateWords - rule.words.keys).map {
-                    Violation(path, null, "${rule.id}: names the candidate word $it, which is missing from its words")
-                }
-            buildList {
-                addAll(listOfNotNull(detector))
-                addAll(kinds)
-                addAll(examples)
-                addAll(candidates)
-            }
-        } +
-            writingDetectors
-                .filter { rules.isNotEmpty() && it.name !in named }
-                .map {
-                    Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule uses")
-                }
-    }
-
-    private fun mutation(): List<Violation> {
+    private fun mutation(): List<Issue> {
         val documented =
             resources
                 .list("mutation")
@@ -206,9 +192,9 @@ class CatalogCheck(
                 .map { it.substringBefore('/') }
         val tools = mutationAdapters.map { it.tool }
         return (tools - documented.toSet()).map {
-            Violation("mutation/$it/README.md", null, "is missing for the adapter $it")
+            Issue("mutation/$it/README.md", null, "is missing for the adapter $it", kind = ADAPTER)
         } +
-            (documented - tools.toSet()).map { Violation("mutation/$it/", null, "has no adapter") }
+            (documented - tools.toSet()).map { Issue("mutation/$it/", null, "has no adapter", kind = ADAPTER) }
     }
 
     private fun names(): List<String> =
@@ -228,21 +214,29 @@ class CatalogCheck(
             addAll(TOOLS_WITHOUT_PROFILE)
         }
 
-    private fun documents(documents: Map<String, String>): List<Violation> {
-        val rendered = CatalogDocs(catalog, profiles, detectors, resources).render()
+    private fun documents(documents: Map<String, String>): List<Issue> {
+        val rendered = CatalogDocs(catalog, profiles, detectors).render()
         return rendered.mapNotNull { (path, text) ->
-            Violation(path, null, "is out of date. Run code-slop catalog --write-docs.").takeIf {
+            Issue(path, null, "is out of date. Run gradle :cli:writeCatalogDocuments.", kind = OUTDATED).takeIf {
                 documents[path] != text
             }
         } +
             (documents.keys - rendered.keys).sorted().map {
-                Violation(it, null, "does not match a catalog in rules/. Delete it.")
+                Issue(it, null, "is no document that the catalogs generate. Delete it.", kind = OUTDATED)
             }
     }
 
     private companion object {
         const val TESTS = "tests"
-        private val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
+        const val UNKNOWN_RULE = "detector-of-unknown-rule"
+        const val DUPLICATE = "duplicate-rule-id"
+        const val CHECKED_BY = "missing-checked-by"
+        const val PROFILE_REFERENCE = "unknown-profile-reference"
+        const val TOOL_WITHOUT_NAME = "tool-without-name"
+        const val TOOL_VARIATION = "detector-of-tool-variation"
+        const val EXAMPLES = "detector-without-examples"
+        const val ADAPTER = "adapter-without-readme"
+        const val OUTDATED = "outdated-catalog-document"
 
         private val TOOLS_WITHOUT_PROFILE =
             listOf(

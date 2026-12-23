@@ -1,7 +1,12 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /** `KeyPaths` gives each number in a build file the path of the keys and elements around it. */
 class KeyPathsTest {
@@ -43,5 +48,21 @@ class KeyPathsTest {
                 "x.a" to 1.0,
                 "y" to 4.0
             )
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `reads a key after a line of 2,000,000 word characters in linear time`() {
+        val text = "a".repeat(LONG) + " limit: 5\n"
+
+        val (numbers, work) = withCpuTime { KeyPaths.numbers(text) }
+
+        assertThat(numbers).containsExactly("limit" to 5.0)
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    private companion object {
+        const val LINEAR_SECONDS = 10L
+        const val LONG = 2_000_000
     }
 }

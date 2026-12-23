@@ -5,19 +5,19 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import java.util.ServiceLoader
 
 /**
- * How a finding of a detector counts. An error fails the scan unless an exemption or the baseline covers it. A
- * candidate needs judgment, so only the review skills read it.
+ * How an issue of a detector counts. An error fails the scan unless a suppression comment or the baseline covers
+ * it. A warning needs judgment, so only the review skills read it.
  */
-enum class Severity { ERROR, CANDIDATE }
+enum class Severity { ERROR, WARNING }
 
 /** A place in a test file where a rule applies, with the message for the agent. */
-data class Finding(
+data class DetectorIssue(
     val line: Int,
     val message: String
 )
 
 /**
- * The implementation of one general rule for one profile, such as `runner-skips-test-form` for `kotlin/junit5`. Each
+ * The implementation of one rule for one profile, such as `neverfail-test` for `kotlin/junit5`. Each
  * detector is a service in `META-INF/services`, so adding a detector does not change other code. The profile [ANY]
  * applies to test files in every language.
  */
@@ -26,10 +26,16 @@ interface Detector {
     val profile: String
     val severity: Severity get() = Severity.ERROR
 
+    /**
+     * Whether a stand-in, such as a fake that sleeps or reads the clock for a slow command or a service, shows the
+     * issue on purpose, so that the scan skips the detector in the files that a test loads.
+     */
+    val standIn: Boolean get() = false
+
     fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding>
+    ): List<DetectorIssue>
 
     companion object {
         const val ANY = "*"
@@ -53,16 +59,16 @@ abstract class PatternDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         regex
             .findAll(file.code)
             .filter { inImports || file.tokens.indexAt(it.range.first) !in file.imports.statements }
             .filter { accept(file, it) }
-            .map { Finding(file.lineOf(it.range.first), message) }
+            .map { DetectorIssue(file.lineOf(it.range.first), message) }
             .distinct()
             .toList()
 
-    /** Whether a match is a finding. The default accepts every match. */
+    /** Whether a match is an issue. The default accepts every match. */
     protected open fun accept(
         file: SourceFile,
         match: MatchResult
@@ -78,10 +84,10 @@ abstract class CallDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         file.calls
             .filter { matches(file, it) }
-            .map { Finding(it.line, message) }
+            .map { DetectorIssue(it.line, message) }
             .distinct()
 
     protected abstract fun matches(

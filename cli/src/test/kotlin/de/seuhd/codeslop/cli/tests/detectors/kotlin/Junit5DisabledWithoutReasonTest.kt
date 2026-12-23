@@ -29,14 +29,14 @@ class Junit5DisabledWithoutReasonTest {
     }
 
     @Test
-    fun `reads a reason in a template as written`() {
+    fun `reads a reason in a template as written, and refuses an empty reason`() {
         val text =
             "import org.junit.jupiter.api.Assumptions.assumeTrue\n" +
                 "import org.junit.jupiter.api.Disabled\n\n" +
                 "class CartTest {\n" +
                 $$"    @Disabled(\"${ISSUE_URL}\")\n" +
                 $$"    fun total() = assumeTrue(false, \"Needs ${ENV_NAME}\")\n\n" +
-                $$"    @Disabled(\"$x\")\n" +
+                "    @Disabled(\"\")\n" +
                 "    fun price() = Unit\n" +
                 "}\n"
 

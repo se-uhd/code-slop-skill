@@ -3,11 +3,16 @@ names = ["Java", "JVM"]
 
 [[native]]
 tool = "detekt"
-rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest"]
-covers = ["fixed-sleep", "uncontrolled-clock-or-locale"]
+configured = [
+  { file = "detekt.yml" },
+  { file = "detekt.yaml" },
+  { file = "*.gradle.kts", contains = '\bdetekt\b' },
+]
+rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now(), which leaves Instant.now(clock) allowed, with type resolution in detektTest"]
+covers = ["fixed-wait", "flaky-test"]
 
 [[rule]]
-id = "fixed-sleep"
+id = "fixed-wait"
 bad = '''
 Thread.sleep(500)
 repeat(3) {
@@ -20,7 +25,8 @@ assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue()
 '''
 
 [[rule]]
-id = "reaches-into-internals"
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
 bad = '''
 val field = Cart::class.java.getDeclaredField("items")
 field.isAccessible = true
@@ -30,7 +36,8 @@ assertThat(cart.items()).containsExactly(item)
 '''
 
 [[rule]]
-id = "searches-source-text"
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
 bad = '''
 val source = Path.of("src/main/kotlin/Cart.kt").readText()
 '''
@@ -39,7 +46,8 @@ val cart = Cart(listOf(item))
 '''
 
 [[rule]]
-id = "uncontrolled-clock-or-locale"
+id = "flaky-test"
+variation = "An uncontrolled wall clock, time zone, or locale"
 bad = '''
 val order = Order(createdAt = Instant.now())
 '''
@@ -48,7 +56,8 @@ val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
 '''
 
 [[rule]]
-id = "swallowed-failure"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 runCatching { assertThat(service.count()).isEqualTo(1) }
 runCatching { service.order(1) }
@@ -59,7 +68,7 @@ assertThat(service.count()).isEqualTo(1)
 '''
 
 [[rule]]
-id = "rewrites-own-expected-output"
+id = "production-logic-in-test"
 bad = '''
 golden.writeText(render(order))
 '''
@@ -69,7 +78,7 @@ tempDir.resolve("order.txt").writeText(render(order))
 '''
 
 [[rule]]
-id = "boundary-from-production-constant"
+id = "production-logic-in-test"
 production-path = "src/main/kotlin/Note.kt"
 production = '''
 class Note(val text: String) {
@@ -86,7 +95,8 @@ val text = "a".repeat(501)
 '''
 
 [[rule]]
-id = "repeats-production-text"
+id = "fragile-test"
+variation = "The test repeats a text that the production code spells out"
 bad = '''
 assertThat(error.message).isEqualTo("An order needs at least one item")
 '''
@@ -99,7 +109,8 @@ fun check(order: Order) = require(order.items.isNotEmpty()) { "An order needs at
 '''
 
 [[rule]]
-id = "compares-incidental-prose"
+id = "fragile-test"
+variation = "The test compares incidental prose"
 bad = '''
 assertThat(page.text()).isEqualTo("Thank you for your order, we will ship it soon")
 '''
@@ -108,28 +119,8 @@ assertThat(page.orderId()).isEqualTo(OrderId(7))
 '''
 
 [[rule]]
-id = "tests-copied-production-function"
-bad = '''
-// code-slop: follows src/main/kotlin/Price.kt#total sha256:000000000000
-private fun total(prices: List<Int>): Int {
-    return prices.sum()
-}
-'''
-good = '''
-// code-slop: follows src/main/kotlin/Price.kt#total sha256:20a592a7b0b5
-private fun total(prices: List<Int>): Int {
-    return prices.sum()
-}
-'''
-production-path = "src/main/kotlin/Price.kt"
-production = '''
-fun total(prices: List<Int>): Int {
-    return prices.sum()
-}
-'''
-
-[[rule]]
-id = "system-test-checks-back-door"
+id = "back-door-manipulation"
+variation = "A system test checks a result through a back door"
 bad = '''
 /** The system tests of orders, which read the orders through [OrderService]. */
 class OrderSystemTest {
@@ -181,7 +172,8 @@ interface OrderService {
 '''
 
 [[rule]]
-id = "system-test-calls-back-door"
+id = "back-door-manipulation"
+variation = "A system test runs its action through a back door"
 bad = '''
 class OrderSystemTest {
     @Autowired
@@ -229,49 +221,8 @@ interface OrderService {
 '''
 
 [[rule]]
-id = "unit-test-starts-infrastructure"
-bad = '''
-@SpringBootTest
-class OrderServiceTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Test
-    fun `adds an order`() {
-        orders.add("tea")
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-good = '''
-class OrderServiceTest {
-    private val orders = OrderService(InMemoryOrders())
-
-    @Test
-    fun `adds an order`() {
-        orders.add("tea")
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-
-@SpringBootTest
-class OrderServiceIntegrationTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Test
-    fun `stores an order`() {
-        orders.add("tea")
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-
-[[rule]]
-id = "integration-test-mocks-subject"
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
 bad = '''
 @SpringBootTest
 class OrderServiceIntegrationTest {
@@ -304,75 +255,9 @@ class OrderServiceIntegrationTest {
 }
 '''
 
-[[rule]]
-id = "controller-test-mocks-services"
-bad = '''
-@WebMvcTest(OrderController::class)
-class OrderControllerTest {
-    @Autowired
-    lateinit var mockMvc: MockMvc
-
-    @MockitoBean
-    lateinit var orders: OrderService
-
-    @Test
-    fun `lists the orders`() {
-        whenever(orders.all()).thenReturn(listOf("tea"))
-
-        mockMvc.perform(get("/orders")).andExpect(status().isOk)
-    }
-}
-'''
-good = '''
-class OrderSystemTest {
-    @Autowired
-    lateinit var client: TestRestTemplate
-
-    @Test
-    fun `lists the orders`() {
-        client.postForEntity("/orders", "tea", String::class.java)
-
-        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
-    }
-}
-'''
-production-path = "src/main/kotlin/OrderService.kt"
-production = '''
-interface OrderService {
-    fun all(): List<String>
-}
-'''
-
 [[not-applicable]]
-id = "sets-unit-configuration"
-reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and a reviewer judges it."
-
-[[not-applicable]]
-id = "logs-instead-of-failing"
-reason = """
-A test fails by an exception, so a test that only logs has no assertion, which `always-passing-test` covers in a \
-review.\
-"""
-
-[[not-applicable]]
-id = "ignored-check-status"
-reason = "Kotlin has no command lists whose status the runner ignores."
-
-[[not-applicable]]
-id = "compares-error-by-text"
-reason = "A test compares an exception by its type, and `broad-expected-failure` covers a type that is too broad."
-
-[[not-applicable]]
-id = "undiscovered-test"
-reason = "The runners find a test by its annotation, and the build selects the source sets that run, which a review checks."
-
-[[not-applicable]]
-id = "assertion-not-awaited"
-reason = "The assertions of the Kotlin profiles are synchronous, and coroutine tests run in runTest."
-
-[[not-applicable]]
-id = "focused-test"
-reason = "JUnit has no mark that runs one test alone."
+id = "sensitive-equality"
+reason = "A test compares an exception by its type, and a reviewer judges a comparison of the string form of an object."
 
 [diff]
 assertions = ['\bassert\s*\(']

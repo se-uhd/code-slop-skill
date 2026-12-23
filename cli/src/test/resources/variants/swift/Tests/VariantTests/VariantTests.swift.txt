@@ -3,28 +3,28 @@ import XCTest
 
 final class VariantTests: XCTestCase {
     func testControl() throws {
-        XCTAssertTrue(true) // variant - always-passing-test
+        XCTAssertTrue(true) // variant - neverfail-test
         let x = 1
-        XCTAssertEqual(x, x) // variant - always-passing-test
-        sleep(1) // variant - fixed-sleep
-        throw XCTSkip() // variant - skip-without-reason
+        XCTAssertEqual(x, x) // variant - neverfail-test
+        sleep(1) // variant - fixed-wait
+        throw XCTSkip() // variant - neverfail-test
     }
 
-    func testSkipIf() throws { try XCTSkipIf(true) } // variant S02 skip-without-reason
+    func testSkipIf() throws { try XCTSkipIf(true) } // variant S02 neverfail-test
 
     func testSkipWithReason() throws { try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "needs a display") }
 
-    func testRunLoop() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 2)) } // variant S03 fixed-sleep
+    func testRunLoop() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 2)) } // variant S03 fixed-wait
 
     func testTrivial() {
-        XCTAssertEqual("a", "a") // variant S04a always-passing-test
-        XCTAssertTrue(1 == 1) // variant S04b always-passing-test
+        XCTAssertEqual("a", "a") // variant S04a neverfail-test
+        XCTAssertTrue(1 == 1) // variant S04b neverfail-test
     }
 
-    func testLoop() { for _ in 0..<1 { Thread.sleep(forTimeInterval: 2) } } // variant S06 fixed-sleep
+    func testLoop() { for _ in 0..<1 { Thread.sleep(forTimeInterval: 2) } } // variant S06 fixed-wait
 
     func testGreeting() {
-        let expected = "Hello from the variant module" // variant S12 repeats-production-text: a local value that an assertion reads
+        let expected = "Hello from the variant module" // variant S12 fragile-test: a local value that an assertion reads
         XCTAssertEqual(greet(), expected)
     }
 

@@ -5,12 +5,12 @@
 @test "the install leaves a keys file without keys" {
   run bin/tool.sh
   [ "$status" -eq 0 ]
-  run ! grep -q '^[^#]' "$KEYS_FILE" # variant S01 broad-expected-failure: tests/mac-install.bats:139
+  run ! grep -q '^[^#]' "$KEYS_FILE"
   run -1 grep -q '^[^#]' "$KEYS_FILE"
 }
 
 @test "a new certificate is reported once" {
-  local end=$(($(date '+%s') + 89 * 86400)) # variant S02 ignored-check-status: tests/nas-cert-check.bats:356
+  local end=$(($(date '+%s') + 89 * 86400)) # variant S02 neverfail-test: tests/nas-cert-check.bats:356
   echo "$end" >end
   run bin/tool.sh
   [ "$status" -eq 0 ]
@@ -18,20 +18,20 @@
 
 @test "the log has no error" {
   run bin/tool.sh
-  ! grep -q error <<<"$output" # variant S03 ignored-check-status
+  ! grep -q error <<<"$output" # variant S03 miss neverfail-test: ShellCheck reports the negation as SC2314
   [ "$status" -eq 0 ]
 }
 
 @test "the last negation decides the test" {
   run bin/tool.sh
   [ "$status" -eq 0 ]
-  ! grep -q error <<<"$output" # variant S04 broad-expected-failure
+  ! grep -q error <<<"$output" # variant S04 neverfail-test
 }
 
 @test "the dump is not empty" {
   run bin/tool.sh
   [ "$status" -eq 0 ]
-  [ -s dump.sql ] || true # variant S05 swallowed-failure
-  grep -q done <<<"$output" || : # variant S06 swallowed-failure
+  [ -s dump.sql ] || true # variant S05 neverfail-test
+  grep -q done <<<"$output" || : # variant S06 neverfail-test
   kill "$pid" 2>/dev/null || true
 }

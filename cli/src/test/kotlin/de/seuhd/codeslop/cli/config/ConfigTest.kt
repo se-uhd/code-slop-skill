@@ -76,6 +76,13 @@ class ConfigTest {
     }
 
     @Test
+    fun `names the plural of each type that an array of strings or tables takes`() {
+        refused { config.tables("name", plain = "path") }
+            .hasMessageStartingWith("name ")
+            .hasMessageEndingWith(" array of strings or tables.")
+    }
+
+    @Test
     fun `reads a value of another type as absent when lenient, also in its tables`() {
         val lenient = config.lenient()
 
@@ -99,23 +106,36 @@ class ConfigTest {
     @Test
     fun `reads the one configuration file, also past a directory of the name of another`() {
         Files.createDirectories(root.resolve("code-slop.toml"))
-        Files.writeString(root.resolve(".code-slop.toml"), "name = 'hidden'\n")
+        Files.writeString(root.resolve(".code-slop.toml"), "[tests]\nbaseline = 'hidden.csv'\n")
 
         val loaded = Config.load(root)
 
-        assertThat(loaded.values).isEqualTo(mapOf("name" to "hidden"))
+        assertThat(loaded.values).isEqualTo(mapOf("tests" to mapOf("baseline" to "hidden.csv")))
         assertThat(loaded.source).isEqualTo(root.toRealPath().resolve(".code-slop.toml"))
     }
 
     @Test
     fun `refuses a repository with more than one configuration file and names them in the order of lookup`() {
-        Files.createDirectories(root.resolve(".claude/code-slop"))
-        Files.writeString(root.resolve(".claude/code-slop/code-slop.toml"), "name = 'claude'\n")
+        Files.createDirectories(root.resolve("config"))
+        Files.writeString(root.resolve("config/code-slop.toml"), "name = 'config'\n")
         Files.writeString(root.resolve("code-slop.toml"), "name = 'root'\n")
 
-        assertThat(Config.files(root)).containsExactly("code-slop.toml", ".claude/code-slop/code-slop.toml")
+        assertThat(Config.files(root)).containsExactly("code-slop.toml", "config/code-slop.toml")
         assertThatThrownBy { Config.load(root) }
             .isInstanceOf(ConfigException::class.java)
-            .hasMessageContaining("code-slop.toml and .claude/code-slop/code-slop.toml")
+            .hasMessageContaining("code-slop.toml and config/code-slop.toml")
+    }
+
+    @Test
+    fun `refuses a configuration file with a key that no reader takes, also one of an earlier release`() {
+        Files.writeString(
+            root.resolve("code-slop.toml"),
+            "[exemptions]\nafter = ['ADR-\\d{3} ']\n[tests.searches]\ncalls = [\"verify_output\"]\n"
+        )
+
+        val refused = runCatching { Config.load(root) }.exceptionOrNull()
+
+        assertThat(refused).isInstanceOf(ConfigException::class.java)
+        assertThat(refused?.message).contains("code-slop.toml", "exemptions", "[tests]", "searches")
     }
 }

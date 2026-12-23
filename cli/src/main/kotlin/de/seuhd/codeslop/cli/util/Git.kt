@@ -2,31 +2,42 @@ package de.seuhd.codeslop.cli.util
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Duration
-import java.util.concurrent.TimeUnit
 
-/** Runs Git in a directory. Every method returns null when Git fails, such as outside a repository. */
+/**
+ * Runs Git in a directory. Every method returns null when Git fails, such as outside a repository. A Git call runs
+ * until it ends, and the hook timeout of a client ends a command that waits too long.
+ */
 object Git {
-    private val TIMEOUT: Duration = Duration.ofSeconds(60)
+    // External: https://git-scm.com/docs/git-check-ignore#_output with --verbose and -z, a match has four fields: the
+    // source, the line number, the pattern, and the path
     private const val IGNORE_FIELDS = 4
     private const val PATH = 3
 
-    /**
-     * Runs `git -C dir args` and returns its standard output without the final newline, or null when it fails or runs
-     * longer than [timeout]. The output goes to a temporary file, so that the timeout holds while Git still writes.
-     */
+    // External: https://git-scm.com/docs/git#_environment_variables a path reads as itself, not as a glob or with
+    // magic, and Git refuses the other global pathspec settings of the caller together with the literal one
+    private val LITERAL =
+        mapOf(
+            "GIT_LITERAL_PATHSPECS" to "1",
+            "GIT_GLOB_PATHSPECS" to "0",
+            "GIT_NOGLOB_PATHSPECS" to "0",
+            "GIT_ICASE_PATHSPECS" to "0"
+        )
+
+    // External: https://git-scm.com/docs/git-check-ignore the command refuses every global pathspec setting, and it
+    // reads a path without glob once it skips the index, so a path needs only ./ before a leading colon
+    private val PLAIN = LITERAL.mapValues { "0" }
+
+    /** Runs `git -C dir args` and returns its standard output without the final newline, or null when it fails. */
     fun run(
         dir: Path,
-        vararg args: String,
-        timeout: Duration = TIMEOUT
-    ): String? = run(dir, args.toList(), timeout, input = null)
+        vararg args: String
+    ): String? = run(dir, args.toList(), input = null)
 
     private fun run(
         dir: Path,
         args: List<String>,
-        timeout: Duration,
         input: String?
-    ): String? = exec(dir, args, input, timeout = timeout)?.takeIf { it.code == 0 }?.text
+    ): String? = exec(dir, args, input)?.takeIf { it.code == 0 }?.text
 
     /** The exit code and the output [bytes] of a Git run, and the output [text] without the final line feeds. */
     class Output(
@@ -37,15 +48,16 @@ object Git {
     }
 
     /**
-     * Runs `git -C dir args` with [input] on its standard input and the variables [env] added to its environment, and
-     * returns its exit code and output, or null when Git cannot start or runs longer than [timeout].
+     * Runs `git -C dir args` with [input] and the variables [env], and returns its exit code and output, or null when
+     * Git cannot start. Git writes into a temporary file, so it never waits for a reader. Each path is literal, except
+     * in a call that can run a hook of the repository ([hooks]), which then gets the variables of the caller.
      */
     fun exec(
         dir: Path,
         args: List<String>,
         input: String? = null,
         env: Map<String, String> = emptyMap(),
-        timeout: Duration = TIMEOUT
+        hooks: Boolean = false
     ): Output? {
         if (!Files.isDirectory(dir)) return null
         val output = Files.createTempFile("code-slop-git", ".out")
@@ -55,13 +67,12 @@ object Git {
                     ProcessBuilder(listOf("git", "-C", dir.toString()) + args)
                         .redirectError(ProcessBuilder.Redirect.DISCARD)
                         .redirectOutput(output.toFile())
+                        .also { if (!hooks) it.environment().putAll(LITERAL) }
                         .also { it.environment().putAll(env) }
                         .start()
                 }.getOrNull()
             runCatching { process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } } }
-            val finished = process?.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS) == true
-            if (!finished) process?.destroyForcibly()
-            if (finished) Output(process.exitValue(), Files.readAllBytes(output)) else null
+            process?.let { Output(it.waitFor(), Files.readAllBytes(output)) }
         } finally {
             Files.deleteIfExists(output)
         }
@@ -74,42 +85,41 @@ object Git {
     fun commonDir(dir: Path): Path? =
         run(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")?.let { Path.of(it).toRealPath() }
 
-    /** Whether Git ignores [relative], a path relative to the worktree [root]. */
-    fun ignored(
-        root: Path,
-        relative: String
-    ): Boolean = run(root, "check-ignore", "-q", "--", relative) != null
-
-    /** The paths in [relative], relative to the worktree [root], that Git ignores. One Git process checks them all. */
+    /** The files in [relative], relative to the worktree [root], that Git ignores. One Git process checks them all. */
     fun ignored(
         root: Path,
         relative: Collection<String>
-    ): Set<String> {
-        if (relative.isEmpty()) return emptySet()
-        val input = relative.joinToString("\u0000", postfix = "\u0000")
-        val output = run(root, listOf("check-ignore", "--stdin", "-z"), TIMEOUT, input)
-        return output
-            ?.split('\u0000')
-            ?.filter { it.isNotEmpty() }
-            ?.toSet()
-            .orEmpty()
-    }
+    ): Set<String> = ignoreRules(root, relative).keys
 
     /**
-     * For each path in [relative] that Git ignores, the rule that ignores it as `<file>:<line>: <pattern>`, such as
-     * `.gitignore:2: .claude/`. Git never ignores a tracked file.
+     * For each file in [relative] that Git ignores, the rule that ignores it as `<file>:<line>: <pattern>`, such as
+     * `.gitignore:2: .claude/`. Git never ignores a tracked file, which `git ls-files` lists.
      */
     fun ignoreRules(
         root: Path,
         relative: Collection<String>
     ): Map<String, String> {
         if (relative.isEmpty()) return emptyMap()
-        val input = relative.joinToString("\u0000", postfix = "\u0000")
-        val fields = run(root, listOf("check-ignore", "--stdin", "-z", "-v"), TIMEOUT, input)?.split('\u0000').orEmpty()
-        return fields
-            .chunked(IGNORE_FIELDS)
-            .filter { it.size == IGNORE_FIELDS && !it[2].startsWith("!") }
-            .associate { fields -> fields[PATH] to "${fields[0]}:${fields[1]}: ${fields[2]}" }
+        val input = relative.joinToString("") { "./$it\u0000" }
+        val args = listOf("check-ignore", "--stdin", "-z", "-v", "--no-index")
+        val fields =
+            exec(root, args, input, PLAIN)
+                ?.takeIf { it.code == 0 }
+                ?.text
+                ?.split('\u0000')
+                .orEmpty()
+        val rules =
+            fields
+                .chunked(IGNORE_FIELDS)
+                .filter { it.size == IGNORE_FIELDS && !it[2].startsWith("!") }
+                .associate { fields -> fields[PATH].removePrefix("./") to "${fields[0]}:${fields[1]}: ${fields[2]}" }
+        val tracked =
+            if (rules.isEmpty()) {
+                emptySet()
+            } else {
+                paths(root, "ls-files", "-z", "--cached", "--", *rules.keys.toTypedArray()).orEmpty().toSet()
+            }
+        return rules - tracked
     }
 
     /**
@@ -121,43 +131,19 @@ object Git {
         vararg args: String
     ): List<String>? = run(dir, *args)?.split('\u0000')?.filter { it.isNotEmpty() }
 
-    /** The HEAD commit of each worktree of the repository that holds [dir], by the real path of the worktree root. */
-    fun worktreeHeads(dir: Path): Map<String, String> {
-        val heads = mutableMapOf<String, String>()
-        var worktree: String? = null
-        for (line in paths(dir, "worktree", "list", "--porcelain", "-z").orEmpty()) {
-            when {
-                line.startsWith("worktree ") -> {
-                    worktree =
-                        runCatching { Path.of(line.removePrefix("worktree ")).toRealPath().toString() }.getOrNull()
-                }
-
-                line.startsWith("HEAD ") && worktree != null -> {
-                    heads[worktree] = line.removePrefix("HEAD ")
-                }
-            }
-        }
-        return heads
-    }
-
     /**
-     * The files that the commit [revision] adds or changes, or with [filter] `D` deletes, as paths relative to the
-     * worktree [root].
+     * The files that the commit [revision] adds or changes against its first parent, or with [filter] `D` deletes, as
+     * paths relative to the worktree [root]. For a merge, they are the files that differ from its first parent, and for
+     * a root commit, all of its files.
      */
     fun commitFiles(
         root: Path,
         revision: String,
         filter: String = "d"
-    ): List<String> =
-        paths(
-            root,
-            "diff-tree",
-            "-z",
-            "--no-commit-id",
-            "--name-only",
-            "-r",
-            "--root",
-            "--diff-filter=$filter",
-            revision
-        ).orEmpty()
+    ): List<String> {
+        val parent = run(root, "rev-parse", "-q", "--verify", "$revision^1^{commit}")
+        val trees = if (parent == null) listOf("--root", revision) else listOf(parent, revision)
+        val args = listOf("diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--diff-filter=$filter") + trees
+        return paths(root, *args.toTypedArray()).orEmpty()
+    }
 }

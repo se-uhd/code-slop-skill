@@ -1,23 +1,23 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.check.SuppressionComment
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The lines that an exemption comment covers: the statement after it, with its head, its blocks, and its end. */
+/** The lines that a suppression comment covers: the statement after it, with its head, its blocks, and its end. */
 class StatementScopeTest {
     private fun covered(
         path: String,
         text: String
     ): List<Int> {
         val file = SourceFile(path, Languages.of(path) { text }!!, text)
-        val allowances = Allowances(file, ExemptionComment(emptyList(), setOf("fixed-sleep")), classBodies = false)
-        return (1..text.split('\n').size).filter { allowances.covers("fixed-sleep", it) }
+        val suppressions = Suppressions(file, SuppressionComment(emptyList(), setOf("fixed-wait")), classBodies = false)
+        return (1..text.split('\n').size).filter { suppressions.covers("fixed-wait", it) }
     }
 
-    private val comment = "// code-slop: allow fixed-sleep the fake server answers late\n"
+    private val comment = "// code-slop: allow fixed-wait the fake server answers late\n"
 
     @Test
     fun `takes a semicolon of the head of a loop of Go for part of the head and ends at a later one`() {
@@ -37,9 +37,9 @@ class StatementScopeTest {
     @Test
     fun `covers the indented block of Python only after a colon`() {
         val block =
-            "# code-slop: allow fixed-sleep the fake server answers late\nfor i in range(3):\n    sleep(1)\n\n" +
+            "# code-slop: allow fixed-wait the fake server answers late\nfor i in range(3):\n    sleep(1)\n\n" +
                 "sleep(2)\n"
-        val line = "# code-slop: allow fixed-sleep the fake server answers late\nsleep(1)\n    sleep(2)\n"
+        val line = "# code-slop: allow fixed-wait the fake server answers late\nsleep(1)\n    sleep(2)\n"
 
         assertThat(covered("tests/test_a.py", block)).containsExactly(1, 2, 3)
         assertThat(covered("tests/test_a.py", line)).containsExactly(1, 2)

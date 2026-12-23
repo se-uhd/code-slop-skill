@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `sets-unit-configuration` finds an exported timing field inside an unexported field of the unit, whatever the name of
+ * `neverfail-test` finds an exported timing field inside an unexported field of the unit, whatever the name of
  * the unexported field.
  */
 class TimingThroughFieldTest {
@@ -33,7 +33,7 @@ class TimingThroughFieldTest {
             """.trimIndent()
 
         assertThat(
-            RepositoryScan(root).errors("sets-unit-configuration", "client_test.go", text)
+            RepositoryScan(root).errors("neverfail-test", "client_test.go", text)
         ).containsExactly(5, 6, 7)
     }
 }

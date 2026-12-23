@@ -1,0 +1,16 @@
+# R
+
+## 3. Issues
+
+### I1. Open
+
+- Severity: major
+- Files: `a.sh:3`
+- Status: open
+
+## 4. Checks
+
+## 7. Coverage
+
+```text
+out

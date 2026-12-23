@@ -6,13 +6,8 @@ doc-header = true
 doc-lead = '^\s*on\s+[A-Za-z_]'
 directives = []
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "use scripting additions\n-- Activate Mail.\ntell application \"Mail\" to activate"
 good = "use scripting additions\n-- ADR-006 Mail must be in front for the paste\ntell application \"Mail\" to activate"
-
-# The messages that a script shows or logs: the string literals after a command in `commands`. check-messages applies
-# the writing rules of rules/writing.toml to them.
-[messages]
-commands = ["display", "log"]

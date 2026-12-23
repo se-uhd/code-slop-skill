@@ -31,7 +31,10 @@ internal class Scopes(
 
     /** The superclasses of [type] that the repository declares, nearest first. */
     fun supers(type: KotlinClass): List<KotlinClass> =
-        known.getOrPut(type) { generateSequence(superOf(type)) { superOf(it) }.take(MAX_DEPTH).toList() }
+        known.getOrPut(type) {
+            val seen = mutableSetOf(type)
+            generateSequence(superOf(type)) { superOf(it) }.takeWhile(seen::add).toList()
+        }
 
     private fun superOf(type: KotlinClass): KotlinClass? {
         val name = type.superclass ?: return null
@@ -67,8 +70,4 @@ internal class Scopes(
         type: KotlinClass,
         name: String
     ): Member? = type.properties.firstOrNull { it.name == name } ?: type.parameters.firstOrNull { it.name == name }
-
-    private companion object {
-        const val MAX_DEPTH = 8
-    }
 }

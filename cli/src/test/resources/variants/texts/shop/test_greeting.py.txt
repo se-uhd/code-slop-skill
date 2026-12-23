@@ -5,7 +5,7 @@ from shop.greeting import greet
 
 class GreetingTest(unittest.TestCase):
     def test_greet(self):
-        self.assertEqual(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")  # variant P01 repeats-production-text: a part of an f-string
+        self.assertEqual(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")  # variant P01 fragile-test: a part of an f-string
         self.assertEqual(greet("Ada"), f"{'Ada'!r} is welcome {{to}} the shop")
         self.assertTrue(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")
         self.assertIsNone(None, f"Hello {'Ada'}, welcome to the shop")
@@ -16,5 +16,5 @@ class GreetingTest(unittest.TestCase):
         assert greet(text) == text
 
     def test_local_value(self):
-        expected = "Hello Ada, welcome to the shop"  # variant P09 repeats-production-text: a local value that an assertion reads
+        expected = "Hello Ada, welcome to the shop"  # variant P09 fragile-test: a local value that an assertion reads
         self.assertEqual(greet("Ada"), expected)

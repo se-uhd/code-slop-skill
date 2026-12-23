@@ -3,7 +3,8 @@ markers = ['org\.assertj\.']
 header = "import org.assertj.core.api.Assertions.assertThat"
 
 [[rule]]
-id = "assertion-without-check"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 import org.assertj.core.api.Assertions.assertThatThrownBy
 
@@ -19,7 +20,8 @@ assertThatStatusIs(response, 200)
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 assertThat(true).isTrue()
 assertThat(total).isEqualTo(total)
@@ -29,7 +31,8 @@ assertThat(cart.total()).isEqualTo(300)
 '''
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 import org.assertj.core.api.Assertions.assertThatThrownBy
 
@@ -42,7 +45,8 @@ assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::
 '''
 
 [[rule]]
-id = "weak-assertion-of-known-value"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 assertThat(order.id).isNotNull()
 '''
@@ -51,24 +55,13 @@ assertThat(order.id).isEqualTo(OrderId(7))
 '''
 
 [[not-applicable]]
-id = "checks-calls-not-outcome"
-reason = "AssertJ has no test doubles, so it does not count calls."
+id = "overcoupled-test"
+reason = "AssertJ does not count calls, because it has no test doubles."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "AssertJ does not capture the console."
-
-[[not-applicable]]
-id = "runner-skips-test-form"
-reason = "AssertJ does not run tests, so the runner defines the form of a test."
-
-[[not-applicable]]
-id = "skip-without-reason"
-reason = "An AssertJ assumption skips a test when its condition fails, and only a review can determine whether the condition always holds in the pipeline."
-
-[[not-applicable]]
-id = "retry-hides-flaky-test"
-reason = "AssertJ does not run tests, so it does not retry them."
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
+reason = "AssertJ does not retry tests, because it does not run them."
 
 [diff]
 assertions = ['\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(', '\bassertSoftly\s*[({]']

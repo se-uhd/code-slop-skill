@@ -1,19 +1,18 @@
 #!/bin/sh
-# Checks each push with code-slop check-review of a release, which mise.toml pins as http:code-slop-cli. The jar of this
-# checkout does not run it, and the hook stops while the runner plugins/code-slop/hooks/code-slop.sh differs from HEAD,
-# so that an uncommitted change of the check cannot decide its own push (ADR 016). Git runs the hook in the root of the
-# worktree, with the name and the URL of the remote as arguments and a line for each pushed ref on stdin. check-review
-# reads its rules and its release from the commit of the ref and from the default branch of the remote, and from the
-# worktree only for the first push to a remote without refs. The hook reads the pins of the same commits, and it stops
-# the push with a note when the clone lacks one of them, as check-review does. Only when each of them pins no release or
-# one before 2026-12_rev4, the first with check-review, does the push go unchecked, with a note. Otherwise, a worktree
-# that pins no release or one before 2026-12_rev4 stops the push with a note. A worktree that pins a release with
-# check-review hands the push to that release. The runner then runs check-review of the release, and a missing jar, a
-# wrong checksum, or a missing Java stops the push with the note of the runner. When the remote pins a later release,
-# check-review runs the jar of that release, or stops the push when that jar is not installed.
+# Checks each push with the push check of a code-slop release, which mise.toml pins as http:code-slop-cli. The jar of
+# this checkout does not run it, and the hook stops while the wrapper script plugins/code-slop/hooks/run-code-slop.sh
+# differs from HEAD, so that an uncommitted change of the check cannot decide its own push (ADR 009). Git runs the hook
+# in the root of the worktree, with the name and the URL of the remote as arguments and a line for each pushed ref on
+# stdin. The check reads its rules and its release from the commit of the ref and from the default branch of the remote,
+# and from the worktree only for the first push to a remote without refs. The hook reads the pins of the same commits,
+# and it stops the push with a note when the clone lacks one of them, as the check does. Only when none of them pins a
+# release does the push go unchecked, with a note. Otherwise, a worktree that pins no release stops the push with a
+# note. For a worktree that pins a release, the hook runs the wrapper script, which starts the jar of that release and
+# runs the check. A missing jar, a wrong checksum, or a missing Java stops the push with the note of the wrapper script.
+# When the remote pins a later release, the check runs the jar of that release, or stops the push when that jar is not
+# installed.
 unset CODE_SLOP_JAR
-runner=plugins/code-slop/hooks/code-slop.sh
-first=2026-12_rev4
+wrapper=plugins/code-slop/hooks/run-code-slop.sh
 updates=$(cat)
 # The URL of the remote for the notes, without its user information, such as a token in https://user:token@host/repo.
 url=$(printf '%s\n' "$2" | sed 's#://[^/@]*@#://#')
@@ -26,18 +25,6 @@ pinned() {
     [ -n "$line" ] || return 0
     version=$(printf '%s\n' "$line" | sed -n -E 's/.*[{,[:space:]]version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
     printf '%s\n' "${version:-unknown}"
-}
-
-# Whether the version $1 comes before the first release with check-review, in the order of CalVer: YYYY-MM, then
-# YYYY-MM_rev1 and the later revisions. No pin comes before every release.
-before() {
-    awk -v version="$1" -v first="$first" '
-        function key(v, rev) {
-            rev = v ~ /_rev[0-9]+$/ ? substr(v, index(v, "_rev") + 4) : 0
-            sub(/_rev[0-9]+$/, "", v)
-            return sprintf("%s %09d", v, rev)
-        }
-        BEGIN { exit !(version == "" || key(version) < key(first)) }'
 }
 
 # The refs of a remote from which the hook takes its default branch, in this order: HEAD, then the branches of
@@ -61,7 +48,7 @@ sources=
 while read -r _ local ref remote; do
     case $local in *[!0]*) pushed=yes ;; *) continue ;; esac
     if [ -z "$listed" ] && ! refs=$(git ls-remote "$2"); then
-        echo "code-slop: git ls-remote $url failed, so the rules of this push are unknown." >&2
+        echo "code-slop: the rules of this push are unknown, because git ls-remote $url failed." >&2
         exit 1
     fi
     listed=yes
@@ -72,15 +59,15 @@ while read -r _ local ref remote; do
         exit 1
     done
     if [ -z "$refs" ]; then
-        version=$(pinned "")
-        before "$version" || checked=$version
+        checked=$(pinned "")
     elif [ -z "$commits" ]; then
-        echo "code-slop: $ref: the refs of $url include no default branch, so the rules of this push are unknown." >&2
+        echo "code-slop: $ref: the rules of this push are unknown, because the refs of $url include no default" \
+            "branch." >&2
         exit 1
     fi
     for commit in $commits; do
         version=$(pinned "$commit")
-        before "$version" || checked=$version
+        [ -z "$version" ] || checked=$version
         short=$(printf '%s\n' "$commit" | cut -c 1-12)
         case " $sources " in *" $short "*) ;; *) sources="${sources:+$sources }$short" ;; esac
     done
@@ -89,29 +76,27 @@ done <<EOF
 $updates
 EOF
 
-# The note of an unchecked push gives the mise.toml that pins no release with check-review: the one of the worktree for
-# the first push to a remote without refs, and otherwise the one of each commit of the remote that the hook read.
+# The note of an unchecked push gives the mise.toml that pins no release: the one of the worktree for the first push to
+# a remote without refs, and otherwise the one of each commit of the remote that the hook read.
 if [ -z "$checked" ]; then
     if [ -z "$refs" ]; then
         where="$url has no refs, and $(pwd -P)/mise.toml"
     else
         where="mise.toml in $url at $sources"
     fi
-    [ -z "$pushed" ] || echo "code-slop: $where pins no release of code-slop or one before $first, the first with" \
-        "check-review, so this push is not checked." >&2
+    [ -z "$pushed" ] || echo "code-slop: this push is not checked, because $where pins no release of code-slop." >&2
     exit 0
 fi
-own=$(pinned "")
-if before "$own"; then
-    echo "code-slop: this push needs check-review, which code-slop $first and later have, but mise.toml pins" \
-        "${own:-no release}. Pin the release of the remote or a later one, and run mise install." >&2
+if [ -z "$(pinned "")" ]; then
+    echo "code-slop: this push needs the push check of a code-slop release, but mise.toml pins none. Pin the release" \
+        "of the remote or a later one, and run mise install." >&2
     exit 1
 fi
-if ! git diff --quiet HEAD -- "$runner"; then
-    echo "code-slop: $runner differs from HEAD, and this hook runs it for the check of the push. Commit or restore" \
+if ! git diff --quiet HEAD -- "$wrapper"; then
+    echo "code-slop: $wrapper differs from HEAD, and this hook runs it for the check of the push. Commit or restore" \
         "the change, and push again." >&2
     exit 1
 fi
-exec sh "$runner" check-review --pre-push "$1" "$2" <<EOF
+exec sh "$wrapper" check-review --pre-push "$1" "$2" <<EOF
 $updates
 EOF

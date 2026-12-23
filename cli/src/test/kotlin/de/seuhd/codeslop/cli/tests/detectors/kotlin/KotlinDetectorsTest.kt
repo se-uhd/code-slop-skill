@@ -28,14 +28,7 @@ class KotlinDetectorsTest {
             "import org.assertj.core.api.Assertions.assertThatThrownBy\n"
 
     private fun prefixes(vararg prefixes: String) =
-        Config(
-            mapOf(
-                "tests" to
-                    mapOf(
-                        "rules" to mapOf("boundary-from-production-constant" to mapOf("prefixes" to prefixes.toList()))
-                    )
-            )
-        )
+        Config(mapOf("rules" to mapOf("neverfail-test" to mapOf("prefixes" to prefixes.toList()))))
 
     @Test
     fun `finds an assertion builder without a check`() {
@@ -55,7 +48,7 @@ class KotlinDetectorsTest {
     }
 
     @Test
-    fun `skips an assertion builder that a helper returns`() {
+    fun `skips an assertion builder that a helper returns, also a helper with a receiver and type parameters`() {
         val text =
             """
             private fun assertThatTotal(cart: Cart): AbstractIntegerAssert<*> =
@@ -69,9 +62,25 @@ class KotlinDetectorsTest {
             fun `adds the price`() {
                 val assertion = assertThat(cart.total())
             }
+
+            private fun Cart.assertThatTax(): AbstractIntegerAssert<*> = assertThat(tax())
+
+            private fun <T> List<T>.assertThatSecond(): ObjectAssert<T> = assertThat(this[1])
             """.trimIndent()
 
         assertThat(lines(AssertjAssertionWithoutCheck(), assertj + text).map { it - 4 }).containsExactly(10)
+    }
+
+    @Test
+    fun `skips an assertion builder that a helper with a nullable receiver returns, also with type parameters`() {
+        val text =
+            """
+            private fun Cart?.assertThatTax(): AbstractIntegerAssert<*> = assertThat(this!!.tax())
+
+            private fun <T> List<T>?.assertThatSecond(): ObjectAssert<T> = assertThat(this!![1])
+            """.trimIndent()
+
+        assertThat(lines(AssertjAssertionWithoutCheck(), assertj + text)).isEmpty()
     }
 
     @Test
@@ -123,14 +132,14 @@ class KotlinDetectorsTest {
     }
 
     @Test
-    fun `finds a disabled test whose reason has fewer than two words`() {
+    fun `finds a disabled test without a reason`() {
         val text =
             """
             @Disabled("Fails upstream")
             @Test
             fun `rejects a negative price`() {
             }
-            @Disabled(value = "x")
+            @Disabled(value = " ")
             @Test
             fun `rejects a missing price`() {
             }
@@ -282,11 +291,11 @@ class KotlinDetectorsTest {
             )
         val text = "val range = Bounds.MIN_ITEMS..Bounds.MAX_ITEMS\n"
 
-        val findings = Detection(root).findings(JvmBoundaryConstant(), path, text, production)
+        val issues = Detection(root).issues(JvmBoundaryConstant(), path, text, production)
 
-        assertThat(findings.map { it.line }).containsExactly(1, 1)
-        assertThat(findings[0].message).contains("MIN_ITEMS")
-        assertThat(findings[1].message).contains("MAX_ITEMS")
+        assertThat(issues.map { it.line }).containsExactly(1, 1)
+        assertThat(issues[0].message).contains("MIN_ITEMS")
+        assertThat(issues[1].message).contains("MAX_ITEMS")
     }
 
     @Test
@@ -461,32 +470,5 @@ class KotlinDetectorsTest {
         val text = "fun checks() {\n    for (item in items) {\n        verify(store, times(1)).save(item)\n    }\n}\n"
 
         assertThat(lines(MockitoInteractions(), text)).isEmpty()
-    }
-
-    @Test
-    fun `skips a match in an import`() {
-        val text =
-            """
-            import org.springframework.boot.test.system.CapturedOutput
-
-            fun prints(output: CapturedOutput) {
-            }
-            """.trimIndent()
-
-        assertThat(lines(SpringOutputCapture(), text)).containsExactly(3)
-    }
-
-    @Test
-    fun `finds a test that redirects the console of System`() {
-        val text =
-            """
-            val buffer = ByteArrayOutputStream()
-            System.setOut(PrintStream(buffer))
-            System.setErr(PrintStream(buffer))
-            printer.setOut(PrintStream(buffer))
-            setOut(PrintStream(buffer))
-            """.trimIndent()
-
-        assertThat(lines(SpringOutputCapture(), text)).containsExactly(2, 3)
     }
 }

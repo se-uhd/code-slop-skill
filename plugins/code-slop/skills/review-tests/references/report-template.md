@@ -8,19 +8,19 @@ The repository, the commit, the parts that you reviewed, the number of test file
 that applied, the version of code-slop, and the mutation data that you used. Without mutation data, state why the
 review did not use any.
 
-## 2. Findings
+## 2. Issues
 
-For each group of `rules/tests.toml` with findings, one table under the key and the title of the group, in catalog
+For each rule of `rules/tests.toml` with issues, one table under the rule ID and the title of the rule, in catalog
 order, with these columns:
 
 | Location | Rule | Quote | Why it is a problem | Fix | Confirmed |
 | --- | --- | --- | --- | --- | --- |
-| `path:line`, or all locations of a pattern with the count | the key | a short quote of the test | the evidence of the group, such as the change that goes unnoticed or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
+| `path:line`, or all locations of a pattern with the count | the rule ID | a short quote of the test | the evidence of the rule, such as the change that goes unnoticed or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
 
 ## 3. Accepted cases
 
-Borderline cases that are not findings, each with the reason. Include the exemption comments with a reason that holds
-and the false positives of the scanner.
+Borderline cases that are not issues, each with the reason. Include the suppression comments with a reason that
+holds and the false positives of `scan-tests`.
 
 ## 4. Rule checks over the source
 
@@ -28,7 +28,7 @@ One line per deliberate check over the source, such as an architecture test.
 
 ## 5. Deterministic checks
 
-| Check | Tool | What it flags | Limits of the scanner | Findings now | False positives | Exemption |
+| Check | Tool | What it flags | Limits of `scan-tests` | Issues now | False positives | Suppression |
 | --- | --- | --- | --- | --- | --- | --- |
 
 Mark which numbers you measured and which you estimated, and name the patterns that need judgment.

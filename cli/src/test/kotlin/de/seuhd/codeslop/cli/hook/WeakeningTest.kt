@@ -1,14 +1,13 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.check.CheckResult
-import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.BuildVersion
-import de.seuhd.codeslop.cli.vendor.Vendor
-import de.seuhd.codeslop.cli.vendored.Copies
-import de.seuhd.codeslop.cli.vendored.Manifest
+import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -18,7 +17,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` in diff mode: a change that removes assertions, adds a skip, lowers a threshold, or raises the
+ * `workaround` in diff mode: a change that removes assertions, adds a skip, lowers a threshold, or raises the
  * baseline.
  */
 class WeakeningTest {
@@ -33,12 +32,7 @@ class WeakeningTest {
             "        assertThat(count()).isEqualTo(1)\n    }\n}\n"
 
     private fun weakened(vararg paths: String) =
-        Weakening(repository.root, Config.EMPTY, "HEAD").violations(paths.toList()).map { it.path }
-
-    private fun ofOlderRelease(manifest: String): String {
-        val parsed = Manifest.parse(MANIFEST, manifest) { true }
-        return Manifest.render("2026-11", parsed.languages.orEmpty(), parsed.hashes)
-    }
+        Weakening(repository.root, InstallLayout.config(), "HEAD").issues(paths.toList()).map { it.path }
 
     @Test
     fun `a removed assertion and a new skip of a test fail, and an unchanged test passes`() {
@@ -71,39 +65,45 @@ class WeakeningTest {
 
         repository.write(bats, checks.replace($$"    [ \"$output\" = 3 ]\n", ""))
         repository.write(spec, page.replace("test('order", "test.fixme('order"))
-        val violations = Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf(bats, spec))
+        val issues = Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf(bats, spec))
 
-        assertThat(violations.map { it.path to it.message.substringBefore(' ') })
-            .containsExactly(bats to "[change-weakens-test]", spec to "[change-weakens-test]")
+        assertThat(issues.map { it.path to it.kind })
+            .containsExactly(bats to "fewer-assertions", spec to "more-skipped-tests")
     }
 
     @Test
-    fun `blocks with the name of the file when the base of a changed test file is over the size limit of the scan`() {
+    fun `blocks with the name of the file when Git does not return the base of a changed test file`() {
         val checks = $$"@test \"x\" {\n    run true\n    [ \"$status\" -eq 0 ]\n    [ -z \"$output\" ]\n}\n"
-        repository.write(BATS, checks + "#" + "x".repeat(LIMIT))
+        repository.write(BATS, checks)
         repository.commit()
+        repository.git("update-index", "--cacheinfo", "100644,${"1".repeat(HASH)},$BATS")
+        val written = repository.git("write-tree", "--missing-ok")
+        repository.git("update-ref", "HEAD", repository.git("commit-tree", written, "-p", "HEAD", "-m", "test: lose"))
         repository.write(BATS, checks.replace($$"    [ -z \"$output\" ]\n", ""))
 
-        val result = weakened(repository.root, Config.EMPTY, "HEAD", listOf(BATS))
+        val result = weakening(repository.root, InstallLayout.config(), "HEAD", listOf(BATS)).blocking()
 
-        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(result.violations.map { it.path }).containsExactly(BATS)
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(result.issues.map { it.path }).containsExactly(BATS)
     }
 
     @Test
-    fun `blocks with the name of the file when a changed test or build file is over the limit in the working tree`() {
+    fun `compares a changed test or build file over two million bytes as any other file`() {
         val checks = $$"@test \"x\" {\n    run true\n    [ \"$status\" -eq 0 ]\n    [ -z \"$output\" ]\n}\n"
         val build = "gradle.properties"
-        repository.write(BATS, checks)
-        repository.write(build, "mutationThreshold=90\n")
+        repository.write(BATS, checks + PADDING)
+        repository.write(build, "mutationThreshold=90\n" + PADDING)
         repository.commit()
-        repository.write(BATS, checks.replace($$"    [ -z \"$output\" ]\n", "") + "#" + "x".repeat(LIMIT))
-        repository.write(build, "mutationThreshold=80\n#" + "x".repeat(LIMIT))
+        repository.write(BATS, checks.replace($$"    [ -z \"$output\" ]\n", "") + PADDING)
+        repository.write(build, "mutationThreshold=80\n" + PADDING)
 
-        val results = listOf(BATS, build).map { weakened(repository.root, Config.EMPTY, "HEAD", listOf(it)) }
+        val results =
+            listOf(BATS, build).map {
+                weakening(repository.root, InstallLayout.config(), "HEAD", listOf(it))
+            }
 
-        assertThat(results.map { it.exitCode }).containsOnly(CheckResult.EXIT_VIOLATIONS)
-        assertThat(results.flatMap { result -> result.violations.map { it.path } }).containsExactly(BATS, build)
+        assertThat(results.flatMap { it.failures }).isEmpty()
+        assertThat(results.flatMap { result -> result.issues.map { it.path } }).containsExactly(BATS, build)
     }
 
     @Test
@@ -120,11 +120,11 @@ class WeakeningTest {
         git(clone, "sparse-checkout", "set", BATS.substringBefore('/'))
         Files.writeString(clone.resolve(BATS), checks.replace($$"    [ -z \"$output\" ]\n", ""))
 
-        val result = weakened(clone, Config.EMPTY, "HEAD", listOf(BATS))
+        val result = weakening(clone, InstallLayout.config(), "HEAD", listOf(BATS)).blocking()
         val listed = git(clone, "rev-list", "--objects", "--missing=print", "HEAD")
         val missing = listed.lines().count { it.startsWith("?") }
 
-        assertThat(result.violations.map { it.path }).containsExactly(BATS)
+        assertThat(result.issues.map { it.path }).containsExactly(BATS)
         assertThat(missing).isEqualTo(OTHER_FILES)
     }
 
@@ -132,10 +132,9 @@ class WeakeningTest {
         dir: Path,
         vararg args: String
     ): String {
-        val process = isolatedGit(dir, args.toList()).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor() == 0) { "git ${args.toList()}: $output" }
-        return output
+        val ended = isolatedGit(dir, args.toList()).redirectErrorStream(true).finish(TIMEOUT)
+        check(ended.code == 0) { "git ${args.toList()}: ${ended.output}" }
+        return ended.output
     }
 
     @Test
@@ -245,12 +244,10 @@ class WeakeningTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `counts the functions of a loaded file up to the size limit in both states, and none of a larger one`(
-        removed: Boolean
-    ) {
-        val sized = { name: String, size: Int -> "$name() {\n$STATUS}\n#".let { it + "x".repeat(size - it.length) } }
-        repository.write("tests/helper.bash", sized("check_ok", LIMIT))
-        repository.write("tests/large.bash", sized("check_large", LIMIT + 1))
+    fun `counts the functions of a loaded file over two million bytes in both states`(removed: Boolean) {
+        val sized = { name: String -> "$name() {\n$STATUS}\n" + PADDING }
+        repository.write("tests/helper.bash", sized("check_ok"))
+        repository.write("tests/large.bash", sized("check_large"))
         repository.write(LINKED_TEST, SIZED_CALLS)
         repository.commit()
 
@@ -260,8 +257,8 @@ class WeakeningTest {
     }
 
     @Test
-    fun `does not count a function of a copy of vendor, so a test that stops calling one does not lose a check`() {
-        Vendor(repository.root, Config.EMPTY, version = BuildVersion.CURRENT).write()
+    fun `does not count a function of a copy of install, so a test that stops calling one does not lose a check`() {
+        VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
@@ -272,25 +269,20 @@ class WeakeningTest {
 
     @Test
     fun `does not count a function of the copy of an older release that the change replaces by the copy of this one`() {
-        Vendor(repository.root, Config.EMPTY, version = BuildVersion.CURRENT).write()
+        VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         val text = Files.readString(repository.root.resolve(HOOK))
-        val current = Files.readString(repository.root.resolve(MANIFEST))
         repository.write(HOOK, "$text# older\n")
-        val older = current.replace(Copies.sha256(text), Copies.sha256("$text# older\n"))
-        repository.write(MANIFEST, ofOlderRelease(older))
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
         repository.write(HOOK, text)
-        repository.write(MANIFEST, current)
         repository.write(HOOK_TEST, "# The hooks of code-slop.\n$HOOK_CALLS")
 
         assertThat(weakened(HOOK_TEST)).isEmpty()
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `the hooks take a call of a loaded helper as an assertion and as a read of the output`(client: String) {
+    @Test
+    fun `the commands take a call of a loaded helper as an assertion and as a read of the output`() {
         val bats = "tests/greet.bats"
         val helper = $$"output_has() {\n    [[ $output == *\"$1\"* ]] || return 1\n}\n"
         val inline = $$"@test \"greets\" {\n    run greet\n    [[ $output == *hello* ]]\n}\n"
@@ -298,19 +290,17 @@ class WeakeningTest {
         repository.write("tests/helper.bash", helper)
         repository.write(bats, inline)
         repository.commit()
-        val dispatcher = Dispatcher(repository.root)
-        dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
 
         repository.write(bats, helpers)
-        val edit = dispatcher.handle(Events.edit(client, repository.root, bats))
-        val stop = dispatcher.handle(Events.parse(client, "stop", repository.root))
+        val edit = FileChecks(repository.root).check(listOf(repository.root.resolve(bats)), null)
+        val stop = ChangedFiles(repository.root).check(null)
         repository.write(bats, helpers.replace("    output_has hello\n", ""))
-        dispatcher.handle(Events.edit(client, repository.root, bats))
-        val dropped = dispatcher.handle(Events.parse(client, "stop", repository.root))
+        val dropped = ChangedFiles(repository.root).check(null)
 
         assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(stop.stdout).doesNotContain("\"block\"")
-        assertThat(dropped.stdout).contains("\"block\"", "[change-weakens-test]", "[always-passing-test]")
+        assertThat(stop.blocks).isFalse()
+        assertThat(dropped.blocks).isTrue()
+        assertThat(dropped.issues.joinToString()).contains("$bats: [fewer-assertions]")
     }
 
     @Test
@@ -410,9 +400,9 @@ class WeakeningTest {
         repository.write(added, "${import}test.fixme('b', async () => {})\n")
         repository.write(skipped, "${import}test.skip('c', async () => {})\n// the same skip\n")
         repository.write("docs/notes.md", "coverage = 80\n")
-        val violations = weakened(dropped, added, skipped, "docs/notes.md")
+        val issues = weakened(dropped, added, skipped, "docs/notes.md")
 
-        assertThat(violations).containsExactly(dropped, added)
+        assertThat(issues).containsExactly(dropped, added)
     }
 
     @Test
@@ -445,7 +435,7 @@ class WeakeningTest {
 
         repository.write("gradle.properties", "coverageLines=0.95\nmutationThreshold=85\ntestStrengthThreshold=90\n")
 
-        assertThat(Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf("gradle.properties")))
+        assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("gradle.properties")))
             .singleElement()
             .satisfies({ assertThat(it.message).contains("mutationThreshold from 90.0 to 85.0") })
     }
@@ -458,51 +448,48 @@ class WeakeningTest {
 
         repository.write("build.gradle.kts", "violationRules {\n${rules.replace("0.70", "0.60")}}\n")
 
-        assertThat(Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf("build.gradle.kts")))
+        assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("build.gradle.kts")))
             .singleElement()
             .satisfies({ assertThat(it.message).contains("minimum (2) from 0.7 to 0.6") })
     }
 
     @Test
-    fun `the Stop hook blocks a raised baseline, also when the shell edited it`() {
+    fun `check-changed-files blocks a raised baseline, also when the shell edited it`() {
         repository.write(test, checked)
-        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t1\n")
+        repository.write("code-slop-baseline.csv", "rule,file,count\nfixed-wait,$test,1\n")
         repository.commit()
-        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t2\nalways-passing-test\t$test\t1\n")
+        repository.write(
+            "code-slop-baseline.csv",
+            "rule,file,count\nfixed-wait,$test,2\nneverfail-test,$test,1\n"
+        )
 
-        val output = Dispatcher(repository.root).handle(Events.parse("claude", "stop", repository.root))
+        val output = ChangedFiles(repository.root).check(null)
 
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(output.stdout)
-            .contains("\"block\"")
-            .contains("[change-weakens-test]")
-            .contains("fixed-sleep")
-            .contains("always-passing-test")
+        assertThat(output.blocks).isTrue()
+        assertThat(output.issues.joinToString())
+            .contains("code-slop-baseline.csv: [raised-baseline-count]")
+            .contains("fixed-wait")
+            .contains("neverfail-test")
     }
 
     @Test
     fun `an edit of the baseline that raises a count fails right away`() {
-        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t1\n")
+        repository.write("code-slop-baseline.csv", "rule,file,count\nfixed-wait,$test,1\n")
         repository.commit()
-        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t3\n")
+        repository.write("code-slop-baseline.csv", "rule,file,count\nfixed-wait,$test,3\n")
 
-        val output =
-            Dispatcher(
-                repository.root
-            ).handle(Events.edit("claude", repository.root, "code-slop-baseline.tsv"))
+        val output = FileChecks(repository.root).check(listOf(repository.root.resolve("code-slop-baseline.csv")), null)
 
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("[change-weakens-test]")
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(output.issues.map { it.path to it.kind })
+            .containsExactly("code-slop-baseline.csv" to "raised-baseline-count")
     }
 
     @Test
     fun `counts a removed assertion next to a copy of an older release`() {
-        Vendor(repository.root, Config.EMPTY, version = BuildVersion.CURRENT).write()
+        VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         val text = Files.readString(repository.root.resolve(HOOK))
-        val current = Files.readString(repository.root.resolve(MANIFEST))
         repository.write(HOOK, "$text# older\n")
-        val older = current.replace(Copies.sha256(text), Copies.sha256("$text# older\n"))
-        repository.write(MANIFEST, ofOlderRelease(older))
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
@@ -512,8 +499,8 @@ class WeakeningTest {
     }
 
     @Test
-    fun `does not count the assertions that a change moves into a copy of vendor`() {
-        Vendor(repository.root, Config.EMPTY, version = BuildVersion.CURRENT).write()
+    fun `does not count the assertions that a change moves into a copy of install`() {
+        VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         val text = Files.readString(repository.root.resolve(HOOK))
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
@@ -525,16 +512,42 @@ class WeakeningTest {
         assertThat(weakened(HOOK_TEST)).containsExactly(HOOK_TEST)
     }
 
+    @Test
+    fun `counts the assertion behind a helper whose body is only the call of another helper`() {
+        val helpers =
+            "import org.junit.jupiter.api.Assertions.assertEquals\nimport org.junit.jupiter.api.Test\n\n" +
+                "class CartTest {\n    @Test\n    fun total() {\n        a()\n    }\n\n    private fun a() = b()\n\n" +
+                "    private fun b() {\n        assertEquals(1, count())\n    }\n}\n"
+        repository.write(test, helpers)
+        repository.commit()
+
+        repository.write(test, helpers.replace("assertEquals(1, count())", "println(count())"))
+
+        assertThat(weakened(test)).containsExactly(test)
+    }
+
+    @Test
+    fun `does not count the assertions of a copy of install in the base either`() {
+        VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
+        val text = Files.readString(repository.root.resolve(HOOK))
+        repository.write(HOOK, $$"$$text\nchecked_run() {\n    run true\n    [ \"$status\" -eq 0 ]\n}\n")
+        repository.write(HOOK_TEST, HOOK_CALLS.replace("    run true\n$STATUS", "    checked_run\n"))
+        repository.commit()
+
+        assertThat(weakened(HOOK_TEST)).isEmpty()
+    }
+
     private companion object {
-        const val HOOK = ".claude/hooks/code-slop-hook.sh"
-        const val MANIFEST = ".claude/code-slop/vendor.tsv"
+        const val TIMEOUT = 60L
+        const val HOOK = InstallLayout.WRAPPER_SCRIPT
         const val HOOK_TEST = "tests/hooks.bats"
         const val CALL = "    committed a b\n"
         const val STATUS = $$"    [ \"$status\" -eq 0 ]\n"
         const val HOOK_CALLS =
-            $$"load_hook() {\n    source \"$REPO_DIR/.claude/hooks/$1\"\n}\n@test \"x\" {\n" +
-                $$"    load_hook code-slop-hook.sh\n    run true\n    [ \"$status\" -eq 0 ]\n" + CALL + "}\n"
-        const val LIMIT = 2_000_000
+            $$"load_hook() {\n    source \"$REPO_DIR/.claude/code-slop/hooks/$1\"\n}\n@test \"x\" {\n" +
+                $$"    load_hook run-code-slop.sh\n    run true\n    [ \"$status\" -eq 0 ]\n" + CALL + "}\n"
+        val PADDING = "# ${"padding ".repeat(12)}\n".repeat(20_202)
+        const val HASH = 40
         const val BATS = "tests/size.bats"
         const val OTHER_FILES = 30
         const val SIZED_CALLS =

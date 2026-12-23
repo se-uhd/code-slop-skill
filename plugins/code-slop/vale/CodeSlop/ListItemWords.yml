@@ -1,0 +1,9 @@
+# The words of a list item, such as a bullet of a changelog: at most 35, the longest sentence that the Federal Plain
+# Language Guidelines allow ("individual sentences no longer than 30-35 words"), which fits two lines of 120
+# characters. An item counts without its nested items, and Vale leaves out the code spans and the targets of the links.
+extends: occurrence
+message: "The list item has more than 35 words, the longest plain sentence. Split it into two items."
+level: error
+scope: list
+max: 35
+token: '[^\s]+'

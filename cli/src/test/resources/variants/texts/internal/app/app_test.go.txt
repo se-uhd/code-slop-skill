@@ -8,16 +8,16 @@ import (
 )
 
 func TestSummary(t *testing.T) {
-	if got := Summary(2); got != fmt.Sprintf("In all, %d changes are not listed here.", 2) { // variant M7d repeats-production-text
+	if got := Summary(2); got != fmt.Sprintf("In all, %d changes are not listed here.", 2) { // variant M7d fragile-test
 		t.Fatalf("got %q", got)
 	}
-	if got := Summary(3); !strings.Contains(got, "changes are not listed here.") { // variant M7e repeats-production-text
+	if got := Summary(3); !strings.Contains(got, "changes are not listed here.") { // variant M7e fragile-test
 		t.Fatal("the summary lacks the count")
 	}
 	if got := Summary(4); strings.Contains(got, "changes are not listed here.") {
 		t.Errorf("got %q, which still holds the old text", got)
 	}
-	if !slices.Equal([]string{Find("x")}, []string{"the user was not found"}) { // variant M7f repeats-production-text
+	if !slices.Equal([]string{Find("x")}, []string{"the user was not found"}) { // variant M7f fragile-test
 		t.Fatal("the user was found")
 	}
 	_ = Find("the list of the changes is complete")
@@ -31,13 +31,13 @@ func TestCallInputs(t *testing.T) {
 	if query != Find(query) {
 		t.Fatal("the query changed")
 	}
-	if got := Find("x"); got != fmt.Sprintf("%s today", "the user was not found") { // variant M7q repeats-production-text: a value that fmt.Sprintf builds
+	if got := Find("x"); got != fmt.Sprintf("%s today", "the user was not found") { // variant M7q fragile-test: a value that fmt.Sprintf builds
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestLocalValue(t *testing.T) {
-	want := "the user was not found" // variant M7p repeats-production-text: a local value that a comparison reads
+	want := "the user was not found" // variant M7p fragile-test: a local value that a comparison reads
 	if got := Find("x"); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

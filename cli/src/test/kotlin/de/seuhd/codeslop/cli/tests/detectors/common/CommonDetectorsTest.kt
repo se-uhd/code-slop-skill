@@ -2,13 +2,10 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.ScanContext
-import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.detectors.Detection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Files
 import java.nio.file.Path
 
 class CommonDetectorsTest {
@@ -30,22 +27,9 @@ class CommonDetectorsTest {
     private fun minWords(
         rule: String,
         words: Long
-    ) = Config(mapOf("tests" to mapOf("rules" to mapOf(rule to mapOf("min-words" to words)))))
-
-    private fun hash(
-        file: String,
-        text: String,
-        symbol: String
-    ): String? {
-        Files.createDirectories(root.resolve(file).parent)
-        Files.writeString(root.resolve(file), text)
-        return Follows.hash(context(listOf(file)), file, symbol)
-    }
+    ) = Config(mapOf("rules" to mapOf(rule to mapOf("min-words" to words))))
 
     private fun source(path: String) = mapOf(path to "let empty = \"the cart is empty and closed\"\n")
-
-    private fun context(files: List<String>) =
-        ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), emptyList(), files)
 
     private val asserted =
         """
@@ -61,7 +45,7 @@ class CommonDetectorsTest {
     fun `finds an asserted text that the production code spells out as well`() {
         assertThat(lines(TextSpelledTwice(), asserted)).containsExactly(1, 6)
         assertThat(
-            lines(TextSpelledTwice(), asserted, config = minWords("repeats-production-text", 2))
+            lines(TextSpelledTwice(), asserted, config = minWords("fragile-test", 2))
         ).containsExactly(1, 4, 6)
         assertThat(lines(TextSpelledTwice(), asserted, files = emptyMap())).isEmpty()
     }
@@ -181,9 +165,9 @@ class CommonDetectorsTest {
 
     @Test
     fun `quotes the text that the production code spells out as well`() {
-        val findings = Detection(root).findings(TextSpelledTwice(), path, asserted, production)
+        val issues = Detection(root).issues(TextSpelledTwice(), path, asserted, production)
 
-        assertThat(findings.first().message).contains("The cart holds 3 items and no more.")
+        assertThat(issues.first().message).contains("The cart holds 3 items and no more.")
     }
 
     @Test
@@ -194,67 +178,7 @@ class CommonDetectorsTest {
 
         assertThat(lines(ProseInAssertion(), text)).containsExactly(1)
         assertThat(
-            lines(ProseInAssertion(), asserted, config = minWords("compares-incidental-prose", 2))
-        ).containsExactly(4, 5)
-    }
-
-    @Test
-    fun `hashes a function from its declaration line to its closing brace`() {
-        val kotlin =
-            "class Cart {\n    fun totalSum(): Int {\n        return 0\n    }\n\n" +
-                "    fun total(items: List<Int>): Int {   \n        return items.sum()\n    }\n}\n"
-        val typescript = "import { x } from './x'\n\nexport const apply = async (u: number) => {\n  return u + 1\n}\n"
-        val swift = "func apply(_ update: Int) -> Int {\n    return update + 1\n}\n"
-
-        assertThat(hash(cart, kotlin, "total")).isEqualTo("21bd5a434a67")
-        assertThat(hash("src/cart.ts", typescript, "apply")).isEqualTo("94a4a1f53925")
-        assertThat(hash("Sources/main.swift", swift, "apply(_ update:")).isEqualTo("07db0f5a6d35")
-    }
-
-    @Test
-    fun `hashes a body whose opening brace stands on the next line`() {
-        val typescript = "function total(items: number[])\n{\n  return items.length\n}\n"
-
-        assertThat(hash("src/cart.ts", typescript, "total"))
-            .isEqualTo("f74a373fb171")
-            .isNotEqualTo(hash("src/cart.ts", typescript.replace("length", "size"), "total"))
-    }
-
-    @Test
-    fun `has no hash for a function that it cannot find`() {
-        assertThat(hash(cart, "fun other() {\n}\n", "total")).isNull()
-        assertThat(hash("notes.txt", "fun total() {\n}\n", "total")).isNull()
-        assertThat(Follows.hash(context(emptyList()), "src/main/kotlin/Missing.kt", "total")).isNull()
-    }
-
-    @Test
-    fun `fails when the followed function changed or has no recorded hash of 12 digits`() {
-        val files = mapOf(cart to "fun total(): Int {\n    return 1\n}\n")
-        val text =
-            """
-            // code-slop: follows src/main/kotlin/Cart.kt#total
-            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:000000000000
-            // code-slop: follows src/main/kotlin/Cart.kt#other sha256:000000000000
-            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d
-            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d916f
-            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d916f0
-            """.trimIndent()
-
-        assertThat(lines(FollowedFunctionChanged(), text, files)).containsExactly(1, 2, 3, 4, 6)
-    }
-
-    @Test
-    fun `hashes an expression body up to the next declaration`() {
-        fun source(
-            other: Int,
-            greet: String = "name.uppercase()"
-        ) = "fun greet(name: String) = $greet\n\nfun other(): Int {\n    return $other\n}\n"
-
-        val recorded = hash(cart, source(1), "greet")
-
-        assertThat(recorded).isNotNull()
-        assertThat(hash(cart, source(2), "greet")).isEqualTo(recorded)
-        assertThat(hash(cart, source(1, "name.lowercase()"), "greet")).isNotEqualTo(recorded)
-        assertThat(hash(cart, "fun greet(name: String) = name.uppercase()\n", "greet")).isEqualTo(recorded)
+            lines(ProseInAssertion(), asserted, config = minWords("fragile-test", 2))
+        ).containsExactly(5)
     }
 }

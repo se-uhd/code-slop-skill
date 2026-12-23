@@ -17,23 +17,23 @@ it("keeps the title and the greeting", () => {
 });
 
 it("names the user", () => {
-  expect(notFound("7")).toBe("User with ID 7 does not exist."); // variant M7a repeats-production-text
+  expect(notFound("7")).toBe("User with ID 7 does not exist."); // variant M7a fragile-test
 });
 
 it("shows the banner", () => {
   expect(banner).toEqual(
-    "Your order is on its way", // variant M7b repeats-production-text
+    "Your order is on its way", // variant M7b fragile-test
   );
 });
 
 it("shows the banner of a local value", () => {
-  const expected = "Your order is on its way"; // variant M7q repeats-production-text: a local value that an assertion reads
+  const expected = "Your order is on its way"; // variant M7q fragile-test: a local value that an assertion reads
   expect(banner).toBe(expected);
 });
 
 it("echoes the banner", () => {
   expect(echo("Your order is on its way today")).toBe("Your order is on its way today");
-  expect(echo(banner).includes("Your order is on its way")).toBe(true); // variant M7t repeats-production-text: the text of a search
+  expect(echo(banner).includes("Your order is on its way")).toBe(true); // variant M7t fragile-test: the text of a search
 });
 
 it("echoes the banner of a local value", () => {

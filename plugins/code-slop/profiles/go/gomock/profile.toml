@@ -2,8 +2,8 @@ title = "gomock"
 markers = ['go\.uber\.org/mock', 'github\.com/golang/mock']
 header = "import \"go.uber.org/mock/gomock\""
 
-# The calls after `EXPECT()` state which calls a gomock mock expects from the code under test, with matchers for their
-# arguments, so `repeats-production-text` does not read a text in them as a test input. A call such as `Return` sets the
+# The calls after `EXPECT()` state which calls a gomock mock expects from the system under test, with matchers for their
+# arguments, so `fragile-test` does not read a text in them as a test input. A call such as `Return` sets the
 # result of the mock, which is a test input.
 [doubles]
 checks = ["EXPECT"]

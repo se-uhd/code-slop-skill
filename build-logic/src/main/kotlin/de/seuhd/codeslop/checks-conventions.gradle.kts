@@ -22,7 +22,8 @@ configure<KtlintExtension> {
     version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
 }
 
-// ADR-002 the ktlint report names each file by its absolute path, so the cache key includes the checkout path
+// External: https://github.com/JLLeitschuh/ktlint-gradle/issues/532 the files of the ktlint report hold absolute
+// paths, so the cache key includes the checkout path
 tasks.withType<BaseKtLintCheckTask>().configureEach {
     inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }
@@ -59,33 +60,39 @@ val detektBuildLogic =
                     include("**/*.kt", "**/*.kts")
                     exclude("**/build/**", "**/.gradle/**")
                 },
-                fileTree(repository) { include("*.kts", "cli/*.kts", "models/*.kts", "pit-lines/*.kts") }
+                fileTree(repository) {
+                    include("*.kts", "cli/*.kts", "pitest-changed-lines-plugin/*.kts")
+                }
             )
         )
         config.setFrom(repository.file("config/detekt/detekt.yml"))
         buildUponDefaultConfig.set(true)
     }
 
-// ADR-007 the PMD copy-paste detector on the production code, with the limit that ADR 007 measured
+// ADR-002 the PMD copy-paste detector on the production code, at the default limit of maven-pmd-plugin (ADR 023)
 val cpdClasspath =
     configurations.create("cpd") {
         isCanBeConsumed = false
-        // ADR-007 CPD does not need the PMD designer, which pulls JavaFX libraries into pmd-cli 7.30
+        // External: https://repo1.maven.org/maven2/net/sourceforge/pmd/pmd-cli/7.30.0/pmd-cli-7.30.0.pom pmd-cli
+        // depends on pmd-designer, whose JavaFX libraries CPD does not need
         exclude(group = "net.sourceforge.pmd", module = "pmd-designer")
     }
 dependencies {
     cpdClasspath(libs.findLibrary("pmd-cli").get())
     cpdClasspath(libs.findLibrary("pmd-kotlin").get())
 }
-val cpdTokens = providers.gradleProperty("cpdTokens").orElse("45")
-val cpd =
-    tasks.register<JavaExec>("cpd") {
+// External: https://maven.apache.org/plugins/maven-pmd-plugin/cpd-mojo.html#minimumTokens the default of
+// minimumTokens, the fewest duplicated tokens that cause a violation
+val cpdDefaultTokens = "100"
+val cpdTokens = providers.gradleProperty("cpdTokens").orElse(cpdDefaultTokens)
+val findDuplicatedCode =
+    tasks.register<JavaExec>("findDuplicatedCode") {
         group = "verification"
         description = "Fails when the production code contains a duplicate of at least cpdTokens tokens (PMD CPD)."
         classpath = cpdClasspath
         mainClass.set("net.sourceforge.pmd.cli.PmdCli")
         val sources =
-            listOf("cli", "models", "detekt", "pit-lines")
+            listOf("cli", "detekt", "pitest-changed-lines-plugin")
                 .map { repository.dir("$it/src/main/kotlin").asFile }
                 .filter { it.isDirectory }
         args(
@@ -95,5 +102,5 @@ val cpd =
     }
 
 tasks.named("check") {
-    dependsOn(detektBuildLogic, cpd)
+    dependsOn(detektBuildLogic, findDuplicatedCode)
 }

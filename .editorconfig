@@ -9,6 +9,7 @@ trim_trailing_whitespace = true
 [*.{kt,kts}]
 indent_style = space
 indent_size = 4
+# The right margin of IntelliJ IDEA and the default of the detekt rule MaxLineLength, which ADR 002 adopts.
 max_line_length = 120
 ktlint_code_style = ktlint_official
 ij_kotlin_allow_trailing_comma = false

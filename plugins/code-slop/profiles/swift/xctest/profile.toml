@@ -3,7 +3,8 @@ markers = ['import\s+XCTest']
 header = "import XCTest"
 
 [[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 throw XCTSkip()
 '''
@@ -12,7 +13,7 @@ throw XCTSkip("needs the calendar permission of the test machine")
 '''
 
 [[rule]]
-id = "fixed-sleep"
+id = "fixed-wait"
 bad = '''
 sleep(1)
 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { server.stop() }
@@ -32,7 +33,8 @@ try await withThrowingTaskGroup(of: Void.self) { group in
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 XCTAssertTrue(true)
 XCTAssertEqual(total, total)
@@ -42,7 +44,8 @@ XCTAssertEqual(cart.total, 300)
 '''
 
 [[rule]]
-id = "repeats-production-text"
+id = "fragile-test"
+variation = "The test repeats a text that the production code spells out"
 bad = '''
 XCTAssertEqual(error.message, "An order needs at least one item")
 '''
@@ -55,92 +58,51 @@ throw OrderError(message: "An order needs at least one item")
 '''
 
 [[not-applicable]]
-id = "sets-unit-configuration"
-reason = "A type receives its settings through its initializer, so a test that sets one passes it as an argument, and a reviewer judges it."
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
+reason = "A type receives its settings through its initializer. A test that sets one passes it as an argument, and a reviewer judges it. XCTest has no doubles."
 
 [[not-applicable]]
-id = "boundary-from-production-constant"
-reason = "A test refers to a static constant in the same way as to any other member, so the scanner cannot distinguish a reference from a local value, and a reviewer judges it."
-
-[[not-applicable]]
-id = "logs-instead-of-failing"
-reason = "A test that only prints has no assertion, which `always-passing-test` covers in a review."
-
-[[not-applicable]]
-id = "ignored-check-status"
-reason = "Swift has no command lists whose status the runner ignores."
-
-[[not-applicable]]
-id = "compares-error-by-text"
+id = "sensitive-equality"
 reason = "A test compares an error by its type or case, which a reviewer judges."
 
 [[not-applicable]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 reason = "XCTest has no doubles."
 
 [[not-applicable]]
-id = "reaches-into-internals"
-reason = "@testable import widens the access of a module by design, so a reviewer judges what a test reads."
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
+reason = "@testable import widens the access of a module by design. A reviewer judges what a test reads."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "Tests rarely read the console output, and a reviewer judges a test that does."
-
-[[not-applicable]]
-id = "searches-source-text"
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
 reason = "Tests rarely read the source text, and a reviewer judges a test that does."
 
 [[not-applicable]]
-id = "runner-skips-test-form"
-reason = "XCTest runs every method whose name starts with test, whatever it returns."
-
-[[not-applicable]]
-id = "undiscovered-test"
-reason = "A method whose name does not start with test can be a helper, so only the review can identify a forgotten test."
-
-[[not-applicable]]
-id = "assertion-not-awaited"
-reason = "The assertions of XCTest are synchronous, and an expectation fails when nobody waits for it."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "XCTest has no assertion builders."
-
-[[not-applicable]]
-id = "focused-test"
-reason = "XCTest has no marker in the source that runs one test alone."
-
-[[not-applicable]]
-id = "swallowed-failure"
-reason = "A failed XCTest assertion records the failure and does not throw, so a catch cannot swallow it."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "XCTAssertThrowsError takes a closure that checks the error, and a reviewer judges a missing one."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
-reason = "The test plan sets the retries, and the scanner does not read the test plan."
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
+reason = "The test plan sets the retries, and the command `scan-tests` does not read the test plan."
 
 [[not-applicable]]
-id = "system-test-checks-back-door"
+id = "back-door-manipulation"
+variation = "A system test checks a result through a back door"
 reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
 
 [[not-applicable]]
-id = "system-test-calls-back-door"
+id = "back-door-manipulation"
+variation = "A system test runs its action through a back door"
 reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
 
 [[not-applicable]]
-id = "unit-test-starts-infrastructure"
-reason = "The scheme of a test target sets the level of its tests, which the scanner does not read, and a reviewer judges it."
-
-[[not-applicable]]
-id = "integration-test-mocks-subject"
-reason = "XCTest has no doubles."
-
-[[not-applicable]]
-id = "controller-test-mocks-services"
-reason = "The controller of an app is a view controller, which a test drives without mocked server services."
+id = "production-logic-in-test"
+reason = "No detector reads the logic of an XCTest test, and a reviewer judges an expected value that the test computes."
 
 [diff]
 assertions = ['\bXCTAssert\w*\s*\(', '\bXCTFail\s*\(', '\bXCTUnwrap\s*\(']

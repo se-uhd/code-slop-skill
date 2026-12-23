@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Profile
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -9,14 +9,14 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.GitTree
 import de.seuhd.codeslop.cli.util.Glob
-import de.seuhd.codeslop.cli.vendored.VendoredTexts
+import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import java.io.IOException
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` in diff mode: what a change since [base] weakens in the paths given to [violations], relative
- * to [root]. A test file with fewer assertions or more skips, and a build file with a lower threshold, each give a
- * violation. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
+ * `workaround` in diff mode: what a change since [base] weakens in the paths given to [issues], relative
+ * to [root]. A test file with fewer assertions or more skips, and a build file with a lower threshold, each give an
+ * issue. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
  * A call of a test function with an assertion in its body counts as an assertion ([TestFunctions]). A threshold is a
  * number with a key path that contains threshold, minimum, or coverage, or that matches `thresholds` of a profile.
  * [BaselineGuard] checks the baseline.
@@ -28,12 +28,12 @@ class Weakening(
     profiles: List<Profile> = Profile.bundled,
     languages: List<LanguageAdapter> = Languages.all
 ) {
-    private val vendor by lazy { VendoredTexts.of(root, config, BuildVersion.CURRENT) }
+    private val vendored by lazy { VendoredCopy.of(root, config, BuildVersion.CURRENT) }
     private val testFiles = TestFiles(root, config, languages)
     private val profiles = profiles.filter { it.kind == Profile.TESTS }
 
     private val context by lazy {
-        ScanContext(root, config, testFiles, this.profiles, languages = languages) { vendor?.isCopy(it) == true }
+        ScanContext(root, config, testFiles, this.profiles, languages = languages) { vendored?.isCopy(it) == true }
     }
     private val buildFiles =
         this.profiles
@@ -45,11 +45,11 @@ class Weakening(
     private val baseFunctions by lazy {
         TestFunctions(testFiles, { tree.paths }, { path, language ->
             baseText(path)?.let { SourceFile(path, language, it) }
-        }) { vendor?.isCopy(it) == true }
+        }) { vendored?.isCopy(it) == true }
     }
 
-    /** The violations of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
-    fun violations(paths: List<String>): List<Violation> =
+    /** The issues of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
+    fun issues(paths: List<String>): List<Issue> =
         paths.distinct().sorted().flatMap { path ->
             try {
                 when {
@@ -70,7 +70,7 @@ class Weakening(
         cause: Exception
     ) : IllegalStateException("$path: $RULE cannot compare it: ${cause.message ?: cause}", cause)
 
-    private fun test(path: String): List<Violation> {
+    private fun test(path: String): List<Issue> {
         val language = testFiles.languageOf(path)
         val old = requiredBaseText(path)
         val current = requiredCurrentText(path)
@@ -84,17 +84,19 @@ class Weakening(
         val assertionsAfter = assertions(assertion, after, context.functions)
         val (skipsBefore, skipsAfter) = count(skip, before) to count(skip, after)
         return listOfNotNull(
-            Violation(
+            Issue(
                 path,
                 null,
-                "[$RULE] The change lowers the number of assertions from $assertionsBefore to $assertionsAfter. " +
-                    "Restore the checks."
+                "The change lowers the number of assertions from $assertionsBefore to $assertionsAfter. " +
+                    "Restore the checks.",
+                kind = FEWER_ASSERTIONS
             ).takeIf { assertionsAfter < assertionsBefore },
-            Violation(
+            Issue(
                 path,
                 null,
-                "[$RULE] The change raises the number of skips from $skipsBefore to $skipsAfter. Fix the test " +
-                    "instead of skipping it."
+                "The change raises the number of skips from $skipsBefore to $skipsAfter. Fix the test " +
+                    "instead of skipping it.",
+                kind = MORE_SKIPS
             ).takeIf { skipsAfter > skipsBefore }
         )
     }
@@ -136,14 +138,14 @@ class Weakening(
                 .flatMap { it.diff.assertions }
         )
 
-    private fun thresholds(path: String): List<Violation> {
+    private fun thresholds(path: String): List<Issue> {
         val old = requiredBaseText(path)
         val current = requiredCurrentText(path)
         if (old == null || current == null) return emptyList()
         val before = numbers(old)
         val after = numbers(current)
         return after.filter { (key, value) -> before[key]?.let { value < it } == true }.map { (key, value) ->
-            Violation(path, null, "[$RULE] The change lowers $key from ${before[key]} to $value.")
+            Issue(path, null, "The change lowers $key from ${before[key]} to $value.", kind = LOWERED_THRESHOLD)
         }
     }
 
@@ -163,7 +165,10 @@ class Weakening(
     private fun requiredCurrentText(path: String): String? = context.read(path, strict = true)
 
     companion object {
-        const val RULE = "change-weakens-test"
+        const val RULE = "workaround"
+        private const val FEWER_ASSERTIONS = "fewer-assertions"
+        private const val MORE_SKIPS = "more-skipped-tests"
+        private const val LOWERED_THRESHOLD = "lowered-threshold"
         private val THRESHOLD = Regex("(?i)threshold|minimum|coverage")
     }
 }

@@ -35,72 +35,30 @@ quote = "failOnFlakyTests: Whether to exit with an error if any tests are marked
 
 [[native]]
 tool = "eslint-plugin-playwright"
-rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test with disallowFixme: true"]
-covers = ["assertion-not-awaited", "focused-test", "skip-without-reason"]
+configured = [{ file = "package.json", contains = '"eslint-plugin-playwright"' }]
+rules = [
+  "missing-playwright-await",
+  "no-focused-test",
+  "no-skipped-test with disallowFixme: true",
+  "require-annotation-reason",
+  "valid-expect",
+  "no-wait-for-timeout",
+]
+covers = ["neverfail-test", "fixed-wait"]
+variations = ["A check that is skipped or ignored", "A fixed wait"]
 references = ["eslint-playwright-await", "eslint-playwright-focused", "eslint-playwright-skipped"]
 
 [[native]]
 tool = "playwright.config"
-rules = ["forbidOnly: !!process.env.CI"]
-covers = ["focused-test"]
-references = ["playwright-forbid-only"]
+configured = [{ file = "playwright.config.*", contains = '\bforbidOnly\b' }]
+rules = ["forbidOnly: !!process.env.CI", "failOnFlakyTests: !!process.env.CI"]
+covers = ["neverfail-test", "flaky-test"]
+variations = ["A retry that hides a flaky test"]
+references = ["playwright-forbid-only", "playwright-testconfig"]
 
 [[rule]]
-id = "assertion-not-awaited"
-references = ["eslint-playwright-await"]
-bad = '''
-test('shows the order', async ({ page }) => {
-  expect(page.getByRole('heading')).toBeVisible()
-})
-'''
-good = '''
-test('shows the order', async ({ page }) => {
-  await expect(page.getByRole('heading')).toBeVisible()
-})
-'''
-
-[[rule]]
-id = "focused-test"
-references = ["eslint-playwright-focused"]
-bad = '''
-test.only('shows the order', async ({ page }) => {})
-'''
-good = '''
-test('shows the order', async ({ page }) => {})
-'''
-
-[[rule]]
-id = "skip-without-reason"
-references = ["eslint-playwright-skipped"]
-bad = '''
-test.skip('shows the order', async ({ page }) => {})
-test.fixme('shows the total', async ({ page }) => {})
-'''
-good = '''
-test('shows the order', async ({ page }) => {})
-'''
-
-[[rule]]
-id = "assertion-without-check"
-bad = '''
-expect(page.getByRole('heading'))
-'''
-good = '''
-await expect(page.getByRole('heading')).toBeVisible()
-'''
-
-[[rule]]
-id = "retry-hides-flaky-test"
-references = ["playwright-testconfig"]
-bad = '''
-test.describe.configure({ retries: 2 })
-'''
-good = '''
-test.describe.configure({ mode: 'serial' })
-'''
-
-[[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 test('shows the order', async ({ page }) => {
   expect(true).toBe(true)
@@ -113,7 +71,8 @@ test('shows the order', async ({ page }) => {
 '''
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 expect(() => parseOrder('')).toThrow()
 '''
@@ -121,28 +80,13 @@ good = '''
 expect(() => parseOrder('')).toThrow(OrderError)
 '''
 
-[[rule]]
-id = "fixed-sleep"
-bad = '''
-test('saves the order', async ({ page }) => {
-  await page.getByRole('button', { name: 'Save' }).click()
-  await page.waitForTimeout(500)
-})
-'''
-good = '''
-test('saves the order', async ({ page }) => {
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('status')).toHaveText('Saved')
-})
-'''
-
 [[not-applicable]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is test code, which a reviewer judges."
 
 # Playwright locators search the page for an element by its text, label, placeholder, alternative text, or title, so
-# `repeats-production-text` does not read a text in their arguments as a test input.
-[searches]
+# `fragile-test` does not read a text in their arguments as a test input.
+[queries]
 calls = ['getBy(?:Text|Label|Placeholder|AltText|Title)']
 
 [diff]

@@ -110,15 +110,14 @@ class DataFiles(
             when (extension(path)) {
                 "tsv" -> text.lines().flatMap { it.split('\t') }
                 "csv" -> csv(text)
-                else -> runCatching { strings(Json.parse(text)) }.getOrDefault(emptyList())
+                else -> json(text)
             }.filter { it.isNotBlank() }
 
-        private fun strings(value: Any?): List<String> =
-            when (value) {
-                is String -> listOf(value)
-                is List<*> -> value.flatMap(::strings)
-                is Map<*, *> -> value.values.flatMap(::strings)
-                else -> emptyList()
+        private fun json(text: String): List<String> =
+            try {
+                Json.strings(text).map { it.second }
+            } catch (_: Json.JsonException) {
+                emptyList()
             }
 
         // External: https://www.rfc-editor.org/rfc/rfc4180#section-2 a quoted field holds commas, line breaks, and ""

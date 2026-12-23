@@ -1,16 +1,13 @@
 package de.seuhd.codeslop.cli.catalog
 
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
-import de.seuhd.codeslop.cli.writing.WritingDetector
-import de.seuhd.codeslop.cli.writing.detectors.CharactersDetector
-import de.seuhd.codeslop.cli.writing.detectors.WordsDetector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -29,14 +26,12 @@ class CatalogCheckLayersTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Finding> = emptyList()
+        ): List<DetectorIssue> = emptyList()
     }
 
     private class Tool(
         override val tool: String
     ) : MutationAdapter {
-        override val languages: Set<String> = emptySet()
-
         override fun parse(report: Path): MutationReport = error("unused")
     }
 
@@ -50,17 +45,16 @@ class CatalogCheckLayersTest {
 
     private fun documents(): Map<String, String> {
         val resources = Resources(plugin)
-        return CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList(), resources).render()
+        return CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList()).render()
     }
 
-    private fun violations(
+    private fun issues(
         detectors: List<Detector> = emptyList(),
         tools: List<MutationAdapter> = emptyList(),
-        writing: List<WritingDetector> = emptyList(),
         documents: Map<String, String>? = null
-    ): List<Violation> {
-        val check = CatalogCheck(Resources(plugin), detectors, tools, Languages.all, writingDetectors = writing)
-        return check.check(documents ?: documents()).violations
+    ): List<Issue> {
+        val check = CatalogCheck(Resources(plugin), detectors, tools, Languages.all)
+        return check.check(documents ?: documents()).issues
     }
 
     private fun rule(
@@ -71,16 +65,16 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `a detector of a known profile among others passes, and one of an unknown profile fails`() {
-        write("rules/tests.toml", rule("runner-skips-test-form"))
+        write("rules/tests.toml", rule("neverfail-test"))
         write("profiles/kotlin/jvm/profile.toml", "")
         write("profiles/kotlin/junit5/profile.toml", "")
         val name = Fake::class.java.name
 
         assertThat(
-            violations(listOf(Fake("runner-skips-test-form", "kotlin/junit5"))).filter { it.path == name }
+            issues(listOf(Fake("neverfail-test", "kotlin/junit5"))).filter { it.path == name }
         ).isEmpty()
         assertThat(
-            violations(listOf(Fake("runner-skips-test-form", "kotlin/other")))
+            issues(listOf(Fake("neverfail-test", "kotlin/other")))
                 .filter {
                     it.path == name
                 }.map { it.message }
@@ -92,40 +86,40 @@ class CatalogCheckLayersTest {
     fun `a rule that a catalog defines twice fails once, and the rules defined once pass`() {
         write(
             "rules/tests.toml",
-            rule("runner-skips-test-form") + rule("undiscovered-test") + rule("runner-skips-test-form")
+            rule("neverfail-test") + rule("undiscovered-test") + rule("neverfail-test")
         )
 
         val keys = Regex("""[a-z]+(?:-[a-z]+)+""")
-        assertThat(violations().map { it.path to keys.findAll(it.message).map { key -> key.value }.toList() })
-            .containsExactly("rules/" to listOf("runner-skips-test-form"))
+        assertThat(issues().map { it.path to keys.findAll(it.message).map { key -> key.value }.toList() })
+            .containsExactly("rules/" to listOf("neverfail-test"))
     }
 
     @Test
     fun `a judgment rule with the detector of another rule passes`() {
         write(
             "rules/tests.toml",
-            rule("judged-rule") + rule("runner-skips-test-form", extra = "checked-by = [\"profiles\"]\n")
+            rule("judged-rule") + rule("neverfail-test", extra = "checked-by = [\"profiles\"]\n")
         )
-        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\ngood = 'b'\n")
+        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"neverfail-test\"\nbad = 'a'\ngood = 'b'\n")
 
-        fun judged(detector: Fake) = violations(listOf(detector)).filter { it.message.startsWith("judged-rule:") }
+        fun judged(detector: Fake) = issues(listOf(detector)).filter { it.message.startsWith("judged-rule:") }
 
-        assertThat(judged(Fake("runner-skips-test-form", "kotlin/jvm"))).isEmpty()
+        assertThat(judged(Fake("neverfail-test", "kotlin/jvm"))).isEmpty()
         assertThat(judged(Fake("judged-rule", "kotlin/jvm")).map { it.path }).containsExactly("rules/tests.toml")
     }
 
     @Test
     fun `a profile fails for each unknown rule of its entries, its exceptions, and its native tools`() {
-        write("rules/tests.toml", rule("runner-skips-test-form"))
+        write("rules/tests.toml", rule("neverfail-test"))
         write(
             "profiles/kotlin/jvm/profile.toml",
-            "[[rule]]\nid = \"X1\"\n[[rule]]\nid = \"runner-skips-test-form\"\n[[not-applicable]]\nid = \"X2\"\n" +
+            "[[rule]]\nid = \"X1\"\n[[rule]]\nid = \"neverfail-test\"\n[[not-applicable]]\nid = \"X2\"\n" +
                 "reason = \"r\"\n" +
-                "[[native]]\ntool = \"t\"\ncovers = [\"X3\", \"runner-skips-test-form\"]\n"
+                "[[native]]\ntool = \"t\"\ncovers = [\"X3\", \"neverfail-test\"]\n"
         )
 
         assertThat(
-            violations()
+            issues()
                 .filter { it.path == "profiles/kotlin/jvm/profile.toml" }
                 .mapNotNull { Regex("""[XN]\d""").find(it.message)?.value }
         ).containsExactlyInAnyOrder("X1", "X2", "X3")
@@ -133,19 +127,19 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `an example needs a bad and a good text, and a detector of every profile needs one complete profile`() {
-        write("rules/tests.toml", rule("runner-skips-test-form", "deterministic", "checked-by = [\"profiles\"]\n"))
-        val complete = "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\ngood = 'b'\n"
+        write("rules/tests.toml", rule("neverfail-test", "deterministic", "checked-by = [\"profiles\"]\n"))
+        val complete = "[[rule]]\nid = \"neverfail-test\"\nbad = 'a'\ngood = 'b'\n"
         write("profiles/kotlin/jvm/profile.toml", complete)
         write("profiles/kotlin/junit5/profile.toml", complete)
-        val all = violations(listOf(Fake("runner-skips-test-form", Detector.ANY)))
-        val one = violations(listOf(Fake("runner-skips-test-form", "kotlin/jvm")))
-        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\n")
+        val all = issues(listOf(Fake("neverfail-test", Detector.ANY)))
+        val one = issues(listOf(Fake("neverfail-test", "kotlin/jvm")))
+        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"neverfail-test\"\nbad = 'a'\n")
 
-        assertThat((violations(listOf(Fake("runner-skips-test-form", "kotlin/jvm"))) - one.toSet()).map { it.path })
+        assertThat((issues(listOf(Fake("neverfail-test", "kotlin/jvm"))) - one.toSet()).map { it.path })
             .containsExactly("profiles/kotlin/jvm/profile.toml")
-        assertThat(violations(listOf(Fake("runner-skips-test-form", Detector.ANY))) - all.toSet()).isEmpty()
-        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\ngood = 'b'\n")
-        assertThat((violations(listOf(Fake("runner-skips-test-form", Detector.ANY))) - all.toSet()).map { it.path })
+        assertThat(issues(listOf(Fake("neverfail-test", Detector.ANY))) - all.toSet()).isEmpty()
+        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"neverfail-test\"\ngood = 'b'\n")
+        assertThat((issues(listOf(Fake("neverfail-test", Detector.ANY))) - all.toSet()).map { it.path })
             .containsExactly("profiles/")
     }
 
@@ -153,8 +147,8 @@ class CatalogCheckLayersTest {
     fun `a mutation tool needs its guide, and a guide needs its tool`() {
         write("mutation/foo/README.md", "# Foo\n")
 
-        assertThat(violations(tools = listOf(Tool("foo")))).isEmpty()
-        assertThat(violations(tools = listOf(Tool("bar"))).map { it.path })
+        assertThat(issues(tools = listOf(Tool("foo")))).isEmpty()
+        assertThat(issues(tools = listOf(Tool("bar"))).map { it.path })
             .containsExactly("mutation/bar/README.md", "mutation/foo/")
     }
 
@@ -162,11 +156,11 @@ class CatalogCheckLayersTest {
     fun `a general rule fails on the name of a framework or of a native tool of a profile`() {
         write(
             "rules/tests.toml",
-            rule("runner-skips-test-form", extra = "principle = \"Run Fancytool before Junit5.\"\n")
+            rule("neverfail-test", extra = "principle = \"Run Fancytool before Junit5.\"\n")
         )
         write("profiles/kotlin/junit5/profile.toml", "[[native]]\ntool = \"Fancytool\"\n")
 
-        assertThat(violations().map { it.path to it.message.substringAfterLast(' ') })
+        assertThat(issues().map { it.path to it.message.substringAfterLast(' ') })
             .containsExactlyInAnyOrder("rules/tests.toml" to "Fancytool", "rules/tests.toml" to "junit5")
     }
 
@@ -175,32 +169,10 @@ class CatalogCheckLayersTest {
         write("rules/models.toml", rule("model-order-dependent-flows"))
         val current = documents()
 
-        assertThat(violations(documents = current)).isEmpty()
-        assertThat(violations(documents = current + ("docs/catalog/models.md" to "old")).map { it.path })
-            .containsExactly("docs/catalog/models.md")
-        assertThat(violations(documents = current + ("docs/catalog/a.md" to "x")).map { it.path })
+        assertThat(issues(documents = current)).isEmpty()
+        assertThat(issues(documents = current + (CatalogDocs.PATH to "old")).map { it.path })
+            .containsExactly(CatalogDocs.PATH)
+        assertThat(issues(documents = current + ("docs/catalog/a.md" to "x")).map { it.path })
             .containsExactly("docs/catalog/a.md")
-    }
-
-    @Test
-    fun `a writing rule needs a known detector and complete examples, and a detector needs a rule`() {
-        write(
-            "rules/writing.toml",
-            rule(
-                "no-typographic-characters",
-                "heuristic",
-                "detector = \"words\"\nkinds = [\"doc\", \"commit\"]\nwords = { a = \"b\" }\n" +
-                    "examples = [{ kind = \"doc\", bad = \"a\", good = \"b\" }, { kind = \"commit\", bad = \"a\" }]\n"
-            )
-        )
-
-        assertThat(
-            violations(writing = listOf(WordsDetector(), CharactersDetector())).map {
-                it.path to
-                    (" commit" in it.message)
-            }
-        ).containsExactlyInAnyOrder("rules/writing.toml" to true, CharactersDetector::class.java.name to false)
-        assertThat(violations(writing = listOf(CharactersDetector())).filter { it.path == "rules/writing.toml" })
-            .anyMatch { "words" in it.message }
     }
 }

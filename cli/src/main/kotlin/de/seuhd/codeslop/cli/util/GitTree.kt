@@ -31,28 +31,16 @@ class GitTree(
     val paths: List<String> get() = entries.keys.toList()
 
     /**
-     * The bytes of the regular file at [path], or null when it is absent, a symbolic link, or over
-     * [RepositoryPaths.MAX_FILE_SIZE]. With [strict], a file over the limit or a blob that Git does not return throws.
+     * The bytes of the regular file at [path], or null when it is absent or a symbolic link. With [strict], a blob that
+     * Git does not return throws.
      */
     fun bytes(
         path: String,
         strict: Boolean = false
     ): ByteArray? {
         val entry = entries[path]?.takeIf { it.mode in REGULAR } ?: return null
-        val size =
-            Git
-                .exec(root, listOf("cat-file", "-s", entry.id))
-                ?.takeIf { it.code == 0 }
-                ?.text
-                ?.toLongOrNull()
-        val bytes = size?.takeIf { it <= RepositoryPaths.MAX_FILE_SIZE }?.let { blob(entry.id) }
-        check(bytes != null || !strict) {
-            if (size != null && size > RepositoryPaths.MAX_FILE_SIZE) {
-                "it has $size bytes at $revision, over the limit of ${RepositoryPaths.MAX_FILE_SIZE} bytes"
-            } else {
-                "Git does not return its blob at $revision"
-            }
-        }
+        val bytes = blob(entry.id)
+        check(bytes != null || !strict) { "Git does not return its blob at $revision" }
         return bytes
     }
 

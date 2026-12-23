@@ -101,10 +101,11 @@ class GoBuildTest {
     }
 
     @Test
-    fun `counts a constraint with more tags of platforms than it can try as one that can hold`() {
-        val many = (listOf("e2e") + (1..13).map { "go1.$it" }).joinToString(" && ")
+    fun `decides a constraint with many release tags by its cases`() {
+        val never = (listOf("e2e") + (1..13).map { "go1.$it" }).joinToString(" && ")
+        val some = (1..13).joinToString(" && ") { "go1.$it" }
 
-        assertThat(excluded("//go:build $many")).isFalse()
-        assertThat(excluded("//go:build ${(listOf("e2e") + (1..12).map { "go1.$it" }).joinToString(" && ")}")).isTrue()
+        assertThat(excluded("//go:build $never")).isTrue()
+        assertThat(excluded("//go:build $some")).isFalse()
     }
 }

@@ -1,117 +1,112 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.check.row
 
 /**
- * The output of `check-review` for the commits pushed to [ref] (ADR 016). For each run of uncovered commits, it gives
- * the command for a short or a full review, depending on the changed lines. An open finding gets the command for the
- * verification pass, the only way to close it. When a pushed commit has a defect that a later record closed, it asks
- * to push the fix with it. The notes name the records that cover the push, with their cost, and the new base of a
- * rebase.
+ * The decision of `check-push` on the tip of a push to [ref] or of a range (ADR 027). An open issue of a
+ * record that ends at the tree of the tip refuses the push, unless a later record names that record with `--previous`.
+ * Otherwise a record that starts at a tree of the remote, ends at the tree of the tip, and has no open issue passes the
+ * push, and so does a change from a tree of the remote to the tip that holds only exempt changes. Else the output
+ * gives the command for a short or a full review, by the changed lines.
  */
 class PushReport(
     private val trees: Trees,
     private val ref: String,
     private val review: ReviewConfig,
-    private val chained: (String) -> Int = { 0 }
+    private val exempt: ExemptChanges
 ) {
+    /**
+     * The rows for the pushed commit [tip]. [starts] holds at least one commit of the remote, or the empty tree, where
+     * a record may start.
+     */
     fun report(
-        pushed: List<String>,
-        result: Coverage.Result
+        tip: String,
+        starts: List<String>,
+        records: List<ReviewRecord>
     ): CheckResult {
-        val uncovered =
-            runs(
-                pushed,
-                buildSet {
-                    addAll(result.uncovered)
-                    removeAll(result.fixed.keys)
-                    removeAll(result.blocked)
-                }
-            ).map(::uncovered)
-        val fixed = result.fixed.map { (commit, blocks) -> fixed(commit, blocks) }
-        val findings =
-            result.findings.flatMap { (id, findings) ->
-                findings.map {
-                    val place = "${it.severity}, ${it.places.joinToString()}, ${it.title}"
-                    val finding = "${it.id} of the review record ${it.record.take(SHORT)} is ${it.state}: $place"
-                    Violation(
-                        ref,
-                        null,
-                        "$finding. Close it with a verification pass: adversarial-review-diff --previous $id"
-                    )
-                }
+        val tree = checkNotNull(trees.tree(tip))
+        val bases = starts.associateWith { checkNotNull(trees.tree(it)) }
+        val ending = records.filter { ends(it, tree) }
+        val continued = ending.mapNotNull { it.previous }.toSet()
+        val open =
+            ending
+                .filter { it.id !in continued }
+                .flatMap { record -> record.issues.filter { it.open }.map { open(record, it) } }
+        val covering =
+            ending.firstOrNull { record ->
+                record.base.tree in bases.values && record.issues.none { it.open }
             }
-        val records =
-            result.used.map { record ->
-                val witness = if (record.witnessed) "" else ", unwitnessed"
-                "$ref: the review record ${record.id.take(
-                    SHORT
-                )} (${record.kind}$witness, ${record.cost}) covers the push."
+        return when {
+            open.isNotEmpty() -> {
+                CheckResult(issues = open)
             }
-        val rebased =
-            result.rebased.distinct().map {
-                "$ref: the change was rebased onto ${it.take(SHORT)}, and no review covered the two together."
+
+            covering != null -> {
+                val id = RecordStore.short(covering.id)
+                CheckResult(
+                    notes = listOf(row(REVIEWED, "the review record $id (${covering.kind}) covers the push.", ref))
+                )
             }
-        return CheckResult(
-            violations =
-                buildList {
-                    addAll(uncovered)
-                    addAll(findings)
-                    addAll(fixed)
-                },
-            notes =
-                records + rebased
-        )
+
+            bases.values.any { exempt.exempt(it, tree) } -> {
+                CheckResult()
+            }
+
+            else -> {
+                CheckResult(issues = listOf(uncovered(tip, tree, bases)))
+            }
+        }
     }
 
-    private fun uncovered(run: List<String>): Violation {
-        val from = trees.parents(run.first()).firstOrNull()
-        val start = from?.let(trees::tree) ?: trees.emptyTree
-        val lines =
-            trees.diffs
-                .changedLines(start, checkNotNull(trees.tree(run.last())))
-                .values
-                .sum()
-        val kind = if (lines + chained(start) < review.shortLines) "a short review" else "a full review"
-        val commits = run.joinToString { "${it.take(SHORT)} (${trees.subject(it)})" }
-        val command = "adversarial-review-diff ${from ?: ReviewRange.EMPTY}..${run.last()}"
-        return Violation(
+    // ADR-027 a commit of a reviewed working tree may add some of the untracked files that the review read
+    private fun ends(
+        record: ReviewRecord,
+        tree: String
+    ): Boolean =
+        record.head.tree == tree ||
+            (record.worktree && trees.matchesWithout(record.head.tree, tree, record.untracked))
+
+    private fun open(
+        record: ReviewRecord,
+        issue: RecordIssue
+    ): Issue {
+        val place = "${issue.severity}, ${issue.places.joinToString()}, ${issue.title}"
+        val message = "${issue.id} of the review record ${RecordStore.short(record.id)} is ${issue.state}: $place"
+        val next =
+            "Close it with a follow-up: review-rework ${record.id}, or after a rework of [review] short-lines = " +
+                "${review.shortLines} changed lines or more, with a full review: review-diff --previous ${record.id}"
+        return Issue(ref, null, "$message. $next", kind = OPEN_ISSUE)
+    }
+
+    private fun uncovered(
+        tip: String,
+        tree: String,
+        bases: Map<String, String>
+    ): Issue {
+        val (base, lines) =
+            bases
+                .map { (base, from) ->
+                    base to exempt.reviewed(from, tree).values.sum()
+                }.minBy { it.second }
+        val kind = if (lines < review.shortLines) "a short review" else "a full review"
+        val from = if (base == trees.emptyTree) ReviewRange.EMPTY else base
+        return Issue(
             ref,
             null,
-            "no review record covers the trees of $commits. Run $kind of $lines changed lines: $command"
+            "no review record covers the change to ${tip.take(SHORT)} (${trees.subject(tip)}). Run $kind of $lines " +
+                "changed lines: review-diff $from..$tip",
+            kind = UNCOVERED
         )
     }
 
-    private fun fixed(
-        commit: String,
-        blocks: List<RecordChain.Block>
-    ): Violation {
-        val closed =
-            blocks.joinToString { block ->
-                val record = checkNotNull(block.closed)
-                "${block.finding.id} of the review record ${block.finding.record.take(SHORT)}, which " +
-                    "${record.id.take(SHORT)} closed at ${record.head.commit?.take(SHORT)}"
-            }
-        val subject = "${commit.take(SHORT)} (${trees.subject(commit)})"
-        return Violation(ref, null, "$subject has the defect $closed. Push the fix commit together with it.")
-    }
-
-    private fun runs(
-        pushed: List<String>,
-        uncovered: Set<String>
-    ): List<List<String>> =
-        pushed
-            .fold(mutableListOf<MutableList<String>>()) { runs, commit ->
-                when {
-                    commit !in uncovered -> runs.add(mutableListOf())
-                    runs.isEmpty() -> runs.add(mutableListOf(commit))
-                    else -> runs.last().add(commit)
-                }
-                runs
-            }.filter { it.isNotEmpty() }
-
     private companion object {
+        // External: https://docs.kernel.org/process/submitting-patches.html a commit ID shortened to its
+        // first 12 characters
         const val SHORT = 12
+        const val UNCOVERED = "commit-without-review-record"
+        const val OPEN_ISSUE = "open-issue"
+        const val REVIEWED = "reviewed-push"
     }
 }

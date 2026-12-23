@@ -9,14 +9,14 @@ doc-lead = '^\s*func(?:tion)?\s+[A-Za-z_]'
 function-lead = '(?<![\w$])func(?:tion)?\s+[A-Za-z_]\w*\s*'
 directives = []
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "BEGIN { FS = \"\\t\" }\n# Skip the second line of each port.\nseen[$1, $2]++ { next }\n{ print $1 }"
 good = "BEGIN { FS = \"\\t\" }\n# ADR-012 lsof lists a port once for each address\nseen[$1, $2]++ { next }\n{ print $1 }"
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = """
 BEGIN { FS = "\\t" }

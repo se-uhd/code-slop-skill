@@ -7,23 +7,25 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The files in the tree of a revision, which `change-weakens-test` reads as the base of a change. */
+/** The files in the tree of a revision, which `workaround` reads as the base of a change. */
 class GitTreeTest {
     @TempDir
     lateinit var work: Path
 
     @Test
-    fun `reads a file up to the size limit, and a larger one as none or as a failure when strict`() {
+    fun `reads a file of any size, and a blob that Git does not return as none or as a failure when strict`() {
         val repository = Repository(work.resolve("repo"))
-        repository.write("small.txt", "x".repeat(LIMIT))
-        repository.write("large.txt", "x".repeat(LIMIT + 1))
+        repository.write("large.txt", "x".repeat(LARGE))
         repository.commit()
+        repository.git("update-index", "--add", "--cacheinfo", "100644,${"1".repeat(HASH)},lost.txt")
+        val written = repository.git("write-tree", "--missing-ok")
+        repository.git("update-ref", "HEAD", repository.git("commit-tree", written, "-p", "HEAD", "-m", "test: lose"))
         val tree = GitTree(repository.root, "HEAD")
 
-        assertThat(tree.bytes("small.txt", strict = true)).hasSize(LIMIT)
-        assertThat(tree.bytes("large.txt")).isNull()
+        assertThat(tree.bytes("large.txt", strict = true)).hasSize(LARGE)
+        assertThat(tree.bytes("lost.txt")).isNull()
         assertThat(tree.bytes("missing.txt", strict = true)).isNull()
-        assertThatThrownBy { tree.bytes("large.txt", strict = true) }
+        assertThatThrownBy { tree.bytes("lost.txt", strict = true) }
             .isInstanceOf(IllegalStateException::class.java)
     }
 
@@ -55,7 +57,7 @@ class GitTreeTest {
     }
 
     private companion object {
-        const val LIMIT = 2_000_000
+        const val LARGE = 2_000_001
         const val HASH = 40
     }
 }

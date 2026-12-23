@@ -5,9 +5,6 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
-import de.seuhd.codeslop.cli.lang.enclosing
-import de.seuhd.codeslop.cli.lang.enclosings
-import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.word
 
 internal object Script {
@@ -99,32 +96,6 @@ internal object Script {
         }
     }
 
-    /**
-     * Whether the value of the expression that starts at [start] is awaited, returned, assigned, or passed on. The
-     * value of an expression statement is not used, so a promise in it is lost.
-     */
-    fun used(
-        tokens: Tokens,
-        start: Int
-    ): Boolean {
-        var index = start - 1
-        var result: Boolean? = null
-        while (result == null && index >= 0) {
-            val token = tokens[index]
-            val ended = tokens.line(index) != tokens.line(index + 1) && !continues(token, tokens[index + 1])
-            val open = if (token.kind == Token.Kind.SYMBOL && token.text in CLOSING) tokens.pair(index)?.first else null
-            result =
-                when {
-                    ended || token.isWord("void") -> false
-                    token.kind == Token.Kind.SYMBOL -> usedBy(tokens, token, open)
-                    else -> token.isWord(*USING_WORDS.toTypedArray()).takeIf { it }
-                }
-            if (result == null && open != null) index = open
-            index--
-        }
-        return result ?: false
-    }
-
     data class Assertion(
         val chain: Chain,
         val entry: Int
@@ -138,12 +109,6 @@ internal object Script {
                 }
 
         val negated: Boolean get() = rest.any { it.name == "not" }
-
-        val asynchronous: Boolean get() =
-            chain.links[entry].name == "poll" ||
-                rest.any { it.name == "resolves" || it.name == "rejects" }
-
-        val matcher: String? get() = rest.takeWhile { it.name !in PROMISE }.lastOrNull { it.called }?.name
     }
 
     fun assertions(file: SourceFile): List<Assertion> =
@@ -157,73 +122,11 @@ internal object Script {
             Assertion(chain, entry)
         }
 
-    fun awaited(
-        tokens: Tokens,
-        start: Int
-    ): Boolean = AwaitScan(tokens, start).run()
-
     fun constantlyTrue(
         tokens: Tokens,
         range: IntRange
     ): Boolean =
         Expressions.literal(tokens, range) && tokens[range.last].text !in setOf("false", "0", "null", "undefined", "")
-}
-
-private class AwaitScan(
-    private val tokens: Tokens,
-    start: Int
-) {
-    private var index = start - 1
-    private var nested = false
-    private var result: Boolean? = null
-
-    fun run(): Boolean {
-        while (result == null && index >= 0) {
-            val token = tokens[index]
-            val ended = !nested && tokens.line(index) != tokens.line(index + 1) && !continues(token, tokens[index + 1])
-            result =
-                when {
-                    ended || token.isWord("void") -> false
-                    token.kind == Token.Kind.SYMBOL -> symbol(token)
-                    token.isWord("await", "return") -> !inForEach(tokens, index)
-                    else -> null
-                }
-            index--
-        }
-        return result ?: false
-    }
-
-    private fun symbol(token: Token): Boolean? =
-        when (token.text) {
-            in CLOSING -> jump(tokens.pair(index)?.first)
-            "," -> jump(tokens.enclosing(index)).also { nested = true }
-            "(", "[" -> null.also { nested = true }
-            "{", ";" -> false
-            "=>" -> !inForEach(tokens, index)
-            else -> null
-        }
-
-    private fun jump(target: Int?): Boolean? =
-        if (target == null || tokens.isSymbol(target, "{")) false else null.also { index = target }
-
-    private fun inForEach(
-        tokens: Tokens,
-        index: Int
-    ): Boolean {
-        val head = if (tokens.isSymbol(index, "=>")) index - 1 else functionHead(tokens, index)
-        val parameters = head?.let { if (tokens.isSymbol(it, ")")) tokens.pair(it)?.first else it }
-        val call = parameters?.let { tokens.enclosing(it) }?.takeIf { tokens.isSymbol(it, "(") }
-        val discarded = call != null && tokens.isWord(call - 1, "map", "flatMap") && !Script.used(tokens, call - 1)
-        return call != null && (tokens.isWord(call - 1, "forEach") || discarded)
-    }
-
-    private fun functionHead(
-        tokens: Tokens,
-        index: Int
-    ): Int? =
-        tokens.enclosings(index).firstOrNull { tokens.isSymbol(it, "{") }?.let { open ->
-            if (tokens.isSymbol(open - 1, "=>")) open - 2 else open - 1
-        }
 }
 
 private fun name(
@@ -234,32 +137,6 @@ private fun name(
     return tokens.word(parameter.first)?.takeIf { typed }
 }
 
-private fun usedBy(
-    tokens: Tokens,
-    token: Token,
-    open: Int?
-): Boolean? =
-    when (token.text) {
-        in CLOSING -> if (open == null || tokens.isSymbol(open, "{")) false else null
-        in MEMBER -> null
-        else -> token.text !in ENDING
-    }
-
-private fun continues(
-    before: Token,
-    after: Token
-): Boolean =
-    when {
-        after.kind == Token.Kind.SYMBOL && after.text !in setOf("(", "[", "{", "!", "++", "--", "-", "+") -> true
-        before.kind == Token.Kind.SYMBOL -> before.text !in ENDING_SYMBOLS
-        else -> before.isWord(*CONTINUING_WORDS.toTypedArray())
-    }
-
 private val CLOSING = setOf(")", "]", "}")
 private val FUNCTION_BODY = setOf("=>", "{", ":")
-private val MEMBER = setOf(".", "?.", "!")
-private val ENDING = setOf("{", ";")
-private val USING_WORDS = setOf("await", "return", "yield", "new", "typeof", "in", "of", "instanceof")
-private val CONTINUING_WORDS =
-    setOf("await", "return", "void", "typeof", "new", "in", "of", "instanceof", "yield", "async")
 private val ENDING_SYMBOLS = setOf(")", "]", "}", "++", "--", "!")

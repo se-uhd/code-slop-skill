@@ -1,0 +1,23 @@
+# Review
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+| ID | Severity | Files | Status |
+| --- | --- | --- | --- |
+| I2 | major | `a.sh:3` | open |
+
+## 4. Deterministic checks
+
+None.
+
+## 5. Refuted issues
+
+None.

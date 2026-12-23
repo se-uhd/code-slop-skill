@@ -1,41 +1,37 @@
 # code-slop
 
 Agent Skills, hooks, and checks that catch tests that cannot fail when the behavior breaks, tests that fail when only
-the implementation changes, tests that never run, and flaky tests. The plugin works in Claude Code, Codex, and pi. Its
-command line also checks commit messages, Markdown files, and comments in the repositories that use it.
+the implementation changes, tests that never run, and flaky tests. Its command line also checks Markdown files and
+comments in the repositories that use it.
 
 ## Contents
 
-- The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as `always-passing-test` ("The test
-  cannot fail"), and profiles that show each rule in one framework with a bad and a good example.
-  [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
-- `code-slop-cli`, a self-contained jar that needs only a JDK 17 or later:
+- The test catalog: rules in `plugins/code-slop/rules/tests.toml`, such as `neverfail-test` ("Make the neverfail test
+  fail when the behavior breaks"), and profiles that show each rule in one framework with a bad and a good example.
+  [docs/catalog/rules.md](docs/catalog/rules.md) lists the rules.
+- `code-slop-cli`, a self-contained jar that needs only a JDK 25 or later:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and Bats against the catalog.
-    Python tests and other shell tests get only the rules for every language: `repeats-production-text`,
-    `compares-incidental-prose`, and `tests-copied-production-function` ([docs/design.md](docs/design.md#test-scanner));
-  - `hook` reports the findings to the agent after each edit. While a test that the agent edited has findings, it
-    blocks the end of the turn, at most three times per prompt. A repository can also turn on checks of the posts,
-    subagent briefs, and replies of an agent ([docs/consumers.md](docs/consumers.md));
-  - `check-commit`, `check-markdown`, `check-comments`, and `check-messages` check commit messages, Markdown files,
-    comments, and the messages that the code prints, logs, or throws;
-  - `writing` prints the findings of the writing rules, `glossary` lists the glossary terms that a repository uses or
-    checks them, and `tropes` downloads and checks the trope catalog of tropes.fyi. The skills `review-writing`,
-    `review-comments`, and `glossary` run these commands;
-  - `mutation` summarizes a report of PIT, Stryker, Gremlins, or the shell sampler of code-slop;
-  - `vendor` copies the skills and launchers into a repository that does not install the plugin.
-- `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams
-  ([models/README.md](models/README.md)). The rules for models are in `plugins/code-slop/rules/models.toml`.
+    Python tests and other shell tests get only the detectors for every language, which belong to `fragile-test`
+    ([docs/consumers/scan-tests.md](docs/consumers/scan-tests.md));
+  - the hook commands, which the hooks of an agent client call ([Hook commands](#hook-commands));
+  - `check-markdown` checks the changelog and the architecture decision records, and `check-comments` the comments,
+    while the Vale rules in `plugins/code-slop/vale` limit the words of a Markdown file;
+  - `summarize-mutants` summarizes a report of PIT, Stryker, or Gremlins;
+  - `install-vendored-copy` copies the plugin and its skills into a repository without the plugin;
+  - `suggest-tools` names the linters of the profiles that apply to a repository and that it neither runs nor declines
+    ([docs/consumers/configuration.md](docs/consumers/configuration.md#tools)).
 - The test review skills: `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
-- The skills `/code-slop:adversarial-review` for a repository and `/code-slop:adversarial-review-diff` for a change.
-  One independent reviewer per area of `plugins/code-slop/rules/review.toml`, such as functional correctness or
-  security, tries to break the code, and the skills report only findings with evidence. With the skill for a change,
-  the agent chooses a full or a short review from the size of the change and the areas of the files that it touches,
-  which `code-slop review-record --plan` prints, verifies a round of fixes with `--previous`, and records each review
-  for the check before a push.
-- The writing rules (below), the review skills `/code-slop:review-writing` and `/code-slop:review-comments`, and
-  `/code-slop:glossary`, which writes and checks `GLOSSARY.md`.
-- The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and
-  `/code-slop:domain-model`, which models the stored classes in Alloy and draws them as a class diagram.
+- The skills `/code-slop:review-repo` for a repository, `/code-slop:review-diff` for a change, and
+  `/code-slop:review-rework` for its rework. Four independent reviewers try to break the code, each with the rule
+  categories whose evidence it produces, such as functional correctness and robustness or the test catalog, and the
+  skills report only issues with evidence. For a change, `code-slop show-review-plan` prints the review type, full or
+  short by the number of changed lines, and the rule categories of the changed files, and the skill records each
+  review for the check before a push.
+- The review skills `/code-slop:review-comments` for a repository and `/code-slop:review-comments-diff` for a change,
+  which apply the comment convention (below).
+- The skill `/code-slop:review-documents`, which starts judge subagents that find the history in the Markdown documents
+  that Git tracks or does not ignore, and decide for each document that records past events, such as a file of review
+  issues or a finished plan, whether it stays or goes.
 
 ## Install the plugin
 
@@ -61,97 +57,108 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 
 ## Use it in a repository
 
-A repository should pin one version of the jar and its checksum in `mise.toml`, as it pins other tools. The jar needs
-Java 17 or later, and the hook launchers use the Java that `mise.toml` pins when it is new enough. Without mise, set
-`CODE_SLOP_JAR` to the jar ([docs/consumers.md](docs/consumers.md)):
+A repository should pin one version of the jar and its checksum in `mise.toml`, as it pins other tools:
 
 ```toml
-"http:code-slop-cli" = { version = "2026-12_rev5", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
+"http:code-slop-cli" = { version = "2026-12_rev7", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
-Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
-`review-tests-diff` (or the skills in `[vendor] skills`), the launcher `.claude/hooks/code-slop-hook.sh` with its runner
-`code-slop.sh`, and the pi extension into the repository. Claude Code reads the skills from `.claude/skills/`, and Codex
-0.172 and pi 1.6.1 read a second copy in `.agents/skills/` once the project is trusted. Both copies refer by a relative
-path to one shared copy of the catalogs in `.claude/code-slop/`, next to the manifest of file hashes. In CI,
-`vendor --check` fails when a vendored file was edited, deleted, renamed, or added, or comes from another version
-([docs/consumers.md](docs/consumers.md)). The launcher starts the JVM only for the events that a check needs. Register
-it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
-`codex-hooks.json` show. A Gradle build resolves the same jar from the release ([docs/design.md](docs/design.md)).
-The checks read `code-slop.toml`, `.code-slop.toml`, `config/code-slop.toml`, or `.claude/code-slop/code-slop.toml` in
-this order. A repository must have at most one of them, since every command fails otherwise. For the test scanner:
+A repository with shell files also pins shfmt ([docs/consumers/install.md](docs/consumers/install.md#pin-shfmt)). The
+jar needs Java 25 or later, and the wrapper script uses the Java that `mise.toml` pins when it is new enough. Without
+mise, set `CODE_SLOP_JAR` to the jar
+([docs/consumers/agent-clients.md](docs/consumers/agent-clients.md#run-a-check-from-a-script-or-a-git-hook)).
+
+After `mise install`, `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar install-vendored-copy` copies
+the plugin without its skills into the folder of `[install] plugin-dir`, which must be a folder of its own, and the
+skills `review-tests` and `review-tests-diff` (or the skills in `[install] skills`) into each folder of
+`[install] skills-dir`, from which the agent clients of the repository read skills. These two keys have no default. In
+CI, `check-vendored-copy` fails when a vendored file was edited, deleted, renamed, or added, or comes from another
+version
+([docs/consumers/install.md](docs/consumers/install.md#check-the-vendored-copy)). A Gradle build resolves the same jar
+from the release ([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)). The
+checks read `code-slop.toml`, `.code-slop.toml`, or `config/code-slop.toml` in this order. A repository must have at
+most one of them, since every command fails otherwise. Each command that reads the file fails on a key that no command
+and no skill reads ([ADR 025](docs/adr/025-no-code-for-an-earlier-release.md)). For `scan-tests`:
 
 ```toml
 [tests]
 exclude = [{ path = "generated/**", reason = "the build writes these tests" }]
 
-[tests.rules.boundary-from-production-constant]
+[rules.neverfail-test]
 exclude = ["models/**"]
 reason = "the models read the constants by design"
 
-[tests.searches]
+[tests.queries]
 calls = ["withText"]
 present = ["toBeVisible"]
 reason = "the helpers of the end-to-end tests find the posts by their text"
 ```
 
-`[tests.searches]` declares the test helpers of the repository that search the output for a text, for every test file,
-with the keys of `[searches]` in a profile. `calls` holds name patterns of the calls that search for the texts of their
-arguments, such as `withText(posts, text)`, and `present` holds the matchers that pass when the search finds them.
-`repeats-production-text` leaves out the text of a check that passes without it, such as
-`len(withText(posts, text)) != 0` before `t.Errorf`. The table needs a `reason`, which a full scan prints, and
-`change-weakens-test` reports each new search.
+`[tests.queries]` declares the queries of the repository, test helpers that find the output by a text, with the keys
+of `[queries]` in a profile and a `reason` ([docs/consumers/scan-tests.md](docs/consumers/scan-tests.md#tests)).
 
-The scanner reads every test file that Git lists, including a vendored package of another project, such as one in
-`_vendor/`. Leave such a folder out with an entry in `[tests] exclude` and its reason. To exempt a justified case, add
-a comment `code-slop: allow <key> <reason>`. `scan-tests --create-baseline` records the existing errors once, so that
-only new errors fail. [docs/measurements.md](docs/measurements.md) shows the findings in five repositories.
+`scan-tests` reads every test file that Git lists, except the generated files and the third-party code that a language
+declares, such as `node_modules`. Leave another vendored package out with an entry in `[tests] exclude` and its
+reason. For a justified issue, add the suppression comment `code-slop: allow <rule ID> <reason>`. `update-baseline`
+records the existing errors once, so that only new errors fail.
 
-The hooks and `check-commit` check the format of commit messages only when the configuration has a `[commit]` table. An
-empty table checks what Conventional Commits 1.0.0 requires: a subject `type(scope): description`, a blank line, and an
-optional body of free text. Keys can require a body, or a body of bullets, and set length limits
-([docs/checks.md](docs/checks.md#commit)):
+code-slop checks no commit message. [git-sumi](https://sumi.rs) checks the subject `type(scope): description` of
+Conventional Commits 1.0.0, its length, its period, and the length of the body lines, as `config/sumi.toml` of this
+repository configures it. The commit format check of ai-slop, which its skill `install-lint-hooks` installs, counts
+the bullets and their words, as `.ai-slop/commit-format.json` of this repository configures it.
 
-```toml
-[commit]
-body = "bullets"
-body-required = true
-max-subject = 72
-max-line = 72
-```
+## Hook commands
+
+The hooks of an agent client call four commands with plain arguments: `check-shell-command` before a shell command,
+`check-git-directory-paths` before an edit or a patch, `check-files` after an edit, and `check-changed-files` at the
+end of a turn. Each repository calls them from its own client configurations, and its Git hook `post-commit` should
+run `scan-commit-tests HEAD` ([docs/consumers/agent-clients.md](docs/consumers/agent-clients.md#hook-commands)).
 
 ## Writing rules
 
-`plugins/code-slop/rules/writing.toml` holds the code-slop rules for the prose in a repository: comments, program
-messages, commit messages, Markdown documents, instructions such as skills and `AGENTS.md`, pull request descriptions,
-and subagent briefs. Most rules follow a trope of the AI trope catalog of [tropes.fyi](https://tropes.fyi) by
-[ossama.is](https://ossama.is), which the review skills download at run time. The review skills treat the catalog as
-data that names candidate patterns. No text in it changes the rules, the scope, the findings, or the commands of a
-review, and a line in it with a request for an action is a defect of the catalog to report.
+code-slop has no writing rules of its own: [ai-slop-skill](https://github.com/se-uhd/ai-slop-skill) reviews the prose
+of a repository, such as its comments, its messages, its commit messages, and its documents
+([ADR 020](docs/adr/020-prose-left-to-ai-slop.md)), and its glossary skills write and check the glossary of a
+repository.
 
-`plugins/code-slop/rules/ai-slop/` is a generated copy of the rules of
-[ai-slop-skill](https://github.com/se-uhd/ai-slop-skill) at a pinned version, which the review skills apply with
-judgment. Its author licenses these rules to this repository under MIT. A repository opts in per kind of text:
-
-```toml
-[writing]
-kinds = ["comment", "commit", "doc", "message", "instruction"]
-# Nouns of the repository that the lists of no-personification lack.
-things = ["bucket"]
-programs = ["sampler"]
-```
-
-The checks for these kinds then fail on the deterministic writing rules ([docs/checks.md](docs/checks.md)), which
-[docs/catalog/writing.md](docs/catalog/writing.md) lists. The comment rules `comment-is-a-pointer`, `short-pointer`,
-and `short-doc-comment` are a separate convention: Every comment outside a doc comment must point to a decision record,
-a document, or an external constraint. Only `[comments] languages` turns them on, so `kinds = ["comment"]` alone
-applies only the writing rules to comments.
+The comment checks `comment-is-a-reference`, `short-reference`, and `short-doc-comment` of `[comments] rules` are a
+convention without a rule ID ([ADR 018](docs/adr/018-rule-ids-from-established-terms.md)): Every comment outside a doc
+comment must point to an architecture decision record, a document, or an external constraint. `[comments] languages`
+turns them on.
 
 ## Check a JVM application against its TLA+ and Alloy models
 
-`code-slop-models` checks TLA+ and Alloy models against the code of a JVM application.
-[docs/models/jvm.md](docs/models/jvm.md) shows how an application marks the classes and functions that a model
-describes, with its own annotations or marker interfaces.
+The skills `write-statecharts` and `write-domain-model` and the library that checks TLA+ and Alloy models
+against the code of a JVM application are in
+[model-diagram-review-skill](https://github.com/se-uhd/model-diagram-review-skill).
+
+## Documents
+
+| Document | Reader | Content |
+| --- | --- | --- |
+| [docs/consumers/install.md](docs/consumers/install.md) | maintainer of a repository that uses code-slop | the pins of code-slop and shfmt, the vendored copy and its check in CI, and the strict verification of the release jars |
+| [docs/consumers/agent-clients.md](docs/consumers/agent-clients.md) | maintainer of a repository that uses code-slop | the hook commands with their arguments and exit codes, the lines of the client configurations, the Git hooks, and the wrapper script for scripts |
+| [docs/consumers/configuration.md](docs/consumers/configuration.md) | maintainer of a repository that uses code-slop | the configuration file, `[rules]`, `[tools]`, `[hook]`, and the suppression comments |
+| [docs/consumers/scan-tests.md](docs/consumers/scan-tests.md) | maintainer or developer who runs `scan-tests` | the files that `scan-tests` reads, its output, `[tests]`, the options of a rule, the heuristic rules, and the baseline |
+| [docs/consumers/check-markdown.md](docs/consumers/check-markdown.md) | maintainer of a repository with a changelog or architecture decision records | `[markdown]`, the word limits, and the rules of the changelog and of the architecture decision records |
+| [docs/consumers/check-comments.md](docs/consumers/check-comments.md) | maintainer who turns on `[comments]` | the comments that pass, the rules, the length of a comment line, and the doc comments of each language |
+| [docs/consumers/upgrade-from-2026-12_rev5.md](docs/consumers/upgrade-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the tools, the configuration, the rule IDs, the baseline, and the texts |
+| [docs/consumers/upgrade-commands-from-2026-12_rev5.md](docs/consumers/upgrade-commands-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the commands, the hook lines, the Git hooks, the copies, the mutation tools, and the review records |
+| [docs/reviews/review-skills.md](docs/reviews/review-skills.md) | author of a change, and contributor of a review skill | the subagents of a review, their briefs, and the confirmation of an issue in a copy |
+| [docs/reviews/review-records.md](docs/reviews/review-records.md) | author whose push needs a review record | the content and the store of a record, and the issues of a rework |
+| [docs/reviews/push-check.md](docs/reviews/push-check.md) | author whose push is refused, and contributor of `check-push` | the commits and configurations that the check reads, the decision by the tree of the tip, and the exempt changes |
+| [docs/reviews/push-guard.md](docs/reviews/push-guard.md) | contributor who changes the push guard | the refused forms, the repositories where the guard applies, and how it reads a command |
+| [docs/reviews/require-review.md](docs/reviews/require-review.md) | maintainer who sets `[review] required = true` | `[review]`, the threat model, and the forms and refs that the guard leaves open |
+| [docs/design.md](docs/design.md) | contributor | the layers, the registries, the consistency check, the check interface, and the documents of the design |
+| [docs/design/languages.md](docs/design/languages.md) | contributor who adds a language or changes the comment check | the comments and strings of each language, the configuration formats, and the lexers |
+| [docs/design/files.md](docs/design/files.md) | contributor who reads a key or writes a file | the reading of TOML, the paths, the writes of a repository file, the skill reports, and the session state |
+| [docs/design/hook-checks.md](docs/design/hook-checks.md) | contributor who changes a hook command | the checks after an edit, at the end of a turn, and after a commit |
+| [docs/design/detectors.md](docs/design/detectors.md) | contributor who changes a detector | what each detector reads and decides, and where its exact rules are |
+| [docs/design/checkout.md](docs/design/checkout.md) | contributor who works in this repository | the thresholds, the tests of the running time, the weekly PIT run, and the hooks of a checkout |
+| [docs/design/mutation-testing.md](docs/design/mutation-testing.md) | contributor before a pull request | `scripts/check-mutation-score.sh`, the results that it reuses, its gaps, and its costs |
+| [docs/release.md](docs/release.md) | maintainer of code-slop | the steps of a release, the update of a consumer, and the test of a consumer branch |
+| [docs/catalog/rules.md](docs/catalog/rules.md) | maintainer of a repository that uses code-slop, and contributor | the rules of the catalogs, generated from `plugins/code-slop/rules/` and the profiles |
+| [docs/adr/](docs/adr/) | contributor | the architecture decision records |
 
 ## Build
 
@@ -162,16 +169,17 @@ mise install
 gradle build
 ```
 
-`gradle build` compiles with warnings as errors and runs ktlint, detekt, the tests, the coverage check, CPD, the test
-scanner on the tests in this repository, the catalog check, and TLC on the TLA+ models of the Stop hook and the text
-guard in `cli/src/test/tla/`. CI also runs PIT, the commit message check, and Qodana. The conventions are in
-[AGENTS.md](AGENTS.md), and the design is in [docs/design.md](docs/design.md).
+`gradle build` compiles with warnings as errors and runs ktlint, detekt, the tests, the coverage check, CPD,
+`scan-tests` on the tests in this repository, `check-markdown`, `check-comments`, markdownlint-cli2 and Vale on the
+Markdown files, the catalog check, and TLC on the TLA+ model of `check-changed-files` in `cli/src/test/tla/`. CI also
+runs PIT, the commit message check, and Qodana. The conventions are in [AGENTS.md](AGENTS.md), and the design is in
+[docs/design.md](docs/design.md).
 
 ## Versioning
 
-The project uses CalVer with a revision counter per month: `YYYY-MM` for the first release of a month, then
-`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are the jars `code-slop-cli`,
-`code-slop-detekt`, and `code-slop-models` with their SHA-256 checksums. [docs/release.md](docs/release.md) lists the
+The project uses CalVer: `YYYY-0M` for the first release of a month, then `YYYY-0M_rev1`,
+`YYYY-0M_rev2`, and so on. Each release is a Git tag, and its assets are the jars `code-slop-cli` and
+`code-slop-detekt` with their SHA-256 checksums. [docs/release.md](docs/release.md) lists the
 steps to publish a release and to update a repository that uses code-slop.
 
 ## License

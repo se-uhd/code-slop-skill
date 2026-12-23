@@ -6,7 +6,7 @@
 # not use mise: its runtime dependencies come from apt, see README.md.
 
 [tools]
-# Java and the jar of code-slop (.claude/code-slop/code-slop.toml) for .githooks/commit-msg and the
+# Java and the jar of code-slop (code-slop.toml) for .githooks/commit-msg and the
 # hooks of the coding agents. check, vendor, and baseline mount the jar into the container. mise checks the jar
 # against the checksum. Each tool has its exact version, so that every machine runs the hooks with the same
 # tools. A prefix such as temurin-25 would take the newest version that a machine has.
@@ -74,6 +74,6 @@ depends = ["image"]
 run = "tests/docker.sh --write vendor"
 
 [tasks.baseline]
-description = "Lower the counts of .claude/code-slop/baseline.tsv to the findings of the test scanner of code-slop (writes to the working tree)"
+description = "Lower the counts of .claude/code-slop/baseline.csv to the findings of the test scanner of code-slop (writes to the working tree)"
 depends = ["image"]
 run = "tests/docker.sh --write baseline"

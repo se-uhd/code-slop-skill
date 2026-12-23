@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as
+ * `fragile-test` reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as
  * the profiles require. The text of a query stays compared text, and the text of another call is a test input.
  */
 class TestingLibraryTest {
@@ -36,7 +36,7 @@ class TestingLibraryTest {
             """.trimIndent()
 
         assertThat(
-            RepositoryScan(root).errors("repeats-production-text", "src/greet.test.ts", text, production)
+            RepositoryScan(root).errors("fragile-test", "src/greet.test.ts", text, production)
         ).containsExactly(7)
     }
 
@@ -54,7 +54,7 @@ class TestingLibraryTest {
             """.trimIndent()
 
         assertThat(
-            RepositoryScan(root).errors("repeats-production-text", "src/greet.test.ts", text, production)
+            RepositoryScan(root).errors("fragile-test", "src/greet.test.ts", text, production)
         ).containsExactly(5, 6)
     }
 }

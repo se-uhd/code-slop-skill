@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.catalog
 
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Detectors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -10,8 +11,9 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 
 /**
- * Each detector reports its rule in the bad example of every profile entry for that rule, and nothing in the good
- * example. The scanner selects the profiles for a test file as it does in a repository.
+ * The detectors of a rule ID report it in the bad example of every profile entry for that rule ID, and nothing in the
+ * good example. Each detector reports it in the bad example of at least one entry. `scan-tests` selects the profiles
+ * for a test file as it does in a repository.
  */
 class ProfileExamplesTest {
     @TempDir
@@ -19,14 +21,29 @@ class ProfileExamplesTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("examples")
-    fun `the detector finds the bad example and passes the good one`(example: Example) {
+    fun `the detectors find the bad example and pass the good one`(example: Example) {
         val scan = ExampleScan(PROFILES, Languages.all, CATALOG)
 
         val bad = scan.lines(work.resolve("bad"), example, "bad")
         val good = scan.lines(work.resolve("good"), example, "good")
 
-        assertThat(bad).describedAs("findings in the bad example").isNotEmpty()
-        assertThat(good).describedAs("findings in the good example").isEmpty()
+        assertThat(bad).describedAs("issues in the bad example").isNotEmpty()
+        assertThat(good).describedAs("issues in the good example").isEmpty()
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("detectors")
+    fun `each detector finds the bad example of an entry of its rule ID`(detector: Detector) {
+        val scan = ExampleScan(PROFILES, Languages.all, CATALOG)
+        val examples = EXAMPLES.filter { detector in it.detectors }
+
+        val found =
+            examples.withIndex().any { (index, example) ->
+                scan.lines(work.resolve("bad-$index"), example, "bad", listOf(detector)).isNotEmpty()
+            }
+
+        assertThat(examples).describedAs("entries of ${detector.rule}").isNotEmpty()
+        assertThat(found).describedAs("an issue of ${detector.javaClass.simpleName} in a bad example").isTrue()
     }
 
     @Test
@@ -54,7 +71,12 @@ class ProfileExamplesTest {
         private val PROFILES = Profile.load(RESOURCES)
         private val CATALOG = Catalog.load(RESOURCES)
 
+        private val EXAMPLES = Example.of(Detectors.all, PROFILES)
+
         @JvmStatic
-        fun examples(): List<Example> = Example.of(Detectors.all, PROFILES)
+        fun examples(): List<Example> = EXAMPLES
+
+        @JvmStatic
+        fun detectors(): List<Detector> = Detectors.all
     }
 }

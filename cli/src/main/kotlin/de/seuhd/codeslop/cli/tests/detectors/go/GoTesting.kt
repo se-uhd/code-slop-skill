@@ -16,7 +16,7 @@ import de.seuhd.codeslop.cli.lang.qualified
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -169,50 +169,8 @@ internal object GoTime {
         }
 }
 
-/** `undiscovered-test`: a function that go test does not run, because it does not match `func TestX(t *testing.T)`. */
-class GoTestSignature : Detector {
-    override val rule = "undiscovered-test"
-    override val profile = PROFILE
-
-    override fun detect(
-        file: SourceFile,
-        context: ScanContext
-    ): List<Finding> {
-        val tokens = file.tokens
-        val functions = GoFunctions.functions(file)
-        val uses =
-            tokens.indices
-                .mapNotNull { tokens.word(it) }
-                .groupingBy { it }
-                .eachCount()
-        return functions
-            .filter { it.name != "TestMain" }
-            .mapNotNull { function ->
-                val name = function.name
-                val lowercase =
-                    name.startsWith("Test") && name.length > "Test".length && name["Test".length].isLowerCase()
-                val signature =
-                    function.parameters.size == 1 && GoFunctions.testingT(file, function.parameters.single())
-                val unused = uses[name] == 1
-                when {
-                    lowercase -> "go test does not run $name, because a lowercase letter follows Test."
-
-                    name.startsWith(
-                        "Test"
-                    ) && !signature -> "go test does not run $name, because it does not take a *testing.T."
-
-                    name.startsWith(
-                        "test"
-                    ) && signature && unused -> "go test does not run $name, because it does not start with Test."
-
-                    else -> null
-                }?.let { Finding(tokens.line(function.start), it) }
-            }
-    }
-}
-
-/** `skip-without-reason`: `Skip`, `Skipf`, or `SkipNow` without a reason. */
-class GoSkipWithoutReason : CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
+/** `neverfail-test`: `Skip`, `Skipf`, or `SkipNow` without a reason. */
+class GoSkipWithoutReason : CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -228,17 +186,17 @@ class GoSkipWithoutReason : CallDetector("skip-without-reason", PROFILE, "A skip
 }
 
 /**
- * `logs-instead-of-failing`: an `if` with branches that only log, and a test that logs and never fails. A probe that
+ * `neverfail-test`: an `if` with branches that only log, and a test that logs and never fails. A probe that
  * plain `go test` does not build, such as one under `//go:build e2e`, is exempt.
  */
 class GoLogInsteadOfFailure : Detector {
-    override val rule = "logs-instead-of-failing"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         if (GoBuild.excluded(file)) {
             emptyList()
         } else {
@@ -246,7 +204,7 @@ class GoLogInsteadOfFailure : Detector {
                 logOnlyTests(file)
         }
 
-    private fun logOnlyIfs(file: SourceFile): List<Finding> {
+    private fun logOnlyIfs(file: SourceFile): List<DetectorIssue> {
         val tokens = file.tokens
         val main = GoFunctions.functions(file).filter { it.name == "TestMain" }.map { it.body }
         return tokens.indices
@@ -258,9 +216,10 @@ class GoLogInsteadOfFailure : Detector {
                 val returns = branches.size == 1 && errorCheck(file, start)
                 branches.all { it != null && GoFunctions.logsOnly(file, it, returns) }
             }.map {
-                Finding(
+                DetectorIssue(
                     tokens.line(it),
-                    "The if only logs, so the test passes in the case that it checks. Fail the test instead of logging."
+                    "The if only logs and lets the test pass in the case that it checks. Fail the test instead of " +
+                        "logging."
                 )
             }
     }
@@ -293,7 +252,7 @@ class GoLogInsteadOfFailure : Detector {
         return operand.isNotEmpty() && selector && nil && ERROR.matches(name)
     }
 
-    private fun logOnlyTests(file: SourceFile): List<Finding> {
+    private fun logOnlyTests(file: SourceFile): List<DetectorIssue> {
         val tokens = file.tokens
         val tests = GoFunctions.tests(file).filter { it.name != "TestMain" }
         val owner = IntArray(tokens.size) { -1 }
@@ -315,7 +274,10 @@ class GoLogInsteadOfFailure : Detector {
                         tokens.isWord(it, name) && (tokens.isSymbol(it - 1, "(") || tokens.isSymbol(it - 1, ","))
                     }
             if (logs && !fails) {
-                Finding(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
+                DetectorIssue(
+                    tokens.line(function.start),
+                    "${function.name} cannot catch a bug, because it logs but never fails."
+                )
             } else {
                 null
             }
@@ -331,18 +293,19 @@ class GoLogInsteadOfFailure : Detector {
 }
 
 /**
- * `fixed-sleep`: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`,
+ * `fixed-wait`: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`,
  * also as a function value or after a dot import. A bare receive from `time.After`, `time.Tick`, or the channel of a
  * new timer or ticker is a sleep too, alone or as the only case of a `select`.
  */
 class GoSleep : Detector {
-    override val rule = "fixed-sleep"
+    override val rule = "fixed-wait"
     override val profile = PROFILE
+    override val standIn get() = true
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         if (GoBuild.excluded(file)) return emptyList()
         val tokens = file.tokens
         val sleepers = sleepers(tokens)
@@ -360,7 +323,7 @@ class GoSleep : Detector {
                 (name == "Sleep" || value || (receives && received(tokens, call.chain.start))) &&
                     !file.loops.polling(tokens[call.link.index].start)
             }.map {
-                Finding(
+                DetectorIssue(
                     it.line,
                     "A fixed sleep makes the test slow and flaky. Wait for the event, or poll with a deadline."
                 )
@@ -395,19 +358,19 @@ class GoSleep : Detector {
 }
 
 /**
- * `sets-unit-configuration`: the test sets a timing field of the code under test, not a variable of its own. The name
+ * `neverfail-test`: the test sets a timing field of the system under test, not a variable of its own. The name
  * of a timing field ends with timeout, wait, delay, or interval in any case, optionally followed by a unit such as
  * `Ms`. The field is unexported, or it is an exported field of an unexported field with any name, such as `Timeout` in
  * `s.client.Timeout`.
  */
 class GoTimingField :
     PatternDetector(
-        "sets-unit-configuration",
+        "neverfail-test",
         PROFILE,
         """^[ \t]*(?:\w+\.)*(?:\w+\.(?=[a-z])\w+\.(?=[A-Z])|(?=[a-z]))\w*?(?i:timeout|wait|delay|interval)""" +
             """(?:Ms|MS|Millis|Sec|Secs|Seconds|Duration|Nanos|Ns)?[ \t]*=[^=]""",
-        "The test sets a timing value of the code under test, so deleting it from the production code goes " +
-            "unnoticed. Test the default, or inject a clock."
+        "The test sets a timing value of the system under test. Deleting the value from the production code " +
+            "goes unnoticed. Test the default, or inject a clock."
     ) {
     override fun accept(
         file: SourceFile,
@@ -470,29 +433,30 @@ class GoTimingField :
     }
 }
 
-/** `compares-error-by-text`: a sentinel error compared by its text. */
+/** `sensitive-equality`: a sentinel error compared by its text. */
 class GoSentinelText :
     PatternDetector(
-        "compares-error-by-text",
+        "sensitive-equality",
         PROFILE,
         """strings\.(?:Contains|HasPrefix|HasSuffix)\(\s*\w+\.Error\(\)\s*,\s*[\w.]+\.Error\(\)\s*\)|""" +
             """\.Error\(\)\s*[!=]=\s*[\w.]+\.Error\(\)""",
-        "The test compares a sentinel error by its text, so wrapping with %v instead of %w passes. Use errors.Is."
+        "The test compares a sentinel error by its text and also passes when the code wraps it with %v " +
+            "instead of %w. Use errors.Is."
     )
 
 /**
- * `always-passing-test`: an `if` whose condition never holds, because it compares a value with itself. Such a condition
+ * `neverfail-test`: an `if` whose condition never holds, because it compares a value with itself. Such a condition
  * is `x != x`, also after an init statement, or the negation of `reflect.DeepEqual(x, x)` or of another function that
  * compares two values, such as `bytes.Equal`.
  */
 class GoTrivialComparison : Detector {
-    override val rule = "always-passing-test"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val calls = file.calls.groupBy { it.chain.start }
         return tokens.indices
@@ -500,7 +464,12 @@ class GoTrivialComparison : Detector {
             .filter { start ->
                 val open = GoIfs.ifBody(tokens, start)
                 open != null && never(tokens, calls, GoIfs.condition(tokens, start, open))
-            }.map { Finding(tokens.line(it), "The condition compares a value with itself, so the check never fails.") }
+            }.map {
+                DetectorIssue(
+                    tokens.line(it),
+                    "The check never fails, because its condition compares a value with itself."
+                )
+            }
     }
 
     private fun never(
@@ -528,7 +497,7 @@ class GoTrivialComparison : Detector {
     }
 }
 
-/** `uncontrolled-clock-or-locale`: the wall clock. */
+/** `flaky-test`: the wall clock. */
 class GoClock :
     ClockDetector(
         PROFILE,
@@ -536,12 +505,12 @@ class GoClock :
         "The test reads the wall clock."
     )
 
-/** `double-discards-needed-data`: a fake logger that drops the fields of a log call. */
+/** `neverfail-test`: a fake logger that drops the fields of a log call. */
 class GoLossyFakeLogger :
     PatternDetector(
-        "double-discards-needed-data",
+        "neverfail-test",
         PROFILE,
-        """func\s*\([^)]*\)\s*(?:Log|Debug|Info|Warn|Error)\w*\(\s*\w+\s+string\s*,\s*_\s+\.\.\.""",
-        "The fake drops the fields of a log call, so a rule about the fields cannot be tested.",
-        Severity.CANDIDATE
+        """func\s*\([^()]*+\)\s*(?:Log|Debug|Info|Warn|Error)\w*\(\s*\w+\s+string\s*,\s*_\s+\.\.\.""",
+        "The fake drops the fields of a log call. No test can check a rule about the fields.",
+        Severity.WARNING
     )

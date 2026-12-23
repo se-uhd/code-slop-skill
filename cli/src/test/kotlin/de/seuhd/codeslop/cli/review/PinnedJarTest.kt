@@ -1,14 +1,14 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.util.BuildVersion
-import de.seuhd.codeslop.cli.vendor.JarPin
+import de.seuhd.codeslop.cli.util.sha256
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The jar that a commit on the remote pins, found in the mise data directory, for the push check (ADR 016). */
+/** The jar that a commit on the remote pins, found in the mise data directory, for the push check (ADR 009). */
 class PinnedJarTest {
     @TempDir
     lateinit var work: Path
@@ -33,13 +33,13 @@ class PinnedJarTest {
     @Test
     fun `reads the pin of a commit and finds its jar only with the checksum of the pin`() {
         val jar = install("2027-01")
-        val pinned = reviews.commit("mise.toml", pin("2027-01", JarPin.sha256(jar)))
+        val pinned = reviews.commit("mise.toml", pin("2027-01", sha256(jar)))
         val other = reviews.commit("mise.toml", pin("2027-01", "0".repeat(64)))
         val jars = PinnedJar(reviews.root, mapOf("MISE_DATA_DIR" to data.toString()))
 
         val pin = jars.at(pinned)
 
-        assertThat(pin).isEqualTo(PinnedJar.Pin("2027-01", JarPin.sha256(jar)))
+        assertThat(pin).isEqualTo(PinnedJar.Pin("2027-01", sha256(jar)))
         assertThat(jars.jar(checkNotNull(pin))).isEqualTo(jar)
         assertThat(jars.jar(checkNotNull(jars.at(other)))).isNull()
         assertThat(jars.at("$pinned^")).isNull()
@@ -58,22 +58,18 @@ class PinnedJarTest {
     }
 
     @Test
-    fun `runs the check itself only for a pin of its version and its checksum, and for a release with check-review`() {
+    fun `runs the check itself only for a pin of its version and its checksum, or of its version alone`() {
         val running = install("running")
         val jars = PinnedJar(reviews.root, emptyMap(), running)
 
-        assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, JarPin.sha256(running)))).isTrue()
+        assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, sha256(running)))).isTrue()
+        assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, null))).isTrue()
         assertThat(jars.runs(PinnedJar.Pin(BuildVersion.CURRENT, "0".repeat(64)))).isFalse()
-        assertThat(jars.runs(PinnedJar.Pin("2027-01", JarPin.sha256(running)))).isFalse()
-        assertThat(
-            listOf("2026-12_rev2", "2026-12_rev3", "2026-12_rev4", "2027-01").map {
-                PinnedJar.checks(PinnedJar.Pin(it, null))
-            }
-        ).containsExactly(false, false, true, true)
+        assertThat(jars.runs(PinnedJar.Pin("2027-01", sha256(running)))).isFalse()
     }
 
     @Test
-    fun `takes the latest release with check-review of the ref and the default branch, and this jar for no pin`() {
+    fun `takes the latest release of the ref and the default branch, also an old one, and this jar for no pin`() {
         val plain = reviews.head()
         val old = reviews.commit("mise.toml", pin("2026-12_rev3", "3".repeat(64)))
         val newer = reviews.commit("mise.toml", pin("2027-01", "4".repeat(64)))
@@ -81,12 +77,12 @@ class PinnedJarTest {
 
         assertThat(listOf(listOf(old, newer), listOf(newer, old)).map { jars.stricter(it)?.version })
             .containsOnly("2027-01")
-        assertThat(jars.stricter(listOf(old, plain))).isNull()
+        assertThat(jars.stricter(listOf(plain))).isNull()
         assertThat(jars.stricter(listOf(old))?.version).isEqualTo("2026-12_rev3")
     }
 
     @Test
-    fun `takes the later of two releases with check-review in either order`() {
+    fun `takes the later of two releases with a push check in either order`() {
         val earlier = reviews.commit("mise.toml", pin("2099-01", "5".repeat(64)))
         val later = reviews.commit("mise.toml", pin("2099-02", "6".repeat(64)))
         val jars = PinnedJar(reviews.root, emptyMap())

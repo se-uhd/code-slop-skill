@@ -1,0 +1,10 @@
+# The word limit of an architecture decision record: a reading time of 5 minutes at 238 words per minute for the
+# silent reading of English non-fiction (Brysbaert 2019), so 5 x 238 = 1,190 words. Vale counts the words of the
+# paragraphs, the list items, and the quotes, and it leaves out the headings, the tables, and the code. TableCellWords
+# limits each cell of a table.
+extends: metric
+message: "The record has %s words, more than 1,190, a reading time of 5 minutes. Move details into a linked document."
+link: https://osf.io/preprints/psyarxiv/xynwg
+level: error
+formula: words
+condition: "> 1190"

@@ -1,0 +1,23 @@
+# The configuration of code-slop (https://github.com/se-uhd/code-slop-skill). Its hooks check the
+# commit messages, the Markdown files, and the tests that a coding agent edits or commits, and mise
+# run check runs the same checks in the test container (doc/development.md).
+
+# A comment of a shell script points to a decision record in doc/adr/, a section of a Markdown
+# file, or an external source, and a doc comment has at most 5 lines (ADR-001). The hooks check
+# a comment after each edit.
+[comments]
+languages = ["shell", "toml", "yaml", "dockerfile", "xml", "shellcheckrc", "newsyslog"]
+references = ["adr", "doc", "external"]
+max-doc-lines = 5
+
+[tests]
+baseline = ".claude/code-slop/baseline.csv"
+
+# tests/mac-agent.bats also runs with the bash 3.2 of macOS (ADR-014).
+[tests.bats.bash-files]
+"tests/mac-agent.bats" = "3.2"
+
+# code-slop install (mise run install) copies these skills into .claude/skills/ for Claude Code
+# and into .agents/skills/ for Codex and pi, and the rest of the plugin into .claude/code-slop/.
+[install]
+skills = ["review-tests", "review-tests-diff", "review-comments"]

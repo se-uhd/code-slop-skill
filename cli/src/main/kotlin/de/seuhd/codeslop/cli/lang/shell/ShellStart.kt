@@ -1,13 +1,12 @@
 package de.seuhd.codeslop.cli.lang.shell
 
 /**
- * The directory at the start of a path without its quotes, from a spelling that docs/design.md lists, such as
- * `$BATS_TEST_DIRNAME` or `$(dirname ${BASH_SOURCE[0]})`. It is the directory of the test when [test] is true, or
- * else that of the sourcing file. The spelling ends at [end], before a `/` or the end of the path.
+ * The directory at the start of a path, from a spelling such as `$BATS_TEST_DIRNAME` or
+ * `$(dirname "${BASH_SOURCE[0]}")`. It is the directory of the test when [test] is true, or else that of the sourcing
+ * file. The spelling is the first part of the word, before a `/` or the end of the word.
  */
 class ShellStart private constructor(
-    val test: Boolean,
-    val end: Int
+    val test: Boolean
 ) {
     /** [testDirectory] when the spelling names the test directory, or else [directory], that of the sourcing file. */
     fun folder(
@@ -16,12 +15,11 @@ class ShellStart private constructor(
     ): String = if (test) testDirectory else directory
 
     companion object {
-        /** The start of [word], or null when [word] does not start with a listed spelling before a `/` or its end. */
-        fun of(word: String): ShellStart? =
-            SPELLINGS.entries
-                .firstOrNull { (spelling, _) ->
-                    word.startsWith(spelling) && word.getOrNull(spelling.length).let { it == null || it == '/' }
-                }?.let { (spelling, test) -> ShellStart(test, spelling.length) }
+        /** The start of [word], or null when the word does not start with a listed spelling before a `/` or its end. */
+        fun of(word: ShellWord): ShellStart? {
+            val test = SPELLINGS[word.leading] ?: return null
+            return ShellStart(test).takeIf { word.rest.isEmpty() || word.rest.startsWith("/") }
+        }
 
         private val SPELLINGS =
             mapOf(

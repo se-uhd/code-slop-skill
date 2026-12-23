@@ -9,8 +9,20 @@ citation = "JUnit 5 User Guide, version 5.11.4, section 2.3 Test Classes and Met
 url = "https://docs.junit.org/5.11.4/user-guide/index.html#writing-tests-classes-and-methods"
 quote = "must not return a value (except @TestFactory methods which are required to return a value)"
 
+[[native]]
+tool = "detekt"
+configured = [
+  { file = "detekt.yml" },
+  { file = "detekt.yaml" },
+  { file = "*.gradle.kts", contains = '\bdetekt\b' },
+]
+rules = ["ForbiddenImport of org.junitpioneer.jupiter.RetryingTest"]
+covers = ["flaky-test"]
+variations = ["A retry that hides a flaky test"]
+
 [[rule]]
-id = "runner-skips-test-form"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 references = ["junit-user-guide"]
 bad = '''
 import org.assertj.core.api.Assertions.assertThat
@@ -39,7 +51,8 @@ private fun total(): Int = 300
 '''
 
 [[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 @Disabled
 @Test
@@ -59,7 +72,8 @@ fun `rejects a negative price`() {
 '''
 
 [[rule]]
-id = "swallowed-failure"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 @Test
 fun `stores the order`() {
@@ -78,7 +92,8 @@ fun `stores the order`() {
 '''
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 assertThrows<Exception> { service.order(-1) }
 '''
@@ -87,20 +102,8 @@ assertThrows<InvalidQuantityException> { service.order(-1) }
 '''
 
 [[rule]]
-id = "retry-hides-flaky-test"
-bad = '''
-@RetryingTest(3)
-fun `sends the mail`() {
-}
-'''
-good = '''
-@Test
-fun `sends the mail`() {
-}
-'''
-
-[[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 assertTrue(true)
 assertEquals(total, total)
@@ -110,16 +113,8 @@ assertEquals(300, cart.total())
 '''
 
 [[not-applicable]]
-id = "checks-calls-not-outcome"
-reason = "JUnit has no test doubles, so it does not count calls."
-
-[[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "JUnit does not give a test access to the console output."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "A JUnit assertion checks when it is called, so it has no builder that needs a final call."
+id = "overcoupled-test"
+reason = "JUnit does not count calls, because it has no test doubles."
 
 [diff]
 assertions = ['\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]', '\bfail\s*\(']

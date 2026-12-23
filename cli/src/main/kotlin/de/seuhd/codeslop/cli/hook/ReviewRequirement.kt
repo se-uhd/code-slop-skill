@@ -6,10 +6,10 @@ import de.seuhd.codeslop.cli.review.ReviewConfig
 import java.nio.file.Path
 
 /**
- * The decision whether a configuration requires review records, for the hooks and `review-record` (ADR 016). Beside the
- * configuration of the turn, the configuration of each commit of [deciding] counts: the upstream commit and the default
- * branch of each remote. The decision reads a committed configuration only from the objects in the clone.
- * [ReviewHooks.applies] combines these configurations by the rule of the push guard.
+ * The decision whether a push from a worktree needs review records, for the commands and `write-review-record` (ADR
+ * 009). Beside the configuration of HEAD, the configuration of each commit of [deciding] counts: the upstream commit
+ * and the default branch of each remote. The decision reads a committed configuration only from the objects in the
+ * clone, so that neither an uncommitted change, nor a commit of the agent, nor an old branch turns the guard off.
  */
 object ReviewRequirement {
     /**
@@ -20,20 +20,19 @@ object ReviewRequirement {
         config === Config.UNREADABLE || config === Config.INVALID || ReviewConfig.requires(config)
 
     /**
-     * The configuration file of the commit [revision] of the worktree [root] for the session record, read only from
-     * the objects in the clone. Where Git cannot read it, it is [Session.Committed.unreadable].
+     * The configuration of the commit [revision] of the worktree [root], read only from the objects in the clone, and
+     * [Config.UNREADABLE] where Git cannot read it without a fetch.
      */
-    fun committedFile(
+    fun config(
         root: Path,
-        revision: String
-    ): Session.Committed {
-        val files = Config.committedTexts(root, revision, RemoteCommits.reader(root), count = 1)
-        val first = files?.firstOrNull()
-        return if (files == null) Session.Committed.UNREADABLE else Session.Committed(first?.first, first?.second)
-    }
+        revision: String = "HEAD"
+    ): Config = Config.committed(root, revision, RemoteCommits.reader(root))
+
+    /** Whether the configuration of HEAD of [root] or of a commit of [deciding] requires review records. */
+    fun applies(root: Path): Boolean = requires(config(root)) || deciding(root).values.any(::requires)
 
     /**
-     * The configuration of each commit beside the turn that sets whether a push from [root] needs review records, by
+     * The configuration of each commit beside HEAD that sets whether a push from [root] needs review records, by
      * commit: the upstream commit and the default branch of each remote ([RemoteCommits.defaults]).
      */
     fun deciding(root: Path): Map<String, Config> {

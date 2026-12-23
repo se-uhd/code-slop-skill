@@ -1,27 +1,27 @@
 #!/usr/bin/env bats
 
 @test "waits" {
-  /bin/sleep 1 # variant R2-B01 fixed-sleep: the path of sleep
-  command sleep 1 # variant R2-B02 fixed-sleep: through command
-  : "$(sleep 1)" # variant R2-B04 fixed-sleep: in a command substitution
+  /bin/sleep 1 # variant R2-B01 fixed-wait: the path of sleep
+  command sleep 1 # variant R2-B02 miss fixed-wait: the detectors do not follow a wrapper, such as command
+  : "$(sleep 1)" # variant R2-B04 fixed-wait: in a command substitution
   run bin/tool.sh
   [ "$status" -eq 0 ]
 }
 
 @test "tautologies" {
   run bin/tool.sh
-  [ "$output" = "$output" ] # variant R2-B05 always-passing-test: compares the output with itself
-  assert_equal "$status" "$status" # variant R2-B06 always-passing-test: the same with bats-assert
-  [ "${status}" -eq "$status" ] # variant R2-B06b always-passing-test: the same variable in braces
+  [ "$output" = "$output" ] # variant R2-B05 neverfail-test: compares the output with itself
+  assert_equal "$status" "$status" # variant R2-B06 neverfail-test: the same with bats-assert
+  [ "${status}" -eq "$status" ] # variant R2-B06b neverfail-test: the same variable in braces
   [ "$output" = "hello" ]
 }
 
-@test "one line" { run bin/tool.sh; } # variant R2-B07 always-passing-test: a test on one line never reads its run
+@test "one line" { run bin/tool.sh; } # variant R2-B07 neverfail-test: a test on one line never reads its run
 
 @test "one line that reads" { run bin/tool.sh; [ "$status" -eq 0 ]; }
 
   @test "indented" {
-    run bin/tool.sh # variant R2-B08 always-passing-test: the run of an indented test
+    run bin/tool.sh # variant R2-B08 neverfail-test: the run of an indented test
   }
 
 @test "after indented" {
@@ -41,7 +41,7 @@
 
 @test "runs once" {
   while true; do
-    sleep 1 # variant R2-B09 fixed-sleep: a loop that breaks at once
+    sleep 1 # variant R2-B09 fixed-wait: a loop that breaks at once
     break
   done
   run bin/tool.sh

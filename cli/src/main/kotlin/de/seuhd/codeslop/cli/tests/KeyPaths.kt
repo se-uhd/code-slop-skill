@@ -4,10 +4,10 @@ package de.seuhd.codeslop.cli.tests
  * Finds the numbers in a build file, each with the path of the keys and elements around it, such as
  * `coverageThreshold.global.lines` in a Jest configuration or `rule.limit.minimum` in a POM. The path follows XML
  * elements, the braces of JSON, JavaScript, or a build script, and YAML indentation. It finds a number only on the line
- * of its key.
+ * of its key. A key starts only after a character that cannot be part of it, so a long word takes linear time.
  */
 object KeyPaths {
-    private const val KEY = """[\w.$-]+"""
+    private const val KEY = """(?<![\w.$-])[\w.$-]++"""
     private const val NUMBER = """\d+(?:\.\d+)?"""
     private val TOKEN =
         Regex(

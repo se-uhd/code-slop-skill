@@ -1,0 +1,69 @@
+# The linters of Markdown files that `code-slop suggest-tools` names for a repository with Markdown files.
+# markdownlint-cli2 and PyMarkdown use the same rule IDs, such as MD013 for the length of a line, so a repository runs
+# one of them. Vale checks the word limits of a document, a table cell, and a list item with the rules in
+# vale/CodeSlop.
+title = "Linters of Markdown files"
+kind = "tools"
+files = ["*.md"]
+
+[[reference]]
+id = "vale-ini"
+citation = "Vale, docs: .vale.ini."
+url = "https://docs.vale.sh/topics/.vale.ini"
+quote = "The first of `.vale.ini`, `_vale.ini`, `vale.ini`, `.vale`, `_vale`, or `.config/vale.ini` in the working directory"
+
+[[reference]]
+id = "markdownlint-md013"
+citation = "markdownlint, doc/md013.md."
+url = "https://github.com/DavidAnson/markdownlint/blob/main/doc/md013.md"
+quote = "Aliases: `line-length`"
+
+[[reference]]
+id = "pymarkdown-md013"
+citation = "PyMarkdown, docs/rules/rule_md013.md."
+url = "https://github.com/jackdewinter/pymarkdown/blob/main/docs/rules/rule_md013.md"
+quote = "`line-length`"
+
+[[native]]
+tool = "markdownlint-cli2"
+one-of = "markdown-linter"
+configured = [
+  { file = ".markdownlint-cli2.yaml" },
+  { file = ".markdownlint-cli2.jsonc" },
+  { file = ".markdownlint-cli2.cjs" },
+  { file = ".markdownlint.yaml" },
+  { file = ".markdownlint.json" },
+  { file = "package.json", contains = '"markdownlint-cli2"' },
+]
+rules = ["MD013 line-length, with the line length of the repository", "MD038 no-space-in-code"]
+covers = []
+references = ["markdownlint-md013"]
+
+[[native]]
+tool = "PyMarkdown"
+one-of = "markdown-linter"
+configured = [
+  { file = ".pymarkdown" },
+  { file = ".pymarkdown.json" },
+  { file = ".pymarkdown.yaml" },
+  { file = "pyproject.toml", contains = '\[tool\.pymarkdown\]' },
+  { file = ".pre-commit-config.yaml", contains = '\bpymarkdown' },
+]
+rules = ["md013 line-length, with the line length of the repository", "md038 no-space-in-code"]
+covers = []
+references = ["pymarkdown-md013"]
+
+[[native]]
+tool = "Vale"
+configured = [
+  { file = ".vale.ini" },
+  { file = "_vale.ini" },
+  { file = "vale.ini" },
+  { file = ".config/vale.ini" },
+]
+rules = [
+  "the metric checks CodeSlop.DocumentWords and CodeSlop.AdrWords for the words of a document and a decision record",
+  "the occurrence checks CodeSlop.TableCellWords and CodeSlop.ListItemWords for the words of a table cell and a list item",
+]
+covers = []
+references = ["vale-ini"]

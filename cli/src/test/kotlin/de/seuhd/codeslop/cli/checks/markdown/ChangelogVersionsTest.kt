@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -10,17 +9,18 @@ import org.junit.jupiter.params.provider.ValueSource
 
 /** Changelog versions in schemes other than SemVer, such as the CalVer of code-slop, and their order. */
 class ChangelogVersionsTest {
-    private fun check(
+    private fun lines(
         headings: List<String>,
-        entry: String = "    changelog: true\n"
-    ): List<String> {
-        val yaml = "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n$entry"
-        val body = headings.flatMap { listOf(it, "", "### Added", "", "- a", "") }
-        return MarkdownLimits
-            .parse(yaml, "limits.yml")
-            .check(mapOf("CHANGELOG.md" to listOf("# Changelog", "") + body))
-            .map { "${it.line}" }
-    }
+        entries: List<String> = listOf("### Added", "", "- a")
+    ): List<String> = listOf("# Changelog", "") + headings.flatMap { listOf(it, "") + entries + "" }
+
+    private fun rows(
+        lines: List<String>,
+        lastUncheckedRelease: String? = null
+    ): List<String> =
+        ChangelogStructure(ChangelogSettings(lastUncheckedRelease)).check("CHANGELOG.md", lines).map { "${it.line}" }
+
+    private fun check(headings: List<String>): List<String> = rows(lines(headings))
 
     private fun release(
         version: String,
@@ -40,25 +40,16 @@ class ChangelogVersionsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["1.0.0", "2026-11", "2026-11_rev1", "Falcon"])
+    @ValueSource(strings = ["1.0.0", "2026-11", "2026-11_rev1"])
     fun `a version twice fails at its second heading`(version: String) {
-        val names = "    changelog:\n      versionPattern: '[0-9A-Za-z._-]+'\n"
-
-        assertThat(check(listOf(release(version), release(version)), names)).containsExactly("9")
+        assertThat(check(listOf(release(version), release(version)))).containsExactly("9")
     }
 
     @Test
     fun `versions without an order of their numbers follow the dates of their headings`() {
-        val names = "    changelog:\n      versionPattern: '[A-Z][a-z]+|\\d+[.-]\\d+'\n"
-        val falcon = release("Falcon", "2026-02-01")
-        val eagle = release("Eagle", "2026-01-01")
-
-        assertThat(check(listOf(falcon, eagle), names)).isEmpty()
-        assertThat(check(listOf(eagle, falcon), names)).containsExactly("9")
-        assertThat(check(listOf(release("Falcon"), release("Eagle")), names)).isEmpty()
-        assertThat(check(listOf(release("2026.11", "2026-01-01"), release("2026-10", "2026-02-01")), names))
+        assertThat(check(listOf(release("2026.11", "2026-01-01"), release("2026-10", "2026-02-01"))))
             .containsExactly("9")
-        assertThat(check(listOf(release("2026.11", "2026-02-01"), release("2026-10", "2026-01-01")), names)).isEmpty()
+        assertThat(check(listOf(release("2026.11", "2026-02-01"), release("2026-10", "2026-01-01")))).isEmpty()
     }
 
     @Test
@@ -75,7 +66,7 @@ class ChangelogVersionsTest {
             "1.0.0-beta.2+exp.sha.5114f85"
         ]
     )
-    fun `the default pattern accepts SemVer and CalVer versions`(version: String) {
+    fun `the pattern accepts SemVer and CalVer versions`(version: String) {
         assertThat(check(listOf(release(version)))).isEmpty()
     }
 
@@ -86,112 +77,42 @@ class ChangelogVersionsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["v1.0.0", "1.0.0 beta", "-1", "1..0"])
-    fun `the default pattern refuses a version that starts with a letter or holds a space or two marks in a row`(
+    @ValueSource(strings = ["v1.0.0", "1.0.0 beta", "-1", "1..0", "Falcon"])
+    fun `the pattern refuses a version that starts with a letter or holds a space or two marks in a row`(
         version: String
     ) {
         assertThat(check(listOf(release(version)))).containsExactly("3")
     }
 
     @Test
-    fun `a version that versionPattern does not match fails, and a heading that the check cannot read fails once`() {
-        val semver = "    changelog:\n      versionPattern: '\\d+\\.\\d+\\.\\d+'\n"
-
-        assertThat(check(listOf(release("2026-11")), semver)).containsExactly("3")
-        assertThat(check(listOf(release("1.2.3")), semver)).isEmpty()
+    fun `a heading that the check cannot read fails once`() {
         assertThat(check(listOf("## 1.0.0 - 2026-01-01", release("0.9.0", "2025-12-01")))).containsExactly("3")
         assertThat(check(listOf("## [1.0.0] - 2026-01-01 extra"))).containsExactly("3")
     }
 
     @Test
-    fun `an invalid versionPattern fails with the entry and the key`() {
-        assertThatThrownBy {
-            check(listOf(release("1.0.0")), "    changelog:\n      versionPattern: '[a-'\n")
-        }.isInstanceOf(IllegalArgumentException::class.java).hasMessageContainingAll("entry 1", "versionPattern")
+    fun `the last unchecked release and the older releases are unchecked, and its CalVer successors are checked`() {
+        val intro = listOf("An intro.", "", "### Added", "", "- a")
+        val all = lines(listOf(release("2026-11_rev1"), release("2026-11"), release("2026-10_rev2")), intro)
+
+        assertThat(rows(all, "2026-11")).containsExactly("5")
+        assertThat(rows(all)).containsExactly("5", "13", "21")
     }
 
     @Test
-    fun `the last release before the cap, the release after which sentences count, and its CalVer successors`() {
-        val long = { version: String -> listOf(release(version), "", "### Added", "", "- a\n  b\n  c", "") }
-        val lines =
-            buildList {
-                addAll(listOf("# Changelog", ""))
-                addAll(long("2026-11_rev1"))
-                addAll(long("2026-11"))
-                addAll(long("2026-10_rev2"))
-            }
-        val yaml = { key: String, value: String ->
-            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
-                "      maxBulletLines: 2\n      $key: \"$value\"\n"
-        }
-        val split = lines.flatMap { it.split("\n") }
-        val capped =
-            MarkdownLimits.parse(yaml("lastReleaseBeforeCap", "2026-11"), "limits.yml").check(
-                mapOf("CHANGELOG.md" to split)
-            )
-        val sentences =
-            buildList {
-                addAll(listOf("# Changelog", ""))
-                addAll(listOf(release("2026-11_rev1"), "", "### Added", "", "- One. Two.", ""))
-                addAll(listOf(release("2026-11"), "", "### Added", "", "- One. Two.", ""))
-            }
-        val counted =
-            MarkdownLimits
-                .parse(
-                    "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
-                        "      maxBulletSentences: 1\n      sentencesAfter: \"2026-11\"\n",
-                    "limits.yml"
-                ).check(mapOf("CHANGELOG.md" to sentences))
+    fun `a heading that the check cannot read leaves the release below it checked`() {
+        val found = rows(listOf("# Changelog", "", "## 2.0.0", "", "An intro."), "1.0.0")
 
-        assertThat(capped.map { it.line }).containsExactly(7)
-        assertThat(counted.map { it.line }).containsExactly(7)
+        assertThat(found).containsExactly("3", "5")
     }
 
     @Test
-    fun `the cap of a release with a code name follows the date of the configured release`() {
-        val long = { heading: String -> listOf(heading, "", "### Added", "", "- a", "  b", "  c", "") }
-        val lines =
-            buildList {
-                addAll(listOf("# Changelog", ""))
-                addAll(long(release("Falcon", "2026-03-01")))
-                addAll(long(release("Eagle", "2026-02-01")))
-                addAll(long(release("Dove", "2026-01-01")))
-            }
-        val yaml =
-            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
-                "      maxBulletLines: 2\n      lastReleaseBeforeCap: \"Eagle\"\n      versionPattern: '[A-Z][a-z]+'\n"
+    fun `the last unchecked release frees the order of the sections of old releases, but not of Unreleased`() {
+        val unordered = listOf("### Fixed", "", "- a", "", "### Added", "", "- b")
 
-        val found = MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines))
-
-        assertThat(found.map { it.line }).containsExactly(7)
-    }
-
-    @Test
-    fun `a heading that the check cannot read does not cap a bullet below it`() {
-        val lines = listOf("# Changelog", "", "## 2.0.0", "", "### Added", "", "- a", "  b", "  c")
-        val yaml =
-            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
-                "      maxBulletLines: 2\n      lastReleaseBeforeCap: \"1.0.0\"\n"
-
-        assertThat(MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines)).map { it.line })
-            .containsExactly(3)
-    }
-
-    @Test
-    fun `the record date frees the order of the sections of old releases, but not of Unreleased`() {
-        val unordered = { heading: String ->
-            listOf(heading, "", "### Fixed", "", "- a", "", "### Added", "", "- b", "")
-        }
-        val yaml =
-            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
-                "      recordDate: 2026-01-31\n"
-        val check = { lines: List<String> ->
-            MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines)).map { it.line }
-        }
-
-        assertThat(check(listOf("# Changelog", "") + unordered(release("1.0.0", "2026-01-31")))).isEmpty()
-        assertThat(check(listOf("# Changelog", "") + unordered(release("1.1.0", "2026-02-01")))).containsExactly(9)
-        assertThat(check(listOf("# Changelog", "") + unordered("## [Unreleased]"))).containsExactly(9)
+        assertThat(rows(lines(listOf(release("1.0.0", "2026-01-31")), unordered), "1.0.0")).isEmpty()
+        assertThat(rows(lines(listOf(release("1.1.0", "2026-02-01")), unordered), "1.0.0")).containsExactly("9")
+        assertThat(rows(lines(listOf("## [Unreleased]"), unordered), "1.0.0")).containsExactly("9")
     }
 
     companion object {

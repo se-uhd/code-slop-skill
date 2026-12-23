@@ -1,6 +1,0 @@
-#!/bin/sh
-# code-slop vendor writes this hook as code-slop-pre-push in a repository without [review] required = true, because the
-# existing pre-push hook of the repository calls it. Such a repository does not require a review record for a push, so
-# the hook lets every push through. code-slop vendor deletes it once the existing hook no longer calls it. With [review]
-# required = true, vendor writes the hook that runs code-slop check-review in its place (ADR 016 of code-slop).
-exit 0

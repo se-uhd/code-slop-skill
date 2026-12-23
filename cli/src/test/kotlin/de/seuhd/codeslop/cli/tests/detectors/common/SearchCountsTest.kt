@@ -8,16 +8,17 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` reads a comparison of a search result count with 0 as a check of presence or absence, in
- * each form of the count in each language. `[tests.searches]` names the searches of a repository for every test file.
- * Each test file holds both kinds of checks, so that a finding gives the lines of the presence checks.
+ * `fragile-test` reads a comparison of the number of results of a query with 0 as a check of presence or
+ * absence, in each form of the count in each language. `[tests.queries]` names the queries of a repository for every
+ * test file.
+ * Each test file holds both kinds of checks, so that an issue gives the lines of the presence checks.
  */
 class SearchCountsTest {
     @TempDir
     lateinit var root: Path
 
     private val config =
-        Config(mapOf("tests" to mapOf("searches" to SEARCHES)))
+        Config(mapOf("tests" to mapOf("queries" to SEARCHES)))
 
     private val production =
         mapOf(
@@ -32,7 +33,7 @@ class SearchCountsTest {
         path: String,
         text: String,
         configuration: Config = config
-    ): List<Int> = RepositoryScan(root, configuration).errors("repeats-production-text", path, text, production)
+    ): List<Int> = RepositoryScan(root, configuration).errors("fragile-test", path, text, production)
 
     @Test
     fun `reads len of Go compared with 0 before a failure as a check of the search that the configuration names`() {

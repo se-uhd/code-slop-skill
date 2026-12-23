@@ -1,114 +1,127 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
+import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-
-// code-slop: allow-file repeats-production-text the messages must match those of the old checks, which the parity
-// runs compare
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /** The cases of `TextChecksTest` in coffee-kitty and campus-coffee-consumption for the changelog and the ADRs. */
 class StructureTest {
+    private fun issues(
+        vararg body: String,
+        lastUncheckedRelease: String? = null
+    ): List<Issue> =
+        ChangelogStructure(ChangelogSettings(lastUncheckedRelease))
+            .check("CHANGELOG.md", listOf("# Changelog", "") + body.flatMap { it.split("\n") })
+
     private fun changelog(
         vararg body: String,
-        lastReleaseBeforeCap: String? = null
+        lastUncheckedRelease: String? = null
     ): List<String> =
-        ChangelogStructure(ChangelogSettings(2, lastReleaseBeforeCap), "test")
-            .check("CHANGELOG.md", listOf("# Changelog", "") + body.flatMap { it.split("\n") })
-            .map { it.toString() }
+        issues(*body, lastUncheckedRelease = lastUncheckedRelease).map { "${it.path}:${it.line} ${it.kind}" }
 
     @Test
-    fun `a bullet of three lines fails, and a continuation after a blank line belongs to the bullet`() {
-        val violations =
-            changelog("## [Unreleased]", "", "### Added", "", "- one\n  two\n  three", "", "- four", "", "  five")
+    fun `a continuation after a blank line belongs to the bullet, and a line indented by three spaces fails`() {
+        val bullets = arrayOf("- one\n  two\n  three", "", "- four", "", "  five", "   six")
+        val issues = changelog("## [Unreleased]", "", "### Added", "", *bullets)
 
-        assertThat(violations).containsExactly("CHANGELOG.md:7: the bullet has more than 2 lines (test).")
+        assertThat(issues).containsExactly("CHANGELOG.md:14 line-outside-bullet")
     }
 
     @Test
-    fun `a blank line ends a bullet when the repository keeps that rule`() {
-        val violations =
-            ChangelogStructure(ChangelogSettings(2, null, blankLineEndsBullet = true), "test")
-                .check(
-                    "CHANGELOG.md",
-                    listOf("# Changelog", "", "## [Unreleased]", "", "### Added", "", "- four", "", "  five")
-                ).map { it.toString() }
+    fun `an indented line before the first bullet of a section fails, and a link reference definition passes`() {
+        val issues =
+            changelog(
+                "## [Unreleased]",
+                "",
+                "### Added",
+                "",
+                "  stray",
+                "- a",
+                "",
+                "[unreleased]: https://example.org/x"
+            )
 
-        assertThat(violations).containsExactly(
-            "CHANGELOG.md:9: a section holds only bullets ('- ') and their continuation lines (two spaces)."
-        )
+        assertThat(issues).containsExactly("CHANGELOG.md:7 line-outside-bullet")
     }
 
     @Test
     fun `sections out of the order of Keep a Changelog fail, and the message names the latest section in order`() {
-        val violations = changelog("## [Unreleased]", "", "### Fixed", "", "- a", "", "### Added", "", "### Security")
+        val body = arrayOf("## [Unreleased]", "", "### Fixed", "", "- a", "", "### Added", "", "### Security")
 
-        assertThat(violations).containsExactly(
-            "CHANGELOG.md:9: the sections of a version are Added, Changed, Deprecated, Removed, Fixed, Security, in " +
-                "this order, each once.",
-            "CHANGELOG.md:11: the section Fixed has no bullet.",
-            "CHANGELOG.md:12: the section Security has no bullet."
+        assertThat(changelog(*body)).containsExactly(
+            "CHANGELOG.md:9 misplaced-section",
+            "CHANGELOG.md:11 empty-section",
+            "CHANGELOG.md:12 empty-section"
         )
+        assertThat(issues(*body)[1].message).contains("Fixed").doesNotContain("Added")
     }
 
     @Test
     fun `a version that is not older than the version above it fails`() {
         assertThat(changelog("## [1.0.0] - 2026-01-01", "", "## [1.1.0] - 2026-02-01"))
-            .containsExactly("CHANGELOG.md:5: the version 1.1.0 is not older than the version above it.")
+            .containsExactly("CHANGELOG.md:5 version-out-of-order")
     }
 
     @Test
-    fun `a release up to the cap may hold long bullets and an intro, and a later release may not`() {
+    fun `a release up to the last unchecked release may hold an intro and any sections, and a later one may not`() {
         val body =
             arrayOf(
                 "## [1.1.0] - 2026-02-01",
-                "",
-                "### Added",
-                "",
-                "- a\n  b\n  c",
-                "",
-                "## [1.0.0] - 2026-01-01",
                 "",
                 "An intro.",
                 "",
                 "### Added",
                 "",
-                "- a\n  b\n  c"
+                "- a",
+                "",
+                "## [1.0.0] - 2026-01-01",
+                "",
+                "An intro.",
+                "",
+                "### Notes",
+                "",
+                "### Added"
             )
 
-        assertThat(changelog(*body, lastReleaseBeforeCap = "1.0.0")).containsExactly(
-            "CHANGELOG.md:7: the bullet has more than 2 lines (test)."
+        assertThat(changelog(*body, lastUncheckedRelease = "1.0.0"))
+            .containsExactly("CHANGELOG.md:5 line-outside-bullet")
+        assertThat(changelog(*body)).containsExactly(
+            "CHANGELOG.md:5 line-outside-bullet",
+            "CHANGELOG.md:13 line-outside-bullet",
+            "CHANGELOG.md:15 misplaced-section",
+            "CHANGELOG.md:18 empty-section"
         )
-        assertThat(changelog(*body)).hasSize(3)
     }
 
     @Test
     fun `a section without a bullet fails at the end of the file and before the next version`() {
         assertThat(changelog("## [Unreleased]", "", "### Added"))
-            .containsExactly("CHANGELOG.md:6: the section Added has no bullet.")
+            .containsExactly("CHANGELOG.md:6 empty-section")
         assertThat(
             changelog("## [Unreleased]", "", "### Added", "", "## [1.0.0] - 2026-01-01", "", "### Added", "", "- a")
-        ).containsExactly("CHANGELOG.md:7: the section Added has no bullet.")
+        ).containsExactly("CHANGELOG.md:7 empty-section")
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["## 1.0.0 - 2026-01-01", "## [1.0.0]", "## [Unreleased] - 2026-01-01"])
     fun `a version heading without brackets, a release without a date, and a dated Unreleased fail`(heading: String) {
-        assertThat(changelog(heading).map { it.substringBefore(" a version heading") })
-            .containsExactly("CHANGELOG.md:3:")
+        assertThat(changelog(heading)).containsExactly("CHANGELOG.md:3 malformed-version-heading")
     }
 
     @Test
     fun `a section that a version holds twice fails`() {
         assertThat(
             changelog("## [Unreleased]", "", "### Added", "", "- a", "", "### Added", "", "- b")
-        ).containsExactly(
-            "CHANGELOG.md:9: the sections of a version are Added, Changed, Deprecated, Removed, Fixed, Security, in " +
-                "this order, each once."
-        )
+        ).containsExactly("CHANGELOG.md:9 misplaced-section")
     }
 
     private val template =
@@ -134,11 +147,11 @@ class StructureTest {
         ## Consequences
         """.trimIndent().lines()
 
-    private val settings = AdrSettings("doc/adr/template.md", 2, 5, mapOf("Context" to 1))
-    private val structure = AdrStructure(template, settings, "test")
+    private val settings = AdrSettings("doc/adr/template.md", 2, 5)
+    private val structure = AdrStructure(template, settings)
     private val adrs = setOf("doc/adr/001-one.md", "doc/adr/002-two.md")
 
-    private fun check(lines: List<String>) = structure.check("doc/adr/002-two.md", lines, adrs).map { it.message }
+    private fun check(lines: List<String>) = structure.check("doc/adr/002-two.md", lines, adrs).map { it.kind }
 
     @Test
     fun `a status of the template, an amended status on two lines, and a superseded status pass`() {
@@ -153,48 +166,35 @@ class StructureTest {
     fun `an unknown status, a link to a missing ADR, and too few or too many options fail`() {
         val missing = adr("Accepted, amended by [ADR-003](003-three.md)", 2)
 
-        assertThat(check(adr("Approved", 2)).single()).startsWith("the status is one of Proposed/Rejected/Accepted")
-        assertThat(check(missing).single()).endsWith("Each link names an existing ADR.")
-        assertThat(check(adr("Accepted", 1))).containsExactly("the ADR has 1 considered options, not 2 to 5 (test).")
-        assertThat(check(adr("Accepted", 6))).containsExactly("the ADR has 6 considered options, not 2 to 5 (test).")
+        assertThat(check(adr("Approved", 2))).containsExactly("unknown-status")
+        assertThat(check(missing)).containsExactly("missing-status")
+        assertThat(check(adr("Accepted", 1))).containsExactly("wrong-number-of-options")
+        assertThat(check(adr("Accepted", 6))).containsExactly("wrong-number-of-options")
     }
 
     @Test
     fun `without a maximum of options, the message names the minimum`() {
-        val open = AdrStructure(template, settings.copy(maxOptions = null), "test")
+        val open = AdrStructure(template, AdrSettings("doc/adr/template.md", 2))
 
-        assertThat(open.check("doc/adr/002-two.md", adr("Accepted", 1), adrs).map { it.message })
-            .containsExactly("the ADR has 1 considered options, not at least 2 (test).")
+        assertThat(open.check("doc/adr/002-two.md", adr("Accepted", 1), adrs))
+            .singleElement()
+            .matches { it.kind == "wrong-number-of-options" && "at least 2" in it.message }
     }
 
     @Test
     fun `a status in a template at the root of the repository links the ADRs at the root`() {
-        val root = AdrStructure(template, settings.copy(template = "template.md"), "test")
+        val root = AdrStructure(template, AdrSettings("template.md", 2, 5))
         val amended = adr("Accepted, amended by [ADR-001](001-one.md)", 2)
 
         assertThat(root.check("002-two.md", amended, setOf("001-one.md", "002-two.md"))).isEmpty()
-        assertThat(root.check("002-two.md", amended, adrs).map { it.message }.single())
-            .endsWith("Each link names an existing ADR.")
+        assertThat(root.check("002-two.md", amended, adrs).map { it.kind }).containsExactly("missing-status")
     }
 
     @Test
     fun `a missing status, a date of another form, and Involved without a bullet fail`() {
-        assertThat(check(adr("", 2)).single()).startsWith("the status is one of Proposed/Rejected/Accepted")
-        assertThat(check(adr("Accepted", 2, date = "26.11.2026"))).containsExactly("the date is YYYY-MM-DD.")
-        assertThat(check(adr("Accepted", 2, involved = "A Person"))).containsExactly("Involved lists a person.")
-    }
-
-    @Test
-    fun `a section with more lines than its limit fails, and a deeper heading belongs to the section`() {
-        assertThat(check(adr("Accepted", 2, context = "One.\n\n### Detail\n\nTwo.")))
-            .containsExactly("the section Context has 3 lines, more than 1 (test).")
-    }
-
-    @Test
-    fun `a section on the first line of a file without a title counts its lines as well`() {
-        val untitled = structure.check("doc/adr/002-two.md", listOf("## Context", "", "One.", "Two."), adrs)
-
-        assertThat(untitled.map { it.message }).contains("the section Context has 2 lines, more than 1 (test).")
+        assertThat(check(adr("", 2))).containsExactly("missing-status")
+        assertThat(check(adr("Accepted", 2, date = "26.11.2026"))).containsExactly("malformed-date")
+        assertThat(check(adr("Accepted", 2, involved = "A Person"))).containsExactly("missing-person")
     }
 
     @ParameterizedTest(name = "{0}")
@@ -208,17 +208,26 @@ class StructureTest {
     }
 
     @Test
-    fun `the name of an ADR is a number and kebab case`() {
-        assertThat(structure.check("doc/adr/2-Two.md", adr("Accepted", 2), adrs).single().message)
-            .startsWith("the name of an ADR matches")
+    fun `an ADR without a section of the template names the sections of the template`() {
+        val missing = ADR.filterNot { it == "## Decision(s)" }
+
+        val issue = structure.check("doc/adr/002-two.md", missing, adrs).single()
+
+        assertThat(issue.kind).isEqualTo("section-out-of-order")
+        assertThat(issue.message).contains("## Context", "## Considered Options", "## Decision(s)", "## Consequences")
     }
 
     @Test
-    fun `only the configured bullet markers list a person and an option`() {
-        val stars = AdrStructure(template, settings.copy(bullets = listOf("* ")), "test")
+    fun `the name of an ADR is a number and kebab case`() {
+        assertThat(structure.check("doc/adr/2-Two.md", adr("Accepted", 2), adrs).map { it.kind })
+            .containsExactly("wrong-file-name")
+    }
 
-        assertThat(stars.check("doc/adr/002-two.md", adr("Accepted", 2, bullet = "- "), adrs).map { it.message })
-            .containsExactly("Involved lists a person.", "the ADR has 0 considered options, not 2 to 5 (test).")
+    @Test
+    fun `only a hyphen or an asterisk with a space marks a bullet that lists a person and an option`() {
+        assertThat(
+            check(adr("Accepted", 2, bullet = "+ "))
+        ).containsExactly("missing-person", "wrong-number-of-options")
     }
 
     @Test
@@ -230,20 +239,63 @@ class StructureTest {
 
     @Test
     fun `a status heading without a status line in the template allows any status, but not an empty one`() {
-        val open = AdrStructure(template.filterNot { it.startsWith("Proposed/") }, settings, "test")
+        val open = AdrStructure(template.filterNot { it.startsWith("Proposed/") }, settings)
 
         assertThat(open.check("doc/adr/002-two.md", adr("Approved", 2), adrs)).isEmpty()
-        assertThat(open.check("doc/adr/002-two.md", adr("", 2), adrs).single().message)
-            .startsWith("the ADR has a status")
+        assertThat(open.check("doc/adr/002-two.md", adr("", 2), adrs).map { it.kind }).containsExactly("missing-status")
     }
 
     @Test
     fun `a gap or a duplicate in the numbers of the ADRs fails`() {
         assertThat(AdrStructure.checkNumbering(adrs)).isEmpty()
         assertThat(
-            AdrStructure.checkNumbering(setOf("doc/adr/001-one.md", "doc/adr/003-three.md")).map { it.toString() }
-        ).containsExactly("doc/adr: the ADRs are numbered 001 to 003 without a gap or a duplicate.")
-        assertThat(AdrStructure.checkNumbering(setOf("doc/adr/001-one.md", "doc/adr/001-two.md"))).hasSize(1)
+            AdrStructure.checkNumbering(setOf("doc/adr/001-one.md", "doc/adr/003-three.md")).map { it.path to it.kind }
+        ).containsExactly("doc/adr" to "skipped-adr-number")
+        assertThat(AdrStructure.checkNumbering(setOf("doc/adr/001-one.md", "doc/adr/001-two.md")).map { it.kind })
+            .containsExactly("duplicate-adr-number")
+        assertThat(
+            AdrStructure
+                .checkNumbering(
+                    setOf("doc/adr/001-a.md", "doc/adr/001-b.md", "doc/adr/003-c.md")
+                ).map { it.kind }
+        ).containsExactly("skipped-adr-number", "duplicate-adr-number")
+        assertThat(AdrStructure.checkNumbering(setOf("doc/adr/000-a.md", "doc/adr/001-b.md")).map { it.kind })
+            .containsExactly("skipped-adr-number")
+    }
+
+    @Test
+    fun `names a missing, an outside, and a duplicate number with the digits of the longest number`() {
+        val gap = AdrStructure.checkNumbering(setOf("doc/adr/1-a.md", "doc/adr/003-c.md")).single()
+        val outside = AdrStructure.checkNumbering(setOf("doc/adr/000-a.md", "doc/adr/1-b.md")).single()
+        val twice =
+            AdrStructure
+                .checkNumbering(setOf("doc/adr/1-a.md", "doc/adr/2-b.md", "doc/adr/02-c.md", "doc/adr/003-d.md"))
+                .single()
+
+        assertThat(listOf(gap.kind, outside.kind, twice.kind))
+            .containsExactly("skipped-adr-number", "skipped-adr-number", "duplicate-adr-number")
+        assertThat(gap.message).contains("002")
+        assertThat(outside.message).contains("000")
+        assertThat(twice.message).contains("002")
+    }
+
+    @Test
+    fun `a number with more digits than an Int, such as a timestamp, counts as any other number`() {
+        val timestamp = "doc/adr/20240101120000-a.md"
+        val amended = adr("Accepted, amended by [ADR-20240101120000](20240101120000-a.md)", 2)
+        val bare =
+            AdrStructure(
+                template.map { if (it.startsWith("Proposed/")) "Proposed/Accepted/Superseded by ADR-001" else it },
+                settings
+            )
+
+        val gap = AdrStructure.checkNumbering(setOf(timestamp)).single()
+
+        assertThat(gap.kind).isEqualTo("skipped-adr-number")
+        assertThat(gap.message).contains("00000000000001")
+        assertThat(structure.check("doc/adr/002-two.md", amended, adrs + timestamp)).isEmpty()
+        assertThat(bare.check("doc/adr/002-two.md", adr("Superseded by ADR-20240101120000", 2), adrs + timestamp))
+            .isEmpty()
     }
 
     @Test
@@ -251,10 +303,26 @@ class StructureTest {
         assertThat(AdrStructure.checkNumbering(setOf("doc/adr/template.md"))).isEmpty()
         assertThat(AdrStructure.checkNumbering(setOf("doc/adr/template.md", "doc/adr/001-one.md"))).isEmpty()
         assertThat(AdrStructure.checkNumbering(setOf("001-one.md", "002-two.md"))).isEmpty()
-        assertThat(AdrStructure.checkNumbering(setOf("002-two.md"))).hasSize(1)
+        assertThat(
+            AdrStructure.checkNumbering(setOf("002-two.md")).map { it.kind }
+        ).containsExactly("skipped-adr-number")
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `reads a status line of 2,000,000 openers of a link that never closes in linear time`() {
+        val statuses = listOf("[", "[a](").map { "Accepted, amended by " + it.repeat(LONG / it.length) }
+
+        val (found, work) = withCpuTime { statuses.map { check(adr(it, 2)).single() } }
+
+        assertThat(found).containsOnly("unknown-status")
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
     }
 
     companion object {
+        private const val LINEAR_SECONDS = 10L
+        private const val LONG = 2_000_000
+
         private fun adr(
             status: String,
             options: Int,
@@ -274,7 +342,7 @@ class StructureTest {
             }
 
         private val ADR = adr("Accepted", 2)
-        private const val TITLE = "an ADR starts with its title as the only heading '# '."
+        private const val TITLE = "wrong-title"
 
         @JvmStatic
         fun headings(): List<Arguments> =
@@ -284,18 +352,12 @@ class StructureTest {
                 Arguments.of(
                     "a missing section",
                     ADR.filterNot { it == "## Decision(s)" },
-                    listOf(
-                        "the sections are ## Decision Metadata, ## Context, ## Considered Options, ## Decision(s), " +
-                            "## Consequences, in this order, as in doc/adr/template.md."
-                    )
+                    listOf("section-out-of-order")
                 ),
                 Arguments.of(
                     "another metadata heading",
                     ADR.map { if (it == "### Date") "### Decided" else it },
-                    listOf(
-                        "the metadata has the headings ### Status, ### Date, ### Involved, in this order.",
-                        "the date is YYYY-MM-DD."
-                    )
+                    listOf("wrong-metadata-heading", "malformed-date")
                 )
             )
     }

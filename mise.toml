@@ -1,30 +1,51 @@
 [tools]
 # Each tool is pinned to an exact version, so that every machine and CI build with the same tools
-# (scripts/check-toolchain-versions.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle version for
+# (scripts/check-tool-version-pins.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle version for
 # IntelliJ and Qodana, which do not read mise.toml.
 java = 'temurin-25.0.5.1+2.0.LTS'
 gradle = '9.9.3'
-# Node runs the tests of the pi extension (PiExtensionTest), which pi loads as TypeScript.
-node = '26.14.0'
+# jq reads the hook events in the client configurations of this repository, which call the commands of code-slop.
+jq = '1.8.2'
+# Node runs markdownlint-cli2 in gradle build (scripts/lint-markdown-files.sh), with the packages that
+# config/markdownlint/package-lock.json pins. mise checks the archive of Node against the SHA-256 that Node publishes.
+node = '24.24.0'
+# Vale checks the word limits of the Markdown files in gradle build (scripts/lint-markdown-files.sh), with the rules of
+# plugins/code-slop/vale that .vale.ini turns on. The tests of this repository run these rules with it too.
+vale = '3.29.0'
 # actionlint and zizmor check the workflows in .github/ in CI, and actionlint runs shellcheck on each `run:` script.
 actionlint = '1.7.12'
 zizmor = '1.33.1'
 shellcheck = '0.12.0'
-# The latest code-slop release. The Git hook .githooks/pre-push runs check-review from this jar, so that the jar built
-# from this checkout does not check its own push (ADR 016). Move the pin after each release, as docs/release.md says.
+# shfmt prints the syntax tree of each shell file that scan-tests reads (docs/design/detectors.md, "Shell files"). The
+# CLI runs the shfmt on the PATH and names this version in its note when shfmt is missing (Shfmt.VERSION, which
+# ShellTreeTest compares with this pin). The tests of this repository need it too.
+shfmt = '3.15.0'
+# The latest code-slop release. The Git hook .githooks/pre-push runs the push check of this jar, so that the jar built
+# from this checkout does not check its own push (ADR 009). Move the pin after each release (docs/release.md).
 "http:code-slop-cli" = { version = "2026-12_rev5", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:909ef5272710a4d507bb1f1500c1282441d4ae46e14a42e454951c649ff9da6d" }
 # TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
 # against the checksum.
-"http:tla2tools" = { version = "1.7.4", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" }
+"http:tla2tools" = { version = "1.8.0", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7" }
+
+# git-sumi checks the subject and the length of the lines of each commit message in .githooks/commit-msg and in CI,
+# with config/sumi.toml. mise checks the archive of each platform against the SHA-256 that the release lists.
+[tools."http:git-sumi"]
+version = "0.3.0"
+
+[tools."http:git-sumi".platforms]
+macos-arm64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-aarch64-apple-darwin.tar.xz", checksum = "sha256:1a3b06f8f05e138f1db496646e6e9148669f6139b00663c46bf6aa2bf97b397a" }
+macos-x64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-x86_64-apple-darwin.tar.xz", checksum = "sha256:9477ec4c2db83dd0336785e368967bc1755a0a320b283cdbcd71c751835f5199" }
+linux-arm64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-aarch64-unknown-linux-gnu.tar.xz", checksum = "sha256:2b2c5bc92dc14248124d348c18ef75b68fc51a61661424dd314dc50ba4b27d41" }
+linux-x64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-x86_64-unknown-linux-gnu.tar.xz", checksum = "sha256:eb18bb8b25a0e6771b65088a4cfebab5abaa89daf25fc7195979f70278193329" }
 
 [hooks]
 # Enables the Git hooks in .githooks/, such as the commit message check, in every clone. Outside CI, which it detects
 # by an empty CI variable as the scripts in scripts/ do, it also builds the jar of this checkout in cli/build/libs,
-# which the agent hooks run. From the first tool call in a fresh clone, the hooks then check each change with the code
-# of that clone (docs/design.md, "Hooks in a code-slop checkout").
+# which the hooks of the clients run. From the first tool call in a fresh clone, the hooks then check each change with
+# the code of that clone (docs/design/checkout.md, "Hooks in a code-slop checkout").
 postinstall = ["git config core.hooksPath .githooks", "[ -n \"${CI:-}\" ] || gradle --quiet :cli:shadowJar"]
 
 [env]
 # The folder with the jar that `gradle :cli:shadowJar` builds, for programs that mise starts and shells in which mise
-# is active. The launcher of the agent hooks of this checkout, .claude/hooks/code-slop-hook.sh, sets the same folder.
+# is active. The client configurations of this repository and its Git hooks set the same folder.
 CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"

@@ -5,13 +5,8 @@ doc-markers = ["---"]
 # The directives of luacheck, the Lua language server, and StyLua.
 directives = ['^--\s?luacheck:', '^---?\s?@diagnostic\b', '^--\s?stylua:\s?ignore']
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "-- Bind the key.\nhs.hotkey.bind(mods, key, fn)"
 good = "-- ADR-004 the key of the mail window\nhs.hotkey.bind(mods, key, fn)"
-
-# The messages that a program prints or logs: the string literals in a call whose simple or qualified name matches a
-# pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
-[messages]
-calls = ['print', 'error', 'hs\.alert\.show', '(?:\w+\.)*(?:log|logger)\.(?:d|i|w|e|f|debug|info|warn|warning|error)']

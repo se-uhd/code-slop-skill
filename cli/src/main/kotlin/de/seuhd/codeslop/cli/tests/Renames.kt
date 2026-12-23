@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 /** Reads what the baseline needs from the Git history: the renamed files and the baseline path at a revision. */
 object Renames {
-    /** The files that Git sees as renamed between [revision] and the working tree, as old path to new path. */
+    /** The files that Git reports as renamed between [revision] and the working tree, as old path to new path. */
     fun since(
         root: Path,
         revision: String
@@ -37,5 +37,14 @@ object Renames {
         revision: String
     ): String = Baseline.path(Config.committed(root, revision))
 
+    /** The text of the baseline at [path] in [revision], or null without a baseline. */
+    fun baselineAt(
+        root: Path,
+        revision: String,
+        path: String
+    ): String? = Git.run(root, "show", "$revision:$path")
+
+    // External: https://git-scm.com/docs/git-diff#_raw_output_format with -z, a rename or a copy has three fields: the
+    // status, the source path, and the destination path
     private const val RENAME_FIELDS = 3
 }

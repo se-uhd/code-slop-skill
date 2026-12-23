@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
+import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -30,8 +32,9 @@ class BatsJqTest {
     private fun errors(
         rule: String,
         test: String,
-        files: Map<String, String> = production
-    ): List<Int> = RepositoryScan(root).errors(rule, "tests/mac-agent.bats", test, files)
+        files: Map<String, String> = production,
+        detectors: List<Detector> = Detectors.all
+    ): List<Int> = RepositoryScan(root, detectors = detectors).errors(rule, "tests/mac-agent.bats", test, files)
 
     private fun candidates(
         rule: String,
@@ -50,8 +53,8 @@ class BatsJqTest {
             }
             """.trimIndent()
 
-        assertThat(errors("repeats-production-text", test)).containsExactly(3, 4)
-        assertThat(candidates("compares-incidental-prose", test)).isEmpty()
+        assertThat(errors("fragile-test", test)).containsExactly(3, 4)
+        assertThat(candidates("fragile-test", test)).isEmpty()
     }
 
     @Test
@@ -71,7 +74,32 @@ class BatsJqTest {
             }
             """.trimIndent()
 
-        assertThat(errors("always-passing-test", test)).containsExactly(2, 3, 5)
+        assertThat(errors("neverfail-test", test, detectors = listOf(BatsJqSelfComparison()))).containsExactly(2, 3, 5)
+    }
+
+    @Test
+    fun `takes a call of jq that its own negation inverts as no self comparison, but not one in a negated group`() {
+        val test =
+            """
+            @test "the report holds no schema" {
+                ! jq -e '. == .' report.json
+                ! { echo; jq -e '. == .' report.json; }
+            }
+            """.trimIndent()
+
+        assertThat(errors("neverfail-test", test, detectors = listOf(BatsJqSelfComparison()))).containsExactly(3)
+    }
+
+    @Test
+    fun `finds a call of jq that compares a value with itself in a command substitution, which no bang inverts`() {
+        val test =
+            """
+            @test "the report holds its schema" {
+                schema=$(jq -e '. == .' report.json)
+            }
+            """.trimIndent()
+
+        assertThat(errors("neverfail-test", test, detectors = listOf(BatsJqSelfComparison()))).containsExactly(2)
     }
 
     @Test
@@ -89,7 +117,7 @@ class BatsJqTest {
             }
             """.trimIndent()
 
-        assertThat(candidates("expected-from-code-under-test", test)).containsExactly(3, 4, 5, 6, 7)
+        assertThat(candidates("production-logic-in-test", test)).containsExactly(3, 4, 5, 6, 7)
     }
 
     @ParameterizedTest
@@ -99,7 +127,7 @@ class BatsJqTest {
             "@test \"x\" {\n    run bin/mac-check\n" +
                 $$"    [ \"$output\" = \"$(jq -c -L \"$$library\" 'include \"mac-report\"; report' in.json)\" ]\n}\n"
 
-        assertThat(candidates("expected-from-code-under-test", test)).containsExactly(3)
+        assertThat(candidates("production-logic-in-test", test)).containsExactly(3)
     }
 
     @Test
@@ -113,7 +141,7 @@ class BatsJqTest {
 
         val found = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).candidates
 
-        assertThat(found.filter { it.rule == "expected-from-code-under-test" }.map { it.path to it.line })
+        assertThat(found.filter { it.rule == "production-logic-in-test" }.map { it.path to it.line })
             .containsExactly("tests/helpers/common.bash" to 2)
     }
 
@@ -129,7 +157,7 @@ class BatsJqTest {
 
         val found = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).candidates.single()
 
-        assertThat(found.rule).isEqualTo("expected-from-code-under-test")
+        assertThat(found.rule).isEqualTo("production-logic-in-test")
         assertThat(found.message).contains("missing", "SCHEMA", "lib/mac-report.jq")
     }
 
@@ -152,7 +180,7 @@ class BatsJqTest {
             }
             """.trimIndent()
 
-        assertThat(candidates("expected-from-code-under-test", test)).isEmpty()
+        assertThat(candidates("production-logic-in-test", test)).isEmpty()
     }
 
     @Test
@@ -172,7 +200,7 @@ class BatsJqTest {
             }
             """.trimIndent()
 
-        assertThat(candidates("expected-from-code-under-test", test, files)).containsExactly(2, 3)
-        assertThat(candidates("expected-from-code-under-test", test, emptyMap())).isEmpty()
+        assertThat(candidates("production-logic-in-test", test, files)).containsExactly(2, 3)
+        assertThat(candidates("production-logic-in-test", test, emptyMap())).isEmpty()
     }
 }

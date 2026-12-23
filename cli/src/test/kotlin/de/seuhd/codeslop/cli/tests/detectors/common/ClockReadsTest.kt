@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 
-/** A clock read that only bounds a polling loop is not a candidate for `uncontrolled-clock-or-locale`. */
+/** A clock read that only bounds a polling loop does not give a warning of `flaky-test`. */
 class ClockReadsTest {
     @TempDir
     lateinit var root: Path

@@ -4,7 +4,8 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.util.Git
 
 /** `scan-tests` as a check: the errors in the test files of the target, or in all test files. */
@@ -22,10 +23,6 @@ class TestScanCheck : Check {
                 is CheckTarget.Commits -> {
                     Git.commitFiles(request.root, target.range.removeSuffix("^!"))
                 }
-
-                is CheckTarget.MessageFile -> {
-                    emptyList()
-                }
             }
         return toResult(scanner.scan(paths))
     }
@@ -33,26 +30,23 @@ class TestScanCheck : Check {
     companion object {
         fun toResult(result: ScanResult): CheckResult =
             CheckResult(
-                violations =
-                    result.errors.map { Violation(it.path, it.line, "[${it.rule}] ${it.message}") } +
-                        (result.baselineViolations + result.configViolations).map {
-                            Violation(
-                                it.substringBefore(": "),
-                                null,
-                                it.substringAfter(": ")
-                            )
-                        },
+                issues =
+                    result.errors.map {
+                        Issue(it.path, it.line, it.message, it.rule != Scanner.SUPPRESSION_COMMENT, it.kind)
+                    } + result.baselineIssues + result.configIssues,
                 failures = result.failures,
                 notes = reported(result) + result.notes
             )
 
-        /** The reported findings, each as `path:line: [key] message`, and a line with the reason why they pass. */
+        /** The reported issues, each as `path:line: [key] message`, and a row with the reason why they pass. */
         fun reported(result: ScanResult): List<String> {
             if (result.reported.isEmpty()) return emptyList()
             val note =
-                "${result.reported.size} findings of heuristic rules do not fail the scan " +
+                "The issues of heuristic rules above do not fail the scan, ${result.reported.size} in all " +
                     "([tests] heuristics = \"${Scanner.REPORT}\")."
-            return result.reported.map { it.toString() } + note
+            return result.reported.map { it.toString() } + row(REPORTED_COUNT, note)
         }
+
+        private const val REPORTED_COUNT = "reported-issue-count"
     }
 }

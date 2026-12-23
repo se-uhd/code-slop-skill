@@ -1,26 +1,32 @@
 package de.seuhd.codeslop.cli.util
 
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
+import java.nio.channels.FileChannel
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.listDirectoryEntries
+import kotlin.random.Random
 
 /**
- * The only code that turns a path from a configuration or a manifest into a file below the repository root. code-slop
- * resolves every such path with [resolve] before it reads, writes, or deletes the file, so that a configuration or a
- * manifest cannot make it touch a file outside the repository.
+ * The only code that turns a path from a configuration into a file below the repository root. code-slop resolves every
+ * such path with [resolve] before it reads, writes, or deletes the file, so that a configuration cannot make it read or
+ * change a file outside the repository. A [write] first removes each temporary file in the directory that no write
+ * holds a lock on, such as one of a killed write. It takes a new temporary file when another write removed its own
+ * before the lock, which each other write can do once. A JVM runs one [write] at a time, since Java refuses a second
+ * lock of the same JVM on a file instead of waiting for it (docs/design/files.md).
  */
 object RepositoryPaths {
-    /**
-     * The size in bytes of the largest file that the test scanner reads. `change-weakens-test` applies the same limit
-     * to a file at the base and to a loaded file.
-     */
-    const val MAX_FILE_SIZE = 2_000_000L
-
     /** Why [path] is not a relative path without empty, `.`, or `..` segments, or null when it is one. */
     fun problem(path: String): String? {
         val absolute =
@@ -88,17 +94,18 @@ object RepositoryPaths {
     }
 
     /**
-     * Replaces the content of [file], or of the file that it links to, through a temporary file in the same directory
-     * and an atomic move, so that a reader never sees a partly written file. On a POSIX file system, the file gets
-     * [permissions], such as `rwxr-xr-x`, or else keeps its own, and a new file gets `rw-r--r--`.
+     * Replaces the content of [file], or of the file that it links to, through a new temporary file in the same
+     * directory and an atomic move, so that a command that reads the file never reads a partly written file. On POSIX,
+     * the file gets [permissions], such as `rwxr-xr-x`, or else keeps its own, and a new file gets `rw-r--r--`.
      */
+    @Synchronized
     fun write(
         file: Path,
         text: String,
         permissions: String? = null
     ) {
         val target = if (Files.exists(file)) file.toRealPath() else file.toAbsolutePath()
-        Files.createDirectories(target.parent)
+        val dir = Files.createDirectories(target.parent)
         val posix = "posix" in target.fileSystem.supportedFileAttributeViews()
         val mode =
             when {
@@ -107,20 +114,54 @@ object RepositoryPaths {
                 Files.exists(target) -> Files.getPosixFilePermissions(target)
                 else -> PosixFilePermissions.fromString(NEW_FILE_PERMISSIONS)
             }
-        val temporary = Files.createTempFile(target.parent, ".code-slop-", ".tmp")
-        try {
-            Files.writeString(temporary, text)
-            mode?.let { Files.setPosixFilePermissions(temporary, it) }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(temporary)
+        val bytes = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text))
+        dir.listDirectoryEntries("$TEMPORARY_PREFIX*$TEMPORARY_SUFFIX").forEach(::removeUnheld)
+        var replaced: Path? = null
+        while (replaced == null) replaced = replace(target, bytes, mode)
+    }
+
+    private fun replace(
+        target: Path,
+        bytes: ByteBuffer,
+        mode: Set<PosixFilePermission>?
+    ): Path? {
+        val temporary = target.resolveSibling("$TEMPORARY_PREFIX${Random.nextLong(Long.MAX_VALUE)}$TEMPORARY_SUFFIX")
+        return FileChannel.open(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
+            try {
+                channel.lock()
+                if (Files.exists(temporary)) move(channel, temporary, target, bytes, mode) else null
+            } finally {
+                Files.deleteIfExists(temporary)
+            }
+        }
+    }
+
+    private fun move(
+        channel: FileChannel,
+        temporary: Path,
+        target: Path,
+        bytes: ByteBuffer,
+        mode: Set<PosixFilePermission>?
+    ): Path {
+        mode?.let { Files.setPosixFilePermissions(temporary, it) }
+        while (bytes.hasRemaining()) channel.write(bytes)
+        return Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
+    }
+
+    private fun removeUnheld(left: Path) {
+        runCatching {
+            FileChannel.open(left, StandardOpenOption.READ).use { channel ->
+                if (channel.tryLock(0, Long.MAX_VALUE, true) != null) Files.deleteIfExists(left)
+            }
         }
     }
 
     private const val NEW_FILE_PERMISSIONS = "rw-r--r--"
+    private const val TEMPORARY_PREFIX = ".code-slop-write-"
+    private const val TEMPORARY_SUFFIX = ".tmp"
 }
 
-/** A path from a configuration or a manifest that leads out of the repository. */
+/** A path from a configuration that leads out of the repository. */
 class UnsafePathException(
-    message: String
+    override val message: String
 ) : IllegalArgumentException(message)

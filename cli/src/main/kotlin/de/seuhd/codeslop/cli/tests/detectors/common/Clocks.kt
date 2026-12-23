@@ -13,7 +13,7 @@ import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.Severity
 
 /**
- * `uncontrolled-clock-or-locale`: each clock read that [pattern] matches, except a read that only limits a polling
+ * `flaky-test`: each clock read that [pattern] matches, except a read that only limits a polling
  * loop. Such a read is in the condition of the loop or of a branch inside it, or it sets a local variable, such as a
  * deadline, that only such conditions read after the assignment. The time then sets how long the test waits, not what
  * it asserts.
@@ -22,7 +22,9 @@ abstract class ClockDetector(
     profile: String,
     pattern: String,
     message: String
-) : PatternDetector("uncontrolled-clock-or-locale", profile, pattern, message, Severity.CANDIDATE) {
+) : PatternDetector("flaky-test", profile, pattern, message, Severity.WARNING) {
+    override val standIn get() = true
+
     override fun accept(
         file: SourceFile,
         match: MatchResult
@@ -84,7 +86,7 @@ internal object Deadlines {
         val next = tokens.firstAfter(end) { tokens.isWord(it, name) && symbol(tokens, it + 1, ASSIGNMENTS) }
         val stop = listOfNotNull(next, block).minOrNull()
         val scope = tokens[end].end until (stop?.let { tokens[it].start } ?: file.text.length)
-        return LocalValues.uses(file, name).filter(scope::contains)
+        return LocalVariables.uses(file, name).filter(scope::contains)
     }
 
     private fun symbol(

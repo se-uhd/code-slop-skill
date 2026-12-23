@@ -2,11 +2,15 @@ package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 import de.seuhd.codeslop.cli.lang.shell.ShellStart
+import de.seuhd.codeslop.cli.lang.shell.shellWord
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
 
 /** The files with functions that a file can call, as each language adapter names them, matched against a few paths. */
 class LoadsTest {
@@ -110,8 +114,8 @@ class LoadsTest {
 
     @Test
     fun `reads the path of source as the shell file spells it, with its quotes`() {
-        val quoted = ShellLanguage.sourcePattern($$"\"$BATS_TEST_DIRNAME\"/lib.sh", "tests/mac", "tests/mac")
-        val library = ShellLanguage.sourcePattern($$"\"$ROOT/lib\"/report.jq", "tests", "tests")
+        val quoted = ShellLanguage.sourcePattern(shellWord($$"\"$BATS_TEST_DIRNAME\"/lib.sh"), "tests/mac", "tests/mac")
+        val library = ShellLanguage.sourcePattern(shellWord($$"\"$ROOT/lib\""), "tests", "tests", "/report.jq")
 
         assertThat(quoted?.matches("tests/mac/lib.sh")).isTrue()
         assertThat(library?.matches("lib/report.jq")).isTrue()
@@ -129,7 +133,8 @@ class LoadsTest {
 
     @Test
     fun `matches a directory of tools with an expansion only on the path of the loading file`() {
-        val tools = listOf(".claude/hooks/code-slop.sh", ".github/actions/e2e/setup.sh", ".github/scripts/deploy.sh")
+        val tools =
+            listOf(".claude/hooks/run-code-slop.sh", ".github/actions/e2e/setup.sh", ".github/scripts/deploy.sh")
         val paths = listOf("tests/helper.sh", "lib/.cache/helper.sh", ".claude/hooks/tests/helper.bash") + tools
 
         assertThat(loaded("tests/a.bats", $$"source \"$REPO_DIR/$1\"\n", paths)).containsExactly("tests/helper.sh")
@@ -318,23 +323,32 @@ class LoadsTest {
     }
 
     @Test
-    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `matches a path with many adjacent or separated expansions in linear time`() {
         val adjacent = (1..ADJACENT).joinToString("") { $$"$V$$it" }
         val separated = (1..ADJACENT).joinToString("-") { $$"$V$$it" }
         val long = "lib/${"a".repeat(LONG_NAME)}.bash"
         val dashed = "lib/${"a-".repeat(LONG_NAME)}b.bash"
 
-        assertThat(loaded("tests/a.bats", $$"source \"$ROOT/lib/$${adjacent}.sh\"\n", listOf(long))).isEmpty()
-        assertThat(loaded("tests/a.bats", $$"source \"$ROOT/lib/$${separated}.sh\"\n", listOf(dashed))).isEmpty()
+        val (found, work) =
+            withCpuTime {
+                loaded("tests/a.bats", $$"source \"$ROOT/lib/$${adjacent}.sh\"\n", listOf(long)) +
+                    loaded("tests/a.bats", $$"source \"$ROOT/lib/$${separated}.sh\"\n", listOf(dashed))
+            }
+
+        assertThat(found).isEmpty()
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
     }
 
     @Test
-    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `does not give a pattern for a long line after a substitution that does not close, in linear time`() {
         val words = "a ".repeat(UNCLOSED_WORDS)
 
-        assertThat(loaded("tests/a.bats", $$"source $(dirname $$words\n", listOf("tests/a.sh"))).isEmpty()
+        val (found, work) = withCpuTime { loaded("tests/a.bats", $$"source $(dirname $$words\n", listOf("tests/a.sh")) }
+
+        assertThat(found).isEmpty()
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
     }
 
     @Test
@@ -367,16 +381,17 @@ class LoadsTest {
 
     @Test
     fun `matches a directory of tools that the path names, and the directory of the test with an expansion`() {
-        val paths = listOf(".claude/hooks/code-slop.sh", "hooks/code-slop.sh", ".claude/hooks/tests/helper.bash")
+        val paths =
+            listOf(".claude/hooks/run-code-slop.sh", "hooks/run-code-slop.sh", ".claude/hooks/tests/helper.bash")
 
-        assertThat(loaded("tests/a.bats", "source hooks/code-slop.sh\n", paths))
-            .containsExactly(".claude/hooks/code-slop.sh", "hooks/code-slop.sh")
+        assertThat(loaded("tests/a.bats", "source hooks/run-code-slop.sh\n", paths))
+            .containsExactly(".claude/hooks/run-code-slop.sh", "hooks/run-code-slop.sh")
         assertThat(loaded(".claude/hooks/tests/a.bats", $$"source \"$BATS_TEST_DIRNAME/helper.bash\"\n", paths))
             .containsExactly(".claude/hooks/tests/helper.bash")
-        assertThat(loaded("tests/a.bats", $$"source \"${BATS_TEST_DIRNAME}/../hooks/code-slop.sh\"\n", paths))
-            .containsExactly("hooks/code-slop.sh")
+        assertThat(loaded("tests/a.bats", $$"source \"${BATS_TEST_DIRNAME}/../hooks/run-code-slop.sh\"\n", paths))
+            .containsExactly("hooks/run-code-slop.sh")
         assertThat(loaded("tests/a.bats", $$"source \"$REPO_DIR/.claude/hooks/$1\"\n", paths))
-            .containsExactly(".claude/hooks/code-slop.sh")
+            .containsExactly(".claude/hooks/run-code-slop.sh")
         assertThat(loaded("tests/a.bats", $$"source \"$ROOT/.${STAGE}/env.sh\"\n", paths + ".prod/env.sh"))
             .containsExactly(".prod/env.sh")
     }
@@ -469,19 +484,6 @@ class LoadsTest {
         assertThat(loaded("tests/a.bats", $$"load \"$X/helpers/x\"\n", paths)).containsExactlyElementsOf(paths)
     }
 
-    @Test
-    @Timeout(value = TIMEOUT_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    fun `reads the words before the name of a command in linear time`() {
-        val paths = listOf("tests/helper.bash")
-
-        assertThat(
-            loaded("tests/a.bats", "{ ".repeat(GROUPS) + "load helper\n", paths)
-        ).containsExactlyElementsOf(paths)
-        assertThat(
-            loaded("tests/a.bats", "if ".repeat(GROUPS) + "load helper\n", paths)
-        ).containsExactlyElementsOf(paths)
-    }
-
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -494,13 +496,13 @@ class LoadsTest {
         ]
     )
     fun `takes a spelling of a directory that the list does not hold as no start`(word: String) {
-        assertThat(ShellStart.of("$word/lib.sh")).isNull()
+        assertThat(ShellStart.of(shellWord("$word/lib.sh"))).isNull()
     }
 
     @Test
     fun `reads a start in the directory of the sourcing file as no start in the directory of the test`() {
-        assertThat(ShellStart.of($$"${BASH_SOURCE%/*}/lib.sh")?.test).isFalse()
-        assertThat(ShellStart.of($$"$(dirname ${BASH_SOURCE[0]})/lib.sh")?.test).isFalse()
+        assertThat(ShellStart.of(shellWord($$"${BASH_SOURCE%/*}/lib.sh"))?.test).isFalse()
+        assertThat(ShellStart.of(shellWord($$"$(dirname ${BASH_SOURCE[0]})/lib.sh"))?.test).isFalse()
     }
 
     @Test
@@ -537,10 +539,9 @@ class LoadsTest {
     }
 
     private companion object {
-        const val TIMEOUT_SECONDS = 5L
+        const val LINEAR_SECONDS = 1L
         const val ADJACENT = 12
         const val LONG_NAME = 200
         const val UNCLOSED_WORDS = 30_000
-        const val GROUPS = 40_000
     }
 }

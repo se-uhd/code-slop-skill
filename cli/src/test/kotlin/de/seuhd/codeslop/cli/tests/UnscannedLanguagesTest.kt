@@ -6,19 +6,19 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The scanner leaves out the test files of a language that it does not read, also those that `include` names. */
+/** `scan-tests` reads only the files of a language with test patterns, also among the files that `include` names. */
 class UnscannedLanguagesTest {
     @TempDir
     lateinit var root: Path
 
     @Test
-    fun `leaves out the tests of Lua and reads those of Python`() {
-        val config = Config(mapOf("tests" to mapOf("include" to listOf("checks/*.lua", "checks/*.py"))))
-        val files = TestFiles(root, config)
+    fun `leaves out the files of Lua and TOML, also those that include names, and reads those of Python`() {
+        val include = listOf("checks/*.lua", "checks/*.toml", "checks/*.py")
+        val files = TestFiles(root, Config(mapOf("tests" to mapOf("include" to include))))
 
-        val paths = listOf("spec/cart_spec.lua", "checks/cart.lua", "tests/test_cart.py", "checks/cart.py")
+        val paths = listOf("spec/cart_spec.lua", "checks/a.lua", "checks/a.toml", "tests/test_cart.py", "checks/a.py")
 
-        assertThat(paths.map(files::isTest)).containsExactly(false, false, true, true)
-        assertThat(files.isProduction("src/cart.lua")).isTrue()
+        assertThat(paths.map(files::isTest)).containsExactly(false, false, false, true, true)
+        assertThat(listOf("src/cart.lua", "lua/cart_spec.lua").map(files::isProduction)).containsExactly(true, true)
     }
 }

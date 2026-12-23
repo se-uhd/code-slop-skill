@@ -7,10 +7,10 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The class files in the jar, which a repository loads into its own JVM, such as one with Java 17 or 21. */
+/** The class files in the jar, which a repository loads into its own JVM, such as one with Java 25. */
 class ClassFileVersionTest {
     @Test
-    fun `compiles every class of the jar for Java 17`() {
+    fun `compiles every class of the jar for Java 25`() {
         val classes =
             Path.of(
                 CheckResult::class.java.protectionDomain.codeSource.location
@@ -24,11 +24,11 @@ class ClassFileVersionTest {
                     .toList()
             }
 
-        assertThat(versions).isNotEmpty().allMatch { it == JAVA_17 }
+        assertThat(versions).isNotEmpty().allMatch { it == JAVA_25 }
     }
 
     private companion object {
         const val MAJOR_OFFSET = 6
-        const val JAVA_17 = 61
+        const val JAVA_25 = 69
     }
 }

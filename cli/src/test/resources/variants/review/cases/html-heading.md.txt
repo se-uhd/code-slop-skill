@@ -1,0 +1,31 @@
+# Review
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+### I1. Closed
+
+- Severity: minor
+- Files: `b.sh:1`
+- Status: closed
+
+<h3>I2. Open</h3>
+
+- Severity: major
+- Files: `a.sh:3`
+- Status: open
+
+## 4. Deterministic checks
+
+None.
+
+## 5. Refuted issues
+
+None.

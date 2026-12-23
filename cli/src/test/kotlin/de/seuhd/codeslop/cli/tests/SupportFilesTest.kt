@@ -2,16 +2,15 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.util.BuildVersion
-import de.seuhd.codeslop.cli.vendor.Vendor
-import de.seuhd.codeslop.cli.vendored.Copies
+import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -24,7 +23,7 @@ class SupportFilesTest {
 
     private fun repository(): Repository =
         Repository(work).apply {
-            write("tests/nas-acme/iptables", $$"#!/usr/bin/env bash\ntarget=${*: -1}\nsleep 1\n")
+            write("tests/nas-acme/iptables", STUB)
             write("tests/nas-acme/notes", $$"target=${*: -1}\n")
             write("tests/nas-acme/helper.sh", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
             write("tests/nas-acme/fake.py", $$"#!/usr/bin/env python3\nprint('${*: -1}')\n")
@@ -34,11 +33,23 @@ class SupportFilesTest {
 
     @Test
     fun `reads a stub script with a shebang in a directory of the tests only with the detectors of support files`() {
-        val result = Scanner(repository().root, Config.EMPTY).scan(null)
+        val result = Scanner(repository().root, InstallLayout.config()).scan(null)
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("tests/nas-acme/iptables:2 double-reads-arguments-by-position")
+            .containsExactly("tests/nas-acme/iptables:2 fragile-test")
         assertThat(result.errors).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["spec", "specs"])
+    fun `reads a stub script with a shebang below spec or specs as one below tests`(directory: String) {
+        val root = repository().apply { write("$directory/nas-acme/iptables", STUB) }.root
+
+        val result = Scanner(root, InstallLayout.config()).scan(null)
+
+        val issues = result.candidates.groupBy({ it.path }, { it.line to it.rule })
+
+        assertThat(issues["$directory/nas-acme/iptables"]).isNotEmpty.isEqualTo(issues["tests/nas-acme/iptables"])
     }
 
     @Test
@@ -50,7 +61,7 @@ class SupportFilesTest {
                     write("test/fixtures/server.ts", "export function wait() {\n  setTimeout(() => {}, 1000);\n}\n")
                 }.root
         val paths = listOf("tests/orphan.bash", "test/fixtures/server.ts")
-        val scanner = Scanner(root, Config.EMPTY)
+        val scanner = Scanner(root, InstallLayout.config())
 
         val result = scanner.scan(paths, Baseline(emptyMap()))
 
@@ -63,11 +74,11 @@ class SupportFilesTest {
         val loader = $$"load_script() {\n  source \"$REPO_DIR/$1\"\n}\n@test \"y\" {\n  load_script x\n}\n"
         val root = repository().apply { write("tests/b.bats", loader) }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrder(
-            "tests/nas-acme/helper.sh:2 double-reads-arguments-by-position",
-            "tests/nas-acme/iptables:2 double-reads-arguments-by-position"
+            "tests/nas-acme/helper.sh:2 fragile-test",
+            "tests/nas-acme/iptables:2 fragile-test"
         )
     }
 
@@ -82,7 +93,7 @@ class SupportFilesTest {
                     write(".github/actions/e2e/setup.sh", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.candidates.map { it.path }).contains("tests/nas-acme/helper.sh")
         assertThat(result.candidates.map { it.path })
@@ -118,52 +129,46 @@ class SupportFilesTest {
                 write("tests/helpers/asserts.bash", "failed() {\n  :\n}\n")
             }
 
-        val result = Scanner(repository.root, Config.EMPTY).scan(null)
+        val result = Scanner(repository.root, InstallLayout.config()).scan(null)
 
         assertThat(result.errors).isEmpty()
     }
 
     private fun vendored(test: String): Repository =
         Repository(work).apply {
-            Vendor(root, Config.EMPTY, version = BuildVersion.CURRENT).write()
-            write(".claude/hooks/guard.sh", MASKED)
-            write("tests/hooks.bats", $$"load_hook() {\n  source \"$REPO_DIR/.claude/hooks/$1\"\n}\n$${test}")
+            VendoredCopy(root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
+            write(InstallLayout.WRAPPER_SCRIPT, LOST_CHECK)
+            write(".claude/hooks/guard.sh", LOST_CHECK)
+            write(
+                "tests/hooks.bats",
+                $$"load_copy() {\n  source \"$REPO_DIR/$$PLUGIN_HOOKS/$1\"\n}\n" +
+                    $$"load_hook() {\n  source \"$REPO_DIR/.claude/hooks/$1\"\n}\n$${test}"
+            )
         }
 
     @Test
-    fun `leaves out the copies of vendor that a test sources, and reads a script of the repository beside them`() {
+    fun `leaves out the copies of install that a test sources, and reads a script of the repository beside them`() {
         val root = vendored(LOAD_HOOKS).root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.errors.map { "${it.path} ${it.rule}" })
-            .containsExactly(".claude/hooks/guard.sh ignored-check-status")
-    }
-
-    @Test
-    fun `reads a helper that a line of the manifest names, since vendor does not write it`() {
-        val repository = vendored(LOAD_HOOKS)
-        val manifest = repository.root.resolve(".claude/code-slop/vendor.tsv")
-        val line = "${Copies.sha256(MASKED)}\t.claude/hooks/guard.sh\n"
-        repository.write(".claude/code-slop/vendor.tsv", Files.readString(manifest) + line)
-
-        val result = Scanner(repository.root, Config.EMPTY).scan(null)
-
-        assertThat(result.errors.map { "${it.path} ${it.rule}" })
-            .containsExactly(".claude/hooks/guard.sh ignored-check-status")
+            .containsExactly(".claude/hooks/guard.sh neverfail-test")
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["registrations = \"claude\"", "skills-dir = \"/opt/skills\"", "skills-dir = \"\""])
-    fun `reads every loaded file with a table vendor that vendor refuses, and does not take a file as a copy`(
+    @ValueSource(
+        strings = ["skills-dir = [\".claude/skills\"]", "plugin-dir = \"/opt/code-slop\"", "plugin-dir = \"\""]
+    )
+    fun `reads every loaded file with a table install that install refuses, and does not take a file as a copy`(
         entry: String
     ) {
         val root = vendored(LOAD_HOOKS).root
-        val refused = Config(Toml.parse("[vendor]\n$entry\n"))
+        val refused = Config(Toml.parse("[install]\n$entry\n"))
 
         val result = Scanner(root, refused).scan(null)
 
-        assertThat(result.errors.map { it.path }).contains(".claude/hooks/code-slop-hook.sh", ".claude/hooks/guard.sh")
+        assertThat(result.errors.map { it.path }).contains(InstallLayout.WRAPPER_SCRIPT, ".claude/hooks/guard.sh")
     }
 
     @Test
@@ -178,7 +183,7 @@ class SupportFilesTest {
                     write(".claude/hooks/tests/helper.bash", $$"blocked() {\n  [ \"$status\" -eq 2 ]\n}\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.errors).isEmpty()
     }
@@ -194,7 +199,7 @@ class SupportFilesTest {
                     write("tests/asserts.bash", $$"failed() {\n  [ \"$status\" -eq 1 ]\n}\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.errors).isEmpty()
     }
@@ -212,14 +217,14 @@ class SupportFilesTest {
                     write("dist/fake.js", "export const gen = (args: string[]) => args[3]\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly(".cursor/fake-server.ts:1 double-reads-arguments-by-position")
+            .containsExactly(".cursor/fake-server.ts:1 fragile-test")
     }
 
     @Test
-    fun `reads a file that two tests import once as a support file, and leaves out a generated one`() {
+    fun `reads a file that two tests import once as a support file, also a generated one`() {
         val root =
             Repository(work)
                 .apply {
@@ -229,10 +234,10 @@ class SupportFilesTest {
                     write("test/gen.ts", "// @generated\nexport const gen = (args: string[]) => args[3]\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(null)
+        val result = Scanner(root, InstallLayout.config()).scan(null)
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("test/fake.ts:1 double-reads-arguments-by-position")
+            .containsExactly("test/fake.ts:1 fragile-test", "test/gen.ts:2 fragile-test")
         assertThat(result.errors).isEmpty()
     }
 
@@ -247,10 +252,25 @@ class SupportFilesTest {
                     write("lib/common.sh", $$"last() {\n  target=${*: -1}\n}\n")
                 }.root
 
-        val result = Scanner(root, Config.EMPTY).scan(listOf("tests/a.bats"))
+        val result = Scanner(root, InstallLayout.config()).scan(listOf("tests/a.bats"))
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("tests/helper.bash:2 double-reads-arguments-by-position")
+            .containsExactly("tests/helper.bash:2 fragile-test")
+    }
+
+    @Test
+    fun `reports a retry in a helper that a bats test loads, but not a sleep or a read of the clock there`() {
+        val root =
+            Repository(work)
+                .apply {
+                    write("tests/a.bats", "setup() {\n  load helper\n}\n@test \"x\" {\n  run deploy\n}\n")
+                    write("tests/helper.bash", "BATS_TEST_RETRIES=2\nwait_up() {\n  sleep 2\n  date +%s\n}\n")
+                }.root
+
+        val result = Scanner(root, InstallLayout.config()).scan(listOf("tests/a.bats"))
+        val helper = (result.errors + result.candidates).filter { it.path == "tests/helper.bash" }
+
+        assertThat(helper.map { it.rule to it.line }).containsExactly("flaky-test" to 1)
     }
 
     @Test
@@ -267,10 +287,10 @@ class SupportFilesTest {
 
         val named = Scanner(root, bash).scan(listOf("tests/helper.bash")).errors
         val full = Scanner(root, bash).scan(null).errors
-        val newer = Scanner(root, Config.EMPTY).scan(null).errors
+        val newer = Scanner(root, InstallLayout.config()).scan(null).errors
 
         assertThat(named.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("tests/helper.bash:2 ignored-check-status")
+            .containsExactly("tests/helper.bash:2 neverfail-test")
         assertThat(full.map { it.path }).containsExactly("tests/helper.bash")
         assertThat(newer).isEmpty()
         assertThat(Scanner(root, bash).files.scanned(null))
@@ -285,14 +305,16 @@ class SupportFilesTest {
         val exclude = "[tests]\nexclude = [{ path = \"tests/nas-acme/**\", reason = \"the stubs of acme\" }]\n"
         val excluded = Config(Toml.parse(exclude))
 
-        assertThat(Scanner(root, Config.EMPTY).scan(listOf("tests/nas-acme/iptables")).candidates).hasSize(1)
+        assertThat(Scanner(root, InstallLayout.config()).scan(listOf("tests/nas-acme/iptables")).candidates).hasSize(1)
         assertThat(Scanner(root, excluded).scan(null).candidates).isEmpty()
     }
 
     private companion object {
-        const val MASKED = "check() {\n  local out=$(true)\n}\n"
+        const val PLUGIN_HOOKS = "${InstallLayout.PLUGIN_DIR}/hooks"
+        const val LOST_CHECK = "check() {\n  [ -f a ] && [ -f b ]\n  echo done\n}\n"
         const val LOAD_HOOKS =
-            "@test \"x\" {\n  load_hook code-slop-hook.sh\n  load_hook code-slop.sh\n  load_hook guard.sh\n" +
+            "@test \"x\" {\n  load_copy run-code-slop.sh\n  load_hook guard.sh\n" +
                 $$"  run true\n  [ \"$status\" -eq 0 ]\n}\n"
+        const val STUB = $$"#!/usr/bin/env bash\ntarget=${*: -1}\nsleep 1\n"
     }
 }

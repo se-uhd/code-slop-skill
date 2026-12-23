@@ -38,6 +38,7 @@ class KDocLength(
     }
 
     private companion object {
+        // ADR-023 the maintainer set the limits of a KDoc at 6 lines on a type and 3 on another declaration
         const val MAX_TYPE_LINES = 6
         const val MAX_MEMBER_LINES = 3
         const val ADVICE =

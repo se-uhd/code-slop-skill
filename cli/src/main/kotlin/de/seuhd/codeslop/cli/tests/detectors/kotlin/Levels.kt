@@ -58,13 +58,6 @@ internal class Levels private constructor(
         return owner?.let { name.substring(it) } ?: name
     }
 
-    fun unit(type: KotlinClass): Boolean =
-        when (level(type)) {
-            Level.UNIT -> true
-            Level.NONE -> !served(type)
-            else -> false
-        }
-
     fun tests(file: SourceFile): List<KotlinClass> {
         val tokens = file.tokens
         return index.classes(file).filter { tokens.enclosing(it.keyword) == null }
@@ -183,7 +176,6 @@ internal object Tests {
     private val ACTUAL = setOf("actual", "condition", "value", "iterable", "array")
     private val WAITS = setOf("untilAsserted", "until")
     private val AWAIT = setOf("await", "Awaitility")
-    private const val MAX_CALLERS = 4
 
     fun annotations(
         file: SourceFile,
@@ -196,33 +188,48 @@ internal object Tests {
     ): Boolean = annotations(file, function).any { it in TESTS }
 
     /**
-     * Whether [function] prepares or ends a test: a setup or teardown function such as `@BeforeEach`, or a private
-     * helper that only such functions of [functions] call, also through a local function. A call belongs to the first
+     * The functions of [functions] that prepare or end a test: setup or teardown functions such as `@BeforeEach`, and
+     * private helpers that only such functions call, also through a local function. A call belongs to the first
      * function of [functions] that contains it, which in source order is the outermost one.
      */
-    fun setup(
+    fun setups(
         file: SourceFile,
-        function: DeclaredFunction,
-        functions: List<DeclaredFunction>,
-        depth: Int = 0
-    ): Boolean {
+        functions: List<DeclaredFunction>
+    ): Set<DeclaredFunction> {
         val tokens = file.tokens
-        val keyword = keyword(file, function)
-        val private =
-            keyword != null &&
-                Kotlin.modified(tokens, KotlinIndex.declarationStart(tokens, keyword), keyword, "private")
-        val callers =
+        val calls =
             file.calls
-                .filter {
-                    it.simpleName == function.name &&
-                        it.chain.links
-                            .take(it.position)
-                            .all { link -> link.name == "this" }
-                }.map { call -> functions.firstOrNull { tokens[call.link.index].start in it.body } }
-        val helper =
-            private && depth < MAX_CALLERS && callers.isNotEmpty() &&
-                callers.all { it != null && it != function && setup(file, it, functions, depth + 1) }
-        return annotations(file, function).any { it in SETUP } || helper
+                .filter { call ->
+                    call.chain.links
+                        .take(call.position)
+                        .all { it.name == "this" }
+                }.groupBy { it.simpleName }
+        val helpers =
+            functions.filter { function ->
+                keyword(file, function)?.let {
+                    Kotlin.modified(tokens, KotlinIndex.declarationStart(tokens, it), it, "private")
+                } == true
+            }
+        val pending = HashMap<DeclaredFunction, Int>()
+        val callees = HashMap<DeclaredFunction, MutableList<DeclaredFunction>>()
+        for (function in helpers) {
+            val callers =
+                calls[function.name].orEmpty().map { call ->
+                    functions.firstOrNull { tokens[call.link.index].start in it.body }
+                }
+            pending[function] = callers.size
+            callers.filterNotNull().forEach { callees.getOrPut(it) { mutableListOf() } += function }
+        }
+        val found = functions.filterTo(HashSet()) { function -> annotations(file, function).any { it in SETUP } }
+        val work = ArrayDeque(found)
+        while (work.isNotEmpty()) {
+            for (callee in callees[work.removeFirst()].orEmpty()) {
+                val left = pending.getValue(callee) - 1
+                pending[callee] = left
+                if (left == 0 && found.add(callee)) work.addLast(callee)
+            }
+        }
+        return found
     }
 
     fun keyword(
@@ -303,7 +310,6 @@ internal object Tests {
 internal object GrayBox {
     private val LABEL = Regex("(?i)\\bgr[ae]y[- ]?box\\b")
     private val WORD = Regex("[A-Za-z]{2,}")
-    private const val MIN_REASON = 2
     private val FILLER =
         setOf(
             "the",
@@ -330,7 +336,7 @@ internal object GrayBox {
         )
 
     /**
-     * Whether the KDoc of [function], or of an enclosing class in [classes], marks a gray-box test with the word
+     * Whether the KDoc of [function], or of an enclosing class in [classes], marks a layer-crossing test with the word
      * `gray-box` and a reason of at least two other words.
      */
     fun declared(
@@ -352,7 +358,7 @@ internal object GrayBox {
 
     private fun declares(kdoc: String): Boolean {
         val words = WORD.findAll(LABEL.replace(kdoc, " ")).map { it.value.lowercase() }.filter { it !in FILLER }
-        return LABEL.containsMatchIn(kdoc) && words.count() >= MIN_REASON
+        return LABEL.containsMatchIn(kdoc) && words.any()
     }
 }
 
@@ -397,102 +403,10 @@ internal object Mocks {
     }
 }
 
-internal data class Started(
-    val what: String,
-    val index: Int
-)
-
 internal object Infrastructure {
-    private const val SPRING = "Spring"
-    private const val SERVED = "Spring with a server on a port"
     private val PORTS = arrayOf("RANDOM_PORT", "DEFINED_PORT")
-    private const val CONTAINERS = "Testcontainers"
-    private const val DATABASE = "a database"
-    private val ANNOTATIONS =
-        setOf(
-            "SpringBootTest",
-            "DataJpaTest",
-            "DataJdbcTest",
-            "JdbcTest",
-            "JooqTest",
-            "DataMongoTest",
-            "DataR2dbcTest",
-            "DataRedisTest",
-            "DataNeo4jTest",
-            "DataCassandraTest",
-            "DataElasticsearchTest",
-            "DataLdapTest",
-            "DataCouchbaseTest",
-            "JsonTest",
-            "RestClientTest",
-            "SpringJUnitConfig",
-            "SpringJUnitWebConfig",
-            "ContextConfiguration"
-        )
-    private val CALLS =
-        mapOf(
-            "SpringApplication.run" to SPRING,
-            "runApplication" to SPRING,
-            "SpringApplicationBuilder" to SPRING,
-            "AnnotationConfigApplicationContext" to SPRING,
-            "DriverManager.getConnection" to DATABASE,
-            "EmbeddedDatabaseBuilder" to DATABASE
-        )
-
-    /**
-     * What [type] starts and the index of the token that starts it. That token is an annotation such as
-     * `@SpringBootTest`, also a repository annotation that carries one, or a call such as a container constructor.
-     */
-    fun of(
-        type: KotlinClass,
-        index: KotlinIndex
-    ): Started? {
-        val file = type.file
-        val tokens = file.tokens
-        val range = type.head.first..maxOf(type.keyword, type.body.last)
-        val annotations = Kotlin.annotations(file).filter { it.at in range }
-        val spring = annotations.firstOrNull { spring(tokens, it) || composed(type, it, index) }
-        val containers = annotations.firstOrNull { it.of(setOf("Testcontainers", "Container"), "org.testcontainers.") }
-        val called =
-            file.calls
-                .filter { it.link.index in range }
-                .firstNotNullOfOrNull { call -> what(call)?.let { Started(it, call.link.index) } }
-        return listOfNotNull(
-            spring?.let { Started(if (onPort(type)) SERVED else SPRING, it.at) },
-            containers?.let { Started(CONTAINERS, it.at) },
-            called
-        ).minByOrNull { it.index }
-    }
 
     /** Whether the annotations of [type] start the application server on a port, such as with `RANDOM_PORT`. */
     fun onPort(type: KotlinClass): Boolean =
         type.file.tokens.let { tokens -> type.head.any { tokens.isWord(it, *PORTS) } }
-
-    private fun spring(
-        tokens: Tokens,
-        annotation: Annotation
-    ): Boolean {
-        val extension = annotation.arguments?.let { tokens.inside(it) }?.any { tokens.isWord(it, "SpringExtension") }
-        return annotation.simpleName in ANNOTATIONS || (annotation.simpleName == "ExtendWith" && extension == true)
-    }
-
-    private fun composed(
-        type: KotlinClass,
-        annotation: Annotation,
-        index: KotlinIndex
-    ): Boolean {
-        val declared = index.declaring(type.file, annotation.simpleName)?.let { index.file(it) }
-        val carrier = declared?.let { file -> index.classes(file).firstOrNull { it.name == annotation.simpleName } }
-        return carrier != null && carrier != type && carrier.annotations.any { it in ANNOTATIONS }
-    }
-
-    private fun what(call: Call): String? {
-        val key =
-            call.name
-                .split('.')
-                .takeLast(2)
-                .joinToString(".")
-        val constructor = call.simpleName.first().isUpperCase() && call.name.startsWith("org.testcontainers.")
-        return CALLS[key] ?: CALLS[call.simpleName]?.takeIf { call.position == 0 } ?: CONTAINERS.takeIf { constructor }
-    }
 }

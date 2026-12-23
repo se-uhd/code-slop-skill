@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the Qodana scan of .github/workflows/qodana.yml locally, with the linter, profile, and fail threshold from
+# Runs the Qodana scan of .github/workflows/run-qodana.yml locally, with the linter, profile, and fail threshold from
 # qodana.yaml, on a copy of the files that Git tracks. It fails where the CI job fails, and it needs Docker.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)

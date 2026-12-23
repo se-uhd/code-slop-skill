@@ -2,16 +2,21 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.ReviewRequirement
+import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.PUSH_CHECK_SECONDS
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 
 /**
- * The default branch of a remote (ADR 016): the first of HEAD, main, and master, in the refs that the remote advertises
- * for `check-review` and in `refs/remotes/<remote>/` for the hooks and `review-record`.
+ * The default branch of a remote (ADR 009): the first of HEAD, main, and master, in the refs that the remote advertises
+ * for `check-push` and in `refs/remotes/<remote>/` for the hooks and `write-review-record`.
  */
+@Timeout(value = PUSH_CHECK_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class RemoteCommitsTest {
     @TempDir
     lateinit var work: Path
@@ -86,6 +91,8 @@ class RemoteCommitsTest {
 
         val source = RemoteCommits(Trees(reviews.root)).source(update, mapOf("refs/heads/topic" to commit), url)
 
+        assertThat(OutputRows.placesAndKinds(source.failure.orEmpty()))
+            .containsExactly("refs/heads/topic" to "remote-without-default-branch")
         assertThat(source.failure).contains("https://example.org/repo.git").doesNotContain("secret-token", "oauth2")
         assertThat(listOf("git@example.org:repo.git", "/srv/repo.git").map(RemoteCommits::redacted))
             .containsExactly("git@example.org:repo.git", "/srv/repo.git")

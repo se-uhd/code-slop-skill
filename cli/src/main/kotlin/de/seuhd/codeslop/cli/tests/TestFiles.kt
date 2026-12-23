@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.check.Reasons
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -9,34 +10,38 @@ import java.nio.file.Path
 /**
  * Decides which files of the repository at [root] are tests, by the test patterns of the language adapters. It skips
  * files that match a glob for the generated files of an adapter ([isGenerated]). In the configuration,
- * `[tests] include` adds globs, and the entries of `[tests] exclude` that give a reason remove files.
+ * `[tests] include` adds globs for the files of a language with test patterns, and the entries of `[tests] exclude`
+ * that give a reason remove files.
  */
 class TestFiles(
     private val root: Path,
     config: Config,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
-    /** An entry of `[tests] exclude`: the glob [path] and the [reason] why the scanner leaves its files out. */
+    /** An entry of `[tests] exclude`: the glob [path] and the [reason] why `scan-tests` leaves its files out. */
     data class Exclusion(
         val path: String,
-        /** The reason of at least two words, or null for an entry without one, which excludes nothing. */
+        /** The reason, or null for an entry without one, which excludes nothing. */
         val reason: String?
     )
 
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
     private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
 
-    /** The language of [path] if it is a test file that the scanner reads, including through `include`, or null. */
+    /** The language of [path] if it is a test file that `scan-tests` reads, including through `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(root, path, languages)?.takeIf { it.scanned } ?: return null
+        val language = Languages.of(root, path, languages)?.takeIf { it.testPatterns.isNotEmpty() } ?: return null
         return language.takeIf { test(language, path) && !isExcluded(path) && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
-    /** Whether [path] can be a stub script among the support files: a file without an extension in a test directory. */
+    /**
+     * Whether [path] can be a stub script among the support files: a file without an extension in a test directory
+     * ([inTestDirectory]).
+     */
     fun mayBeSupport(path: String): Boolean =
-        '.' !in path.substringAfterLast('/') && SUPPORT_DIRECTORY.containsMatchIn(path) && !isExcluded(path)
+        '.' !in path.substringAfterLast('/') && inTestDirectory(path) && !isExcluded(path)
 
     /** Whether an entry of `[tests] exclude` with a reason matches [path]. */
     fun isExcluded(path: String): Boolean = exclude.firstOrNull { it.matches(path) } != null
@@ -51,10 +56,10 @@ class TestFiles(
     ): LanguageAdapter? =
         Languages
             .of(path, languages) { text }
-            ?.takeIf { it.scanned && mayBeSupport(path) && !isGenerated(it, path) }
+            ?.takeIf { it.testPatterns.isNotEmpty() && mayBeSupport(path) && !isGenerated(it, path) }
 
     /**
-     * Whether [path] is a production file in a language that the scanner reads: a source file that is neither a test
+     * Whether [path] is a production file in a language that `scan-tests` reads: a source file that is neither a test
      * nor a support file. A fixture or a helper in a directory `test`, `e2e`, or `testdata` is a support file. A
      * directory with a name that starts with a dot, such as `.github` or `.cursor`, holds tools, not production code.
      */
@@ -84,24 +89,49 @@ class TestFiles(
     companion object {
         /**
          * The entries of `[tests] exclude` in [config], each in the form `{ path = "<glob>", reason = "<reason>" }`. A
-         * plain glob or an entry without a reason of at least two words gets no [Exclusion.reason].
+         * plain glob or an entry without a reason gets no [Exclusion.reason].
          */
         fun exclusions(config: Config): List<Exclusion> =
-            (config.value("tests.exclude") as? List<*>).orEmpty().map { entry ->
-                val table = entry as? Map<*, *>
-                val path = if (table == null) entry.toString() else (table["path"] as? String)?.trim().orEmpty()
-                val reason = (table?.get("reason") as? String)?.trim()
-                Exclusion(path, reason?.takeIf { path.isNotEmpty() && Decisions.reasoned(it) })
+            config.tables("tests.exclude", plain = "path").map { entry ->
+                val path = entry.string("path")?.trim().orEmpty()
+                val reason = entry.string("reason")?.trim()
+                Exclusion(path, reason?.takeIf { path.isNotEmpty() && Reasons.given(it) })
             }
 
         /**
-         * Whether [path] lies in a directory without production code: a test directory, such as `test` or `fixtures`,
-         * or a tool directory with a name that starts with a dot, such as `.github`.
+         * Whether [path] lies in a directory without production code: a test directory ([inTestDirectory]), or a tool
+         * directory with a name that starts with a dot, such as `.github`, outside a production source set.
          */
         fun inSupportDirectory(path: String): Boolean =
-            path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
+            inTestDirectory(path) || outsideSourceSet(path).any { it.startsWith(".") }
 
-        private val SUPPORT =
+        /**
+         * Whether [path] lies below a test directory, such as `test`, `fixtures`, or `spec`, outside a production
+         * source set ([outsideSourceSet]). `scan-tests` and the rule categories of a review share these directories.
+         */
+        fun inTestDirectory(path: String): Boolean = outsideSourceSet(path).any { it in TEST_DIRECTORIES }
+
+        /**
+         * Whether [path] lies below a test directory other than `spec` and `specs`, whose names also stand for a folder
+         * of specifications, so that each file below it is a test, a helper, or test data ([inTestDirectory]).
+         */
+        fun inTestDataDirectory(path: String): Boolean =
+            outsideSourceSet(path).any { it in TEST_DIRECTORIES && it !in SPECIFICATIONS }
+
+        /**
+         * The directories of [path] down to its production source set, such as `src/main` or `src/commonMain`, or all
+         * of them outside one. A directory below the source set, such as the package `tests`, holds production code.
+         */
+        fun outsideSourceSet(path: String): List<String> {
+            val directories = path.split('/').dropLast(1)
+            val sourceSet =
+                directories.zipWithNext().indexOfFirst { (parent, name) ->
+                    parent == SOURCES && SOURCE_SET.matches(name)
+                }
+            return if (sourceSet < 0) directories else directories.take(sourceSet + 2)
+        }
+
+        private val TEST_DIRECTORIES =
             setOf(
                 "test",
                 "tests",
@@ -118,7 +148,9 @@ class TestFiles(
                 "spec",
                 "specs"
             )
+        private val SPECIFICATIONS = setOf("spec", "specs")
 
-        private val SUPPORT_DIRECTORY = Regex(SUPPORT.joinToString("|", "(?:^|/)(?:", ")/"))
+        private const val SOURCES = "src"
+        private val SOURCE_SET = Regex("""main|[a-z][A-Za-z0-9]*Main""")
     }
 }

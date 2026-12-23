@@ -1,12 +1,17 @@
 package de.seuhd.codeslop.cli.tests.detectors.go
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 class GoDetectorsTest {
     @TempDir
@@ -17,31 +22,6 @@ class GoDetectorsTest {
         text: String,
         config: Config = Config.EMPTY
     ) = Detection(root, config).lines(detector, "cart_test.go", text)
-
-    @Test
-    fun `finds a test function that go test does not run`() {
-        val text =
-            """
-            func Testtotal(t *testing.T) {
-            }
-            func TestTotal(t *testing.T) {
-            }
-            func TestCart(cart Cart) {
-            }
-            func TestMain(m *testing.M) {
-            }
-            func Test(t *testing.T) {
-            }
-            func Test_total(t *testing.T) {
-            }
-            func TestHelper(tb testing.TB) {
-            }
-            func Testcart(t *testing.T) error {
-            }
-            """.trimIndent()
-
-        assertThat(lines(GoTestSignature(), text)).containsExactly(1, 5, 13, 15)
-    }
 
     @Test
     fun `finds an if that only logs and a test that never fails`() {
@@ -250,5 +230,21 @@ class GoDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(TestifySentinelText(), text)).containsExactly(2, 3)
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `finds a fake logger before 2,000,000 characters of receivers that never close in linear time`() {
+        val text = "func (f *fake) Log(msg string, _ ...any) {}\n" + "func (".repeat(LONG / "func (".length) + "\n"
+
+        val (found, work) = withCpuTime { lines(GoLossyFakeLogger(), text) }
+
+        assertThat(found).containsExactly(1)
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    private companion object {
+        const val LINEAR_SECONDS = 10L
+        const val LONG = 2_000_000
     }
 }

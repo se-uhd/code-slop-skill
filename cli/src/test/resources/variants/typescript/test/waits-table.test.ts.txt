@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 for (const [name, ms] of [["connects again", 1_000], ["closes without welcome", 30_000]] as const) {
   test(`without options, the launcher ${name} after ${ms} ms`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N18 order-dependent-tests
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N18 order-dependent-test
     t.mock.timers.tick(ms);
     await until(() => done);
     assert.equal(done, true);

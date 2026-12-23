@@ -1,4 +1,3 @@
 de.seuhd.codeslop.cli.mutation.gremlins.GremlinsAdapter
-de.seuhd.codeslop.cli.mutation.pit.PitAdapter
-de.seuhd.codeslop.cli.mutation.shell.ShellSamplerAdapter
+de.seuhd.codeslop.cli.mutation.pitest.PitestAdapter
 de.seuhd.codeslop.cli.mutation.stryker.StrykerAdapter

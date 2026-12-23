@@ -1,16 +1,12 @@
 package de.seuhd.codeslop.cli.hook
 
-import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.EnumSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -31,42 +27,44 @@ class GitHooksTest {
     }
 
     @ParameterizedTest
-    @MethodSource("clientsAndForms")
-    fun `stays silent after a commit when the hooks path of Git names the hooks in any form`(
-        client: String,
-        form: Form
-    ) {
+    @EnumSource(Form::class)
+    fun `gives no note when the hooks path of Git names the hooks in any form`(form: Form) {
         hooked()
         repository.git("config", "core.hooksPath", form.path(repository.root))
 
-        assertThat(commit(client, repository.root)).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(GitHooks.notes(repository.root, Config.EMPTY)).isEmpty()
     }
 
     @ParameterizedTest
-    @MethodSource("clientsAndForms")
-    fun `stays silent after a commit in a worktree that runs its own hooks or those of the main worktree`(
-        client: String,
-        form: Form
-    ) {
+    @EnumSource(Form::class)
+    fun `gives no note in a worktree that runs its own hooks or those of the main worktree`(form: Form) {
         hooked()
         repository.git("config", "core.hooksPath", form.path(repository.root))
 
-        assertThat(commit(client, worktree("topic"))).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(GitHooks.notes(worktree("topic"), Config.EMPTY)).isEmpty()
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `names the hooks after a commit when the hooks path of Git names those of another repository`(client: String) {
+    @Test
+    fun `gives no note when the hooks path of Git names a symbolic link to the hooks`() {
+        hooked()
+        val link = Files.createSymbolicLink(work.resolve("link"), repository.root.resolve(".githooks"))
+        repository.git("config", "core.hooksPath", link.toString())
+
+        assertThat(GitHooks.notes(repository.root, Config.EMPTY)).isEmpty()
+    }
+
+    @Test
+    fun `names the hooks when the hooks path of Git names those of another repository`() {
         hooked()
         val other = Repository(work.resolve("other"))
         other.write(".githooks/commit-msg", "#!/bin/sh\n")
         repository.git("config", "core.hooksPath", other.root.resolve(".githooks").toString())
 
-        val output = commit(client, repository.root)
-        val note = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
+        val notes = GitHooks.notes(repository.root, Config.EMPTY)
 
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(note["additionalContext"].toString()).contains("core.hooksPath .githooks")
+        assertThat(
+            notes
+        ).singleElement().asString().startsWith("[disabled-git-hooks] ").contains("core.hooksPath .githooks")
     }
 
     @Test
@@ -133,17 +131,5 @@ class GitHooksTest {
         val dir = work.resolve(branch)
         repository.git("worktree", "add", "-q", "-b", branch, dir.toString())
         return dir.toRealPath()
-    }
-
-    private fun commit(
-        client: String,
-        cwd: Path
-    ): HookOutput =
-        Dispatcher(repository.root).handle(Events.parse(client, "post-tool-use-bash", cwd, command = "git commit"))
-
-    private companion object {
-        @JvmStatic
-        fun clientsAndForms(): List<Arguments> =
-            listOf("claude", "codex", "pi").flatMap { client -> Form.entries.map { Arguments.of(client, it) } }
     }
 }

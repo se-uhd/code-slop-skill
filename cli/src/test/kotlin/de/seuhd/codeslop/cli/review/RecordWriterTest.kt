@@ -1,13 +1,14 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.support.OutputRows
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The record that `review-record` writes: the node of each finding, the states of a verification pass, the witness
- * of a short review and its minutes, and the plan before the review (ADR 016).
+ * The record that `write-review-record` writes: its base and head, the status of each issue after a review with
+ * `--previous`, and the plan before the review (ADR 027).
  */
 class RecordWriterTest {
     @TempDir
@@ -15,91 +16,65 @@ class RecordWriterTest {
 
     private val reviews by lazy { Reviews(work) }
     private val store by lazy { RecordStore(Trees(reviews.root)) }
-    private val session = mapOf(WitnessCheck.CLAUDE_SESSION to "s-1")
 
     private fun stored(id: String?): ReviewRecord = (store.read(checkNotNull(id)) as RecordStore.Valid).record
 
     @Test
-    fun `gives a finding the first node from which all of its lines exist, and the working tree for a new line`() {
-        val base = reviews.commit("src/lib.sh", "echo a\necho b\n")
-        reviews.commit("src/lib.sh", "echo A\necho b\n")
-        reviews.commit("src/new.sh", "echo new\n")
-        reviews.repository.write("src/new.sh", "echo new\necho newer\n")
-        val report =
-            reviews.report(
-                "nodes",
-                "F1 major src/lib.sh:1-2 open",
-                "F2 minor src/lib.sh:1 open",
-                "F3 minor src/new.sh:2 open",
-                "F4 minor src/app.sh:1 open"
-            )
-
-        val outcome = reviews.record(base, ReviewRange.WORKTREE, report = report)
-
-        assertThat(stored(outcome.id).findings.map { "${it.id} ${it.node}" })
-            .containsExactly("F1 0", "F2 1", "F3 3", "F4 0")
-    }
-
-    @Test
-    fun `gives a finding the base when one of its places has no line or no blame, whatever its other places`() {
-        val base = reviews.commit("README.md", "# App\n")
-        reviews.commit("src/lib.sh", "echo lib\n")
-        val head = reviews.commit("src/app.sh", "echo one\necho two\necho three\n")
-        val report =
-            reviews.report(
-                "places",
-                "F1 major README.md,src/app.sh:3 open",
-                "F2 minor src/gone.sh:1,src/app.sh:3 open",
-                "F3 minor src/app.sh:3 open"
-            )
-
-        val outcome = reviews.record(base, head, report = report)
-
-        assertThat(stored(outcome.id).findings.map { "${it.id} ${it.node}" }).containsExactly("F1 0", "F2 0", "F3 2")
-    }
-
-    @Test
-    fun `refuses a short review whose reviewer leaves out an area of the changed files`() {
+    fun `records the base and the head of a review, and the base of the previous record with --previous`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val run = reviews.run(base, head)
-        reviews.witness(
-            "s-1",
-            reviews.subagent("r1", mapOf(Briefs.REVIEWER to "robustness (Robustness)"), run),
-            reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run)
-        )
+        val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo fixed\n")
+        val closed = reviews.report("pass", "I1 major src/app.sh:1 closed", "I2 minor src/app.sh:1 open")
 
-        val outcome = reviews.record(base, head, ReviewRecord.SHORT, reviews.report("none"), env = session)
+        val pass = stored(reviews.record(head, fix, ReviewRecord.FOLLOW_UP, closed, full.id).id)
 
-        assertThat(outcome.id).isNull()
-        assertThat(outcome.result.violations.map { it.message })
-            .singleElement()
-            .matches { "architecture" in it }
+        assertThat(stored(full.id).base).isEqualTo(Node(base, reviews.tree(base)))
+        assertThat(pass.base).isEqualTo(Node(base, reviews.tree(base)))
+        assertThat(pass.head).isEqualTo(Node(fix, reviews.tree(fix)))
+        assertThat(pass.id).startsWith(reviews.tree(base))
+        assertThat(pass.previous).isEqualTo(full.id)
+        assertThat(pass.issues.map { "${it.id} ${it.state}" }).containsExactly("I1 closed", "I2 open")
     }
 
     @Test
-    fun `counts the minutes of the subagents from the first start to the last end, up to a whole minute`() {
+    fun `plans a short review below short-lines changed lines and a full one from there, whatever came before`() {
         val base = reviews.head()
-        val head = reviews.commit("src/app.sh", "echo two\n")
-        val roles = mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to "")
-        val reviewer = reviews.subagent("r1", roles, reviews.run(base, head)).copy(end = "2026-12-05T10:12:00Z")
-        reviews.witness("s-1", reviewer)
-
-        val outcome = reviews.record(base, head, ReviewRecord.SHORT, reviews.report("none"), env = session)
-
-        assertThat(stored(outcome.id).cost.minutes).isEqualTo(12L)
-    }
-
-    @Test
-    fun `plans a full review once the changed lines and the chain of short reviews reach short-lines`() {
-        val base = reviews.head()
-        val first = reviews.commit("src/app.sh", (1..20).joinToString("") { "echo $it\n" })
+        val first = reviews.commit("src/app.sh", (1..90).joinToString("") { "echo $it\n" })
         val second = reviews.commit("src/lib.sh", (1..9).joinToString("") { "echo $it\n" })
         reviews.record(base, first, ReviewRecord.SHORT)
+        val third = reviews.commit("src/other.sh", (1..100).joinToString("") { "echo $it\n" })
 
-        val plan = Recorder(reviews.root).plan(first, second)
+        val short = Recorder(reviews.root).plan(first, second)
+        val full = Recorder(reviews.root).plan(second, third)
 
-        assertThat(plan.lines).contains("lines: 9", "chain: 21", "kind: full")
+        assertThat(short.lines).contains("lines: 9", "type: short")
+        assertThat(full.lines).contains("lines: 100", "type: full")
+    }
+
+    @Test
+    fun `plans no line and no reviewer for a binary file`() {
+        val base = reviews.head()
+        reviews.repository.write("src/lib.so", "\u0000" + "row\n".repeat(50))
+        val head = reviews.commit("tests/app.bats", "@test \"app\" {\n  true\n}\n")
+
+        val plan = Recorder(reviews.root).plan(base, head)
+
+        assertThat(plan.lines)
+            .contains("lines: 3", "categories: functional-correctness, robustness, root-cause, tests")
+    }
+
+    @Test
+    fun `plans the reviewer of documents for a range of only test data, which it reads for prompt injection`() {
+        val base = reviews.head()
+        val head = reviews.commit("tests/fixtures/orders.json", "{\"total\": 3}\n")
+
+        val plan = Recorder(reviews.root).plan(base, head)
+
+        assertThat(plan.lines).contains(
+            "categories: functional-correctness, robustness, maintainability, architecture, documentation, " +
+                "root-cause, tests"
+        )
     }
 
     @Test
@@ -111,20 +86,23 @@ class RecordWriterTest {
         val target = recorder.plan("$head^", "0123456")
 
         assertThat(listOf(base, target)).allSatisfy { assertThat(it.lines).isEmpty() }
+        assertThat(OutputRows.kinds((base.result.failures + target.result.failures).joinToString("\n")))
+            .containsExactly("unknown-commit", "unknown-commit")
         assertThat(base.result.failures.single()).contains("--base")
         assertThat(target.result.failures.single()).contains("--head")
     }
 
     @Test
-    fun `refuses a verification pass whose report does not give a state of a finding of the previous record`() {
+    fun `refuses a follow-up whose report does not give a state of an issue of the previous record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
         val fix = reviews.commit("src/app.sh", "echo fixed\n")
 
-        val pass = reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("silent"), full.id)
+        val pass = reviews.record(head, fix, ReviewRecord.FOLLOW_UP, reviews.report("silent"), full.id)
 
         assertThat(pass.id).isNull()
-        assertThat(pass.result.violations.map { it.message }).anyMatch { "F1" in it && checkNotNull(full.id) in it }
+        assertThat(pass.result.issues.map { it.kind }).contains("issue-without-status")
+        assertThat(pass.result.issues.map { it.message }).anyMatch { "I1" in it && checkNotNull(full.id) in it }
     }
 }

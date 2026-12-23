@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -20,16 +21,17 @@ class CheckedByTest {
         Files.writeString(root.resolve(path), text)
     }
 
-    private fun violations(rules: String): List<String> {
+    private fun found(rules: String): List<Issue> {
         write("plugins/code-slop/rules/comments.toml", rules)
         val resources = Resources(root.resolve("plugins/code-slop"))
-        val documents = CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList(), resources).render()
+        val documents = CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList()).render()
         return CatalogCheck(resources, emptyList(), emptyList(), Languages.all, Implementations(root))
             .check(documents)
-            .violations
-            .map { it.toString() }
-            .filter { "checked-by" in it }
+            .issues
+            .filter { "checked-by" in it.message }
     }
+
+    private fun issues(rules: String): List<String> = found(rules).map { it.copy(kind = "").toString() }
 
     private fun rule(
         id: String,
@@ -38,29 +40,31 @@ class CheckedByTest {
         checkedBy?.let { "checked-by = [$it]\n" }.orEmpty()
 
     @Test
-    fun `each entry names a check, a detekt rule, a function of the models, a test, the profiles, or the texts`() {
+    fun `each entry names a check, a detekt rule, a test, or the profiles`() {
         write("detekt/src/main/kotlin/a/LineComment.kt", "package a\n\nclass LineComment(config: Config) : Rule\n")
-        write("models/src/main/kotlin/a/Tlc.kt", "package a\n\ninternal fun parseDot(dot: String) = dot\n")
-        write("models/src/test/kotlin/a/GuideTest.kt", "class GuideTest\n")
+        write("detekt/src/test/kotlin/a/LineCommentTest.kt", "class LineCommentTest\n")
 
         val rules =
-            rule("comment-is-a-pointer", "\"check-comments\", \"detekt:LineComment\"") +
-                rule("short-pointer", "\"models:parseDot\"") +
-                rule("short-doc-comment", "\"test:models/src/test/kotlin/a/GuideTest.kt\", \"profiles\"") +
-                rule("no-deferred-work", "\"check-text\"")
+            rule("comment-is-a-reference", "\"check-comments\", \"detekt:LineComment\"") +
+                rule("short-doc-comment", "\"test:detekt/src/test/kotlin/a/LineCommentTest.kt\", \"profiles\"")
 
-        assertThat(violations(rules)).isEmpty()
+        assertThat(issues(rules)).isEmpty()
     }
 
     @Test
     fun `a rule without the field and an entry that names nothing fail`() {
-        val rules = rule("comment-is-a-pointer", null) + rule("short-pointer", "\"detekt:Missing\", \"check-nothing\"")
+        write("models/src/main/kotlin/a/Tlc.kt", "package a\n\nclass Tlc\n")
+        val rules =
+            rule("comment-is-a-reference", null) +
+                rule("short-reference", "\"detekt:Missing\", \"check-nothing\", \"models:Tlc\"")
 
-        val violations = violations(rules)
+        val issues = issues(rules)
 
-        assertThat(violations).hasSize(3)
-        assertThat(violations[0]).startsWith("rules/comments.toml: comment-is-a-pointer: ").contains("checked-by")
-        assertThat(violations[1]).startsWith("rules/comments.toml: short-pointer: ").contains("detekt:Missing")
-        assertThat(violations[2]).startsWith("rules/comments.toml: short-pointer: ").contains("check-nothing")
+        assertThat(found(rules).map { it.kind }).containsOnly("missing-checked-by")
+        assertThat(issues).hasSize(4)
+        assertThat(issues[0]).startsWith("rules/comments.toml: comment-is-a-reference: ").contains("checked-by")
+        assertThat(issues[1]).startsWith("rules/comments.toml: short-reference: ").contains("detekt:Missing")
+        assertThat(issues[2]).startsWith("rules/comments.toml: short-reference: ").contains("check-nothing")
+        assertThat(issues[3]).startsWith("rules/comments.toml: short-reference: ").contains("models:Tlc")
     }
 }

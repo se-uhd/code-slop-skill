@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** Compares the configuration in the working tree with the one at a base revision (`change-weakens-test`). */
+/** Compares the configuration in the working tree with the one at a base revision (`workaround`). */
 class LooseningTest {
     @TempDir
     lateinit var work: Path
@@ -20,7 +20,7 @@ class LooseningTest {
     private fun changes(
         base: String,
         current: String
-    ): List<String> = Loosening(config(base), config(current)).changes()
+    ): List<String> = Loosening(Config.parse(work, "code-slop.toml", base), config(current)).changes()
 
     @Test
     fun `finds each loosening of the files that the scan reads`() {
@@ -29,8 +29,10 @@ class LooseningTest {
             "[tests]\ninclude = [\"tools/*.kt\"]\n" +
                 "exclude = [{ path = \"models/**\", reason = \"the models by design\" }, \"gen/**\"]\n"
 
-        assertThat(changes(base, current))
-            .containsExactly("adds gen/** to [tests] exclude", "drops checks/*.kt from [tests] include")
+        assertThat(changes(base, current)).satisfiesExactly(
+            { assertThat(it).contains("gen/**", "[tests] exclude") },
+            { assertThat(it).contains("checks/*.kt", "[tests] include") }
+        )
     }
 
     @Test
@@ -45,56 +47,79 @@ class LooseningTest {
     @Test
     fun `finds each loosening of a rule and none of a rule that the base turned off`() {
         val base =
-            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
-                "[tests.rules.repeats-production-text]\nexclude = [\"a/**\"]\n[tests.rules.reaches-into-internals]\n" +
-                "enabled = false\n"
+            "[rules.neverfail-test]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
+                "[rules.fragile-test]\nexclude = [\"a/**\"]\n" +
+                "[rules.untested-requirement]\nenabled = false\n"
         val current =
-            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MAX_\"]\n" +
-                "[tests.rules.repeats-production-text]\nexclude = [\"a/**\", \"b/**\"]\nmin-words = 4\n" +
-                "[tests.rules.reaches-into-internals]\nexclude = [\"c/**\"]\n[tests.rules.skip-without-reason]\n" +
-                "enabled = false\n" +
-                "[tests.rules.compares-incidental-prose]\nmin-words = 5\n"
+            "[rules.neverfail-test]\nprefixes = [\"MAX_\"]\n" +
+                "[rules.fragile-test]\nexclude = [\"a/**\", \"b/**\"]\nmin-words = 4\n" +
+                "[rules.untested-requirement]\nexclude = [\"c/**\"]\n[rules.flaky-test]\n" +
+                "enabled = false\n"
 
         assertThat(changes(base, current))
             .containsExactly(
-                "drops MIN_ from [tests.rules.boundary-from-production-constant] prefixes",
-                "drops LIMIT_ from [tests.rules.boundary-from-production-constant] prefixes",
-                "adds b/** to [tests.rules.repeats-production-text] exclude",
-                "raises [tests.rules.repeats-production-text] min-words from 3 to 4",
-                "turns off skip-without-reason"
+                "turns off flaky-test",
+                "adds b/** to [rules.fragile-test] exclude",
+                "raises [rules.fragile-test] min-words from 3 to 4",
+                "drops MIN_ from [rules.neverfail-test] prefixes",
+                "drops LIMIT_ from [rules.neverfail-test] prefixes"
             )
+    }
+
+    @Test
+    fun `reads a base as it is, so that a key of an earlier release in the base switches nothing`() {
+        val base =
+            "[tests.rules.keep-a-changelog-format]\nenabled = false\nreason = \"the notes are on the page\"\n" +
+                "[tests.rules.fixed-sleep]\nenabled = false\nreason = \"the fake server answers late\"\n"
+        val current =
+            "[rules.keep-a-changelog]\nenabled = false\nreason = \"the notes are on the page\"\n" +
+                "[rules.flaky-test]\nenabled = false\nreason = \"the fake server answers late\"\n"
+
+        assertThat(changes(base, current)).containsExactly("turns off flaky-test", "turns off keep-a-changelog")
+    }
+
+    @Test
+    fun `reads a switch of a variation as a switch of nothing, in the base and in the working tree`() {
+        val variation = "[rules.fixed-wait]\nenabled = false\nreason = \"the fake server answers late\"\n"
+        val rule = "[rules.flaky-test]\nenabled = false\nreason = \"the fake server answers late\"\n"
+
+        assertThat(changes(variation, "")).isEmpty()
+        assertThat(changes("", variation)).isEmpty()
+        assertThat(changes(variation, rule)).containsExactly("turns off flaky-test")
     }
 
     @Test
     fun `finds a raised default of min-words, and no loosening by added prefixes of a boundary constant`() {
         val current =
-            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MIN_\", \"LIMIT_\"]\n" +
-                "[tests.rules.compares-incidental-prose]\nmin-words = 6\n"
+            "[rules.neverfail-test]\nprefixes = [\"MIN_\", \"LIMIT_\"]\n" +
+                "[rules.fragile-test]\nmin-words = 6\n"
 
-        val other = "[tests.rules.skip-without-reason]\nmin-words = 2\nprefixes = [\"A_\"]\n"
+        val other = "[rules.flaky-test]\nmin-words = 2\nprefixes = [\"A_\"]\n"
 
         assertThat(
             changes("", current)
-        ).containsExactly("raises [tests.rules.compares-incidental-prose] min-words from 5 to 6")
-        assertThat(changes(other, "[tests.rules.skip-without-reason]\nmin-words = 9\n")).isEmpty()
+        ).containsExactly("raises [rules.fragile-test] min-words from 3 to 6")
+        assertThat(changes(other, "[rules.flaky-test]\nmin-words = 9\n")).isEmpty()
     }
 
     @Test
     fun `finds the heuristic rules reported, the exemption form loosened, and the hooks turned off`() {
-        val base = "[exemptions]\nafter = ['ADR-\\d{3} ']\n[hook]\nstop = true\n"
+        val base = "[suppressions]\nafter = ['ADR-\\d{3} ']\n[hook]\nstop = true\n"
         val current = "[tests]\nheuristics = \"report\"\n[hook]\ntests = false\nstop = false\n"
 
-        assertThat(changes(base, current))
-            .containsExactly(
-                "sets [tests] heuristics = \"report\", so the heuristic rules no longer fail",
-                "removes [exemptions] after, so a plain exemption comment counts",
-                "turns off the hook with [hook] tests = false",
-                "turns off the hook with [hook] stop = false"
-            )
-        assertThat(changes("[exemptions]\nafter = ['ADR-\\d{3} ']\n", "[exemptions]\nafter = ['ADR-\\d{3} ', '.*']\n"))
-            .containsExactly("adds '.*' to [exemptions] after")
-        assertThat(changes("", "[exemptions]\nafter = ['(ADR-\\d{3} )?', 'ADR-\\d{3} ', '[']\n"))
-            .containsExactly("adds '(ADR-\\d{3} )?' to [exemptions] after", "adds '[' to [exemptions] after")
+        assertThat(changes(base, current)).satisfiesExactly(
+            { assertThat(it).contains("[tests] heuristics", "report") },
+            { assertThat(it).contains("[suppressions] after") },
+            { assertThat(it).contains("[hook] tests") },
+            { assertThat(it).contains("[hook] stop") }
+        )
+        assertThat(
+            changes("[suppressions]\nafter = ['ADR-\\d{3} ']\n", "[suppressions]\nafter = ['ADR-\\d{3} ', '.*']\n")
+        ).singleElement().asString().contains("'.*'", "[suppressions] after")
+        assertThat(changes("", "[suppressions]\nafter = ['(ADR-\\d{3} )?', 'ADR-\\d{3} ', '[']\n")).satisfiesExactly(
+            { assertThat(it).contains("'(ADR-\\d{3} )?'", "[suppressions] after") },
+            { assertThat(it).contains("'['", "[suppressions] after") }
+        )
         assertThat(changes("[tests]\nheuristics = \"report\"\n", "[tests]\nheuristics = \"report\"\n")).isEmpty()
     }
 
@@ -103,7 +128,7 @@ class LooseningTest {
         val old = "[tests.bats]\nbash = \"3.2.57\"\n"
 
         assertThat(changes(old, "[tests.bats]\nbash = \"5.2\"\n")).singleElement().asString().contains("bash to 5.2")
-        assertThat(changes(old, "")).singleElement().asString().contains("removes [tests.bats] bash")
+        assertThat(changes(old, "")).singleElement().asString().contains("removes", "[tests.bats] bash")
         assertThat(changes(old, "[tests.bats]\nbash = \"4.0\"\n")).isEmpty()
         assertThat(changes("[tests.bats]\nbash = \"4.1\"\n", old)).isEmpty()
         assertThat(changes("[tests.bats]\nbash = \"4\"\n", "")).singleElement()
@@ -123,91 +148,106 @@ class LooseningTest {
 
     @Test
     fun `finds each search that tests searches adds`() {
-        val base = "[tests.searches]\ncalls = [\"postsOf\"]\npresent = [\"seen\"]\nreason = \"the e2e helpers\"\n"
+        val base = "[tests.queries]\ncalls = [\"postsOf\"]\npresent = [\"seen\"]\nreason = \"the e2e helpers\"\n"
         val current =
-            "[tests.searches]\ncalls = [\"postsOf\", \"withText\"]\npresent = [\"seen\", \"toBeVisible\"]\n" +
+            "[tests.queries]\ncalls = [\"postsOf\", \"withText\"]\npresent = [\"seen\", \"toBeVisible\"]\n" +
                 "reason = \"the e2e helpers\"\n"
 
         assertThat(changes(base, current))
-            .containsExactly("adds withText to [tests.searches] calls", "adds toBeVisible to [tests.searches] present")
+            .containsExactly("adds withText to [tests.queries] calls", "adds toBeVisible to [tests.queries] present")
         assertThat(changes(current, base)).isEmpty()
     }
 
     @Test
-    fun `finds each convention that the repository no longer follows`() {
-        val base = "[tests]\nconventions = [\"controller-test-mocks-services\", \"other-convention\"]\n"
-        val current = "[tests]\nconventions = [\"other-convention\"]\n"
+    fun `finds a rule that the table rules turns off with a boolean`() {
+        val base = "[rules]\nflaky-test = true\n"
+        val current = "[rules]\nflaky-test = false\nneverfail-test = true\n"
 
-        assertThat(
-            changes(base, current)
-        ).containsExactly("drops controller-test-mocks-services from [tests] conventions")
+        assertThat(changes(base, current)).singleElement().asString().contains("flaky-test")
         assertThat(changes(current, base)).isEmpty()
     }
 
     @Test
     fun `passes a configuration that checks as much or more`() {
-        val base = "[tests]\nexclude = [\"models/**\"]\n[tests.rules.fixed-sleep]\nexclude = [\"a/**\"]\n"
+        val base = "[tests]\nexclude = [\"models/**\"]\n[rules.flaky-test]\nexclude = [\"a/**\"]\n"
         val current =
             "[tests]\ninclude = [\"tools/*.kt\"]\n" +
                 "exclude = [{ path = \"models/**\", reason = \"the models by design\" }]\n" +
-                "[tests.rules.fixed-sleep]\nexclude = []\n[tests.rules.boundary-from-production-constant]\n" +
+                "[rules.flaky-test]\nexclude = []\n[rules.neverfail-test]\n" +
                 "prefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
-                "[exemptions]\nafter = []\n"
+                "[suppressions]\nafter = []\n"
 
         assertThat(changes(base, current)).isEmpty()
     }
 
     @Test
     fun `reads a value of the wrong type in the base as absent, and refuses one in the working tree`() {
-        val sleep = "[tests.rules.fixed-sleep]\nenabled = "
+        val sleep = "[rules.flaky-test]\nenabled = "
 
-        assertThat(changes("$sleep\"false\"\n", "${sleep}false\n")).containsExactly("turns off fixed-sleep")
+        assertThat(changes("$sleep\"false\"\n", "${sleep}false\n")).containsExactly("turns off flaky-test")
         assertThat(changes("[hook]\ntests = \"false\"\n", "[hook]\ntests = false\n"))
-            .containsExactly("turns off the hook with [hook] tests = false")
+            .singleElement()
+            .asString()
+            .contains("[hook] tests")
         assertThatThrownBy { changes("", "$sleep\"no\"\n") }
             .isInstanceOf(ConfigException::class.java)
-            .hasMessageStartingWith("[tests.rules.fixed-sleep] enabled ")
+            .hasMessageStartingWith("[rules.flaky-test] enabled ")
     }
 
     @Test
     fun `compares with a commit whose configuration holds a value of the wrong type`() {
         val repository = Repository(work.resolve("repo"))
-        repository.write("code-slop.toml", "[tests.rules.fixed-sleep]\nenabled = \"false\"\n")
+        repository.write("code-slop.toml", "[rules.flaky-test]\nenabled = \"false\"\n")
         repository.commit()
         val head = repository.git("rev-parse", "HEAD")
-        repository.write("code-slop.toml", "[tests.rules.fixed-sleep]\nenabled = false\n")
+        repository.write("code-slop.toml", "[rules.flaky-test]\nenabled = false\n")
 
-        val violations = Loosening.violations(repository.root, head, "HEAD")
+        val issues = Loosening.issues(repository.root, head, "HEAD")
 
-        assertThat(violations).singleElement().satisfies({
-            assertThat(it.path).isEqualTo("code-slop.toml")
-            assertThat(it.message).startsWith("[change-weakens-test] Against ").contains("turns off fixed-sleep")
-        })
+        assertThat(issues.map { it.path to it.kind }).containsExactly("code-slop.toml" to Loosening.LOOSENED)
+        assertThat(issues.single().message).contains("turns off flaky-test")
+        assertThat(issues.single().line).isNull()
     }
 
     @Test
     fun `compares the working tree with each configuration file of the commit, and with the defaults without one`() {
         val repository = Repository(work.resolve("repo"))
-        val kept = ".claude/code-slop/code-slop.toml"
+        val kept = "config/code-slop.toml"
         repository.write(
             "code-slop.toml",
-            "[tests.rules.skip-without-reason]\nenabled = false\nreason = \"the old tests\"\n"
+            "[rules.neverfail-test]\nenabled = false\nreason = \"the old tests\"\n"
         )
-        repository.write(kept, "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.write(kept, "[suppressions]\nafter = ['ADR-\\d{3} ']\n")
         repository.commit()
         val head = repository.git("rev-parse", "HEAD")
         repository.git("rm", "-q", "code-slop.toml")
-        val strict = Loosening.violations(repository.root, head, "HEAD")
-        repository.write(kept, "[exemptions]\nafter = ['ADR-\\d{3} ']\n[hook]\ntests = false\n")
+        val strict = Loosening.issues(repository.root, head, "HEAD")
+        repository.write(kept, "[suppressions]\nafter = ['ADR-\\d{3} ']\n[hook]\ntests = false\n")
 
-        val violations = Loosening.violations(repository.root, head, "HEAD")
-        val fresh = Loosening.violations(repository.root, null, "the start")
+        val issues = Loosening.issues(repository.root, head, "HEAD")
+        val fresh = Loosening.issues(repository.root, null, "the start")
 
         assertThat(strict).isEmpty()
-        assertThat(violations + fresh).hasSize(2).allSatisfy {
-            assertThat(it.path).isEqualTo(kept)
-            assertThat(it.message).startsWith("[change-weakens-test] Against ").contains("[hook] tests = false")
-        }
+        assertThat((issues + fresh).map { it.path to it.kind }).containsExactly(
+            kept to Loosening.LOOSENED,
+            kept to Loosening.LOOSENED
+        )
+        assertThat(issues + fresh).allSatisfy { assertThat(it.message).contains("[hook] tests = false") }
+        assertThat(issues.single().message).contains("HEAD")
         assertThat(fresh.single().message).contains("the start")
+    }
+
+    @Test
+    fun `names the configuration file of the commit when the working tree deletes it`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write("config/code-slop.toml", "[tests]\ninclude = [\"spec/**\"]\n")
+        repository.commit()
+        val head = repository.git("rev-parse", "HEAD")
+        repository.git("rm", "-q", "config/code-slop.toml")
+
+        val issues = Loosening.issues(repository.root, head, "HEAD")
+
+        assertThat(issues.map { it.path to it.kind }).containsExactly("config/code-slop.toml" to Loosening.LOOSENED)
+        assertThat(issues.single().message).contains("spec/**")
     }
 }

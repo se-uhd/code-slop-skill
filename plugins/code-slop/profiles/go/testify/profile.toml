@@ -3,7 +3,8 @@ markers = ['github\.com/stretchr/testify']
 header = "import \"github.com/stretchr/testify/require\""
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 require.Error(t, err)
 '''
@@ -12,7 +13,7 @@ require.ErrorIs(t, err, ErrNotFound)
 '''
 
 [[rule]]
-id = "compares-error-by-text"
+id = "sensitive-equality"
 bad = '''
 require.EqualError(t, err, ErrNotFound.Error())
 '''
@@ -21,7 +22,7 @@ require.ErrorIs(t, err, ErrNotFound)
 '''
 
 [[rule]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 bad = '''
 store.AssertNumberOfCalls(t, "Save", 2)
 '''
@@ -31,7 +32,8 @@ store.AssertNumberOfCalls(t, "Delete", 0)
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 assert.Equal(t, total, total)
 require.True(t, true)
@@ -43,8 +45,8 @@ assert.Equal(t, 300, cart.Total())
 [diff]
 assertions = ['\b(?:assert|require)\.\w+\s*\(', '\.(?:Assert|Require)\(\)\.\w+\s*\(', '\.Assert\w+\s*\(']
 
-# A testify mock matches the calls of the code under test against the arguments of `On`, and `AssertCalled` checks
-# them, so `repeats-production-text` does not read a text in them as a test input. A call such as `Return` sets the
+# A testify mock matches the calls of the system under test against the arguments of `On`, and `AssertCalled` checks
+# them, so `fragile-test` does not read a text in them as a test input. A call such as `Return` sets the
 # result of the mock, which is a test input.
 [doubles]
 checks = ["On", 'Assert\w*Called']

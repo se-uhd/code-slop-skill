@@ -1,0 +1,17 @@
+# R
+
+## 3. Issues
+
+### I1. Closed
+
+- Severity: minor
+- Files: `b.sh:1`
+- Status: closed
+
+###### I2. Deep
+
+- Severity: major
+- Files: `a.sh:3`
+- Status: open
+
+## 4. Checks

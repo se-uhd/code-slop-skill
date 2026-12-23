@@ -5,22 +5,8 @@ doc-markers = ["/**", "///"]
 # The directives of SwiftLint, SwiftFormat, swift-format, Periphery, and Sourcery, and the MARK comments of Xcode.
 directives = ['^/[/*]\s?(?:swiftlint:|swiftformat:|swift-format-ignore\b|periphery:ignore\b|sourcery:|MARK:)']
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "// Wait for the window.\nwait()"
 good = "// External: https://example.org/issue The window opens late.\nwait()"
-
-[[rule]]
-id = "no-unfinished-work-marker"
-tool = "SwiftLint: todo"
-bad = "// TODO: remove the wait"
-good = "wait()"
-
-# The messages that a program prints or logs: the string literals in a call whose simple or qualified name matches a
-# pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
-[messages]
-calls = [
-  'print', 'fatalError', 'preconditionFailure', 'assertionFailure', 'NSLog',
-  '(?:\w+\.)*(?:logger|log)\.(?:trace|debug|info|notice|warning|error|critical|fault)',
-]

@@ -28,8 +28,7 @@ class CommentRuleSetProviderTest {
             "UndocumentedFunctionParameter",
             "KDocLength",
             "LineComment",
-            "PrivateKDoc",
-            "OpenApiTextLength"
+            "PrivateKDoc"
         )
     }
 }

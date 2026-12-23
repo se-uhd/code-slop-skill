@@ -1,0 +1,6 @@
+#!/bin/sh
+# Scans the test files of a new commit with code-slop scan-commit-tests. Git runs
+# the hook in the root of the working tree and ignores its exit code. The wrapper
+# script finds Java and the jar that mise.toml pins, and without them it ends with
+# status 2 and a note that names the cause.
+exec .claude/code-slop/hooks/run-code-slop.sh scan-commit-tests HEAD

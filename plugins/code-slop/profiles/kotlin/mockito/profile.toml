@@ -4,11 +4,16 @@ header = "import org.mockito.kotlin.verify"
 
 [[native]]
 tool = "detekt"
-rules = ["ForbiddenImport of org.mockito.kotlin.inOrder, org.mockito.kotlin.times, org.mockito.kotlin.verifyNoMoreInteractions, and org.mockito.kotlin.verifyNoInteractions"]
-covers = ["checks-calls-not-outcome"]
+configured = [
+  { file = "detekt.yml" },
+  { file = "detekt.yaml" },
+  { file = "*.gradle.kts", contains = '\bdetekt\b' },
+]
+rules = ["ForbiddenImport of org.mockito.kotlin.inOrder and org.mockito.kotlin.verifyNoMoreInteractions, which leaves times(0) and verifyNoInteractions allowed"]
+covers = ["overcoupled-test"]
 
 [[rule]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 bad = '''
 verify(repository, times(2)).save(any())
 inOrder(lock, repository)
@@ -21,7 +26,8 @@ verifyNoInteractions(mailer)
 '''
 
 [[rule]]
-id = "assertion-without-check"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 verify(repository)
 '''
@@ -30,34 +36,20 @@ verify(repository).save(order)
 '''
 
 [[not-applicable]]
-id = "always-passing-test"
-reason = "Mockito verifies calls, not values, so it cannot assert a literal or compare a value with itself."
-
-[[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "Mockito does not capture the console."
-
-[[not-applicable]]
-id = "runner-skips-test-form"
-reason = "Mockito does not run tests, so the runner defines the form of a test."
-
-[[not-applicable]]
-id = "skip-without-reason"
-reason = "Mockito cannot skip a test."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "Mockito does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
-reason = "Mockito does not run tests, so it does not retry them."
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
+reason = "Mockito does not retry tests, because it does not run them."
 
 [diff]
 assertions = ['\bverify\w*\s*(?:<[^>\n]*>)?\s*\(']
 
-# A Mockito stub or verification matches the calls of the code under test against its arguments, or against those of
-# the call after `verify(mock)` or `should()`. `repeats-production-text` therefore does not read a text in them as a
+# A Mockito stub or verification matches the calls of the system under test against its arguments, or against those of
+# the call after `verify(mock)` or `should()`. `fragile-test` therefore does not read a text in them as a
 # test input. A call such as `thenReturn` sets the result of the stub, which is a test input.
 [doubles]
 checks = ['verify\w*', "whenever", "given", "should"]

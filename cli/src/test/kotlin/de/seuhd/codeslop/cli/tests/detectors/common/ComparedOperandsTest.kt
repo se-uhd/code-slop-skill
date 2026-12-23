@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * An operand of `==` ends at the end of its statement, so `repeats-production-text` does not read the statements around
+ * An operand of `==` ends at the end of its statement, so `fragile-test` does not read the statements around
  * a comparison.
  */
 class ComparedOperandsTest {
@@ -34,7 +34,7 @@ class ComparedOperandsTest {
                 assert message == "the order is empty" and len(message) > 0
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "tests/test_words.py", text, production)).containsExactly(11)
+        assertThat(scan.errors("fragile-test", "tests/test_words.py", text, production)).containsExactly(11)
     }
 
     @Test
@@ -57,7 +57,7 @@ class ComparedOperandsTest {
             """.trimIndent()
 
         assertThat(
-            scan.errors("repeats-production-text", "src/test/kotlin/ShopTest.kt", text, production)
+            scan.errors("fragile-test", "src/test/kotlin/ShopTest.kt", text, production)
         ).containsExactly(9)
     }
 }

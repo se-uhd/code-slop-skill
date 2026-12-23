@@ -7,8 +7,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The detekt configuration next to the Kotlin comment profile. The profile lists it as the tool for the rules that
- * detekt checks with ForbiddenComment. Its patterns match each bad example of these rules and no good example.
+ * The detekt configuration next to the Kotlin comment profile, whose pattern of ForbiddenComment finds the markers of
+ * unfinished work in a comment and leaves its wording and its characters to the writing rules of ai-slop (ADR 020).
  */
 class KotlinCommentConfigTest {
     private val dir: Path =
@@ -21,47 +21,23 @@ class KotlinCommentConfigTest {
     }
 
     @Test
-    fun `the patterns of ForbiddenComment find each bad example of the rules that it checks and no good one`() {
-        val profile = Profile.bundled.single { it.id == "kotlin/comments" }
-        val entries = profile.config.tables("rule").filter { it.string("tool").orEmpty().contains("ForbiddenComment") }
-
-        assertThat(
-            entries.map {
-                it.string("id")
-            }
-        ).containsExactly(
-            "no-filler-in-comments",
-            "typed-characters-in-comments",
-            "no-unfinished-work-marker",
-            "name-target-not-position"
-        )
-        entries.forEach { entry ->
-            val bad = entry.string("bad").orEmpty().removePrefix("// ")
-            val good = entry.string("good").orEmpty().removePrefix("// ")
-            val id = entry.string("id")
-            assertThat(patterns).describedAs("the bad example of %s", id).anyMatch { it.containsMatchIn(bad) }
-            assertThat(patterns).describedAs("the good example of %s", id).noneMatch { it.containsMatchIn(good) }
-            assertThat(entry.string("tool")).contains("detekt.yml")
-        }
-    }
-
-    @Test
-    fun `navigate fails only for a difficulty, and notably and crucially pass as in the general rules of ai-slop`() {
-        val filler =
+    fun `finds a marker of unfinished work, and no word or character of the prose`() {
+        val forbidden = listOf("TODO: read the limit from the configuration", "FIXME: the cache misses the totals")
+        val allowed =
             listOf(
+                "ADR-012 the cache holds the prices — and the totals",
+                "ADR-012 the cache holds the “prices”",
                 "ADR-012 the parser navigates the complexity of nested lists",
-                "ADR-012 the retry helps navigate these tricky trade-offs",
-                "ADR-012 Importantly, the cache holds the prices"
-            )
-        val plain =
-            listOf(
-                "ADR-012 the test navigates to the settings menu",
-                "ADR-012 the walker navigates the file tree",
-                "ADR-012 Notably, the cache holds the prices",
-                "ADR-012 Crucially, the lock is held until the commit"
+                "ADR-012 Importantly, the cache holds the prices",
+                "ADR-012 a workaround for the bug of the driver, as mentioned above",
+                "ADR-012 the walker utilizes the file tree"
             )
 
-        filler.forEach { comment -> assertThat(patterns).describedAs(comment).anyMatch { it.containsMatchIn(comment) } }
-        plain.forEach { comment -> assertThat(patterns).describedAs(comment).noneMatch { it.containsMatchIn(comment) } }
+        forbidden.forEach { comment ->
+            assertThat(patterns).describedAs(comment).anyMatch { it.containsMatchIn(comment) }
+        }
+        allowed.forEach { comment ->
+            assertThat(patterns).describedAs(comment).noneMatch { it.containsMatchIn(comment) }
+        }
     }
 }

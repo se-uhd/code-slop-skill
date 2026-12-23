@@ -12,8 +12,33 @@ prolog = '(?i)^#\s*(?:syntax|escape|check)\s*='
 # The parser directives of Docker, which can only appear in the first lines of a file, and the hadolint exemptions.
 directives = ['(?i)^#\s*(?:syntax|escape|check)\s*=', '^#\s?hadolint\s']
 
-[[rule]]
-id = "comment-is-a-pointer"
+# hadolint decides the base image part of unpinned-dependency of rules/review.toml.
+[[reference]]
+id = "hadolint-dl3006"
+citation = "hadolint wiki, DL3006."
+url = "https://github.com/hadolint/hadolint/wiki/DL3006"
+quote = "Always tag the version of an image explicitly."
+
+[[reference]]
+id = "hadolint-dl3007"
+citation = "hadolint wiki, DL3007."
+url = "https://github.com/hadolint/hadolint/wiki/DL3007"
+quote = "Pin the version explicitly to a release tag."
+
+[[native]]
+tool = "hadolint"
+configured = [
+  { file = ".hadolint.yaml" },
+  { file = ".hadolint.yml" },
+  { file = "mise.toml", contains = '\bhadolint\b' },
+  { file = ".github/workflows/*", contains = '\bhadolint\b' },
+]
+rules = ["DL3006 for a base image without a tag", "DL3007 for a base image with the tag latest"]
+covers = ["unpinned-dependency"]
+references = ["hadolint-dl3006", "hadolint-dl3007"]
+
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = '''
 FROM bash:3.2.57
@@ -24,8 +49,8 @@ FROM bash:3.2.57
 # ADR-014 the bash of macOS in the place of macOS
 RUN ln -s /usr/local/bin/bash /bin/bash'''
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = '''
 # Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the

@@ -1,19 +1,19 @@
 package de.seuhd.codeslop.cli.checks
 
 import de.seuhd.codeslop.cli.catalog.Catalog
-import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.CheckedFiles
-import de.seuhd.codeslop.cli.check.ExemptionComment
-import de.seuhd.codeslop.cli.check.Violation
-import de.seuhd.codeslop.cli.checks.comments.CommentExemptions
+import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.check.SuppressionComment
+import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
+import de.seuhd.codeslop.cli.checks.comments.CommentSuppressions
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
 import de.seuhd.codeslop.cli.checks.comments.Contracts
 import de.seuhd.codeslop.cli.checks.comments.LongCommentLines
@@ -21,36 +21,39 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.UnsafePathException
-import de.seuhd.codeslop.cli.util.hasGeneratedHeader
-import de.seuhd.codeslop.cli.writing.Sources
-import de.seuhd.codeslop.cli.writing.TextKind
-import de.seuhd.codeslop.cli.writing.WritingChecks
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
  * Checks the comments in the requested files, or in all files of the repository, that [CheckedFiles] selects. In the
  * languages of `[comments] languages`, the rules of `[comments] rules`, by default `CommentPolicy.RULES`, apply with
- * the conventions of `profiles/<language>/comments`, also to programs in other languages inside such a file. The
- * writing rules apply in every language when `[writing] kinds` names `comment`. Neither applies to `[comments]
- * exclude`, to generated files, or to license notices. An exemption comment exempts the lines of `CommentExemptions`
- * from the rules that it names, except the rules of `CommentRules`.
+ * the conventions of `profiles/<language>/comments`. They do not apply to `[comments] exclude`, to generated files, or
+ * to license notices. A suppression comment exempts the lines
+ * of `CommentSuppressions` from the rules that it names, except the rules of `CommentRules`.
  */
 class CommentCheck : Check {
-    override val name = "check-comments"
+    override val name: String = "check-comments"
 
     override fun check(request: CheckRequest): CheckResult {
         val table = request.config.table("comments")
-        val policy = CommentPolicy.from(table).withDrafts(request.drafts)
+        val policy = CommentPolicy.from(table)
         val problems = policy.problems(named = table.strings("rules") != null)
-        val writing = WritingChecks(request.config, request.root)
         return when {
-            writing.problems.isNotEmpty() -> CheckResult(failures = writing.problems)
-            problems.isNotEmpty() -> CheckResult(failures = problems)
-            policy.languages == null && TextKind.COMMENT !in writing.kinds -> CheckResult(notes = listOf(NOTHING))
+            problems.isNotEmpty() -> CheckResult(failures = problems.map { row(INVALID_SETTING, it) })
+            policy.languages == null -> noLanguages(request)
             else -> check(request, policy)
         }
     }
+
+    private fun nothing(
+        reason: String,
+        source: String = ""
+    ): CheckResult =
+        CheckResult(notes = listOf(row(NOTHING_TO_CHECK, "$name checks nothing, because $reason.", source)))
+
+    private fun noLanguages(request: CheckRequest): CheckResult =
+        request.config.name?.let { nothing("[comments] languages names no language", it) }
+            ?: nothing("no configuration file sets [comments] languages")
 
     private fun check(
         request: CheckRequest,
@@ -60,19 +63,19 @@ class CommentCheck : Check {
             try {
                 CommentRules(request.root, policy)
             } catch (e: UnsafePathException) {
-                return CheckResult(failures = listOf(e.message.orEmpty()))
+                return CheckResult(failures = listOf(row(UNSAFE_PATH, e.message)))
             }
         val run = Run(request, policy, rules)
         val requested = (request.target as? CheckTarget.Files)?.paths?.ifEmpty { null }
         val paths = CheckedFiles(request.root, request.config).of(requested, policy.exclude.map(::Glob))
-        val violations =
+        val issues =
             paths.flatMap { path ->
                 val file = request.root.resolve(path)
                 val language = if (file.isRegularFile()) Languages.of(request.root, path) else null
                 val source = language?.let { SourceFile(path, it, file.readText()) }
-                if (source == null || hasGeneratedHeader(source.text)) emptyList() else run.check(source)
+                if (source == null) emptyList() else run.check(source)
             }
-        return CheckResult(violations)
+        return CheckResult(issues)
     }
 
     private inner class Run(
@@ -80,105 +83,60 @@ class CommentCheck : Check {
         private val policy: CommentPolicy,
         private val rules: CommentRules
     ) {
-        private val exemptionComment =
-            ExemptionComment.from(
-                request.config,
-                Catalog.bundled.rules
-                    .map { it.id }
-                    .toSet()
-            )
-        private val words =
-            AvoidedWords.forRepository(request.config, request.root).takeIf { AVOIDED_WORDS in policy.rules }
-                ?: AvoidedWords(emptyMap())
-        private val writing = WritingChecks(request.config, request.root)
+        private val suppressionComment =
+            // ADR-018 the checks of the convention have no rule ID, so a suppression comment names them as [comments]
+            // rules does
+            SuppressionComment.from(request.config, Catalog.bundled.ids + CommentPolicy.RULES)
         private val directives = policy.directivePatterns()
         private val long =
             policy.maxLineLength?.takeIf { LINE_LENGTH in policy.rules }?.let { LongCommentLines(it, rules) }
-        private val writingBesideAvoidedWords by lazy {
-            WritingChecks(request.config, request.root, vocabularyKinds = setOf(TextKind.COMMENT))
-        }
 
-        fun check(file: SourceFile): List<Violation> {
-            val commented = file.language.id in policy.languages.orEmpty()
-            val prose = if (commented && AVOIDED_WORDS in policy.rules) writingBesideAvoidedWords else writing
+        fun check(file: SourceFile): List<Issue> {
+            if (file.language.id !in policy.languages.orEmpty()) return emptyList()
             val syntax = CommentSyntax.of(file.language.id, directives)
-            val groups =
-                CommentExtractor(syntax, exemptionComment) { CommentSyntax.of(it.id, directives) }.groups(file)
-            val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
-            val ruleViolations =
-                if (commented) {
-                    val checked = groups.filterNot { it.license }
-                    buildList {
-                        checked.forEach { group ->
-                            rules.check(group)?.let { add(Violation(file.path, group.line, it)) }
-                            if (!words.isEmpty) addAll(vocabulary(file, group, words, allowances))
-                        }
-                        long?.let { lines ->
-                            addAll(lines.violations(file, checked) { allowances.covers(LINE_LENGTH, it) })
-                        }
-                        addAll(contracts(file, syntax, groups, allowances))
-                    }
-                } else {
-                    emptyList()
+            val groups = CommentExtractor(syntax, suppressionComment).groups(file)
+            val suppressions by lazy { CommentSuppressions(file, groups, suppressionComment) }
+            val checked = groups.filterNot { it.license }
+            return buildList {
+                checked.forEach { group -> rules.check(group)?.let { add(it.copy(path = file.path)) } }
+                long?.let { lines ->
+                    addAll(lines.issues(file, checked) { suppressions.covers(LINE_LENGTH, it) })
                 }
-            val writingViolations =
-                if (TextKind.COMMENT in prose.kinds) {
-                    prose.violations(Sources.comments(file.path, groups), exempt = allowances::covers)
-                } else {
-                    emptyList()
-                }
-            return (ruleViolations + writingViolations).sortedBy { it.line ?: 0 }
+                addAll(contracts(file, syntax, groups, suppressions))
+            }.sortedBy { it.line ?: 0 }
         }
 
         private fun contracts(
             file: SourceFile,
             syntax: CommentSyntax,
             groups: List<CommentGroup>,
-            allowances: CommentExemptions
-        ): List<Violation> =
+            suppressions: CommentSuppressions
+        ): List<Issue> =
             if (CONTRACT in policy.rules) {
                 Contracts(syntax).undocumented(file, groups).filterNot { (line, _) ->
-                    allowances.covers(CONTRACT, line)
+                    suppressions.covers(CONTRACT, line)
                 }
             } else {
                 emptyList()
             }.map { (line, declaration) ->
-                Violation(
+                Issue(
                     file.path,
                     line,
                     "$declaration is part of the contract of a library, a file without a shebang that scripts " +
-                        "source, but has no doc comment. Write what it expects, prints, and returns ($CONTRACT)."
+                        "source, but has no doc comment. Write what it expects, prints, and returns " +
+                        "([comments] rules).",
+                    suppressible = true,
+                    kind = UNDOCUMENTED_CONTRACT
                 )
             }
     }
 
-    private fun vocabulary(
-        file: SourceFile,
-        group: CommentGroup,
-        words: AvoidedWords,
-        allowances: CommentExemptions
-    ): List<Violation> =
-        group.lines
-            .withIndex()
-            .filterNot { (index, _) ->
-                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLines[index])
-            }.flatMap { (index, line) ->
-                words.find(line).map {
-                    Violation(
-                        file.path,
-                        group.textLines[index],
-                        "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
-                            "${it.instead} (no-avoided-words-in-comments)."
-                    )
-                }
-            }
-
     private companion object {
-        const val AVOIDED_WORDS = "no-avoided-words-in-comments"
         const val CONTRACT = "contract-has-doc-comment"
         const val LINE_LENGTH = LongCommentLines.RULE
-        const val NOTHING =
-            "check-comments checks nothing, because code-slop.toml names neither a language in [comments] languages " +
-                "nor the kind comment in [writing] kinds."
+        const val UNDOCUMENTED_CONTRACT = "contract-without-doc-comment"
+        const val NOTHING_TO_CHECK = "nothing-to-check"
+        const val INVALID_SETTING = "invalid-setting"
+        const val UNSAFE_PATH = "unsafe-path"
     }
 }

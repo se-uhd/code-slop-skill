@@ -5,33 +5,21 @@ header = "import org.springframework.boot.test.system.OutputCaptureExtension"
 
 [[native]]
 tool = "detekt"
-rules = ["ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension and CapturedOutput"]
-covers = ["searches-console-for-log-level"]
+configured = [
+  { file = "detekt.yml" },
+  { file = "detekt.yaml" },
+  { file = "*.gradle.kts", contains = '\bdetekt\b' },
+]
+rules = [
+  "ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension, CapturedOutput, OutputCaptureRule, and OutputCapture",
+  "ForbiddenMethodCall with java.lang.System.setOut and java.lang.System.setErr",
+  "ForbiddenMethodCall with is2xxSuccessful, is3xxRedirection, is4xxClientError, and is5xxServerError of the status matchers of MockMvc and WebTestClient",
+]
+covers = ["fragile-test", "neverfail-test"]
 
 [[rule]]
-id = "searches-console-for-log-level"
-bad = '''
-@ExtendWith(OutputCaptureExtension::class)
-class HandlerTest {
-    @Test
-    fun `logs no error`(output: CapturedOutput) {
-        assertThat(output.all).doesNotContain("ERROR")
-    }
-}
-'''
-good = '''
-class HandlerTest {
-    private val appender = ListAppender<ILoggingEvent>().also { it.start() }
-
-    @Test
-    fun `logs no error`() {
-        assertThat(appender.list.map { it.level }).doesNotContain(Level.ERROR)
-    }
-}
-'''
-
-[[rule]]
-id = "assertion-without-check"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 client.get().uri("/orders/7").exchange().expectStatus()
 client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total")
@@ -41,39 +29,18 @@ client.get().uri("/orders/7").exchange().expectStatus().isOk()
 client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqualTo(300)
 '''
 
-[[rule]]
-id = "weak-assertion-of-known-value"
-bad = '''
-mockMvc.perform(get("/orders/7")).andExpect(status().is2xxSuccessful())
-client.get().uri("/orders/7").exchange().expectStatus().is2xxSuccessful()
-'''
-good = '''
-mockMvc.perform(get("/orders/7")).andExpect(status().isOk())
-client.get().uri("/orders/7").exchange().expectStatus().isCreated()
-'''
-
 [[not-applicable]]
-id = "always-passing-test"
-reason = "A MockMvc request without an expectation checks nothing, but the test can assert the returned result later, and only a review can follow that."
-
-[[not-applicable]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 reason = "A Spring test uses Mockito or MockK doubles, which their profiles check. The expected count of a MockRestServiceServer describes the exchange with a server, and a reviewer judges it."
 
 [[not-applicable]]
-id = "runner-skips-test-form"
-reason = "Spring runs its tests through the JUnit runner, whose profile checks the form of a test."
-
-[[not-applicable]]
-id = "skip-without-reason"
-reason = "A Spring condition, such as @DisabledIf, skips a test when an expression holds, and only a review can relate the expression to the pipeline."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "Spring Boot Test does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
 reason = "Spring Boot Test does not retry tests."
 
 [diff]

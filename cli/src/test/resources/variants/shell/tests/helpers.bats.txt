@@ -12,6 +12,6 @@ setup() {
 }
 
 @test "mac-check only logs the output" {
-    run bin/tool.sh # variant H01 always-passing-test
+    run bin/tool.sh # variant H01 neverfail-test
     log_output
 }

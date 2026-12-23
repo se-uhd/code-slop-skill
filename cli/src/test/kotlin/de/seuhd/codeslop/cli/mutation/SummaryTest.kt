@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.mutation
 
+import de.seuhd.codeslop.cli.support.OutputRows
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -14,7 +15,7 @@ class SummaryTest {
     private fun summary(
         vararg mutants: Mutant,
         tests: List<String> = emptyList()
-    ) = Summary.of(MutationReport("pit", mutants.toList(), tests))
+    ) = Summary.of(MutationReport("pitest", mutants.toList(), tests))
 
     @Test
     fun `counts a timed out mutant as killed and leaves out an invalid one`() {
@@ -83,7 +84,15 @@ class SummaryTest {
                 tests = listOf("idle")
             ).format()
 
-        assertThat(text).containsPattern("""50[.,]0%""").contains("idle", "lib/a.kt:7: Math")
+        assertThat(text).containsPattern("""50[.,]0%""")
+        assertThat(OutputRows.placesAndKinds(text)).containsExactly(
+            null to "mutant-count",
+            null to "mutation-score",
+            null to "test-that-passes-with-every-mutant",
+            "lib/a.kt:7" to "surviving-mutant"
+        )
+        assertThat(text.lines().filter { it.isNotBlank() }).allMatch { it.startsWith("[") || ": [" in it }
+        assertThat(text.lines()).contains("[test-that-passes-with-every-mutant] idle")
         assertThat(text).doesNotContain("kills")
     }
 }

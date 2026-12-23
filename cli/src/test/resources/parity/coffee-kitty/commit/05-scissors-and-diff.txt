@@ -1,6 +1,0 @@
-docs: fix a typo
-
-- Correct the name.
-# Please enter the commit message.
-# ------------------------ >8 ------------------------
-diff --git a/x b/x

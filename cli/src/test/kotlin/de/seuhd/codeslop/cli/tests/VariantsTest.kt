@@ -20,7 +20,7 @@ import kotlin.io.path.writeText
 
 /**
  * The syntactic variants in `src/test/resources/variants/`. Each line with a comment `variant <ID> <rules>` gives an
- * error for each rule, and `variant <ID> miss <rule>: <reason>` documents a variant that the scanner misses. A line of
+ * error for each rule, and `variant <ID> miss <rule>: <reason>` documents a variant that `scan-tests` misses. A line of
  * a fixture without such a comment does not give an error. Each fixture is one scan and one run of `check-comments`
  * with the configuration of the fixture, and each variant is a separate assertion.
  */
@@ -28,7 +28,7 @@ class VariantsTest {
     @TempDir
     lateinit var work: Path
 
-    /** An error of a fixture: the file and line, and the rule of the scanner or of `check-comments`. */
+    /** An error of a fixture: the file and line, and the rule of `scan-tests` or of `check-comments`. */
     data class Error(
         val path: String,
         val line: Int,
@@ -80,14 +80,26 @@ class VariantsTest {
         val scan = Scanner(root, config, files = paths).scan(paths).let { it.errors + it.tolerated }
         val comments = CommentCheck().check(CheckRequest(root, config, CheckTarget.Files(paths.map(Path::of))))
         return scan.map { Error(it.path, it.line, it.rule) } +
-            comments.violations.map { Error(it.path, it.line ?: 0, checkNotNull(RULE.find(it.message)).groupValues[1]) }
+            comments.issues.map { Error(it.path, it.line ?: 0, rule(it.message)) }
     }
 
     private companion object {
         val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
         private const val KEY = """[a-z]+(?:-[a-z]+)+"""
         val MARKER = Regex("""variant (\S+) (miss )?($KEY(?:,$KEY)*)""")
-        val RULE = Regex("""\(($KEY)(?::[^()]*)?\)\.?$""")
+        val RULE = Regex("""\(($KEY|\[comments] [a-z-]+)(?::[^()]*)?\)\.?$""")
+
+        // ADR-018 the fixtures name a check of the comment convention by its name in [comments] rules
+        private val CHECKS =
+            mapOf(
+                "[comments] references" to "comment-is-a-reference",
+                "[comments] max-reference-lines" to "short-reference",
+                "[comments] max-doc-lines" to "short-doc-comment",
+                "[comments] rules" to "contract-has-doc-comment",
+                "[comments] max-line-length" to "short-comment-lines"
+            )
+
+        fun rule(message: String): String = checkNotNull(RULE.find(message)).groupValues[1].let { CHECKS[it] ?: it }
 
         @JvmStatic
         fun fixtures(): List<String> =

@@ -10,11 +10,11 @@ private const val MESSAGE =
         "when the interaction is the requirement."
 
 /**
- * `checks-calls-not-outcome`: a Mockito check of call counts or call order, also with the bounds `atLeast(n)` and
+ * `overcoupled-test`: a Mockito check of call counts or call order, also with the bounds `atLeast(n)` and
  * `atMost(n)`. A check that nothing happened, such as `never()`, `times(0)`, or `verifyNoInteractions`, checks an
- * outcome, and `times(1)` equals a plain `verify`, so neither is a finding.
+ * outcome, and `times(1)` equals a plain `verify`, so neither is an issue.
  */
-class MockitoInteractions : CallDetector("checks-calls-not-outcome", "kotlin/mockito", MESSAGE) {
+class MockitoInteractions : CallDetector("overcoupled-test", "kotlin/mockito", MESSAGE) {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -28,10 +28,10 @@ class MockitoInteractions : CallDetector("checks-calls-not-outcome", "kotlin/moc
 }
 
 /**
- * `checks-calls-not-outcome`: a MockK check of call counts with `exactly`, `atLeast`, or `atMost`, or of call order
- * with `verifyOrder` or `verifySequence`. `exactly = 0`, `exactly = 1`, and `confirmVerified` are not findings.
+ * `overcoupled-test`: a MockK check of call counts with `exactly`, `atLeast`, or `atMost`, or of call order
+ * with `verifyOrder` or `verifySequence`. `exactly = 0`, `exactly = 1`, and `confirmVerified` are not issues.
  */
-class MockkInteractions : CallDetector("checks-calls-not-outcome", "kotlin/mockk", MESSAGE) {
+class MockkInteractions : CallDetector("overcoupled-test", "kotlin/mockk", MESSAGE) {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -51,11 +51,11 @@ class MockkInteractions : CallDetector("checks-calls-not-outcome", "kotlin/mockk
 }
 
 /**
- * `assertion-without-check`: a Mockito `verify(mock)` or `Mockito.verify(mock)` without the verified call checks
+ * `neverfail-test`: a Mockito `verify(mock)` or `Mockito.verify(mock)` without the verified call checks
  * nothing. A `verify` method of another object, such as `service.verify(code)`, is not a Mockito verification.
  */
 class MockitoVerifyWithoutCall :
-    CallDetector("assertion-without-check", "kotlin/mockito", "verify without its call checks nothing. Add the call.") {
+    CallDetector("neverfail-test", "kotlin/mockito", "verify without its call checks nothing. Add the call.") {
     override fun matches(
         file: SourceFile,
         call: Call

@@ -3,24 +3,24 @@ package demo
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
-// code-slop: allow skip-without-reason,fixed-sleep one exemption above the class // variant R1m2 exemption-comment
+// code-slop: allow neverfail-test,fixed-wait one exemption above the class // variant R1m2 suppression-comment
 class ScopeTest {
-    @Disabled // variant R1m2a skip-without-reason
+    @Disabled // variant R1m2a neverfail-test
     @Test
     fun first() {}
 
     @Test
     fun second() {
-        Thread.sleep(100) // variant R1m2b fixed-sleep
+        Thread.sleep(100) // variant R1m2b fixed-wait
     }
 }
 
 class StaleTest {
-    // code-slop: allow skip-without-reason an old reason that no longer applies // variant R1m2c exemption-comment
+    // code-slop: allow neverfail-test an old reason that no longer applies // variant R1m2c suppression-comment
     @Test
     fun one() {}
 
-    // code-slop: allow skip-without-reason the test waits for issue 42 of the cart
+    // code-slop: allow neverfail-test the test waits for issue 42 of the cart
     @Disabled
     @Test
     fun two() {}

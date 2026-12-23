@@ -8,10 +8,11 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.typeArgumentsStart
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -24,111 +25,32 @@ private const val PLAYWRIGHT = "typescript/playwright"
 private const val NODE_TEST = "typescript/node-test"
 private const val NODE = "typescript/node"
 
-private val PLAYWRIGHT_MATCHERS =
-    setOf(
-        "toBeVisible",
-        "toBeHidden",
-        "toHaveText",
-        "toContainText",
-        "toHaveURL",
-        "toHaveTitle",
-        "toHaveCount",
-        "toBeAttached",
-        "toBeFocused",
-        "toBeInViewport",
-        "toHaveScreenshot",
-        "toPass",
-        "toHaveAccessibleName",
-        "toHaveRole",
-        "toHaveCSS",
-        "toHaveJSProperty",
-        "toBeChecked",
-        "toBeEnabled",
-        "toBeDisabled",
-        "toBeEditable",
-        "toBeEmpty",
-        "toHaveAttribute",
-        "toHaveClass",
-        "toHaveId",
-        "toHaveValue",
-        "toHaveValues",
-        "toBeOK",
-        "toHaveAccessibleDescription",
-        "toHaveAccessibleErrorMessage",
-        "toMatchAriaSnapshot",
-        "toContainClass"
-    )
-
-class VitestFocusedTest : FocusedTest(VITEST)
-
 class VitestSkippedTest : SkippedTest(VITEST, contextPosition = 0)
 
 class VitestThrowWithoutType : ThrowWithoutType(VITEST)
-
-class VitestExpectWithoutMatcher : ExpectWithoutMatcher(VITEST)
-
-class VitestAsyncWithoutAwait : AsyncWithoutAwait(VITEST, emptySet())
-
-class VitestSnapshot : Snapshot(VITEST)
 
 class VitestCallCounts : CallCounts(VITEST)
 
 class VitestTrivialExpect : TrivialExpect(VITEST)
 
-class VitestWeakExpect : WeakExpect(VITEST)
-
 /**
- * `retry-hides-flaky-test`: the option `retry` on a test, a suite, or the configuration runs a failed test again, also
+ * `flaky-test`: the option `retry` on a test, a suite, or the configuration runs a failed test again, also
  * when it applies only in CI.
  */
 class VitestRetry : RetryOption(VITEST, "retry")
 
-class JestFocusedTest : FocusedTest(JEST)
-
-class JestSkippedTest : SkippedTest(JEST, contextPosition = null)
-
 class JestThrowWithoutType : ThrowWithoutType(JEST)
-
-class JestExpectWithoutMatcher : ExpectWithoutMatcher(JEST)
-
-class JestAsyncWithoutAwait : AsyncWithoutAwait(JEST, emptySet())
-
-class JestSnapshot : Snapshot(JEST)
 
 class JestCallCounts : CallCounts(JEST)
 
 class JestTrivialExpect : TrivialExpect(JEST)
-
-class JestWeakExpect : WeakExpect(JEST)
-
-class JestRetry :
-    PatternDetector(
-        "retry-hides-flaky-test",
-        JEST,
-        """\bjest\.retryTimes\s*\(""",
-        "A retry hides a flaky test. Fix the cause."
-    )
-
-class PlaywrightFocusedTest : FocusedTest(PLAYWRIGHT)
-
-class PlaywrightSkippedTest : SkippedTest(PLAYWRIGHT, contextPosition = 1)
-
-class PlaywrightExpectWithoutMatcher : ExpectWithoutMatcher(PLAYWRIGHT)
-
-class PlaywrightAsyncWithoutAwait : AsyncWithoutAwait(PLAYWRIGHT, PLAYWRIGHT_MATCHERS, steps = true)
 
 class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
 /**
- * `retry-hides-flaky-test`: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` in the
- * Playwright template.
- */
-class PlaywrightRetry : RetryOption(PLAYWRIGHT, "retries")
-
-/**
- * `retry-hides-flaky-test`: the option [key] with a count above 0 in its value, also in one branch only, such as
+ * `flaky-test`: the option [key] with a count above 0 in its value, also in one branch only, such as
  * `process.env.CI ? 2 : 0`. A name in the value counts with the number that a `const` in the file assigns to it, such
  * as `RETRIES` in `const RETRIES = 2`.
  */
@@ -136,12 +58,12 @@ abstract class RetryOption(
     final override val profile: String,
     private val key: String
 ) : Detector {
-    override val rule = "retry-hides-flaky-test"
+    override val rule = "flaky-test"
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val constants =
             tokens.indices
@@ -159,42 +81,17 @@ abstract class RetryOption(
                         val number = if (token.kind == Token.Kind.NUMBER) token.text else constants[tokens.word(index)]
                         (number?.toDoubleOrNull() ?: 0.0) > 0 && !tokens.isSymbol(index - 1, ".")
                     }
-            }.map { Finding(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
+            }.map { DetectorIssue(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
     }
 }
 
-/** `fixed-sleep`: `waitForTimeout`, which waits a fixed time where a web-first assertion waits for the page. */
-class PlaywrightSleep :
-    CallDetector(
-        "fixed-sleep",
-        PLAYWRIGHT,
-        "A fixed wait makes the test slow and flaky. Wait for the element or the response."
-    ) {
-    override fun matches(
-        file: SourceFile,
-        call: Call
-    ): Boolean = call.simpleName == "waitForTimeout" && !file.loops.polling(file.tokens[call.link.index].start)
-}
-
 /**
- * `focused-test` in node:test, which marks a focused test with the method `only`, such as `test.only(...)`, or the
- * option `only: true`.
- */
-class NodeTestFocusedTest :
-    PatternDetector(
-        "focused-test",
-        NODE_TEST,
-        """\b(?:test|it|describe|suite)\.only\s*\(|\bonly\s*:\s*true""",
-        "A focused test turns off the other tests under --test-only. Remove it."
-    )
-
-/**
- * `skip-without-reason`: a test marked as skipped or todo by a method or an option, or a test that calls `t.skip()`
- * without a reason. Only a string gives a reason, so the option `skip` or `todo` is a finding when its value is `true`,
+ * `neverfail-test`: a test marked as skipped or todo by a method or an option, or a test that calls `t.skip()`
+ * without a reason. Only a string gives a reason, so the option `skip` or `todo` is an issue when its value is `true`,
  * a comparison, or a negation, such as `skip: process.platform !== "darwin"`.
  */
 class NodeTestSkippedTest : Detector {
-    override val rule = "skip-without-reason"
+    override val rule = "neverfail-test"
     override val profile = NODE_TEST
 
     private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(""")
@@ -204,7 +101,7 @@ class NodeTestSkippedTest : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val options =
             option.findAll(file.code).filter { match ->
                 val value = match.groupValues[1].trim()
@@ -212,7 +109,7 @@ class NodeTestSkippedTest : Detector {
             }
         val marked = (pattern.findAll(file.code) + options).map { file.lineOf(it.range.first) }.toList()
         val skipped = Script.contextSkips(file, 0).map { file.tokens.line(it.start) }
-        return (marked + skipped).distinct().sorted().map { Finding(it, "A skipped test. Fix it, or delete it.") }
+        return (marked + skipped).distinct().sorted().map { DetectorIssue(it, "A skipped test. Fix it, or delete it.") }
     }
 }
 
@@ -245,12 +142,12 @@ internal object NodeAssert {
 }
 
 /**
- * `broad-expected-failure`: `assert.throws` or `assert.rejects` without a matcher, with a message in its place, or with
+ * `neverfail-test`: `assert.throws` or `assert.rejects` without a matcher, with a message in its place, or with
  * `Error`.
  */
 class NodeTestAnyError :
     CallDetector(
-        "broad-expected-failure",
+        "neverfail-test",
         NODE_TEST,
         "The assertion passes for any error, because it has no matcher, only a message, or the class Error. Pass " +
             "the error class, a regular expression, or a validation function."
@@ -274,15 +171,15 @@ class NodeTestAnyError :
 }
 
 /**
- * `always-passing-test`: a node:assert assertion that cannot fail, such as `assert.ok` on a constant or a comparison
+ * `neverfail-test`: a node:assert assertion that cannot fail, such as `assert.ok` on a constant or a comparison
  * of a value with itself. An expected property that reads the same property of the actual value cannot
  * fail either, also through a cast in parentheses, such as `{ host: (actual as T).host }`.
  */
 class NodeTestTrivialAssertion :
     CallDetector(
-        "always-passing-test",
+        "neverfail-test",
         NODE_TEST,
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+        "The assertion cannot fail. Compare the result of the system under test with an independent value."
     ) {
     override fun matches(
         file: SourceFile,
@@ -344,23 +241,24 @@ class NodeTestTrivialAssertion :
 }
 
 /**
- * `fixed-sleep`: a timer that waits, such as `setTimeout(ms)` and `scheduler.wait(ms)` from `timers/promises` or a
+ * `fixed-wait`: a timer that waits, such as `setTimeout(ms)` and `scheduler.wait(ms)` from `timers/promises` or a
  * function from `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts if its callback only ends the wait of the
- * test, such as `resolve` of a promise or `done`. [NodeTimer] reports a timer with a callback that acts on the code
- * under test. A timer in a `Promise.race` array with another element is a deadline for an event, not a finding.
+ * test, such as `resolve` of a promise or `done`. [NodeTimer] reports a timer with a callback that acts on the system
+ * under test. A timer in a `Promise.race` array with another element is a deadline for an event, not an issue.
  */
 class NodeSleep : Detector {
-    override val rule = "fixed-sleep"
+    override val rule = "fixed-wait"
     override val profile = NODE
+    override val standIn get() = true
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         Timers
             .of(file)
             .filter { (_, sleep) -> sleep }
-            .map { (call, _) -> Finding(call.line, MESSAGE) }
+            .map { (call, _) -> DetectorIssue(call.line, MESSAGE) }
             .distinct()
 
     private companion object {
@@ -369,23 +267,24 @@ class NodeSleep : Detector {
 }
 
 /**
- * `fixed-sleep` as a candidate: a `setTimeout(callback, ms)` with a callback that acts on the code under test, such as
+ * `fixed-wait` as a warning: a `setTimeout(callback, ms)` with a callback that acts on the system under test, such as
  * a change that the code waits for. The test then depends on the real clock, and a reviewer decides whether fake timers
  * fit.
  */
 class NodeTimer : Detector {
-    override val rule = "fixed-sleep"
+    override val rule = "fixed-wait"
     override val profile = NODE
-    override val severity = Severity.CANDIDATE
+    override val severity = Severity.WARNING
+    override val standIn get() = true
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         Timers
             .of(file)
             .filter { (_, sleep) -> !sleep }
-            .map { (call, _) -> Finding(call.line, MESSAGE) }
+            .map { (call, _) -> DetectorIssue(call.line, MESSAGE) }
             .distinct()
 
     private companion object {
@@ -398,7 +297,6 @@ internal object Timers {
     private val SLEEPS = setOf("timers/promises.setTimeout", "timers/promises.scheduler.wait")
     private val PROMISIFY = setOf("util.promisify", "util.default.promisify")
     private val GLOBALS = setOf("globalThis", "global", "window")
-    private const val PROMISE_TYPE_TOKENS = 8
     private const val RACE = "Promise.race"
 
     fun of(file: SourceFile): List<Pair<Call, Boolean>> {
@@ -500,41 +398,21 @@ internal object Timers {
     ): Boolean {
         var before = open - 1
         if (tokens.isSymbol(before, ">")) {
-            before = (before - 1 downTo maxOf(0, before - PROMISE_TYPE_TOKENS))
-                .firstOrNull { tokens.isSymbol(it, "<") }
-                ?.minus(1) ?: return false
+            before = (tokens.typeArgumentsStart(before) ?: return false) - 1
         }
         return tokens.isWord(before, "Promise") && tokens.isWord(before - 1, "new")
     }
 }
 
-/** `checks-calls-not-outcome`: the call count of a node:test mock function. */
+/** `overcoupled-test`: the call count of a node:test mock function. */
 class NodeTestCallCounts :
     PatternDetector(
-        "checks-calls-not-outcome",
+        "overcoupled-test",
         NODE_TEST,
         """\.mock\.callCount\s*\(\s*\)|\.mock\.calls\.length\b""",
         "Call counts break on a refactoring that keeps the behavior. Assert the outcome.",
-        Severity.CANDIDATE
+        Severity.WARNING
     )
-
-/**
- * `assertion-not-awaited`: `assert.rejects` or `assert.doesNotReject` returns a promise, which fails the test only when
- * it is awaited.
- */
-class NodeTestAsyncWithoutAwait :
-    CallDetector(
-        "assertion-not-awaited",
-        NODE_TEST,
-        "The assertion is asynchronous and not awaited, so it never fails the test. Add await."
-    ) {
-    override fun matches(
-        file: SourceFile,
-        call: Call
-    ): Boolean =
-        NodeAssert.method(file, call) in setOf("rejects", "doesNotReject") &&
-            !Script.awaited(file.tokens, call.chain.start)
-}
 
 class NodeClock :
     ClockDetector(
@@ -544,24 +422,24 @@ class NodeClock :
     )
 
 /**
- * `double-reads-arguments-by-position`: a fake that reads its arguments by position, such as `args[3]` or
+ * `fragile-test`: a fake that reads its arguments by position, such as `args[3]` or
  * `args.slice(4)`, in a test file or in a support file that a test file imports, such as a fake command.
  */
 class NodePositionalArguments :
     PatternDetector(
-        "double-reads-arguments-by-position",
+        "fragile-test",
         NODE,
         """\bargs(?:\[\d+\]|\.slice\(\d+)""",
-        "A fake reads arguments by position, so reordering the flags fails the test.",
-        Severity.CANDIDATE
+        "A fake reads arguments by position. Reordering the flags fails the test.",
+        Severity.WARNING
     ),
     SupportDetector
 
 class NodeFileWrite :
     PatternDetector(
-        "rewrites-own-expected-output",
+        "production-logic-in-test",
         NODE,
         """\bwrite(?:FileSync|File)\s*\([^\n]*(?i:golden|snapshot|expected|fixture)""",
         "The test writes a file. Check that it never rewrites its own golden file.",
-        Severity.CANDIDATE
+        Severity.WARNING
     )

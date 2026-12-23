@@ -9,7 +9,7 @@ import de.seuhd.codeslop.cli.lang.enclosing
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -162,23 +162,23 @@ internal object Assertj {
 }
 
 /**
- * `assertion-without-check`: an assertion builder without a terminal call checks nothing, also when a Kotlin function
+ * `neverfail-test`: an assertion builder without a terminal call checks nothing, also when a Kotlin function
  * such as `also` passes it on unchecked. An assertion that the test returns, passes as an argument, or stores in a
- * variable that it uses later is not a finding.
+ * variable that it uses later is not an issue.
  */
 class AssertjAssertionWithoutCheck : Detector {
-    override val rule = "assertion-without-check"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         Assertj
             .entries(file)
             .filter { Assertj.check(it) == null && !(it.position == 0 && Kotlin.returned(file.tokens, it.chain.start)) }
             .filter { !(it.position == 0 && passedOn(file, it)) }
-            .map { Finding(it.line, "The assertion has no check, such as isEqualTo, so it passes.") }
+            .map { DetectorIssue(it.line, "The assertion has no check, such as isEqualTo, and always passes.") }
 
     private fun passedOn(
         file: SourceFile,
@@ -195,17 +195,17 @@ class AssertjAssertionWithoutCheck : Detector {
 }
 
 /**
- * `always-passing-test`: an assertion that compares a value with itself in a comparison that still checks that value,
+ * `neverfail-test`: an assertion that compares a value with itself in a comparison that still checks that value,
  * or that compares a constant with constants, such as `assertThat(1 + 1).isEqualTo(2)`.
  */
 class AssertjTrivialAssertion : Detector {
-    override val rule = "always-passing-test"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         return Assertj
             .entries(file)
@@ -221,9 +221,9 @@ class AssertjTrivialAssertion : Detector {
                     }
                 compared || (Expressions.constant(tokens, actual) && expected.all { Expressions.constant(tokens, it) })
             }.map {
-                Finding(
+                DetectorIssue(
                     it.line,
-                    "The assertion cannot fail. Compare the result of the code under test with an independent value."
+                    "The assertion cannot fail. Compare the result of the system under test with an independent value."
                 )
             }
     }
@@ -239,18 +239,18 @@ class AssertjTrivialAssertion : Detector {
 }
 
 /**
- * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure. The detector
+ * `neverfail-test`: an expected exception so broad that the test passes for the wrong failure. The detector
  * reports a broad type in `isInstanceOf`, `isInstanceOfAny`, or `assertThatExceptionOfType`, a call of
  * `assertThatException()`, and a result of `catchThrowable` that the test only checks for null.
  */
 class AssertjBroadException : Detector {
-    override val rule = "broad-expected-failure"
     override val profile = PROFILE
+    override val rule = "neverfail-test"
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         return Assertj
             .entries(file)
@@ -279,7 +279,7 @@ class AssertjBroadException : Detector {
                     types.any { argument ->
                         Expressions.classLiteral(tokens, argument)?.let { Expressions.broad(tokens, it) } == true
                     }
-            }.map { Finding(it.line, MESSAGE) }
+            }.map { DetectorIssue(it.line, MESSAGE) }
     }
 
     private companion object {
@@ -290,12 +290,12 @@ class AssertjBroadException : Detector {
     }
 }
 
-/** `weak-assertion-of-known-value`: a weak assertion where the exact value is known. */
+/** `neverfail-test`: a weak assertion where the exact value is known. */
 class AssertjWeakAssertion :
     PatternDetector(
-        "weak-assertion-of-known-value",
+        "neverfail-test",
         PROFILE,
         """\.(?:isNotNull|isNotEmpty)\(\s*\)""",
         "A weak assertion. Assert the exact value if it is known.",
-        Severity.CANDIDATE
+        Severity.WARNING
     )

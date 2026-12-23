@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checks the tests of a new commit with code-slop scan-commit-tests HEAD, built from this checkout (ADR 017): the scan
+# of its test files, the comparison of its tests with its parent (`workaround`), and the baseline guard. Git ignores
+# the exit code of post-commit, so the issues appear in the output of git commit, with the advice to amend the commit.
+# Gradle first builds the jar for the version in gradle.properties, so that an older jar in cli/build/libs cannot scan
+# the commit with older rules. git commit --no-verify skips commit-msg but not this hook.
+mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
+CODE_SLOP_JAR=cli/build/libs exec sh plugins/code-slop/hooks/run-code-slop.sh scan-commit-tests HEAD

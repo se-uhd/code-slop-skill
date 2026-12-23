@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 test("without options, the launcher connects again after 1 s and then after 2 s", async () => {
-  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N11 order-dependent-tests
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N11 order-dependent-test
   try {
     mock.timers.tick(1_000);
     await until(() => reads === 2);
@@ -16,7 +16,7 @@ test("without options, the launcher connects again after 1 s and then after 2 s"
 });
 
 test("without options, a connection without welcome closes after 30 s", async () => {
-  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N12 order-dependent-tests
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N12 order-dependent-test
   try {
     mock.timers.tick(30_000);
     await until(() => closed);
@@ -27,7 +27,7 @@ test("without options, a connection without welcome closes after 30 s", async ()
 });
 
 test("without options, the launcher reads its projects every 5 s and sends a change", async () => {
-  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N13 order-dependent-tests
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N13 order-dependent-test
   try {
     mock.timers.tick(5_000);
     await until(() => polls === 1);

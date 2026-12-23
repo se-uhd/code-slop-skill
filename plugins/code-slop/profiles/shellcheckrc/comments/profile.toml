@@ -7,8 +7,8 @@ doc-markers = []
 doc-header = true
 directives = []
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = '''
 external-sources=true
@@ -19,8 +19,8 @@ external-sources=true
 # ADR-003 the libraries that the scripts source by their own directory
 source-path=SCRIPTDIR'''
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = '''
 # Follow the source lines between bin/, lib/, nas/acme/, and tests/. ShellCheck reads the

@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.lang
 
+import de.seuhd.codeslop.cli.lang.shell.ShellTree
+
 /**
  * A source file with its comments and the contents of its string literals blanked out in [code], so that a rule
  * matches only code. The quotes stay, and each blanked character keeps its offset, so that offsets in [code] are
@@ -21,24 +23,6 @@ class SourceFile(
 
     /** The string literals without an opening quote, such as heredoc bodies, each as a string token of its text. */
     val unquoted: List<Span> = lexed.unquoted
-
-    /** The clause patterns of the `case` statements in a shell script, each with its `)`. */
-    val patterns: List<Span> = lexed.patterns
-
-    /** The programs of other languages in the file, such as the awk program of `awk '{ print $1 }'` in a script. */
-    val embedded: List<EmbeddedProgram> = lexed.programs
-
-    /**
-     * The [embedded] programs, each as a source file of its language with the text of this file outside the program
-     * blanked, so that its offsets and lines are those of this file.
-     */
-    val programs: List<SourceFile> by lazy {
-        embedded.map { program ->
-            val blanked = CharArray(text.length) { if (text[it] == '\n') '\n' else ' ' }
-            text.toCharArray(blanked, program.span.start, program.span.start, program.span.end)
-            SourceFile(path, program.language, String(blanked))
-        }
-    }
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 
@@ -57,8 +41,8 @@ class SourceFile(
     /** The named functions with a body, found by the function pattern of the language. */
     val functions: List<DeclaredFunction> by lazy { Functions.of(this) }
 
-    /** The commands of a shell script, split once for all rules, with the same answers in any order of the queries. */
-    val shellCommands: ShellCommands by lazy { ShellCommands(this) }
+    /** The syntax tree of a shell script from shfmt, read once for all rules. */
+    val shellTree: ShellTree by lazy { ShellTree.of(this) }
 
     /**
      * The string literals among [strings] that document the code, such as Python docstrings, in a language whose syntax

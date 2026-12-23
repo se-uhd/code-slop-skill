@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.check.Reasons
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.Expressions
@@ -15,7 +16,7 @@ import de.seuhd.codeslop.cli.lang.statementEnd
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
@@ -23,17 +24,17 @@ private const val PROFILE = "kotlin/junit5"
 private val JUNIT = arrayOf("org.junit.", "kotlin.test.")
 
 /**
- * `runner-skips-test-form`: JUnit skips a test function that returns a value, such as an expression body that ends with
+ * `neverfail-test`: JUnit skips a test function that returns a value, such as an expression body that ends with
  * an AssertJ chain. It also skips a private test function and the tests of an inner class without `@Nested`.
  */
 class Junit5RejectedTest : Detector {
-    override val rule = "runner-skips-test-form"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val annotations = Kotlin.annotations(file)
         val functions =
@@ -42,11 +43,11 @@ class Junit5RejectedTest : Detector {
                 .mapNotNull { (annotation, function) ->
                     when {
                         TestReturns.of(file, function) == TestReturns.Kind.VALUE -> {
-                            Finding(tokens.line(function), MESSAGE)
+                            DetectorIssue(tokens.line(function), MESSAGE)
                         }
 
                         Kotlin.modified(tokens, annotation.end, function, "private") -> {
-                            Finding(tokens.line(function), PRIVATE)
+                            DetectorIssue(tokens.line(function), PRIVATE)
                         }
 
                         else -> {
@@ -66,7 +67,7 @@ class Junit5RejectedTest : Detector {
             tokens.indices
                 .filter { tokens.isWord(it, "inner") && tokens.isWord(it + 1, "class") && it !in nested }
                 .filter { index -> testsIn(file, index, annotations) }
-                .map { Finding(tokens.line(it), INNER) }
+                .map { DetectorIssue(tokens.line(it), INNER) }
         return (functions + inner).sortedBy { it.line }
     }
 
@@ -90,22 +91,22 @@ class Junit5RejectedTest : Detector {
 }
 
 /**
- * `runner-skips-test-form` as a candidate: a test function with an expression body that ends with a call of unknown
+ * `neverfail-test` as a warning: a test function with an expression body that ends with a call of unknown
  * return type, such as a test helper. JUnit runs the test only if the call returns Unit.
  */
 class Junit5UnknownReturn : Detector {
-    override val rule = "runner-skips-test-form"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
-    override val severity = Severity.CANDIDATE
+    override val severity = Severity.WARNING
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
+    ): List<DetectorIssue> =
         TestFunctions
             .of(file, Kotlin.annotations(file))
             .filter { (_, function) -> TestReturns.of(file, function) == TestReturns.Kind.UNKNOWN }
-            .map { (_, function) -> Finding(file.tokens.line(function), MESSAGE) }
+            .map { (_, function) -> DetectorIssue(file.tokens.line(function), MESSAGE) }
 
     private companion object {
         const val MESSAGE =
@@ -267,27 +268,27 @@ internal object TestReturns {
 }
 
 /**
- * `skip-without-reason`: a disabled test without a reason of at least two words, as an exemption comment requires. A
+ * `neverfail-test`: a disabled test without a reason, as a suppression comment requires. A
  * test that always skips itself without such a reason also counts, such as `assumeTrue(false)`, `Assumptions.abort()`,
  * or `throw TestAbortedException()`.
  */
 class Junit5DisabledWithoutReason : Detector {
-    override val rule = "skip-without-reason"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         val disabled =
             Kotlin
                 .annotations(file)
                 .filter { it.of(setOf("Disabled", "Ignore"), *JUNIT) }
                 .filter { annotation ->
-                    words(annotation.arguments?.let { Kotlin.reason(tokens, it) }.orEmpty()) < MIN_WORDS
-                }.map { Finding(tokens.line(it.at), MESSAGE) }
-        val skips = file.calls.filter { skips(file, it) }.map { Finding(it.line, SKIP) }
+                    !Reasons.given(annotation.arguments?.let { Kotlin.reason(tokens, it) })
+                }.map { DetectorIssue(tokens.line(it.at), MESSAGE) }
+        val skips = file.calls.filter { skips(file, it) }.map { DetectorIssue(it.line, SKIP) }
         return (disabled + skips).distinct().sortedBy { it.line }
     }
 
@@ -298,7 +299,7 @@ class Junit5DisabledWithoutReason : Detector {
         val tokens = file.tokens
         val arguments = call.arguments
         val reason = arguments.drop(if (call.simpleName == "abort" || call.simpleName == ABORTED) 0 else 1)
-        val unexplained = words(reason.joinToString(" ") { range -> stringsOf(tokens, range) }) < MIN_WORDS
+        val unexplained = !Reasons.given(reason.joinToString(" ") { range -> stringsOf(tokens, range) })
         val constant = arguments.firstOrNull()?.takeIf { it.count() == 1 }?.let { tokens[it.first].text }
         val junit =
             call.name.startsWith("org.junit.") || call.name.startsWith("Assumptions.") || call.simpleName == ABORTED
@@ -317,27 +318,24 @@ class Junit5DisabledWithoutReason : Detector {
         range: IntRange
     ): String = tokens.literals.among(range).joinToString(" ") { tokens.literals.text(it) }
 
-    private fun words(text: String): Int = WORD.findAll(text).count()
-
     private companion object {
-        private val WORD = Regex("\\p{L}{2,}")
-        const val MIN_WORDS = 2
         const val ABORTED = "TestAbortedException"
         const val MESSAGE =
-            "A disabled test without a reason. Name the reason and the issue in @Disabled(\"...\"), or delete the test."
+            "A disabled test without a reason. Name the reason and the issue of the issue tracker in " +
+                "@Disabled(\"...\"), or delete the test."
         const val SKIP = "The test always skips itself without a reason. Fix it, or disable it with a reason."
     }
 }
 
-/** `swallowed-failure`: a catch that also swallows the AssertionError of a failed assertion. */
+/** `neverfail-test`: a catch that also swallows the AssertionError of a failed assertion. */
 class Junit5CatchesAssertionError : Detector {
-    override val rule = "swallowed-failure"
+    override val rule = "neverfail-test"
     override val profile = PROFILE
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val tokens = file.tokens
         return tokens.indices
             .filter { tokens.isWord(it, "catch") && tokens.isSymbol(it + 1, "(") }
@@ -348,7 +346,7 @@ class Junit5CatchesAssertionError : Detector {
                     Expressions
                         .simpleType(file.imports.resolve(tokens.render(type).replace(" ", "")))
                         .let { it in CAUGHT || it.substringAfterLast('.') == "AssertionFailedError" }
-            }.map { Finding(tokens.line(it), MESSAGE) }
+            }.map { DetectorIssue(tokens.line(it), MESSAGE) }
     }
 
     private companion object {
@@ -360,12 +358,12 @@ class Junit5CatchesAssertionError : Detector {
 }
 
 /**
- * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure. `assertFails`
+ * `neverfail-test`: an expected exception so broad that the test passes for the wrong failure. `assertFails`
  * counts, and so does `runCatching { }.isFailure` in `assertTrue`, which holds for any throwable.
  */
 class Junit5BroadException :
     CallDetector(
-        "broad-expected-failure",
+        "neverfail-test",
         PROFILE,
         "The expected exception is so broad that the test passes for the wrong failure. Expect the exact type."
     ) {
@@ -389,27 +387,12 @@ class Junit5BroadException :
     }
 }
 
-/** `retry-hides-flaky-test`: a retry that hides a flaky test. */
-class Junit5Retry : Detector {
-    override val rule = "retry-hides-flaky-test"
-    override val profile = PROFILE
-
-    override fun detect(
-        file: SourceFile,
-        context: ScanContext
-    ): List<Finding> =
-        Kotlin
-            .annotations(file)
-            .filter { it.of(setOf("RetryingTest"), "org.junitpioneer.") }
-            .map { Finding(file.tokens.line(it.at), "A retry hides a flaky test. Fix the cause of the flakiness.") }
-}
-
-/** `always-passing-test`: an assertion that cannot fail. */
+/** `neverfail-test`: an assertion that cannot fail. */
 class Junit5TrivialAssertion :
     CallDetector(
-        "always-passing-test",
+        "neverfail-test",
         PROFILE,
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+        "The assertion cannot fail. Compare the result of the system under test with an independent value."
     ) {
     override fun matches(
         file: SourceFile,

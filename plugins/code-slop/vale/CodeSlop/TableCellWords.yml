@@ -1,0 +1,8 @@
+# The words of a table cell: at most 35, the longest sentence that the Federal Plain Language Guidelines allow
+# ("individual sentences no longer than 30-35 words"). Vale leaves out the code spans and the targets of the links.
+extends: occurrence
+message: "The cell has more than 35 words, the longest plain sentence. Shorten it, or move the text below the table."
+level: error
+scope: table.cell
+max: 35
+token: '[^\s]+'

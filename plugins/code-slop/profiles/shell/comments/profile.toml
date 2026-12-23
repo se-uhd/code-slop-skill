@@ -18,37 +18,20 @@ contract-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-
 # The directives of ShellCheck, the tag lines of Bats, and Vim modelines.
 directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vim?:']
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "set -e\n# Loop over the files.\nfor f in *; do :; done"
 good = "set -e\n# ADR-003 every file, also the hidden ones\nfor f in *; do :; done"
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = "# How long a job waits for the lock of another job.\n# The value is in seconds.\n# The default is 900.\n# The config file can set another value.\n# The run of mattermost-plugin-update-own ends within 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
 good = "# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own\n# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
 
-[[rule]]
-id = "contract-has-doc-comment"
+[[convention]]
+check = "contract-has-doc-comment"
 tool = "check-comments"
 bad = "# shellcheck shell=bash\n\nwarn() { log \"WARNING: $*\"; }"
 good = "# shellcheck shell=bash\n\n# warn MESSAGE...: logs MESSAGE with the prefix WARNING.\nwarn() { log \"WARNING: $*\"; }"
-
-[[not-applicable]]
-id = "no-private-doc-comment"
-reason = "The shell has no private declarations. A function or variable of a file is global in every script that sources the file, and a comment in a function body, even above a local variable, is not a doc comment."
-
-[[not-applicable]]
-id = "document-each-parameter"
-reason = "A shell function has no named parameters, and its doc comment has no tags. The function reads its arguments as `$1`, `$2`, or `$@`, so a check cannot determine which argument a doc comment leaves out."
-
-[[not-applicable]]
-id = "short-generated-documentation"
-reason = "A shell script has no API annotations, such as OpenAPI operations, from which a tool generates documentation."
-
-# The messages that a script prints: the string literals after a command in `commands`. check-messages applies the
-# writing rules of rules/writing.toml to them.
-[messages]
-commands = ["echo", "printf"]

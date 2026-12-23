@@ -1,21 +1,21 @@
 package de.seuhd.codeslop.cli
 
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 import kotlin.io.path.readText
 
 /**
  * The review skills run the tests and tools of a repository on a copy with its own Git directory, so that a container
  * that gets only the copy can run them. seuhd-infra, for example, runs its tests in a container from
  * `tests/Dockerfile`. The user's checkout is a linked worktree, as in seuhd-infra on 2026-12-03, with a branch with a
- * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. The checkout stays unchanged. The
- * verification pass of `adversarial-review-diff` brings the head of a review record into such a copy.
+ * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. The checkout stays unchanged. A
+ * review with `--previous`, a follow-up or a full review, brings the head of a review record into such a copy.
  */
 class SkillCopiesTest {
     @TempDir
@@ -38,7 +38,7 @@ class SkillCopiesTest {
         script: String,
         root: Path
     ): String {
-        val process =
+        val ended =
             ProcessBuilder("sh", "-c", "set -e\n$script")
                 .directory(root.toFile())
                 .redirectErrorStream(true)
@@ -47,10 +47,9 @@ class SkillCopiesTest {
                     environment()["scratch"] = scratch.toString()
                     environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
                     environment()["GIT_CONFIG_NOSYSTEM"] = "1"
-                }.start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) { output }
-        return output.trim()
+                }.finish(TIMEOUT)
+        check(ended.code == 0) { ended.output }
+        return ended.output.trim()
     }
 
     private fun checkout(): Path {
@@ -77,12 +76,9 @@ class SkillCopiesTest {
         dir: Path,
         vararg args: String
     ): String {
-        val process = isolatedGit(dir, args.toList()).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(
-            process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0
-        ) { "git ${args.toList()}: $output" }
-        return output.trim()
+        val ended = isolatedGit(dir, args.toList()).redirectErrorStream(true).finish(TIMEOUT)
+        check(ended.code == 0) { "git ${args.toList()}: ${ended.output}" }
+        return ended.output.trim()
     }
 
     private fun state(root: Path): List<String> =
@@ -175,7 +171,7 @@ class SkillCopiesTest {
     }
 
     @Test
-    fun `the verification pass diffs the fix round against the head of the review record in the copy`() {
+    fun `a review with --previous diffs the rework against the head of the review record in the copy`() {
         val root = checkout()
         val reviewed = git(root, "rev-parse", "HEAD")
         val record = "${git(root, "rev-parse", "HEAD~1^{tree}")}-${git(root, "rev-parse", "HEAD^{tree}")}"
@@ -184,8 +180,8 @@ class SkillCopiesTest {
         git(root, "commit", "-q", "--no-verify", "-m", "fix: retry after ten minutes", "mac/agent.sh")
         val before = state(root)
 
-        sh(block("adversarial-review", "git clone"), root)
-        sh("record=$record\n${block("adversarial-review-diff", "refs/code-slop/reviews")}", root)
+        sh(block("review-repo", "git clone"), root)
+        sh("record=$record\n${block("review-diff", "refs/code-slop/reviews")}", root)
 
         assertThat(git(scratch.resolve("base"), "rev-parse", "refs/code-slop/reviews/$record")).isEqualTo(reviewed)
         assertThat(scratch.resolve("change.diff").readText())
@@ -199,8 +195,8 @@ class SkillCopiesTest {
         val root = checkout()
         val before = state(root)
 
-        sh(block("adversarial-review", "git clone"), root)
-        sh(block("adversarial-review-diff", "hash-object -t tree"), root)
+        sh(block("review-repo", "git clone"), root)
+        sh(block("review-diff", "hash-object -t tree"), root)
 
         assertThat(scratch.resolve("change.diff").readText())
             .contains("+CACHE_SECONDS=21600", "+RETRY_SECONDS=3600", "tests/mac-agent.bats")
@@ -228,13 +224,12 @@ class SkillCopiesTest {
     }
 
     @Test
-    fun `review-comments and review-writing make the copy with the commands of review-tests`() {
+    fun `review-comments makes the copy with the commands of review-tests`() {
         val clone = block("review-tests", "git clone")
         val files = block("review-tests", "ls-files")
 
-        assertThat(listOf("review-comments", "review-writing")).allSatisfy { skill ->
-            assertThat(listOf(block(skill, "git clone"), block(skill, "tar -C"))).containsExactly(clone, files)
-        }
+        assertThat(listOf(block("review-comments", "git clone"), block("review-comments", "tar -C")))
+            .containsExactly(clone, files)
     }
 
     private companion object {

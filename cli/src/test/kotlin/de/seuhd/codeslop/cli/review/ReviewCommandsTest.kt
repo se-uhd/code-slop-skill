@@ -3,11 +3,16 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.PUSH_CHECK_SECONDS
+import de.seuhd.codeslop.cli.support.Running
+import de.seuhd.codeslop.cli.support.begin
 import de.seuhd.codeslop.cli.util.BuildVersion
-import de.seuhd.codeslop.cli.vendor.JarPin
+import de.seuhd.codeslop.cli.util.sha256
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -15,14 +20,13 @@ import java.io.File
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import java.util.jar.Attributes
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
 
-/**
- * The command lines of `review-record` and `check-review`, with the lines that Git passes to the `pre-push` hook. Each
- * record comes from a pi session, so it is unwitnessed.
- */
+/** The command lines of the review commands, with the lines that Git passes to the `pre-push` hook for `check-push`. */
+@Timeout(value = PUSH_CHECK_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class ReviewCommandsTest {
     @TempDir
     lateinit var work: Path
@@ -39,57 +43,226 @@ class ReviewCommandsTest {
         val terminal =
             Terminal(PrintStream(out), PrintStream(err), reviews.root, ByteArrayInputStream(input.toByteArray()))
         val code =
-            if (args.first() == "review-record") {
-                ReviewCommands.record(terminal, args.drop(1), env = env)
+            if (args.first() == "check-push") {
+                PushCheckCommands.checkPush(terminal, args.drop(1), env = env)
             } else {
-                ReviewCommands.check(terminal, args.drop(1), env = env)
+                ReviewCommands.COMMANDS.single { it.name == args.first() }.run(terminal, args.drop(1))
             }
         return Triple(code, out.toString().trim(), err.toString())
     }
 
+    private fun together(vararg runs: List<String>): List<Triple<Int, String, String>> {
+        val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
+        val classPath = System.getProperty("java.class.path")
+        val started = runs.map { args -> ProcessBuilder(listOf(java, "-cp", classPath, MAIN) + args).begin() }
+        try {
+            return started.map { it.finish(TIMEOUT) }.map { Triple(it.code, it.output.trim(), it.error) }
+        } finally {
+            started.forEach(Running::close)
+        }
+    }
+
     @Test
-    fun `prints the ID of a new record, and the check of the range passes with it`() {
+    fun `write-review-record keeps both records of two processes at once, also of two follow-ups of one record`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        val root = listOf("--root", reviews.root.toString())
+        val open = listOf("--report", reviews.report("open", "I1 major src/app.sh:1 open"))
+        val full = listOf("write-review-record", "--base", base, "--head", head, "--type", "full") + open + root
+        val closed = listOf("--report", reviews.report("closed", "I1 major src/app.sh:1 closed"))
+        val followUp = { id: String ->
+            listOf("write-review-record", "--base", head, "--head", fix, "--type", "follow-up", "--previous", id) +
+                closed + root
+        }
+
+        val records = (1..TRIALS).flatMap { together(full, full) }
+        val ids = records.map { it.second.removePrefix("[record-id] ") }
+        val followUps = ids.take(TRIALS).flatMap { together(followUp(it), followUp(it)) }
+
+        assertThat((records + followUps).map { it.first }).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(ids + followUps.map { it.second.removePrefix("[record-id] ") })
+            .doesNotHaveDuplicates()
+            .hasSize(4 * TRIALS)
+        assertThat(RecordStore(Trees(reviews.root)).all().let { (valid, invalid) -> valid.size to invalid.size })
+            .isEqualTo(4 * TRIALS to 0)
+    }
+
+    @Test
+    fun `prints the ID of a new record, and the check of the range passes once a follow-up accepts its issue`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val report = reviews.report("full", "F1 minor src/app.sh:1 open")
+        val report = reviews.report("full", "I1 minor src/app.sh:1 open")
 
-        val unchecked = run("check-review", "$base..$head")
-        val plan = run("review-record", "--plan", "--base", base, "--head", head)
-        val (code, id, _) =
+        val unchecked = run("check-push", "$base..$head")
+        val plan = run("show-review-plan", "--base", base, "--head", head)
+        val (code, printed, _) =
             run(
-                "review-record",
+                "write-review-record",
                 "--report",
                 report,
                 "--base",
                 base,
                 "--head",
                 head,
-                "--kind",
-                "full",
-                "--run",
-                "r1",
-                env = Reviews.UNWITNESSED
+                "--type",
+                "full"
             )
-        val open = run("check-review", "$base..$head")
-        val accepted = run("review-record", "--accepted", id, "F1", "the cost is too high")
-        val agent = mapOf(WitnessCheck.CLAUDE_SESSION to "s-1")
-        val inSession =
-            run("review-record", "--accepted", id, "F1", "the cost is too high", "--maintainer", env = agent)
-        val maintainer = run("review-record", "--accepted", id, "F1", "the cost is too high", "--maintainer")
-        val closed = run("check-review", "$base..$head")
+        val id = printed.removePrefix("[record-id] ")
+        val open = run("check-push", "$base..$head")
+        val accepted = reviews.report("accepted", "I1 minor src/app.sh:1 accepted")
+        val followUp =
+            run(
+                "write-review-record",
+                "--report",
+                accepted,
+                "--base",
+                head,
+                "--head",
+                head,
+                "--type",
+                "follow-up",
+                "--previous",
+                id
+            )
+        val closed = run("check-push", "$base..$head")
 
-        assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "kind: short")
-        assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "type: short")
+        assertThat(plan.second.lines().single { it.startsWith("categories: ") })
+            .contains("functional-correctness, security, robustness, maintainability", "root-cause")
+            .endsWith(", tests")
+        assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(
+            OutputRows.placesAndKinds(unchecked.third)
+        ).containsExactly("$base..$head" to "commit-without-review-record")
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(printed)).containsExactly(null to "record-id")
         assertThat(id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
-        assertThat(open.third).contains("F1")
-        assertThat(accepted.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(listOf(accepted, inSession)).allSatisfy {
-            assertThat(it.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-            assertThat(it.third).contains("F1").doesNotContain("--maintainer")
-        }
-        assertThat(maintainer.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(open.third)).containsExactly("$base..$head" to "open-issue")
+        assertThat(open.third).contains("I1")
+        assertThat(followUp.first).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(closed.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(closed.second)).containsExactly("$base..$head" to "reviewed-push")
+    }
+
+    private fun record(
+        report: String,
+        base: String,
+        head: String,
+        type: String,
+        previous: String? = null
+    ): Triple<Int, String, String> {
+        val option = previous?.let { listOf("--previous", it) }.orEmpty()
+        val args = listOf("--report", report, "--base", base, "--head", head, "--type", type) + option
+        val result = run("write-review-record", *args.toTypedArray())
+        return Triple(result.first, result.second.removePrefix("[record-id] "), result.third)
+    }
+
+    @Test
+    fun `a follow-up and a full review with --previous close an issue beside a change of another file`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val (_, full) = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
+        reviews.repository.write("src/app.sh", "echo fixed\n")
+        val fix = reviews.commit("src/other.sh", "echo other\n")
+        val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
+
+        val followUp = record(closed, head, fix, "follow-up", full)
+        val carried = record(closed, head, fix, "full", full)
+        val defect = run("check-push", "$base..$head")
+        val passed = run("check-push", "$base..$fix")
+        val back = reviews.commit("src/app.sh", "echo two\n")
+        val reopened = record(reviews.report("open", "I1 major src/app.sh:1 open"), fix, back, "full", carried.second)
+        val refused = run("check-push", "$base..$back")
+
+        assertThat(listOf(followUp.first, carried.first, reopened.first)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(defect.third)).containsExactly("$base..$head" to "open-issue")
+        assertThat(OutputRows.placesAndKinds(passed.second)).containsOnly("$base..$fix" to "reviewed-push")
+        assertThat(passed.second).contains(RecordStore.short(followUp.second), "(follow-up)")
+        assertThat(passed.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(refused.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(refused.third)).contains("$base..$back" to "open-issue")
+        assertThat(refused.third.lines()).anyMatch { "[open-issue]" in it && "I1" in it && reopened.second in it }
+    }
+
+    @Test
+    fun `a full review with --previous needs the status of each issue and must start at the head of the record`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val (_, full) = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
+        val fix = reviews.commit("src/app.sh", "echo fixed\n")
+        val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
+
+        val silent = record(reviews.report("silent", "I2 minor src/app.sh:1 open"), head, fix, "full", full)
+        val early = record(closed, base, fix, "full", full)
+
+        assertThat(listOf(silent, early)).allSatisfy {
+            assertThat(it.first).isEqualTo(CheckResult.EXIT_ISSUES)
+            assertThat(it.second).isEmpty()
+        }
+        assertThat(OutputRows.kinds(silent.third)).containsExactly("issue-without-status")
+        assertThat(OutputRows.placesAndKinds(early.third)).containsExactly(full to "previous-record-of-another-tree")
+    }
+
+    @Test
+    fun `exits with 2 for --previous of a short review or an unknown record, and for a follow-up without it`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val report = reviews.report("full", "I1 minor src/app.sh:1 open")
+        val (_, full) = record(report, base, head, "full")
+        val fix = reviews.commit("src/app.sh", "echo three\n")
+
+        val short = record(report, head, fix, "short", full)
+        val followUp = record(report, head, fix, "follow-up")
+        val unknown = record(report, head, fix, "full", "0".repeat(40))
+
+        assertThat(listOf(short, followUp, unknown)).allSatisfy {
+            assertThat(it.first).isEqualTo(CheckResult.EXIT_FAILURE)
+            assertThat(it.second).isEmpty()
+        }
+        assertThat(OutputRows.kinds(short.third + followUp.third + unknown.third)).containsExactly(
+            "short-review-with-previous-record",
+            "follow-up-without-previous-record",
+            "unusable-previous-record"
+        )
+    }
+
+    @Test
+    fun `write-review-record and show-review-plan exit with 2 on a base that is no commit, and name it on stderr`() {
+        val head = reviews.head()
+        val report = reviews.report("full", "I1 minor src/app.sh:1 open")
+        val missing = "0".repeat(40)
+
+        val record =
+            run("write-review-record", "--report", report, "--base", missing, "--head", head, "--type", "full")
+        val plan = run("show-review-plan", "--base", missing, "--head", head)
+
+        assertThat(listOf(record.first, plan.first)).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(listOf(record.second, plan.second)).containsOnly("")
+        assertThat(listOf(record.third, plan.third)).allSatisfy {
+            assertThat(OutputRows.kinds(it)).containsExactly("unknown-commit")
+            assertThat(it).contains(missing)
+        }
+    }
+
+    @Test
+    fun `show-review-plan plans a follow-up or a full review after the record of --previous, and needs that record`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val id = checkNotNull(reviews.record(base, head).id)
+        val fix = reviews.commit("src/app.sh", "echo three\n")
+        val large = reviews.commit("src/lib.sh", (1..100).joinToString("") { "echo $it\n" })
+
+        val small = run("show-review-plan", "--base", head, "--head", fix, "--previous", id)
+        val full = run("show-review-plan", "--base", head, "--head", large, "--previous", id)
+        val unknown = run("show-review-plan", "--base", head, "--head", fix, "--previous", "0".repeat(12))
+
+        assertThat(listOf(small.first, full.first)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(small.second.lines()).contains("lines: 2", "type: follow-up")
+        assertThat(full.second.lines()).contains("lines: 102", "type: full")
+        assertThat(unknown.first).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(unknown.second).isEmpty()
+        assertThat(OutputRows.kinds(unknown.third)).containsExactly("unusable-previous-record")
     }
 
     private fun pin(
@@ -111,42 +284,44 @@ class ReviewCommandsTest {
     fun `runs the jar that the commit of the remote pins, and fails when that jar is missing`() {
         val bare = reviews.remote()
         val data = work.resolve("mise")
-        val head = pin(JarPin.sha256(installed()))
+        val head = pin(sha256(installed()))
         reviews.repository.git("push", "-q", "origin", "main")
         val next = reviews.commit("src/app.sh", "echo two\n")
         val line = "refs/heads/main $next refs/heads/main $head\n"
 
         val delegated =
             run(
-                "check-review",
-                "--pre-push",
+                "check-push",
                 "origin",
                 bare.toString(),
                 input = line,
                 env =
                     mapOf("MISE_DATA_DIR" to data.toString())
             )
-        val missing = run("check-review", "--pre-push", "origin", bare.toString(), input = line)
+        val missing = run("check-push", "origin", bare.toString(), input = line)
 
-        assertThat(delegated.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(delegated.third).contains("jar")
+        assertThat(delegated.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(delegated.third.lines().first()).startsWith("[delegated-check] ")
         assertThat(missing.first).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(OutputRows.kinds(missing.third)).containsExactly("missing-pinned-jar")
         assertThat(missing.third).contains("2027-01")
     }
 
     @Test
-    fun `passes a push with a note when the remote pins a release before check-review, as in a consumer update`() {
+    fun `runs the jar of an old release that the remote pins, as for any other release`() {
         val bare = reviews.remote()
-        val old = pin(JarPin.sha256(installed("2026-12_rev2")), "2026-12_rev2")
+        val old = pin(sha256(installed("2026-12_rev2")), "2026-12_rev2")
         reviews.repository.git("push", "-q", "origin", "main")
-        val update = pin("1".repeat(64), "2026-12_rev3")
-        val line = "refs/heads/main $update refs/heads/main $old\n"
+        pin("1".repeat(64), "2026-12_rev3")
+        val next = reviews.commit("src/app.sh", "echo two\n")
+        val line = "refs/heads/main $next refs/heads/main $old\n"
         val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
 
-        val push = run("check-review", "--pre-push", "origin", bare.toString(), input = line, env = env)
+        val push = run("check-push", "origin", bare.toString(), input = line, env = env)
 
-        assertThat(push.first).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(push.second).contains("2026-12_rev2", PinnedJar.FIRST_CHECK_REVIEW, "refs/heads/main")
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(push.second).isEmpty()
+        assertThat(push.third).contains("jar")
     }
 
     @Test
@@ -162,9 +337,9 @@ class ReviewCommandsTest {
             "refs/heads/main $next refs/heads/main $current\nrefs/heads/release $next refs/heads/release $pinned\n"
         val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
 
-        val push = run("check-review", "--pre-push", "origin", bare.toString(), input = lines, env = env)
+        val push = run("check-push", "origin", bare.toString(), input = lines, env = env)
 
-        assertThat(push.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(push.third.lines().filter { "refs/heads/" in it || "2027-01" in it })
             .anyMatch { it.startsWith("refs/heads/main:") && next.take(12) in it }
             .anyMatch { "2027-01" in it }
@@ -184,37 +359,45 @@ class ReviewCommandsTest {
         }
 
     @Test
-    fun `reads the refs of a push on stdin, and refuses arguments that do not name a range`() {
+    fun `reads the refs of a push on stdin, and refuses arguments that name neither a remote nor a range`() {
         val bare = reviews.remote()
         val head = reviews.head()
 
         val push =
             run(
-                "check-review",
-                "--pre-push",
+                "check-push",
                 "origin",
                 bare.toString(),
                 input = "refs/heads/main $head refs/heads/main ${"0".repeat(40)}\n"
             )
 
-        assertThat(push.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(
+            OutputRows.placesAndKinds(push.third)
+        ).containsExactly("refs/heads/main" to "commit-without-review-record")
         assertThat(push.third).contains(head.take(12))
-        val empty = run("check-review", "--pre-push", "origin", bare.toString(), input = "")
+        val empty = run("check-push", "origin", bare.toString(), input = "")
         assertThat(empty.first).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(empty.third).contains("pre-push")
-        assertThatThrownBy { run("check-review", "main") }.isInstanceOf(UsageException::class.java)
+        assertThat(OutputRows.kinds(empty.third)).containsExactly("push-without-refs")
+        assertThatThrownBy { run("check-push", "main") }.isInstanceOf(UsageException::class.java)
+        assertThatThrownBy { run("check-push", "origin", bare.toString(), "main") }
+            .isInstanceOf(UsageException::class.java)
         assertThatThrownBy {
             run(
-                "review-record",
+                "write-review-record",
                 "--report",
                 "r.md",
                 "--base",
                 head,
                 "--head",
-                head,
-                "--kind",
-                "full"
+                head
             )
         }.isInstanceOf(UsageException::class.java)
+    }
+
+    private companion object {
+        const val MAIN = "de.seuhd.codeslop.cli.MainKt"
+        const val TIMEOUT = 60L
+        const val TRIALS = 2
     }
 }

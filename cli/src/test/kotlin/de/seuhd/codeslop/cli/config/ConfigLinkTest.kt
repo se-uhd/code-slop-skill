@@ -23,7 +23,7 @@ class ConfigLinkTest {
     private val repository by lazy { Repository(work.resolve("repo")) }
     private val outside by lazy {
         Files.createDirectories(work.resolve("outside")).resolve("code-slop.toml").also {
-            Files.writeString(it, "[tests]\nbaseline = \"baseline.tsv\"\n")
+            Files.writeString(it, "[tests]\nbaseline = \"baseline.csv\"\n")
         }
     }
 
@@ -38,13 +38,13 @@ class ConfigLinkTest {
 
     @Test
     fun `a configuration that links to a file of the repository is read`() {
-        repository.write("config/shared.toml", "[tests]\nbaseline = \"shared.tsv\"\n")
+        repository.write("config/shared.toml", "[tests]\nbaseline = \"shared.csv\"\n")
         Files.createSymbolicLink(
             repository.root.resolve("code-slop.toml"),
             repository.root.resolve("config/shared.toml")
         )
 
-        assertThat(Config.load(repository.root).string("tests.baseline")).isEqualTo("shared.tsv")
+        assertThat(Config.load(repository.root).string("tests.baseline")).isEqualTo("shared.csv")
     }
 
     @Test
@@ -52,10 +52,9 @@ class ConfigLinkTest {
         Files.createSymbolicLink(repository.root.resolve("code-slop.toml"), outside)
         val root = repository.root.toString()
 
-        assertThat(run("check-commit", "--root", root, "--range", "HEAD")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(run("check-markdown", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(run("scan-tests", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(run("vendor", "--check", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(run("install", "--check", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 
     @Test
@@ -75,7 +74,7 @@ class ConfigLinkTest {
     @Test
     fun `the hook reads the first of two committed configuration files, and the guard compares with each`() {
         repository.write("code-slop.toml", "[hook]\nstop-blocks = 1\n")
-        repository.write(".claude/code-slop/code-slop.toml", "[hook]\nstop-blocks = 2\nx = [\n")
+        repository.write("config/code-slop.toml", "[hook]\nstop-blocks = 2\nx = [\n")
         repository.commit()
 
         assertThat(Config.committed(repository.root).int("hook.stop-blocks")).isEqualTo(1)
@@ -88,7 +87,7 @@ class ConfigLinkTest {
         val root = repository.root
         val git = { args: List<String> -> Git.exec(root, args) }
         repository.write("config/shared.toml", "[hook]\nstop-blocks = 7\n")
-        repository.write(".claude/code-slop/code-slop.toml", "[hook]\nstop-blocks = 2\n")
+        repository.write("config/code-slop.toml", "[hook]\nstop-blocks = 2\n")
         Files.createSymbolicLink(root.resolve("code-slop.toml"), Path.of("config/shared.toml"))
         repository.commit()
         val linked = Config.committedTexts(root, "HEAD", git)

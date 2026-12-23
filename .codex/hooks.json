@@ -1,34 +1,14 @@
 {
-  "description": "The code-slop hook records HEAD at the start of a turn. Before a tool call, it checks a text that a command is about to post and applies the push guard. After a tool call, it checks a new commit or an edited file, and at the end of a turn, the edited files. With --session, it checks the reports of subagents and the replies, in a repository that switches these checks on in its code-slop.toml.",
+  "description": "Each hook reads the event with jq and calls a command of code-slop from the jar of this checkout.",
   "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
-            "timeout": 120
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
-            "timeout": 120
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || { common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -f \"$common/code-slop/guard\" ] && printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"code-slop: the launcher .claude/hooks/code-slop-hook.sh is missing in this worktree, as on a branch from before code-slop, so the push guard cannot check the call (ADR 016). Codex cannot ask the user, so code-slop refused the call. Ask the user to run it in a terminal, or to check out a branch with the launcher.\"}}'; exit 0; }; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
-            "timeout": 120,
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '(.cwd // \".\"), ((.tool_input.command // \"\") | select(gsub(\"\\\\\\\\\\n\"; \"\") | gsub(\"[$](?=[\\\"\\u0027])\"; \"\") | gsub(\"[\\\"\\u0027\\\\\\\\]\"; \"\") | test(\"--no-v|hookspath|code-slop\"; \"i\")))' | { IFS= read -r d; c=$(cat); [ -z \"$c\" ] || { cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; printf '%s\\n' \"$c\" | CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-shell-command --root \"$r\"; [ $? -ne 1 ] || exit 2; }; }",
+            "timeout": 600,
             "statusMessage": "Checking the shell command"
           }
         ]
@@ -38,8 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || { common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -f \"$common/code-slop/guard\" ] && printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"code-slop: the launcher .claude/hooks/code-slop-hook.sh is missing in this worktree, as on a branch from before code-slop, so the push guard cannot check the call (ADR 016). Codex cannot ask the user, so code-slop refused the call. Ask the user to run it in a terminal, or to check out a branch with the launcher.\"}}'; exit 0; }; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
-            "timeout": 120,
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '(.cwd // \".\"), ([.tool_input.command | split(\"\\n\")[] | capture(\"^[*]{3} (?:Add File|Update File|Delete File|Move to): (?<p>.+)$\").p] | @sh)' | { IFS= read -r d; IFS= read -r p; eval \"set -- $p\"; [ $# -eq 0 ] || { cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-git-directory-paths --root \"$r\" -- \"$@\"; [ $? -ne 1 ] || exit 2; }; }",
+            "timeout": 600,
             "statusMessage": "Checking the files that the patch writes"
           }
         ]
@@ -47,25 +27,13 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|apply_patch",
+        "matcher": "apply_patch",
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
-            "timeout": 120,
-            "statusMessage": "Checking the commit, the edited file, or the tests"
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
-            "timeout": 120,
-            "statusMessage": "Checking the report of the subagent"
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id, (.cwd // \".\"), ([.tool_input.command | split(\"\\n\")[] | capture(\"^[*]{3} (?:Add File|Update File|Move to): (?<p>.+)$\").p] | @sh)' | { read -r s; IFS= read -r d; IFS= read -r p; cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; eval \"set -- $p\"; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-files --root \"$r\" --session \"$s\" -- \"$@\"; [ $? -ne 1 ] || exit 2; }",
+            "timeout": 600,
+            "statusMessage": "Checking the files of the patch"
           }
         ]
       }
@@ -75,18 +43,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
-            "timeout": 120,
-            "statusMessage": "Checking the edited files"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
-            "timeout": 120
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id, (.cwd // \".\")' | { read -r s; IFS= read -r d; cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files --root \"$r\" --session \"$s\"; [ $? -ne 1 ] || exit 2; }",
+            "timeout": 600,
+            "statusMessage": "Checking the changed files"
           }
         ]
       }

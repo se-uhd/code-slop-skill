@@ -1,0 +1,4 @@
+{
+  "bullets": {"max": 5, "maxLines": 2, "maxWords": 25},
+  "summary": {"maxWords": 25, "maxLines": 2}
+}

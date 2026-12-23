@@ -29,7 +29,7 @@ class DocCommentLimitTest {
         )
     }
 
-    private fun check(toml: String): List<String> = result(toml).violations.map { "${it.path}:${it.line}" }
+    private fun check(toml: String): List<String> = result(toml).issues.map { "${it.path}:${it.line}" }
 
     @Test
     fun `without a limit, a long doc comment passes, and with one it fails`() {
@@ -50,8 +50,8 @@ class DocCommentLimitTest {
         val limited = result(LANGUAGES + "rules = [\"short-doc-comment\"]\nmax-package-lines = 2\n")
 
         assertThat(named.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(named.failures.single()).contains("short-doc-comment", "max-doc-lines")
-        assertThat(limited.violations.map { "${it.path}:${it.line}" }).containsExactly("p/p.go:1")
+        assertThat(named.failures.single()).startsWith("[invalid-setting] ")
+        assertThat(limited.issues.map { "${it.path}:${it.line}" }).containsExactly("p/p.go:1")
     }
 
     private companion object {

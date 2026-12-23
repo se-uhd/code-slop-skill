@@ -17,8 +17,10 @@ data class Phrase(
 /** Splits string literals into phrases of words, so that the rules can compare test text with production text. */
 object Phrases {
     private const val UNSPACED = """\p{IsHan}\p{IsHiragana}\p{IsKatakana}"""
-    private val placeholder = Regex("""\$\{[^}]*}|\$\w+|%[-+ #0-9.]*[a-zA-Z]|\{\d*}|\\[nrt]|\n""")
-    private val word = Regex("""[$UNSPACED]+|[^\s$UNSPACED]*[\p{L}&&[^$UNSPACED]][^\s$UNSPACED]*""")
+    private val placeholder =
+        Regex("""\$\{(?:(?!\$\{)[^}])*+}|\$\w+|%[-+ #0-9.]*[a-zA-Z]|\{\d*}|\\[nrt]|\n""")
+    private val word =
+        Regex("""[$UNSPACED]+|(?<![^\s$UNSPACED])(?=[^\s$UNSPACED]*[\p{L}&&[^$UNSPACED]])[^\s$UNSPACED]++""")
     private val unspaced = Regex("""[$UNSPACED]+""")
 
     /**

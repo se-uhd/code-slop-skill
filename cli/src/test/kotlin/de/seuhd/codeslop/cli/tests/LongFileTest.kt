@@ -1,14 +1,17 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
 import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /**
  * A test file of 50,000 lines scans in less than 5 seconds of CPU time, so that a hook that scans a changed file
@@ -37,6 +40,7 @@ class LongFileTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("forms")
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `scans a test file of 50,000 lines in less than 5 seconds of CPU time`(form: Form) {
         val file = root.resolve(form.path)
         Files.createDirectories(file.parent)

@@ -4,6 +4,8 @@ package de.seuhd.codeslop.cli.config
  * Reads the subset of TOML 1.0 that the configuration of a repository needs. It reads tables, arrays of tables, dotted
  * and quoted keys, and strings on one or several lines. It also reads integers, floats, booleans, arrays, and inline
  * tables. Dates and times are not supported. A table is a [Map], an array is a [List], and an integer is a [Long].
+ * The parser keeps the open arrays and inline tables on a stack of its own instead of the call stack, so that it reads
+ * a value nested to any depth.
  */
 object Toml {
     fun parse(text: String): Map<String, Any?> = Parser(Cursor(text)).document()
@@ -63,6 +65,8 @@ object Toml {
     }
 
     private object Strings {
+        // External: https://toml.io/en/v1.0.0#string the escapes of a Unicode scalar value with four or eight
+        // hexadecimal digits
         private const val SHORT_ESCAPE_DIGITS = 4
         private const val LONG_ESCAPE_DIGITS = 8
         private const val HEX = 16
@@ -134,6 +138,67 @@ object Toml {
         }
     }
 
+    private object Scalars {
+        fun read(cursor: Cursor): Any =
+            when {
+                cursor.startsWith("\"\"\"") -> Strings.multiLine(cursor, "\"\"\"")
+                cursor.startsWith("'''") -> Strings.multiLine(cursor, "'''")
+                cursor.peek() == '"' -> Strings.basic(cursor)
+                cursor.peek() == '\'' -> Strings.literal(cursor)
+                else -> scalar(cursor)
+            }
+
+        private fun scalar(cursor: Cursor): Any {
+            val start = cursor.pos
+            while (cursor.peek().isLetterOrDigit() || cursor.peek() in "+-._") cursor.pos++
+            val token = cursor.text.substring(start, cursor.pos)
+            return when (token) {
+                "true" -> true
+                "false" -> false
+                else -> token.replace("_", "").let { it.toLongOrNull() ?: it.toDoubleOrNull() }
+            } ?: cursor.fail("unsupported value '$token'")
+        }
+    }
+
+    private object Opened
+
+    private sealed class Nested(
+        val close: Char
+    ) {
+        abstract val value: Any
+
+        abstract fun add(item: Any)
+
+        abstract fun skip(cursor: Cursor)
+    }
+
+    private class ArrayValue : Nested(']') {
+        override val value = mutableListOf<Any?>()
+
+        override fun add(item: Any) {
+            value += item
+        }
+
+        override fun skip(cursor: Cursor) = cursor.skipWhitespaceAndComments()
+    }
+
+    private class TableValue : Nested('}') {
+        override val value = linkedMapOf<String, Any?>()
+        private var target: MutableMap<String, Any?> = value
+        private var key = ""
+
+        fun next(member: Pair<MutableMap<String, Any?>, String>) {
+            target = member.first
+            key = member.second
+        }
+
+        override fun add(item: Any) {
+            target[key] = item
+        }
+
+        override fun skip(cursor: Cursor) = cursor.skipSpaces()
+    }
+
     private class Parser(
         private val cursor: Cursor
     ) {
@@ -170,12 +235,17 @@ object Toml {
         }
 
         private fun keyValue(table: MutableMap<String, Any?>) {
+            val (target, key) = member(table)
+            target[key] = value()
+        }
+
+        private fun member(table: MutableMap<String, Any?>): Pair<MutableMap<String, Any?>, String> {
             val path = key()
             cursor.expect('=')
             cursor.skipSpaces()
             val target = descend(table, path.dropLast(1))
             if (path.last() in target) cursor.fail("the key ${path.joinToString(".")} is defined twice")
-            target[path.last()] = value()
+            return target to path.last()
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -223,56 +293,50 @@ object Toml {
             return cursor.text.substring(start, cursor.pos)
         }
 
-        private fun value(): Any =
-            when {
-                cursor.startsWith("\"\"\"") -> Strings.multiLine(cursor, "\"\"\"")
-                cursor.startsWith("'''") -> Strings.multiLine(cursor, "'''")
-                cursor.peek() == '"' -> Strings.basic(cursor)
-                cursor.peek() == '\'' -> Strings.literal(cursor)
-                cursor.peek() == '[' -> items('[', ']', multiLine = true) { value() }
-                cursor.peek() == '{' -> inlineTable()
-                else -> scalar()
+        private fun value(): Any {
+            val open = ArrayDeque<Nested>()
+            var value = begin(open)
+            while (value === Opened || open.isNotEmpty()) {
+                value = if (value === Opened) begin(open) else end(open, value)
             }
-
-        private fun scalar(): Any {
-            val start = cursor.pos
-            while (cursor.peek().isLetterOrDigit() || cursor.peek() in "+-._") cursor.pos++
-            val token = cursor.text.substring(start, cursor.pos)
-            return when (token) {
-                "true" -> true
-                "false" -> false
-                else -> token.replace("_", "").let { it.toLongOrNull() ?: it.toDoubleOrNull() }
-            } ?: cursor.fail("unsupported value '$token'")
+            return value
         }
 
-        private fun inlineTable(): Map<String, Any?> {
-            val table = linkedMapOf<String, Any?>()
-            items('{', '}', multiLine = false) { keyValue(table) }
-            return table
-        }
-
-        private fun items(
-            open: Char,
-            close: Char,
-            multiLine: Boolean,
-            item: () -> Any?
-        ): List<Any?> {
-            cursor.expect(open)
-            val values = mutableListOf<Any?>()
-            val skip = if (multiLine) cursor::skipWhitespaceAndComments else cursor::skipSpaces
-            skip()
-            while (cursor.peek() != close) {
-                values += item()
-                skip()
-                if (cursor.peek() == ',') {
-                    cursor.pos++
-                    skip()
-                } else if (cursor.peek() != close) {
-                    cursor.fail("expected ',' or '$close'")
+        private fun begin(open: ArrayDeque<Nested>): Any {
+            (open.lastOrNull() as? TableValue)?.let { it.next(member(it.value)) }
+            val nested =
+                when (cursor.peek()) {
+                    '[' -> ArrayValue()
+                    '{' -> TableValue()
+                    else -> return Scalars.read(cursor)
                 }
+            cursor.pos++
+            nested.skip(cursor)
+            return if (cursor.peek() == nested.close) {
+                nested.value.also { cursor.pos++ }
+            } else {
+                Opened.also { open.addLast(nested) }
+            }
+        }
+
+        private fun end(
+            open: ArrayDeque<Nested>,
+            item: Any
+        ): Any {
+            val nested = open.last()
+            nested.add(item)
+            nested.skip(cursor)
+            val comma = cursor.peek() == ','
+            if (comma) {
+                cursor.pos++
+                nested.skip(cursor)
+            }
+            if (cursor.peek() != nested.close) {
+                if (!comma) cursor.fail("expected ',' or '${nested.close}'")
+                return Opened
             }
             cursor.pos++
-            return values
+            return open.removeLast().value
         }
     }
 }

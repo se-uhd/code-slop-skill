@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
@@ -21,7 +22,7 @@ class TestScanCheckTest {
 
     private fun check(target: CheckTarget) = TestScanCheck().check(CheckRequest(repository.root, Config.EMPTY, target))
 
-    private fun CheckResult.places() = violations.map { it.path to it.line }
+    private fun CheckResult.places() = issues.map { it.path to it.line }
 
     @Test
     fun `scans the given files, or every test file for an empty list`() {
@@ -30,7 +31,7 @@ class TestScanCheckTest {
 
         assertThat(check(CheckTarget.Files(listOf(Path.of(first)))).places()).containsExactly(first to 2)
         assertThat(check(CheckTarget.Files(emptyList())).places()).containsExactly(first to 2, second to 2)
-        assertThat(check(CheckTarget.Files(emptyList())).violations.first().message).startsWith("[fixed-sleep]")
+        assertThat(check(CheckTarget.Files(emptyList())).issues.map { it.kind }).containsOnly("fixed-wait")
     }
 
     @Test
@@ -51,16 +52,20 @@ class TestScanCheckTest {
     }
 
     @Test
-    fun `scans nothing for a commit message`() {
-        repository.write(first, sleep)
+    fun `gives a baseline issue without a path as an issue without a path, which prints it once`() {
+        val baselineIssue = Issue("", null, "the baseline allows more", kind = "stale-baseline-entry")
+        val scan = ScanResult(emptyList(), emptyList(), emptyList(), listOf(baselineIssue), emptyList())
 
-        assertThat(check(CheckTarget.MessageFile(Path.of("COMMIT_EDITMSG"))).exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        val issue = TestScanCheck.toResult(scan).issues.single()
+
+        assertThat(issue.path).isEmpty()
+        assertThat(issue.toString()).isEqualTo("[stale-baseline-entry] the baseline allows more")
     }
 
     @Test
     fun `reports a stale baseline entry for the baseline file`() {
         repository.write(first, "fun a() {\n}\n")
-        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$first\t1\n")
+        repository.write(Baseline.DEFAULT_PATH, "rule,file,count\nfixed-wait,$first,1\n")
 
         assertThat(check(CheckTarget.Files(emptyList())).places()).containsExactly(Baseline.DEFAULT_PATH to null)
     }

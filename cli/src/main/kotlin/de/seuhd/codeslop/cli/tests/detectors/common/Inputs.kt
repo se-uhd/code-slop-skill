@@ -71,11 +71,11 @@ internal class Inputs(
         return if (start == 0) listOf(text) else rest.filter { it.isNotEmpty() }
     }
 
-    /** Whether [offset] is outside every check, such as a local value in an argument of the code under test. */
+    /** Whether [offset] is outside every check, such as a local variable in an argument of the system under test. */
     fun outside(offset: Int): Boolean = offset !in checked
 
     companion object {
-        private const val MIN_RUN = 3
+        private const val MIN_RUN = AssertedTexts.PRODUCTION_TEXT_MIN_WORDS
         private val ESCAPES = Regex("""\\[nrt]""")
 
         private fun decoded(text: String): String = Phrases.normalize(text.replace(ESCAPES, " "))

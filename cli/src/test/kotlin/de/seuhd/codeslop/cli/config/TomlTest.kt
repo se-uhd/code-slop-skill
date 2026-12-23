@@ -19,7 +19,7 @@ class TomlTest {
                     title = "x" # a trailing comment
                     [tests]
                     exclude = ["a/**", 'b/*.kt',]
-                    rules.boundary-from-production-constant.prefixes = ["MAX_"]
+                    rules.neverfail-test.prefixes = ["MAX_"]
                     [[tests.extra]]
                     name = "one"
                     [[tests.extra]]
@@ -30,7 +30,7 @@ class TomlTest {
 
         assertThat(config.string("title")).isEqualTo("x")
         assertThat(config.strings("tests.exclude")).containsExactly("a/**", "b/*.kt")
-        assertThat(config.strings("tests.rules.boundary-from-production-constant.prefixes")).containsExactly("MAX_")
+        assertThat(config.strings("tests.rules.neverfail-test.prefixes")).containsExactly("MAX_")
         assertThat(config.tables("tests.extra").map { it.string("name") }).containsExactly("one", "two")
     }
 
@@ -111,6 +111,44 @@ class TomlTest {
     }
 
     @Test
+    fun `reads arrays and inline tables nested deeper than the call stack reaches, and fails for an unclosed one`() {
+        var array: Any? = Toml.parse("a = " + "[".repeat(DEPTH) + "1" + "]".repeat(DEPTH) + "\n")["a"]
+        var arrays = 0
+        while (array is List<*>) {
+            array = array.single()
+            arrays++
+        }
+        var table: Any? = Toml.parse("a = " + "{ b = ".repeat(DEPTH) + "'x'" + " }".repeat(DEPTH) + "\n")["a"]
+        var tables = 0
+        while (table is Map<*, *>) {
+            table = table["b"]
+            tables++
+        }
+
+        assertThat(arrays to array).isEqualTo(DEPTH to 1L)
+        assertThat(tables to table).isEqualTo(DEPTH to "x")
+        assertThatThrownBy { Toml.parse("a = " + "[".repeat(DEPTH)) }.isInstanceOf(Toml.TomlException::class.java)
+    }
+
+    @Test
+    fun `reads arrays of inline tables and inline tables of arrays, with empty ones and trailing commas`() {
+        val text = "a = [ { b = [1, [], { }], c.d = 'x' }, [ {e = 2,}, ], ]\n"
+
+        assertThat(Toml.parse(text)["a"]).isEqualTo(
+            listOf(
+                mapOf("b" to listOf(1L, emptyList<Any?>(), emptyMap<String, Any?>()), "c" to mapOf("d" to "x")),
+                listOf(mapOf("e" to 2L))
+            )
+        )
+        assertThatThrownBy { Toml.parse("x = 1\na = { b = 1, b = { c = 2 } }\n") }
+            .isInstanceOf(Toml.TomlException::class.java)
+            .hasMessageStartingWith("line 2:")
+        assertThat(
+            Toml.parse("a = { b = 1, c = { b = 2 } }\n")["a"]
+        ).isEqualTo(mapOf("b" to 1L, "c" to mapOf("b" to 2L)))
+    }
+
+    @Test
     fun `names the line of an error`() {
         assertThatThrownBy { Toml.parse("a = 1\na = 2\n") }
             .isInstanceOf(Toml.TomlException::class.java)
@@ -141,6 +179,8 @@ class TomlTest {
     }
 
     companion object {
+        private const val DEPTH = 100_000
+
         @JvmStatic
         fun values(): List<Arguments> =
             listOf(

@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.checks.comments
 
-import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.check.SuppressionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentGroup.Kind
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test
  * XML, Dockerfile, shellcheckrc, and newsyslog.conf.
  */
 class ConfigFileCommentsTest {
-    private val exemptionComment = ExemptionComment(emptyList(), emptySet())
+    private val suppressionComment = SuppressionComment(emptyList(), emptySet())
 
     private fun groups(
         path: String,
         text: String
     ): List<CommentGroup> {
         val language = checkNotNull(Languages.of(path) { text })
-        return CommentExtractor(CommentSyntax.of(language.id, emptyList()), exemptionComment).groups(
+        return CommentExtractor(CommentSyntax.of(language.id, emptyList()), suppressionComment).groups(
             SourceFile(path, language, text)
         )
     }

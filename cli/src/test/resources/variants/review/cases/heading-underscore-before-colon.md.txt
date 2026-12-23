@@ -1,0 +1,20 @@
+# Follow-up
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+### I1. The guard passes
+- __Severity__: major
+- __Files__: `a.txt:2`
+- __Status__: open
+
+## 4. Deterministic checks
+
+None.

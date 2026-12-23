@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
-/** Reads commits and trees of the repository at [root] for the review records and for `check-review`. */
+/** Reads commits and trees of the repository at [root] for the review records and for `check-push`. */
 class Trees(
     val root: Path
 ) {
@@ -14,6 +14,8 @@ class Trees(
     fun commit(revision: String): String? = Git.run(root, "rev-parse", "-q", "--verify", "$revision^{commit}")
 
     private val treeCache = mutableMapOf<String, String?>()
+    private val parentCache = mutableMapOf<String, List<String>>()
+    private val subjectCache = mutableMapOf<String, String>()
     private val entryCache = mutableMapOf<String, Map<String, String>>()
 
     fun tree(revision: String): String? =
@@ -25,11 +27,37 @@ class Trees(
 
     /** The parents of [commit], the first parent first. */
     fun parents(commit: String): List<String> =
-        Git
-            .run(root, "rev-list", "--parents", "-n", "1", commit)
-            ?.split(' ')
-            ?.drop(1)
-            .orEmpty()
+        parentCache.getOrPut(commit) {
+            Git
+                .run(root, "rev-list", "--parents", "-n", "1", commit)
+                ?.split(' ')
+                ?.drop(1)
+                .orEmpty()
+        }
+
+    /**
+     * Reads the tree, the parents, and the subject line of each of [commits] with one Git process, so that [tree],
+     * [parents], and [subject] run no Git for them. When Git fails, each of them runs Git for its own commit.
+     */
+    fun load(commits: Collection<String>) {
+        val unknown = commits.filter { it !in parentCache }.distinct()
+        if (unknown.isEmpty()) return
+        val args = listOf("rev-list", "--no-walk=unsorted", "--format=%T %P%x00%s", "--stdin")
+        val lines =
+            Git
+                .exec(root, args, input = unknown.joinToString("\n"))
+                ?.takeIf { it.code == 0 }
+                ?.text
+                ?.split('\n')
+                .orEmpty()
+        for ((header, line) in lines.zipWithNext().filter { it.first.startsWith(COMMIT) }) {
+            val commit = header.removePrefix(COMMIT)
+            val ids = line.substringBefore(NUL).split(' ').filter { it.isNotEmpty() }
+            treeCache[commit] = ids.first()
+            parentCache[commit] = ids.drop(1)
+            subjectCache[commit] = line.substringAfter(NUL)
+        }
+    }
 
     /**
      * Whether [other] holds every file of [tree] unchanged and adds only files from [untracked] with the same content.
@@ -49,33 +77,8 @@ class Trees(
     fun exists(commit: String): Boolean = commit(commit) != null
 
     /** The subject line of [commit]. */
-    fun subject(commit: String): String = Git.run(root, "log", "-1", "--format=%s", commit).orEmpty()
-
-    /** The commits after [base] up to and including [head], oldest first. */
-    fun commits(
-        base: String,
-        head: String
-    ): List<String> {
-        val bounds = if (base == emptyTree) listOf(head) else listOf(head, "^$base")
-        return Git
-            .run(root, *(listOf("rev-list", "--reverse", "--topo-order") + bounds).toTypedArray())
-            ?.lines()
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-    }
-
-    /** The tree that merging [ours] and [theirs] from [base] produces, or null on a conflict. */
-    fun merged(
-        base: String,
-        ours: String,
-        theirs: String
-    ): String? =
-        Git
-            .exec(root, listOf("merge-tree", "--write-tree", "--merge-base", base, ours, theirs))
-            ?.takeIf { it.code == 0 }
-            ?.text
-            ?.lineSequence()
-            ?.firstOrNull()
+    fun subject(commit: String): String =
+        subjectCache.getOrPut(commit) { Git.run(root, "log", "-1", "--format=%s", commit).orEmpty() }
 
     /** The entries of [tree] by path, each as mode, type, and object ID. */
     fun entries(tree: String): Map<String, String> =
@@ -99,5 +102,7 @@ class Trees(
 
     companion object {
         private const val EMPTY_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        private const val COMMIT = "commit "
+        private const val NUL = '\u0000'
     }
 }

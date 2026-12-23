@@ -3,7 +3,8 @@ markers = ['org\.testcontainers\.']
 header = "import org.testcontainers.junit.jupiter.Testcontainers"
 
 [[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 @Testcontainers(disabledWithoutDocker = true)
 class RepositoryTest
@@ -14,31 +15,22 @@ class RepositoryTest
 '''
 
 [[not-applicable]]
-id = "always-passing-test"
-reason = "Testcontainers starts dependencies and asserts nothing."
+id = "neverfail-test"
+variation = "A missing or weak assertion"
+reason = "Testcontainers starts dependencies and has no assertions."
 
 [[not-applicable]]
-id = "checks-calls-not-outcome"
-reason = "Testcontainers runs real dependencies instead of doubles, so it does not count calls."
+id = "overcoupled-test"
+reason = "Testcontainers does not count calls, because it runs real dependencies instead of doubles."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "A test reads the log of a container mostly to wait until the container is ready, and the review distinguishes such a wait from a check of a log level."
-
-[[not-applicable]]
-id = "runner-skips-test-form"
-reason = "Testcontainers does not run tests, so the runner defines the form of a test."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "Testcontainers has no assertions."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "Testcontainers does not expect failures."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
 reason = "Testcontainers retries a failed container start, not a failed test."
 
 [diff]

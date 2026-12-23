@@ -66,6 +66,8 @@ object Versions {
 
     private fun number(text: String): BigInteger? = text.takeIf(DIGITS::matches)?.toBigInteger()
 
+    // External: https://semver.org/#is-there-a-suggested-regular-expression-regex-to-check-a-semver-string the
+    // groups of the major, minor, and patch versions, then the group of the pre-release
     private const val CORE = 3
     private const val PRE_RELEASE = 4
     private val SEMVER =

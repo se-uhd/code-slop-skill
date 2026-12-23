@@ -3,7 +3,7 @@ markers = ['io\.mockk\.']
 header = "import io.mockk.verify"
 
 [[rule]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 bad = '''
 verify(exactly = 2) { repository.save(any()) }
 verifyOrder {
@@ -18,38 +18,25 @@ confirmVerified(mailer)
 '''
 
 [[not-applicable]]
-id = "always-passing-test"
-reason = "MockK verifies calls, not values, so it cannot assert a literal or compare a value with itself."
+id = "neverfail-test"
+variation = "A missing or weak assertion"
+reason = "MockK cannot assert a literal or compare a value with itself, because it verifies calls, not values. A MockK verification takes its calls as a lambda and has no builder that needs a final call."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "MockK does not capture the console."
-
-[[not-applicable]]
-id = "runner-skips-test-form"
-reason = "MockK does not run tests, so the runner defines the form of a test."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "A MockK verification takes its calls as a lambda, so it has no builder that needs a final call."
-
-[[not-applicable]]
-id = "skip-without-reason"
-reason = "MockK cannot skip a test."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "MockK does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
-reason = "MockK does not run tests, so it does not retry them."
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
+reason = "MockK does not retry tests, because it does not run them."
 
 [diff]
 assertions = ['\b(?:co)?[vV]erify\w*\s*[({]', '\bconfirmVerified\s*\(']
 
-# A MockK stub or verification matches the calls of the code under test against the values in its lambda, so
-# `repeats-production-text` does not read a text in it as a test input. A call such as `returns` sets the result of the
+# A MockK stub or verification matches the calls of the system under test against the values in its lambda, so
+# `fragile-test` does not read a text in it as a test input. A call such as `returns` sets the result of the
 # stub, which is a test input.
 [doubles]
 checks = ["every", "coEvery", 'verify\w*', 'coVerify\w*']

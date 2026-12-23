@@ -34,8 +34,15 @@ class KotlinLanguage : LanguageAdapter {
                 )
         )
 
-    /** `fun name(`, also with type parameters or a receiver, such as `fun Response.check(`. */
-    override val functions = Regex("""\bfun[ \t]+(?:<[^>\n]*>[ \t]*)?(?:[\w.?*<>, ]+\.)?(?<name>\w+)(?=[ \t]*[<(])""")
+    /**
+     * `fun name(`, also with type parameters or a receiver, such as `fun Response.check(`. The type parameters and the
+     * receiver end before the next `fun`, so that a line of many takes linear time.
+     */
+    override val functions =
+        Regex(
+            """\bfun[ \t]++(?:<(?:(?!\bfun[ \t])[^>\n])*+>[ \t]*+)?(?:(?:(?!\bfun[ \t])[\w.?*<>, ])+\.)?""" +
+                """(?<name>\w+)(?=[ \t]*[<(])"""
+        )
 }
 
 private val KOTLIN_INTERPOLATION = $$"${" to "}"

@@ -1,0 +1,13 @@
+# The rules of git-sumi for the commit messages of this repository (AGENTS.md, Conventions). .githooks/commit-msg and
+# the build workflow run git-sumi with this file. Rules: https://sumi.rs/docs/rules
+quiet = true
+
+# The subject `type(scope): description` of Conventional Commits 1.0.0, with an optional scope of lowercase letters,
+# digits, and hyphens, an optional `!`, and one space before the description. The subjects that git revert and git
+# commit --fixup, --squash, or --amend write also pass.
+header_pattern = '^((feat|fix|docs|refactor|test|build|ci|chore|perf|revert)(\([a-z0-9-]+\))?!?: [^ ]|Revert "|(fixup|squash|amend)! )'
+
+# A subject of at most 72 characters without a period at the end, and body lines of at most 72 characters.
+max_header_length = 72
+no_period = true
+max_body_length = 72

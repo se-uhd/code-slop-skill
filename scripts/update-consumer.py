@@ -1,11 +1,12 @@
-"""Updates a repository that uses code-slop to the jars in a release directory and vendors the new copies.
+"""Updates a repository that uses code-slop to the jars in a release directory and installs the new copies.
 
-    python3 scripts/update-consumer.py <repository> <release directory> [--no-vendor]
+    python3 scripts/update-consumer.py <repository> <release directory> [--no-install]
 
-The release directory holds <version>/code-slop-<name>-<version>.jar, as `gradle localRelease` writes it to
+The release directory holds <version>/code-slop-<name>-<version>.jar, as `gradle copyReleaseJars` writes it to
 build/release or as the assets of a GitHub release are downloaded into it. For the version that mise.toml of the
 repository pins, the script sets the checksums of the jars in mise.toml and gradle/verification-metadata.xml. It then
-runs `code-slop vendor` from that jar in the repository. docs/consumers.md describes the update.
+runs `code-slop install-vendored-copy` from that jar in the repository. docs/release.md, "Update a consumer",
+describes the update.
 """
 import hashlib
 import pathlib
@@ -13,12 +14,12 @@ import re
 import subprocess
 import sys
 
-NAMES = ("code-slop-cli", "code-slop-detekt", "code-slop-models")
+NAMES = ("code-slop-cli", "code-slop-detekt")
 ENTRY = r"""^\s*["']http:code-slop-cli["']\s*=\s*\{"""
 PIN = re.compile(ENTRY + r"""[^\n]*?\bversion\s*=\s*["']([^"']+)["']""", re.M)
 
 
-def main(repository: pathlib.Path, release: pathlib.Path, vendor: bool) -> None:
+def main(repository: pathlib.Path, release: pathlib.Path, install: bool) -> None:
     mise = repository / "mise.toml"
     pin = PIN.search(mise.read_text())
     if pin is None:
@@ -48,13 +49,13 @@ def main(repository: pathlib.Path, release: pathlib.Path, vendor: bool) -> None:
             )
             text = re.sub(pattern, lambda m: m.group(1) + digest, text)
         metadata.write_text(text)
-    if vendor:
+    if install:
         jar = release / version / f"code-slop-cli-{version}.jar"
-        subprocess.run(["java", "-jar", str(jar), "vendor", "--root", str(repository)], check=True)
+        subprocess.run(["java", "-jar", str(jar), "install-vendored-copy", "--root", str(repository)], check=True)
 
 
 if __name__ == "__main__":
     arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(arguments) != 2:
         sys.exit(__doc__)
-    main(pathlib.Path(arguments[0]), pathlib.Path(arguments[1]), "--no-vendor" not in sys.argv)
+    main(pathlib.Path(arguments[0]), pathlib.Path(arguments[1]), "--no-install" not in sys.argv)

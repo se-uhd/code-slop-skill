@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.qualified
 
 /**
  * The tests in a test file, each as a range of tokens: the outermost statements of [TestStatements] that are neither a
- * class nor a group of tests, with the annotation lines above them. An exemption comment above a test covers such a
+ * class nor a group of tests, with the annotation lines above them. A suppression comment above a test covers such a
  * statement, such as a test function in Go, Kotlin, Swift, or Python, an `it` call inside `describe`, or a Bats test.
  */
 class TestRanges(

@@ -21,7 +21,7 @@ import java.util.zip.ZipFile
 /**
  * Copies a jar in one atomic step into the folder from which the hooks of a checkout run it. A hook that starts the jar
  * during a build opens either the old or the new jar, never a partial one. The task then deletes the other jars with
- * [prefix] in that folder, so that the folder holds only the jar of the build version (ADR 020).
+ * [prefix] in that folder, so that the folder holds only the jar of the build version (ADR 011).
  */
 @DisableCachingByDefault(because = "Gradle would unpack a jar from the build cache straight into the folder.")
 abstract class InstallJar : DefaultTask() {
@@ -72,7 +72,7 @@ abstract class InstallJar : DefaultTask() {
             others(target, prefix).forEach(Files::deleteIfExists)
         }
 
-        // ADR-020 two builds that write a jar at the same time can leave the central directory of one and the entries
+        // ADR-011 two builds that write a jar at the same time can leave the central directory of one and the entries
         // of the other, so each entry must match its checksum in the central directory
         private fun verify(zip: ZipFile) {
             for (entry in zip.entries()) {

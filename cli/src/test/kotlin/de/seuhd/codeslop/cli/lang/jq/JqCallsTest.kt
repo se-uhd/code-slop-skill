@@ -39,10 +39,11 @@ class JqCallsTest {
         )
         assertThat(calls.map { it.options })
             .containsExactly(setOf("c", "S", "argjson"), setOf("c", "n", "S", "argjson"), setOf("c"))
-        assertThat(calls.flatMap { it.libraries }.distinct()).containsExactly($$"\"$SOURCE_DIR/lib\"")
+        assertThat(calls.flatMap { it.libraries }.map { text.substring(it.start, it.end) }.distinct())
+            .containsExactly($$"\"$SOURCE_DIR/lib\"")
         val program = calls.first().program
         assertThat(text.substring(program.offset)).startsWith("include \"mac-report\"; .services")
-        assertThat(calls.map { file.lineOf(it.command.offset) }).containsExactly(2, 5, 7)
+        assertThat(calls.map { file.lineOf(it.command.start) }).containsExactly(2, 5, 7)
     }
 
     @Test
@@ -60,24 +61,24 @@ class JqCallsTest {
 
     @Test
     fun `reads each form of a directory of modules and of the exit status`() {
-        val calls = calls("jq -L lib -Lmore --library-path other --exit-status -n '1'\njq -n -- -1\n")
+        val calls = calls("jq -L lib --library-path other --exit-status -n '1'\njq -n -- -1\n")
 
-        assertThat(calls.first().libraries).containsExactly("lib", "more", "other")
+        assertThat(calls.first().libraries.map { it.value }).containsExactly("lib", "other")
         assertThat(calls.first().checks).isTrue()
         assertThat(filter(calls.last())).isEqualTo("-1")
         assertThat(calls.last().checks).isFalse()
     }
 
     @Test
-    fun `finds jq after run, a negation, an assignment, a reserved word, a wrapper, and by its path`() {
+    fun `finds jq after run, a negation, an assignment, a reserved word, and by its path, but not behind a wrapper`() {
         val text =
             "run jq -e .a f\nrun ! jq -e .b f\n! jq -e .c f\nX=1 /usr/bin/jq -e .d f\nif jq -e .e f; then :; fi\n" +
                 "echo jq\njq\nrun -1 jq .f\nenv LC_ALL=C jq -e .g f\n"
 
         val calls = calls(text)
 
-        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", ".f", ".g")
-        assertThat(calls.map { it.inverted }).containsExactly(false, true, true, false, false, false, false)
+        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", ".f")
+        assertThat(calls.map { it.inverted }).containsExactly(false, true, true, false, false, false)
     }
 
     @ParameterizedTest
@@ -115,6 +116,6 @@ class JqCallsTest {
     fun `reads an unquoted substitution with a blank as one directory of -L, as the shell does`() {
         val call = calls($$"jq -L $(dirname \"$BATS_TEST_FILENAME\")/../lib 'include \"m\"; f' x\n").single()
 
-        assertThat(call.libraries).containsExactly($$"$(dirname \"$BATS_TEST_FILENAME\")/../lib")
+        assertThat(call.libraries.map { it.unquoted }).containsExactly($$"$(dirname $BATS_TEST_FILENAME)/../lib")
     }
 }

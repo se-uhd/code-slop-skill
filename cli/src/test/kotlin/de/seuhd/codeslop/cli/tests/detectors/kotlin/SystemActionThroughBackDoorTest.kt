@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `system-test-calls-back-door` reads the action of a system test as the last statement before its last assertion,
+ * `back-door-manipulation` reads the action of a system test as the last statement before its last assertion,
  * or as a block that an assertion runs. It reports an action that calls a component when the test does not send a
  * request.
  */
@@ -20,7 +20,7 @@ class SystemActionThroughBackDoorTest {
         text: String,
         others: Map<String, String> = emptyMap()
     ): List<Int> =
-        RepositoryScan(root)
+        RepositoryScan(root, detectors = listOf(JvmSystemActionThroughBackDoor()))
             .scan(PRODUCTION + others + (path to text), listOf(path))
             .errors
             .filter { it.rule == RULE }
@@ -160,7 +160,7 @@ class SystemActionThroughBackDoorTest {
     }
 
     private companion object {
-        const val RULE = "system-test-calls-back-door"
+        const val RULE = "back-door-manipulation"
         const val PATH = "src/test/kotlin/OrderSystemTest.kt"
         val PRODUCTION =
             mapOf(

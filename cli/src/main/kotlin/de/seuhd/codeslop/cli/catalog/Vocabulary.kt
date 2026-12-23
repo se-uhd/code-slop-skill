@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.catalog
 
 /**
- * The names of languages, frameworks, and tools that a general rule must not use. A name matches in any case, with or
+ * The names of languages, frameworks, and tools that a rule must not use. A name matches in any case, with or
  * without hyphens, dots, or spaces between its parts, and with a plural or version suffix, so that `JUnit` matches
- * `junit-style`, `JUnit5`, and `JUnit's`. A name of at least four characters also matches a word that starts with it,
- * such as `kotlinx` for `kotlin`. A name that is also an English word, such as `Go`, matches only in the spelling that
+ * `junit-style`, `JUnit5`, and `JUnit's`. A name also matches the words that [DERIVED] derives from it, such as
+ * `kotlinx` for `kotlin`. A name that is also an English word, such as `Go`, matches only in the spelling that
  * the vocabulary gives, and the vocabulary leaves it out when that spelling is lowercase.
  */
 class Vocabulary(
@@ -47,7 +47,7 @@ class Vocabulary(
             return when {
                 spelling != null -> single && first == spelling
                 !joined.startsWith(key) -> false
-                else -> suffix in PLURALS || suffix.all(Char::isDigit) || (single && key.length >= MIN_PREFIX)
+                else -> suffix in PLURALS || suffix.all(Char::isDigit) || (single && joined in DERIVED[key].orEmpty())
             }
         }
     }
@@ -57,7 +57,8 @@ class Vocabulary(
 
         val PLURALS = setOf("s", "es")
 
-        const val MIN_PREFIX = 4
+        /** The words that the name of a library derives from a name of the vocabulary, by its key. */
+        val DERIVED = mapOf("kotlin" to setOf("kotlinx"))
 
         const val SPLIT_PARTS = 1
 

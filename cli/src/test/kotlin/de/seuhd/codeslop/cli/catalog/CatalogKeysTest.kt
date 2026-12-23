@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -7,7 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The checks of rule keys and group keys (ADR 015), each with a fixture that breaks it. */
+/** The checks of the rule IDs of rules and rule categories (ADR 018), each with a fixture that breaks it. */
 class CatalogKeysTest {
     @TempDir
     lateinit var plugin: Path
@@ -20,21 +21,21 @@ class CatalogKeysTest {
         Files.writeString(plugin.resolve(path), text)
     }
 
-    private fun violations(documents: Map<String, String>? = null): List<String> {
+    private fun found(documents: Map<String, String>? = null): List<Issue> {
         val resources = Resources(plugin)
         val rendered =
-            documents ?: CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList(), resources).render()
-        return CatalogCheck(resources, emptyList(), emptyList(), Languages.all)
-            .check(rendered)
-            .violations
-            .map { it.toString() }
+            documents ?: CatalogDocs(Catalog.load(resources), Profile.load(resources), emptyList()).render()
+        return CatalogCheck(resources, emptyList(), emptyList(), Languages.all).check(rendered).issues
     }
+
+    private fun issues(documents: Map<String, String>? = null): List<String> =
+        found(documents).map { it.copy(kind = "").toString() }
 
     private fun subjects(
         path: String,
         word: String
     ): List<String> =
-        violations().filter { it.startsWith(path) && word in it }.map {
+        issues().filter { it.startsWith(path) && word in it }.map {
             "$path: " + it.removePrefix("$path: ").split(": ", " has ", " names ").first()
         }
 
@@ -43,39 +44,46 @@ class CatalogKeysTest {
         extra: String = ""
     ) = "[[rule]]\nid = \"$id\"\ntitle = \"A rule\"\ndetection = \"judgment\"\n$extra"
 
-    private fun group(
+    private fun category(
         id: String,
         title: String
-    ) = "[[group]]\nid = \"$id\"\ntitle = \"$title\"\n"
+    ) = "[[category]]\nid = \"$id\"\ntitle = \"$title\"\n"
 
-    private fun member(group: String) = "group = \"$group\"\n"
+    private fun member(category: String) = "category = \"$category\"\n"
+
+    private fun variation(
+        id: String?,
+        title: String
+    ) = "[[rule.variation]]\n" + id?.let { "id = \"$it\"\n" }.orEmpty() +
+        "title = \"$title\"\ndetection = \"judgment\"\n"
 
     @Test
-    fun `a rule key has 2 to 5 words, and a group key of one word needs a title of one word`() {
+    fun `a rule ID has lowercase words joined by hyphens, and a category of one word needs a title of one word`() {
         write(
             "rules/review.toml",
-            group("robustness", "Robustness") + group("correctness", "Functional correctness") +
-                group("Bad_Group", "Bad") + rule("fixed", member("robustness")) +
+            category("robustness", "Robustness") + category("correctness", "Functional correctness") +
+                category("Bad_Category", "Bad") + rule("fixed", member("robustness")) +
                 rule("wait-for-the-reply-of-the-server", member("robustness")) +
-                rule("follow-the-contract", member("correctness")) + rule("Fixed_Sleep", member("Bad_Group")) +
+                rule("defect", member("correctness")) + rule("Fixed_Sleep", member("Bad_Category")) +
                 rule("one-point-per-call", member("robustness"))
         )
 
-        assertThat(subjects("rules/review.toml", "key has")).containsExactlyInAnyOrder(
-            "rules/review.toml: fixed",
-            "rules/review.toml: wait-for-the-reply-of-the-server",
+        assertThat(found().filter { it.path == "rules/review.toml" }.map { it.kind }).containsOnly("malformed-rule-id")
+        assertThat(subjects("rules/review.toml", "lowercase words")).containsExactlyInAnyOrder(
             "rules/review.toml: Fixed_Sleep",
-            "rules/review.toml: the group Bad_Group"
+            "rules/review.toml: $RULE_CATEGORY Bad_Category"
         )
         assertThat(subjects("rules/review.toml", "title"))
-            .containsExactly("rules/review.toml: the group correctness")
+            .containsExactly("rules/review.toml: $RULE_CATEGORY correctness")
     }
 
     @Test
     fun `a number word other than one fails in a key`() {
         write("rules/models.toml", rule("two-step-flow") + rule("one-point-per-call") + rule("ten-rules-of-five"))
 
-        val numbers = violations().filter { "number" in it }
+        val numbers = issues().filter { "number" in it }
+
+        assertThat(found().filter { "number" in it.message }.map { it.kind }).containsOnly("malformed-rule-id")
 
         assertThat(numbers.map { it.split(": ")[1] })
             .containsExactlyInAnyOrder("two-step-flow", "ten-rules-of-five", "ten-rules-of-five")
@@ -84,87 +92,68 @@ class CatalogKeysTest {
     }
 
     @Test
-    fun `a key names one rule or group across the catalogs and differs from each reference`() {
+    fun `a key names one rule or category across the catalogs and differs from each reference`() {
         write("rules/references.toml", "[[reference]]\nid = \"swe-book\"\ncitation = \"A book\"\nurl = \"u\"\n")
-        write("rules/tests.toml", group("flaky-tests", "Flaky tests") + rule("flaky-tests", member("flaky-tests")))
-        write("rules/models.toml", group("flaky-tests", "Flaky tests") + rule("swe-book", member("flaky-tests")))
+        write("rules/tests.toml", category("flaky-tests", "Flaky tests") + rule("flaky-tests", member("flaky-tests")))
+        write("rules/models.toml", category("flaky-tests", "Flaky tests") + rule("swe-book", member("flaky-tests")))
 
-        val keys = violations().filter { it.startsWith("rules/: the key") }
+        val keys = issues().filter { it.startsWith("rules/: the ID") }
+
+        assertThat(found().filter { it.path == "rules/" }.map { it.kind })
+            .containsExactlyInAnyOrder("duplicate-rule-id", "rule-id-that-is-a-reference-id")
 
         assertThat(keys.map { it.split(" ")[3] }).containsExactlyInAnyOrder("flaky-tests", "swe-book")
         assertThat(keys.single { "swe-book" in it }).contains("references.toml")
     }
 
     @Test
-    fun `a key does not hold a common abbreviation or a phrase that a writing rule of documents finds`() {
+    fun `a variation ID has the form of a rule ID and names the variations of one rule only`() {
         write(
-            "rules/writing.toml",
-            rule("define-abbreviations", "abbreviations = [\"API\", \"CI\"]\n") +
-                "[[rule]]\nid = \"plain-location-wording\"\ntitle = \"A rule\"\ndetection = \"deterministic\"\n" +
-                "detector = \"words\"\nkinds = [\"doc\"]\nchecked-by = [\"check-markdown\"]\n" +
-                "words = { \"lives in\" = \"is in\", \"serves as\" = \"is\" }\ncandidate-words = [\"lives in\"]\n" +
-                "examples = [{ kind = \"doc\", bad = \"It lives in x.\", good = \"It is in x.\" }]\n"
+            "rules/tests.toml",
+            rule("flaky-test") + variation("fixed-wait", "A sleep") + variation("fixed-wait", "A wait") +
+                variation("Order_Dependent", "An order") + rule("neverfail-test") +
+                variation("fixed-wait", "A copy") + variation("flaky-test", "A rule ID") +
+                variation(null, "Without an ID")
         )
+
+        val shared = issues().filter { it.startsWith("rules/: the ID") }
+
+        assertThat(found().filter { it.path == "rules/" }.map { it.kind }).containsOnly("duplicate-rule-id")
+
+        assertThat(shared.map { it.split(" ")[3] }).containsExactlyInAnyOrder("fixed-wait", "flaky-test")
+        assertThat(subjects("rules/tests.toml", "lowercase words"))
+            .containsExactly("rules/tests.toml: Order_Dependent")
+    }
+
+    @Test
+    fun `a key may hold an abbreviation or the words of a writing rule of ai-slop`() {
         write(
             "rules/models.toml",
             rule("call-api-in-ci") + rule("code-lives-in-model") + rule("test-serves-as-model") + rule("model-in-code")
         )
 
-        assertThat(subjects("rules/models.toml", "abbreviation"))
-            .containsExactly("rules/models.toml: call-api-in-ci", "rules/models.toml: call-api-in-ci")
-        assertThat(subjects("rules/models.toml", "plain-location-wording"))
-            .containsExactlyInAnyOrder(
-                "rules/models.toml: code-lives-in-model",
-                "rules/models.toml: test-serves-as-model"
-            )
+        assertThat(issues().filter { it.startsWith("rules/models.toml") }).isEmpty()
     }
 
     @Test
-    fun `each rule of a catalog with groups names a group, and each group has a rule`() {
+    fun `each rule of a catalog with categories names a category, and each category has a rule`() {
         write(
             "rules/tests.toml",
-            group("flaky-tests", "Flaky tests") + group("test-design", "Design of tests") +
+            category("flaky-tests", "Flaky tests") + category("test-design", "Design of tests") +
                 rule("fixed-wait-to-settle", member("flaky-tests")) + rule("eager-test") +
-                rule("duplicated-tests", member("design"))
+                rule("duplicated-code", member("design"))
         )
         write("rules/models.toml", rule("small-model-named-steps", member("flaky-tests")))
 
-        assertThat(subjects("rules/tests.toml", "group")).containsExactlyInAnyOrder(
+        assertThat(
+            found().filter { "rule category" in it.message }.map { it.kind }
+        ).containsOnly("invalid-rule-category")
+        assertThat(subjects("rules/tests.toml", "rule category")).containsExactlyInAnyOrder(
             "rules/tests.toml: eager-test",
-            "rules/tests.toml: duplicated-tests",
-            "rules/tests.toml: the group test-design"
+            "rules/tests.toml: duplicated-code",
+            "rules/tests.toml: $RULE_CATEGORY test-design"
         )
-        assertThat(subjects("rules/models.toml", "group"))
+        assertThat(subjects("rules/models.toml", "rule category"))
             .containsExactly("rules/models.toml: small-model-named-steps")
-    }
-
-    @Test
-    fun `each entry of a list blocking of the hooks names a writing rule`() {
-        write("rules/writing.toml", rule("no-magic-adverbs"))
-        write(
-            "hooks/texts.toml",
-            "[post]\nblocking = [\"no-magic-adverbs\", \"magic-adverbs\"]\n[brief]\nblocking = [\"gone\"]\n"
-        )
-
-        assertThat(violations().filter { it.startsWith("hooks/") }.map { it.split(" ").take(5).joinToString(" ") })
-            .containsExactly(
-                "hooks/texts.toml: [post] blocking names magic-adverbs,",
-                "hooks/texts.toml: [brief] blocking names gone,"
-            )
-    }
-
-    @Test
-    fun `a name in the form of an old rule ID fails in the plugin and the documents, and other names pass`() {
-        write("rules/tests.toml", rule("fixed-sleep", "fix = \"Unlike I5, wait for the event.\"\n"))
-        write("skills/review/SKILL.md", "# Review\n\nRead CM13 and an H1, and the format W3C, I5x, and xI5.\n")
-        write("rules/ai-slop/general.md", "The copy of ai-slop names G1 as it is.\n")
-
-        val old = violations(mapOf("docs/catalog/tests.md" to "W52\n")).filter { "old rule" in it }
-
-        assertThat(old.map { it.split(" ").take(3).joinToString(" ") }).containsExactlyInAnyOrder(
-            "rules/tests.toml:5: names I5",
-            "skills/review/SKILL.md:3: names CM13",
-            "docs/catalog/tests.md:1: names W52"
-        )
     }
 }

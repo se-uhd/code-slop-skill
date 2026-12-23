@@ -1,10 +1,15 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
+import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.Duration
 
 /**
  * Edge cases of the test level rules. A level comes from a name, a tag, a folder, or the KDoc, and a value comes from a
@@ -16,14 +21,14 @@ class LevelEdgesTest {
     lateinit var root: Path
 
     private fun lines(
-        rule: String,
+        detector: Detector,
         files: Map<String, String>,
         path: String
     ): List<Int> =
-        RepositoryScan(root)
+        RepositoryScan(root, detectors = listOf(detector))
             .scan(PRODUCTION + files, listOf(path))
             .errors
-            .filter { it.rule == rule }
+            .filter { it.rule == detector.rule }
             .map { it.line }
 
     private fun checks(
@@ -31,12 +36,6 @@ class LevelEdgesTest {
         text: String,
         others: Map<String, String> = emptyMap()
     ): List<Int> = lines(CHECKS, others + (path to text), path)
-
-    private fun starts(
-        path: String,
-        text: String,
-        others: Map<String, String> = emptyMap()
-    ): List<Int> = lines(STARTS, others + (path to text), path)
 
     private fun system(
         members: String,
@@ -58,6 +57,11 @@ class LevelEdgesTest {
         |    }
         |}
         """.trimMargin()
+
+    private fun line(
+        text: String,
+        part: String
+    ): Int = text.lines().indexOfFirst { part in it } + 1
 
     @Test
     fun `passes a value of a response that a mapper or a client of the production code gives`() {
@@ -154,7 +158,7 @@ class LevelEdgesTest {
     }
 
     @Test
-    fun `reads a helper of the setup through four private helpers and not through five`() {
+    fun `reads a helper of the setup through any number of private helpers`() {
         val text =
             system(
                 """
@@ -179,7 +183,207 @@ class LevelEdgesTest {
                 "orders.add(\"tea\")"
             )
 
-        assertThat(checks(PATH, text)).containsExactly(22)
+        assertThat(checks(PATH, text)).isEmpty()
+    }
+
+    @Test
+    fun `reads a private helper of the setup through shared helpers, a setup cycle, and a setup that a setup calls`() {
+        val text =
+            system(
+                """
+                @BeforeEach
+                fun seed() {
+                    left()
+                    right()
+                }
+
+                private fun left() = both()
+
+                private fun right() = both()
+
+                private fun both() {
+                    assertThat(orders.all()).isEmpty()
+                }
+
+                @BeforeEach
+                fun even() {
+                    assertThat(orders.all()).isEmpty()
+                    odd()
+                }
+
+                private fun odd() {
+                    assertThat(orders.all()).isEmpty()
+                    even()
+                }
+
+                @BeforeEach
+                fun start() = ready()
+
+                @BeforeEach
+                private fun ready() = steady()
+
+                private fun steady() {
+                    assertThat(orders.all()).isEmpty()
+                }
+                """.trimIndent(),
+                "steady()"
+            )
+
+        assertThat(checks(PATH, text)).containsExactly(39)
+    }
+
+    @Test
+    fun `does not read a helper of the setup through a cycle, a self call, a call outside a function, or in public`() {
+        val text =
+            system(
+                """
+                @BeforeEach
+                fun loop() = ping()
+
+                private fun ping() {
+                    assertThat(orders.all()).isEmpty()
+                    pong()
+                }
+
+                private fun pong() {
+                    assertThat(orders.all()).isEmpty()
+                    ping()
+                }
+
+                @AfterEach
+                fun clean() {
+                    countDown(3)
+                    assertSeeded()
+                    visible()
+                }
+
+                private fun countDown(n: Int) {
+                    assertThat(orders.all()).isEmpty()
+                    if (n > 0) countDown(n - 1)
+                }
+
+                private val seeded by lazy { assertSeeded() }
+
+                private fun assertSeeded() {
+                    assertThat(orders.all()).isEmpty()
+                }
+
+                fun visible() {
+                    assertThat(orders.all()).isEmpty()
+                }
+                """.trimIndent(),
+                "orders.add(\"tea\")"
+            )
+
+        assertThat(checks(PATH, text)).containsExactly(11, 16, 28, 35, 39)
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `reads the helpers of the setup in time linear in their number when each calls two helpers`() {
+        val levels =
+            (1 until DEPTH).joinToString("") { level ->
+                listOf("x", "y").joinToString("") {
+                    "private fun $it$level() {\n    x${level + 1}()\n    y${level + 1}()\n}\n\n"
+                }
+            }
+        val last =
+            "private fun x$DEPTH() {\n    assertThat(orders.all()).isEmpty()\n}\n\n" +
+                "private fun y$DEPTH() {\n    assertThat(orders.all()).isEmpty()\n}"
+        val setups = listOf("a", "b").joinToString("") { "@BeforeEach\nfun $it() {\n    x1()\n    y1()\n}\n\n" }
+
+        val text = system(setups + levels + last, "x$DEPTH()")
+
+        val (found, work) = withCpuTime { checks(PATH, text) }
+
+        assertThat(found).containsExactly(LAST_CHECK)
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `follows the values of helpers in time linear in their number when each calls two, also in a cycle`() {
+        val levels =
+            (1 until DEPTH).joinToString("") { level ->
+                listOf("x", "y").joinToString("") { "private fun $it$level() = x${level + 1}() + y${level + 1}()\n\n" }
+            }
+        val texts =
+            listOf("", "x1() + ").map { back ->
+                val last = "private fun x$DEPTH() = ${back}orders.all().size\n\n"
+                system(levels + last + "private fun y$DEPTH() = orders.all().size", "assertThat(x1()).isEqualTo(1)")
+            }
+
+        val (found, work) = withCpuTime { texts.map { checks(PATH, it) } }
+
+        assertThat(found).containsExactly(*texts.map { listOf(line(it, "assertThat(x1())")) }.toTypedArray())
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    @Test
+    fun `gives each helper of a cycle the origins of the whole cycle, whichever helper a check reads first`() {
+        val text =
+            system(
+                """
+                private fun ping(n: Int): Int = if (n > 0) pong(n - 1) else 0
+
+                private fun pong(n: Int): Int = ping(n) + orders.all().size
+
+                private fun even(n: Int): Boolean = if (n == 0) true else odd(n - 1)
+
+                private fun odd(n: Int): Boolean = if (n == 0) false else even(n - 1)
+
+                private fun count(n: Int): Int = if (n == 0) orders.all().size else count(n - 1)
+
+                private fun first(): Int = second()
+
+                private fun second(): Int = third() + first()
+
+                private fun third(): Int = first() + client.getForObject("/orders/1", Int::class.java)!!
+
+                private fun delta(): Int = epsilon() + orders.all().size
+
+                private fun epsilon(): Int = zeta()
+
+                private fun zeta(): Int = delta()
+
+                private fun outer(): Int = inner() + ping(1)
+
+                private fun inner(): Int = outer()
+                """.trimIndent(),
+                """
+                assertThat(pong(2)).isEqualTo(1)
+                assertThat(ping(2)).isEqualTo(1)
+                assertThat(even(4)).isTrue()
+                assertThat(count(3)).isEqualTo(1)
+                assertThat(second()).isEqualTo(1)
+                assertThat(third()).isEqualTo(1)
+                assertThat(delta()).isEqualTo(1)
+                assertThat(zeta()).isEqualTo(1)
+                val total = inner()
+                assertThat(total).isEqualTo(1)
+                """.trimIndent()
+            )
+        val reported =
+            listOf("pong(2)", "ping(2)", "count(3)", "delta()", "zeta()", "total").map { line(text, "assertThat($it)") }
+
+        assertThat(checks(PATH, text)).containsExactlyElementsOf(reported)
+    }
+
+    @Test
+    fun `follows the action of a test through helpers in a cycle, and passes a cycle that sends a request`() {
+        val cycle = { call: String ->
+            system(
+                "private fun save(n: Int) {\n    if (n > 0) again(n - 1)\n}\n\n" +
+                    "private fun again(n: Int) {\n    $call\n    orders.add(\"tea\")\n    save(n)\n}",
+                "save(2)\nassertThat(orders.all()).hasSize(1)"
+            )
+        }
+        val component = cycle("println(n)")
+        val request = cycle("client.postForEntity(\"/orders\", \"tea\", String::class.java)")
+
+        val found = listOf(component, request).map { lines(CALLS, mapOf(PATH to it), PATH) }
+
+        assertThat(found).containsExactly(listOf(line(component, "save(2)")), emptyList())
     }
 
     @Test
@@ -194,7 +398,8 @@ class LevelEdgesTest {
             checks(PATH, system("", body, "/**\n * Gray-box.\n *\n * No request shows a failed payment.\n */\n"))
         ).isEmpty()
         assertThat(checks(PATH, system("", body, "/** Gray-box: no endpoint. */\n"))).isEmpty()
-        assertThat(checks(PATH, system("", body, "/** Gray-box: internal. */\n"))).containsExactly(13)
+        assertThat(checks(PATH, system("", body, "/** Gray-box: internal. */\n"))).isEmpty()
+        assertThat(checks(PATH, system("", body, "/** Gray-box. */\n"))).containsExactly(13)
         assertThat(checks(PATH, system("", body, "/** The tests are gray-box tests. */\n"))).containsExactly(13)
     }
 
@@ -298,27 +503,6 @@ class LevelEdgesTest {
     }
 
     @Test
-    fun `reads the tags, the source sets, and the KDoc, but not a level from a stem of the production code`() {
-        val spring = "@SpringBootTest\nclass %s {\n    @Test\n    fun adds() {}\n}\n"
-        val production =
-            mapOf("src/main/kotlin/shop/Kinds.kt" to "package shop\n\nclass PaymentSystem\n\nclass UnitPrice\n")
-
-        assertThat(
-            starts(
-                "src/test/kotlin/shop/PaymentSystemTest.kt",
-                "package shop\n\n" + spring.format("PaymentSystemTest"),
-                production
-            )
-        ).containsExactly(3)
-        val priced = "package shop\n\n" + spring.format("UnitPriceSystemTest")
-        assertThat(starts("src/test/kotlin/shop/UnitPriceSystemTest.kt", priced, production)).isEmpty()
-        val documented = "/** The integration test of the payments. */\n" + spring.format("PaymentTest")
-        assertThat(starts(PATH_UNIT, documented)).isEmpty()
-        assertThat(starts(PATH_UNIT, "@Tag(\"integration\")\n" + spring.format("PaymentTest"))).isEmpty()
-        assertThat(starts("src/intTest/kotlin/PaymentTest.kt", spring.format("PaymentTest"))).isEmpty()
-    }
-
-    @Test
     fun `uses the server only for a test without a level`() {
         val served =
             """
@@ -340,54 +524,6 @@ class LevelEdgesTest {
         assertThat(checks(path, served)).isEmpty()
         assertThat(checks("src/test/kotlin/OrderTest.kt", served.replace("OrderIntegrationTest", "OrderTest")))
             .containsExactly(10)
-    }
-
-    @Test
-    fun `starts Spring through a composed annotation, a slice, a nested test, and the superclass of a superclass`() {
-        val composed = "package shop\n\n@SpringBootTest\nannotation class ApplicationTest\n"
-        val tested = "package shop\n\n@ApplicationTest\nclass OrderTest {\n    @Test\n    fun adds() {}\n}\n"
-        val nested =
-            """
-            @SpringBootTest
-            class PaymentTest {
-                @Nested
-                inner class Adding {
-                    @Test
-                    fun adds() {}
-                }
-            }
-            """.trimIndent()
-        val chain =
-            mapOf(
-                "src/test/kotlin/Base.kt" to "@SpringBootTest\nabstract class Base\n",
-                "src/test/kotlin/Middle.kt" to "abstract class Middle : Base()\n"
-            )
-        val both =
-            """
-            @SpringBootTest
-            class PaymentTest {
-                @Test
-                fun adds() {
-                    DriverManager.getConnection("x")
-                }
-            }
-            """.trimIndent()
-
-        assertThat(
-            starts(
-                "src/test/kotlin/shop/OrderTest.kt",
-                tested,
-                mapOf("src/test/kotlin/shop/ApplicationTest.kt" to composed)
-            )
-        ).containsExactly(3)
-        assertThat(starts(PATH_UNIT, nested)).containsExactly(1)
-        assertThat(listOf("JsonTest", "RestClientTest").map { starts(PATH_UNIT, "@$it\n$UNIT") })
-            .allSatisfy { assertThat(it).containsExactly(1) }
-        assertThat(starts(PATH_UNIT, UNIT.replace("class PaymentTest", "class PaymentTest : Middle()"), chain))
-            .containsExactly(1)
-        assertThat(starts(PATH_UNIT, UNIT.replace("class PaymentTest", "class PaymentTest : Unknown()"))).isEmpty()
-        assertThat(starts(PATH_UNIT, "@ExtendWith\n$UNIT")).isEmpty()
-        assertThat(starts(PATH_UNIT, both)).containsExactly(1)
     }
 
     @Test
@@ -444,10 +580,12 @@ class LevelEdgesTest {
     }
 
     private companion object {
-        const val CHECKS = "system-test-checks-back-door"
-        const val CALLS = "system-test-calls-back-door"
-        const val STARTS = "unit-test-starts-infrastructure"
-        const val MOCKS = "integration-test-mocks-subject"
+        val CHECKS = JvmSystemCheckThroughBackDoor()
+        val CALLS = JvmSystemActionThroughBackDoor()
+        val MOCKS = JvmIntegrationTestMocksSubject()
+        const val LINEAR_SECONDS = 5L
+        const val DEPTH = 40
+        const val LAST_CHECK = 410
         const val PATH = "src/test/kotlin/OrderSystemTest.kt"
         const val PATH_UNIT = "src/test/kotlin/PaymentTest.kt"
         const val INTEGRATION = "src/test/kotlin/OrderServiceIntegrationTest.kt"

@@ -26,9 +26,18 @@ internal class Origins(
 ) {
     val scopes = Scopes(index)
     private val memo = mutableMapOf<Triple<String, IntRange, Mode>, Set<Origin>>()
-    private val active = mutableSetOf<Triple<String, IntRange, Mode>>()
+    private val open = mutableMapOf<Triple<String, IntRange, Mode>, Visit>()
+    private val stack = ArrayDeque<Visit>()
+    private val path = ArrayDeque<Visit>()
     private val values = mutableMapOf<String, Values>()
-    private var cycles = 0
+    private var visits = 0
+
+    private class Visit(
+        val key: Triple<String, IntRange, Mode>,
+        val number: Int
+    ) {
+        var low = number
+    }
 
     fun value(
         file: SourceFile,
@@ -40,16 +49,30 @@ internal class Origins(
         range: IntRange
     ): Set<Origin> = of(file, range, Mode.EFFECT)
 
+    // External: https://doi.org/10.1137/0201010 the strongly connected components of Tarjan's depth-first search, in
+    // time linear in the calls. Each visit keeps its number and the least number of an open visit that it reaches. It
+    // returns its origins to its caller, so the first visit of a cycle gathers the origins of each part of the cycle
     private fun of(
         file: SourceFile,
         range: IntRange,
         mode: Mode
     ): Set<Origin> {
         val key = Triple(file.path, range, mode)
-        val known = memo[key] ?: if (key in active) emptySet<Origin>().also { cycles++ } else null
-        if (known != null) return known
-        active += key
-        val before = cycles
+        val reached = open[key]
+        if (reached != null) path.last().low = minOf(path.last().low, reached.number)
+        return if (reached != null) emptySet() else memo[key] ?: enter(file, range, key)
+    }
+
+    private fun enter(
+        file: SourceFile,
+        range: IntRange,
+        key: Triple<String, IntRange, Mode>
+    ): Set<Origin> {
+        val visit = Visit(key, visits++)
+        open[key] = visit
+        stack.addLast(visit)
+        path.addLast(visit)
+        val mode = key.third
         val tokens = file.tokens
         val starts =
             starts(file, range).filter {
@@ -58,10 +81,17 @@ internal class Origins(
                         e in range
                     }
             }
-        val result = starts.flatMap { chain(file, it, mode) }.toSet()
-        active -= key
-        if (cycles == before) memo[key] = result
-        return result
+        val found = starts.flatMap { chain(file, it, mode) }.toSet()
+        path.removeLast()
+        path.lastOrNull()?.let { it.low = minOf(it.low, visit.low) }
+        if (visit.low == visit.number) {
+            do {
+                val member = stack.removeLast()
+                memo[member.key] = found
+                open -= member.key
+            } while (member !== visit)
+        }
+        return found
     }
 
     fun starts(

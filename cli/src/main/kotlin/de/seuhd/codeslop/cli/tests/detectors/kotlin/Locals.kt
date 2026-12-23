@@ -14,9 +14,9 @@ internal object Locals {
     private const val CALL = 3
 
     /**
-     * The tokens of each value that a local value gets at [earlier]: in its declaration, as a `for` loop variable, in a
-     * destructuring, and in an assignment, `+=`, or `add` after a declaration. [earlier] holds the indices of its name
-     * in a function body before the token to read.
+     * The tokens of each value that a local variable gets at [earlier]: in its declaration, as a `for` loop variable,
+     * in a destructuring, and in an assignment, `+=`, or `add` after a declaration. [earlier] holds the indices of its
+     * name in a function body before the token to read.
      */
     fun of(
         tokens: Tokens,
@@ -166,8 +166,8 @@ internal class Values(
     ): List<Int> = words[name].orEmpty().filter { it in body && it < at }
 
     /**
-     * The tokens of each value of the local value [name] before the token at [at] in [body]. Without such a value, and
-     * unless [called], the receiver of the lambda that declares the parameter [name].
+     * The tokens of each value of the local variable [name] before the token at [at] in [body]. Without such a value,
+     * and unless [called], the receiver of the lambda that declares the parameter [name].
      */
     fun of(
         body: IntRange,

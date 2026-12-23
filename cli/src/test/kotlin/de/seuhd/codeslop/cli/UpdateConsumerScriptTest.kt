@@ -1,0 +1,70 @@
+package de.seuhd.codeslop.cli
+
+import de.seuhd.codeslop.cli.support.finish
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * `scripts/update-consumer.py <repository> <release directory>` without `--no-install`, with a stub of `java` on the
+ * `PATH` that records its arguments and exits with the code that a test gives it.
+ */
+class UpdateConsumerScriptTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val script: Path = Path.of(System.getProperty("user.dir")).parent.resolve("scripts/update-consumer.py")
+
+    private val repository: Path get() = work.resolve("repo")
+
+    private val jar: Path get() = work.resolve("release/2026-10/code-slop-cli-2026-10.jar")
+
+    private val calls: Path get() = work.resolve("calls")
+
+    private fun run(javaExit: Int): Int {
+        Files.createDirectories(repository)
+        Files.writeString(
+            repository.resolve("mise.toml"),
+            "[tools]\n\"http:code-slop-cli\" = { version = \"2026-10\", url = \"https://example.org/a.jar\", " +
+                "checksum = \"sha256:${"0".repeat(SHA256_LENGTH)}\" }\n"
+        )
+        Files.createDirectories(jar.parent)
+        Files.writeString(jar, "the bytes of the jar")
+        val java = Files.createDirectories(work.resolve("bin")).resolve("java")
+        Files.writeString(java, $$"#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CALLS\"\nexit $$javaExit\n")
+        java.toFile().setExecutable(true)
+        val release = work.resolve("release").toString()
+        return ProcessBuilder("python3", "-I", script.toString(), repository.toString(), release)
+            .redirectErrorStream(true)
+            .apply {
+                environment()["PATH"] = "${java.parent}:${System.getenv("PATH")}"
+                environment()["CALLS"] = calls.toString()
+            }.finish(TIMEOUT_SECONDS)
+            .code
+    }
+
+    @Test
+    fun `runs install-vendored-copy of the jar of the pinned release in the repository after it sets the checksum`() {
+        val exit = run(javaExit = 0)
+
+        assertThat(exit).isZero()
+        assertThat(Files.readAllLines(calls))
+            .containsExactly("-jar", jar.toString(), "install-vendored-copy", "--root", repository.toString())
+        assertThat(repository.resolve("mise.toml")).content().doesNotContain("0".repeat(SHA256_LENGTH))
+    }
+
+    @Test
+    fun `fails when install-vendored-copy fails`() {
+        val exit = run(javaExit = 2)
+
+        assertThat(exit).isEqualTo(1)
+        assertThat(Files.readAllLines(calls)).contains("install-vendored-copy")
+    }
+
+    private companion object {
+        const val TIMEOUT_SECONDS = 30L
+        const val SHA256_LENGTH = 64
+    }
+}

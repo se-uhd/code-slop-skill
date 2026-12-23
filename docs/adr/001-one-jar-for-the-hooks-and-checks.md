@@ -1,53 +1,99 @@
-# How do the repositories get the hook dispatcher and the checks?
+# How do consumers get the checks of code-slop?
 
 ## Decision Metadata
 
 ### Status
 
-Accepted, amended by [ADR-009](009-snakeyaml-in-the-cli-jar.md)
+Accepted
 
 ### Date
 
-2026-11-27
+2026-12-23
 
 ### Involved
 
 * Sebastian Baltes (decision)
-* Claude Code (analysis and implementation)
+* Claude Opus 5.5 (implementation)
 
 ## Context
 
-Four repositories each had their own agent hook and their own checks for commit messages, Markdown files, and comments:
-coffee-kitty in Bash and Gradle, campus-coffee-consumption in Python, mattermost-plugins in Go, and pi-mail in Node.
-The copies no longer matched. Students of Coffee Kitty have mise, Java 25, Gradle 9.9, and Docker, and nothing else.
-They must not notice a new dependency, and their setup must not change.
+Four repositories each had an agent hook and checks of Markdown files and comments of their own: Coffee Kitty in Bash
+and Gradle, campus-coffee-consumption in Python, mattermost-plugins in Go, and pi-mail in Node. The copies no longer
+matched. The students of a course work in a fork of its repository with the tools that its setup installs, and a new
+dependency of code-slop must not change that setup.
 
 ## Considered Options
 
-* Keep one implementation per repository.
-* One implementation in Python or Node, which every repository installs.
-* One implementation in Kotlin on the JVM, released as a self-contained jar.
+* Keep one implementation per consumer.
+* One implementation in Python or Node, which every consumer installs.
+* One implementation in Kotlin on the JVM, released as self-contained jars.
 
 ## Decision(s)
 
-One implementation in Kotlin on the JVM (the third option), because every repository that students use already has
-Java 25, and Python or Node would be a new runtime for them.
+One implementation in Kotlin on the JVM (the third option), because a consumer that builds with Gradle already
+installs Java, while Python or Node would add a runtime to the setup of its students.
 
-* `code-slop-cli-<version>.jar` holds the hook dispatcher, the checks, the test scanner, and the command `vendor`. It
-  contains the Kotlin standard library and needs only a JDK. `code-slop-models-<version>.jar` holds the TLC and Alloy
-  runners and the PlantUML rendering.
-* The build runs on Java 25 and compiles the three jars for Java 17, both the class files and the JDK API
-  (`java-target` in `gradle/libs.versions.toml`). A repository runs the hooks on the Java that it pins, and it loads the
-  detekt and models jars into its own Gradle and detekt. A Java 25 target would therefore turn off every check in a
-  repository that pins Java 17 or 21. Java 17 is the oldest Java that the Alloy Analyzer supports.
-* Each release attaches the CLI, detekt, and models jars with their SHA-256 checksums. A Gradle build resolves them from
-  the release, and mise pins the CLI jar with its checksum for the hooks.
-* A POSIX `sh` launcher greps the fields of a hook event before it starts the JVM.
-* `vendor` copies the skills and the launchers into a repository that does not install the plugin. A manifest of hashes
-  lets CI check that nobody edited the copies.
+Every change of code-slop must meet these requirements of the consumers:
+
+* The students of a course whose repository uses code-slop notice no change. code-slop adds no runtime to their setup
+  and needs no tool that the mise configuration of the course does not install. The students install no plugin, they
+  get no prompt to install anything, and the fork of a student still builds after the student edits a vendored skill.
+* Each check and each hook command has one implementation, in the jars of code-slop, and no consumer keeps a copy of
+  its own.
+* Each consumer registers the hook commands in the configuration of its own clients, such as `.claude/settings.json`
+  and `.codex/hooks.json`. The plugin and its vendored copy hold no client configuration, and no global configuration
+  registers the commands, so a repository without code-slop is unaffected.
+
+code-slop releases two jars:
+
+* `code-slop-cli-<version>.jar` holds the commands and the files of `plugins/code-slop`, such as the rules, the
+  profiles, the skills, and the wrapper script. The Gradle plugin Shadow builds it with the Kotlin standard library and
+  commonmark-java ([ADR 030](030-a-commonmark-parser-for-review-reports.md)), so `java -jar` needs only a JDK, and
+  merges the files in `META-INF/services`, so the services of [ADR 004](004-layers-of-the-catalog.md) load from the
+  jar. Shadow moves commonmark-java to `de.seuhd.codeslop.shaded.commonmark`, so that it cannot clash with another
+  commonmark-java on the classpath of a Gradle task that runs the CLI, and keeps its BSD license as
+  `META-INF/LICENSE-commonmark-java.txt`. The task `jar` is disabled, so `cli/build/libs/` holds one
+  jar, which the wrapper script and the release find by its name.
+* `code-slop-detekt-<version>.jar` holds the detekt rules of the Kotlin comments
+  ([ADR 006](006-detekt-rules-for-the-kotlin-comments.md)).
+* Both jars target Java 25, the Java of the build: their class files have the major version 69, and their code calls
+  only the API of Java 25 (`java-target` in `gradle/libs.versions.toml`). On 2026-12-19, the Oracle Java SE Support
+  Roadmap (<https://www.oracle.com/java/technologies/java-se-support-roadmap.html>) stated: "Java SE 8, 11, 17, 21, and
+  25 are LTS releases." A target of Java 17 would let a consumer that pins Java 17 or 21 run the jars, but the code
+  could then call only the API of Java 17 while its tests run on Java 25. `ClassFileVersionTest` checks the major
+  version in `cli` and `detekt`, and the wrapper script skips a Java older than 25.
+
+A consumer gets the jars from a GitHub release:
+
+* Each release attaches both jars with their SHA-256 checksums and attests their build provenance. The jars are
+  reproducible, without file timestamps and in a fixed file order, so a build of a release commit gives the checksums
+  of the release. `gradle copyReleaseJars` copies both jars into `build/release/<version>/` in the layout of a GitHub
+  release, so that a consumer can test a build before its release.
+* A consumer pins one version. mise installs the CLI jar through its `http:` backend with the checksum of the release
+  (`http:code-slop-cli` in `mise.toml`), and the wrapper script compares the jar with that checksum before each run.
+  Gradle reads the version from `mise.toml`, resolves the detekt jar from the release, and checks it against
+  `gradle/verification-metadata.xml`.
+* `scan-tests` reads shell files through shfmt, which a consumer pins with mise beside the jar. shfmt is a tool of the
+  consumer, not a dependency of the jar ([ADR 029](029-files-of-a-language.md)).
+* A contributor installs the plugin `code-slop` in Claude Code or Codex, or the pi package of code-slop. Its skills run
+  the pinned jar through the wrapper script.
+
+A consumer whose contributors install no plugin gets a vendored copy:
+
+* `install-vendored-copy` copies the plugin without its skills into `[install] plugin-dir`, and each skill of
+  `[install] skills` (by default `review-tests` and `review-tests-diff`) into each folder of `[install] skills-dir`.
+  The copy holds every rule, profile, mutation guide, and Vale rule of the plugin, whatever the languages of the
+  consumer.
+* `check-vendored-copy` derives the expected files from `[install]` and the running jar and writes nothing. It reports
+  each file of the copy that is missing, differs, or is a script without the execute permission as `differing-copy`,
+  and each other file in a directory of the copy as `extra-file`.
 
 ## Consequences
 
-* A hook starts a JVM, which takes about 0.3 seconds, so the launcher skips the events that no check needs.
-* The CLI parses JSON and TOML itself, so that the jar has no dependency besides the Kotlin standard library.
-* The interfaces, and where each repository pins the version, are described in `docs/design.md`.
+* A new dependency of the CLI jar needs a new ADR that weighs it against code in the CLI.
+* A consumer that pins Java 17 or 21 must move its pin to Java 25 before it pins a release of code-slop, and a consumer
+  that loads the detekt jar runs its Gradle on Java 25 or later.
+* A consumer with a vendored copy runs `install-vendored-copy` at each upgrade, because `check-vendored-copy` compares
+  the copy with the running jar.
+* A change that a consumer would notice, such as a new runtime or a hook outside the repository, needs a new ADR that
+  replaces this one.

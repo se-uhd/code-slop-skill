@@ -1,22 +1,10 @@
 package de.seuhd.codeslop.cli.lang
 
-import de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
-import de.seuhd.codeslop.cli.lang.awk.AwkLanguage
-import de.seuhd.codeslop.cli.lang.dockerfile.DockerfileLanguage
 import de.seuhd.codeslop.cli.lang.go.GoLanguage
-import de.seuhd.codeslop.cli.lang.jq.JqLanguage
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
-import de.seuhd.codeslop.cli.lang.lua.LuaLanguage
-import de.seuhd.codeslop.cli.lang.newsyslog.NewsyslogLanguage
-import de.seuhd.codeslop.cli.lang.perl.PerlLanguage
 import de.seuhd.codeslop.cli.lang.python.PythonLanguage
-import de.seuhd.codeslop.cli.lang.sed.SedLanguage
-import de.seuhd.codeslop.cli.lang.shellcheckrc.ShellcheckrcLanguage
 import de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
-import de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
-import de.seuhd.codeslop.cli.lang.toml.TomlLanguage
 import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
-import de.seuhd.codeslop.cli.lang.xml.XmlLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -78,7 +66,7 @@ class LexerCasesTest {
 
     @Test
     fun `reads a Lua block comment before the line comment that its opener starts with`() {
-        val parts = lex("--[[ a\nb ]] c -- d", LuaLanguage())
+        val parts = lex("--[[ a\nb ]] c -- d", CommentLanguages.LUA)
 
         assertThat(parts.comments).containsExactly("--[[ a\nb ]]", "-- d")
         assertThat(parts.code).isEqualTo("      \n     c     ")
@@ -98,7 +86,7 @@ class LexerCasesTest {
             "[\n  1,\n  # foo \\\n  2,\n  # bar \\\\\n  3,\n  4, # baz \\\\\\\n  5, \\\n  6,\n  7\n" +
                 "  # comment \\\n    comment \\\n    comment\n]"
 
-        val parts = lex(text, JqLanguage())
+        val parts = lex(text, CommentLanguages.JQ)
 
         assertThat(parts.comments).containsExactly(
             "# foo \\\n  2,",
@@ -111,7 +99,7 @@ class LexerCasesTest {
 
     @Test
     fun `ends a comment of jq at the end of the text after a backslash`() {
-        assertThat(lex("1 # a \\", JqLanguage()).comments).containsExactly("# a \\")
+        assertThat(lex("1 # a \\", CommentLanguages.JQ).comments).containsExactly("# a \\")
     }
 
     @Test
@@ -123,7 +111,7 @@ class LexerCasesTest {
     fun `reads a comment of a unit of systemd only where a line starts after white space`() {
         val text = "# a\n  ; b\n\t# c\n[Service]\nExecStart=/bin/sh -c 'echo # d; true' ; e\n"
 
-        val parts = lex(text, SystemdLanguage())
+        val parts = lex(text, CommentLanguages.SYSTEMD)
 
         assertThat(parts.comments).containsExactly("# a", "; b", "# c")
         assertThat(parts.strings).isEmpty()
@@ -134,7 +122,7 @@ class LexerCasesTest {
     fun `reads a comment of TOML outside its four forms of string`() {
         val text = "a = \"b # c\" # d\ne = 'C:\\x # f' # g\nh = \"\"\"i\n# j\"\"\"\" # k\nl = '''m\n# n''' # o\n"
 
-        val parts = lex(text, TomlLanguage())
+        val parts = lex(text, CommentLanguages.TOML)
 
         assertThat(parts.comments).containsExactly("# d", "# g", "# k", "# o")
         assertThat(parts.strings).containsExactly("b # c", "C:\\x # f", "i\n# j\"", "m\n# n")
@@ -144,7 +132,7 @@ class LexerCasesTest {
     fun `reads a comment of XML between its delimiters, and none in a CDATA section`() {
         val text = "<?xml version=\"1.0\"?>\n<!-- a\n  b -->\n<x a=\"#\"><![CDATA[<!-- c -->]]></x> <!-- d -->"
 
-        val parts = lex(text, XmlLanguage())
+        val parts = lex(text, CommentLanguages.XML)
 
         assertThat(parts.comments).containsExactly("<!-- a\n  b -->", "<!-- d -->")
         assertThat(parts.strings).containsExactly("<!-- c -->")
@@ -157,10 +145,18 @@ class LexerCasesTest {
                 "RUN <<EOF python3\n#!/usr/bin/env python3\n# d\nEOF\n# e\nCOPY <<-'A' <<B /x\n\t# f\n\tA\n# g\nB\n" +
                 "RUN cat <<< \"x\" && echo $((1<<2))\n# h\n"
 
-        val parts = lex(text, DockerfileLanguage())
+        val parts = lex(text, CommentLanguages.DOCKERFILE)
 
         assertThat(parts.comments).containsExactly("# syntax=docker/dockerfile:1", "# a", "# c", "# e", "# h")
         assertThat(parts.strings).containsExactly("#!/usr/bin/env python3\n# d\n", "\t# f\n", "# g\n")
+    }
+
+    @Test
+    fun `ends the body of a heredoc of a Dockerfile only at a line that is its delimiter as written`() {
+        val parts = lex("RUN <<EOF\nEO\\\nF\n# a\nEOF\n# b\n", CommentLanguages.DOCKERFILE)
+
+        assertThat(parts.comments).containsExactly("# b")
+        assertThat(parts.strings).containsExactly("EO\\\nF\n# a\n")
     }
 
     @Test
@@ -173,7 +169,7 @@ class LexerCasesTest {
 
     @Test
     fun `reads a comment of newsyslog conf unless a backslash comes right before its hash`() {
-        val parts = lex("# a\n/var/log/x\\#1.log 640 3 1000 * J # b\n", NewsyslogLanguage())
+        val parts = lex("# a\n/var/log/x\\#1.log 640 3 1000 * J # b\n", CommentLanguages.NEWSYSLOG)
 
         assertThat(parts.comments).containsExactly("# a", "# b")
     }
@@ -182,7 +178,7 @@ class LexerCasesTest {
     fun `reads a comment of a shellcheckrc file also right after a value, and none in a quoted value`() {
         val text = "# a\ndisable=SC2086#b\nsource-path=\"x # y\" # c\nsource-path='z # w'\nenable=all\\#d\n"
 
-        val parts = lex(text, ShellcheckrcLanguage())
+        val parts = lex(text, CommentLanguages.SHELLCHECKRC)
 
         assertThat(parts.comments).containsExactly("# a", "#b", "# c", "#d")
         assertThat(parts.strings).containsExactly("x # y", "z # w")
@@ -192,7 +188,7 @@ class LexerCasesTest {
     fun `reads a comment of awk after code, but no hash in a string or a regular expression`() {
         val text = $$"/^#/ { next } # a\n$0 ~ /x#y/ && n = \"#\" / 2 # b\n"
 
-        val parts = lex(text, AwkLanguage())
+        val parts = lex(text, CommentLanguages.AWK)
 
         assertThat(parts.comments).containsExactly("# a", "# b")
         assertThat(parts.strings).containsExactly("^#", "x#y", "#")
@@ -202,7 +198,7 @@ class LexerCasesTest {
     fun `reads a comment of perl only where a line starts, so that the hash of an array or a pattern is code`() {
         val text = $$"# a\nmy $n = $#ARGV; s#x#y#; # b\n    # c\nprint \"\n# d\n\";\n"
 
-        val parts = lex(text, PerlLanguage())
+        val parts = lex(text, CommentLanguages.PERL)
 
         assertThat(parts.comments).containsExactly("# a", "# c")
         assertThat(parts.strings).containsExactly("\n# d\n")
@@ -210,7 +206,7 @@ class LexerCasesTest {
 
     @Test
     fun `reads a comment of sed only where a line starts, so that a hash in a pattern is code`() {
-        val parts = lex("# a\ns/#.*//\n  # b\n", SedLanguage())
+        val parts = lex("# a\ns/#.*//\n  # b\n", CommentLanguages.SED)
 
         assertThat(parts.comments).containsExactly("# a", "# b")
         assertThat(parts.code.lines()[1]).isEqualTo("s/#.*//")
@@ -287,7 +283,7 @@ class LexerCasesTest {
             listOf(
                 Arguments.of(KotlinLanguage(), "/* a /* b */ c */ d", "/* a /* b */ c */"),
                 Arguments.of(SwiftLanguage(), "/* a /* b */ c */ d", "/* a /* b */ c */"),
-                Arguments.of(AppleScriptLanguage(), "(* a (* b *) c *) d", "(* a (* b *) c *)"),
+                Arguments.of(CommentLanguages.APPLESCRIPT, "(* a (* b *) c *) d", "(* a (* b *) c *)"),
                 Arguments.of(GoLanguage(), "/* a /* b */ c */ d", "/* a /* b */")
             )
 
@@ -304,8 +300,8 @@ class LexerCasesTest {
                 Arguments.of(KotlinLanguage(), "f(\"a\\", listOf("a\\")),
                 Arguments.of(KotlinLanguage(), "f(\"ab", listOf("ab")),
                 Arguments.of(GoLanguage(), "f(`a\\`, \"b\")", listOf("a\\", "b")),
-                Arguments.of(LuaLanguage(), "f([[a\nb]], 'c')", listOf("a\nb", "c")),
-                Arguments.of(LuaLanguage(), "f([[a']], [===[b']===], 'c')", listOf("a'", "b'", "c")),
+                Arguments.of(CommentLanguages.LUA, "f([[a\nb]], 'c')", listOf("a\nb", "c")),
+                Arguments.of(CommentLanguages.LUA, "f([[a']], [===[b']===], 'c')", listOf("a'", "b'", "c")),
                 Arguments.of(PythonLanguage(), "f('''a\nb''', \"\"\"c\\\"\"\"d\"\"\")", listOf("a\nb", "c\\\"\"\"d")),
                 Arguments.of(PythonLanguage(), "x = '#'  # c", listOf("#")),
                 Arguments.of(PythonLanguage(), "f(\"ab", listOf("ab")),
@@ -317,10 +313,10 @@ class LexerCasesTest {
                 Arguments.of(SwiftLanguage(), "f(#\"x \\#(g(\"y\")) z\"#)", listOf("x ", "y", " z")),
                 Arguments.of(SwiftLanguage(), "f(#\"a\nb\"#)", listOf("a", "#)")),
                 Arguments.of(SwiftLanguage(), "#if DEBUG\nf(\"a\")\n#endif", listOf("a")),
-                Arguments.of(AppleScriptLanguage(), "set a to \"b -- c\" -- d", listOf("b -- c")),
-                Arguments.of(JqLanguage(), "\"a # b\" # c", listOf("a # b")),
-                Arguments.of(JqLanguage(), "\"x \\(.a | \"y\") z\"", listOf("x ", "y", " z")),
-                Arguments.of(JqLanguage(), "\"a\nb\\\"\" | .", listOf("a\nb\\\""))
+                Arguments.of(CommentLanguages.APPLESCRIPT, "set a to \"b -- c\" -- d", listOf("b -- c")),
+                Arguments.of(CommentLanguages.JQ, "\"a # b\" # c", listOf("a # b")),
+                Arguments.of(CommentLanguages.JQ, "\"x \\(.a | \"y\") z\"", listOf("x ", "y", " z")),
+                Arguments.of(CommentLanguages.JQ, "\"a\nb\\\"\" | .", listOf("a\nb\\\""))
             )
 
         @JvmStatic

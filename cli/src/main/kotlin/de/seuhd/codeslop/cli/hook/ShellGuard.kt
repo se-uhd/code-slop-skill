@@ -1,139 +1,194 @@
 package de.seuhd.codeslop.cli.hook
 
-import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.config.GitHooksPath
-import de.seuhd.codeslop.cli.vendored.VendoredTexts
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Checks a shell command or an edit tool before it runs in a repository that requires review records (ADR 016), with
- * one parse of the line. Refuses writes below `<git-common-dir>/code-slop/` and of the Git configuration files, writes
- * of the guarded keys through `git config`, and `review-record --maintainer`. [PushGuard] decides on pushes.
- * [project] holds the worktrees, [root] is the worktree of the turn, [readConfig] reads the configuration of a
- * worktree, `HOME` of [environment] is the directory of `~`, and [clock] gives the time in nanoseconds.
+ * The push guard of ADR 015 in a repository that requires review records. It refuses `git push --no-verify`, a
+ * change of `core.hooksPath`, and a write into `<git-common-dir>/code-slop/`, by the words of a shell command
+ * ([CommandText]) or by the path of an edit, which refuses each edit of a Git configuration file. [common] is the
+ * common Git directory of the worktree [root], and [hooks] gives the folder of `[hook] git-hooks-path`.
  */
 class ShellGuard(
-    private val project: Worktrees,
     private val root: Path,
-    readConfig: (Path) -> Config,
-    private val environment: Map<String, String> = System.getenv(),
-    private val clock: () -> Long = System::nanoTime
+    private val common: Path,
+    hooks: () -> String
 ) {
-    private val home = Posts.home(environment)
-
-    // ADR-016 the guard reads the common Git directory and the configuration of each worktree once
-    private val common by lazy { project.commonDir(root) }
-    private val configs = HashMap<Path, Config>()
-    private val configOf = { tree: Path -> configs.getOrPut(tree) { readConfig(tree) } }
+    private val hooks by lazy(hooks)
+    private val folder by lazy { real(common.resolve(Session.FOLDER)) }
+    private val commonPaths by lazy { listOf(common.toAbsolutePath().normalize(), real(common)).map(Path::toString) }
 
     /**
-     * Decides on the shell command or on the files that the edit tool of [event] writes, or returns null when the call
-     * may run without asking the user.
+     * The refusals of the shell command [command], empty when the command may run. The guard reads the command twice,
+     * once with quotes across lines and once with each quote closed at the end of its line, and refuses what either
+     * reading refuses.
      */
-    fun decide(event: HookEvent): TextGuard.Decision? =
-        runCatching { if (event.tool in EDITS) edited(event) else decided(event) }.getOrElse {
-            val reason = "the guard failed with ${it.javaClass.simpleName} on this line"
-            Answers.ask(event.client, listOf(reason), event.canAsk)
-        }
+    fun command(command: String): List<Refusal> =
+        listOf(false, true)
+            .flatMap { lines -> refusals(CommandText.parts(command, lines)) }
+            .distinctBy { it.kind to it.part }
 
-    // ADR-016 an edit tool writes each of its paths, which the guard checks as the paths that a command writes
-    private fun edited(event: HookEvent): TextGuard.Decision? {
-        val notebook = (event.input[NOTEBOOK] as? String)?.let { Posts.resolve(event.cwd, it, home) }
-        val paths =
-            buildList {
-                addAll(Commands.editedFiles(event, home))
-                addAll(Commands.removedFiles(event, home))
-                if (notebook != null) add(notebook)
+    /** The refusals of an edit of the file [path], empty when the edit may run. */
+    fun edit(path: Path): List<Refusal> {
+        val real = real(path)
+        return listOfNotNull(
+            when {
+                real.startsWith(folder) -> Refusal.folderEdit(path.toString(), folder.toString())
+                configFile(real) -> Refusal.configEdit(path.toString())
+                else -> null
             }
-        val found = Answers()
-        GuardedPaths(common, home).checkEdit(paths, found)
-        return found.decision(event.client, null, event.canAsk)
+        )
     }
 
-    // ADR-016 a PowerShell line that splits into the same words as in bash gets the decision on the bash line. CDPATH
-    // of the environment changes where a relative cd goes
-    private fun decided(event: HookEvent): TextGuard.Decision? {
-        val command = event.command.orEmpty()
-        if (event.tool == POWERSHELL && !BASH_READS_ALIKE.matches(command)) return powershell(event, command)
-        val files = ShellFiles({ Posts.read(event.cwd, it, home) }, event.cwd, CDPATH in environment, home)
-        val deadline = ShellCommands.Deadline(clock = clock)
-        val line = ShellCommands.of(command, files, startsOnlyCli = cliScripts { configOf(root) }, deadline = deadline)
-        val places = line.commands.map { it.place() }
-        val found = Answers()
-        checks(line.commands, places, found, deadline)
-        line.skipped.forEach { found.ask("the guard skipped part of the line: $it") }
-        val push = PushGuard(project, root, configOf, home).decision(command, line, places)
-        // ADR-016 a part that the parser cannot follow goes to the user when the line holds what the guard protects.
-        // Where PushGuard asks about the line, it names these parts itself
-        val decided = push is TextGuard.Decision.Ask || push is TextGuard.Decision.Deny
-        if (!decided && ProtectedPaths.NAMES.containsMatchIn(command)) {
-            line.unfollowed.distinct().forEach { found.ask("the guard cannot follow the line: $it") }
+    private fun refusals(parts: List<CommandText.Part>): List<Refusal> =
+        parts.flatMap { part -> listOfNotNull(noVerify(part), hooksPath(part)) } + listOfNotNull(folderWrite(parts))
+
+    // ADR-015 a word push after a word git, or the program git-push, and after it a prefix of --no-verify from --no-v
+    // on. Git takes --no-veri and longer as a unique prefix and refuses the shorter ones as ambiguous
+    private fun noVerify(part: CommandText.Part): Refusal? {
+        val words = part.words.map(::bare)
+        val names = words.map { it.substringAfterLast('/') }
+        val git = names.indexOf(GIT)
+        val push =
+            names.indices.firstOrNull { index ->
+                names[index] == "git-push" || (words[index] == PUSH && git in 0 until index)
+            } ?: return null
+        val option = words.drop(push + 1).firstOrNull { it.length >= SHORTEST && NO_VERIFY.startsWith(it) }
+        return option?.let { Refusal.noVerify(part.text, it) }
+    }
+
+    // ADR-015 in a part with the word git, a word that sets core.hooksPath with =, as -c and --config-env do, the
+    // key after -c or --config-env, and the key after the word config, unless git config reads it or sets the hooks
+    // folder
+    private fun hooksPath(part: CommandText.Part): Refusal? {
+        val words = part.words.map(::bare)
+        if (words.none { it.substringAfterLast('/') == GIT }) return null
+        val config = words.indexOf("config")
+        val changed by lazy { changes(words.drop(config + 1)) }
+        return words.indices.firstNotNullOfOrNull { index ->
+            val word = words[index].lowercase()
+            when {
+                KEY !in word -> {
+                    null
+                }
+
+                '=' in word || words.getOrNull(index - 1) in SETTERS -> {
+                    Refusal.hooksPathWord(part.text, words[index], plain(hooks))
+                }
+
+                word == KEY && config in 0 until index && changed -> {
+                    Refusal.gitConfig(part.text, plain(hooks))
+                }
+
+                else -> {
+                    null
+                }
+            }
         }
-        return found.decision(event.client, push, event.canAsk)
     }
 
-    // ADR-016 the line goes to the user when its checks end after the deadline of the line
-    private fun checks(
-        commands: List<ShellLine.Command>,
-        places: List<Path?>,
-        found: Answers,
-        deadline: ShellCommands.Deadline
-    ) {
-        // ADR-016 the line holds review-record and --maintainer in the words of commands other than git, also in an
-        // assignment or a program text. git does not run its words, such as the message of a commit
-        val texts = commands.filter { GitCommand.of(it.words) == null }.flatMap { it.words + it.environment }
-        if (texts.any { REVIEW_RECORD in it } && texts.any { MAINTAINER in it }) found.refuse(Answers.MAINTAINER)
-        val git = GitWrites(GitHooksPath.of(configOf(root)), common, home)
-        commands.forEachIndexed { index, run -> git.check(run, places[index], found) }
-        GuardedPaths(common, home).check(commands, places, found)
-        if (deadline.passed) found.ask(late(deadline))
+    // ADR-015 whether git config changes core.hooksPath to another value than the hooks folder, or removes it
+    private fun changes(arguments: List<String>): Boolean {
+        val key = arguments.indexOfFirst { it.equals(KEY, ignoreCase = true) }
+        val before = arguments.take(key)
+        val after = arguments.drop(key + 1)
+        val reads = before.any { it in READS } || (after.isEmpty() && before.none { it in CHANGES })
+        val values = after.filterNot { it.startsWith("-") }
+        val sets = values.size == 1 && allowed(values.single()) && before.none { it in UNSETS }
+        return !reads && !sets
     }
 
-    // ADR-016 the guard has no reader of PowerShell. A PowerShell line that splits otherwise than in bash goes to the
-    // user when it holds a git push or a name of ProtectedPaths. So does one that writes or removes a path that a
-    // pattern or a variable gives
-    private fun powershell(
-        event: HookEvent,
-        command: String
-    ): TextGuard.Decision? {
-        val writes = POWERSHELL_WRITES.containsMatchIn(command) && POWERSHELL_OPEN.containsMatchIn(command)
-        val named = ProtectedPaths.NAMES.containsMatchIn(command) || ShellCommands.GIT_PUSH.containsMatchIn(command)
-        return if (named || writes) Answers.ask(event.client, listOf(Answers.POWERSHELL), event.canAsk) else null
+    // ADR-015 the hooks folder relative to the worktree, with or without ./ and a trailing /, or as its absolute path
+    private fun allowed(value: String): Boolean {
+        val wanted = plain(hooks)
+        if (wanted.isEmpty()) return false
+        val path = runCatching { Path.of(value) }.getOrNull()
+        return plain(value) == wanted || (path != null && path.isAbsolute && real(path) == real(root.resolve(wanted)))
+    }
+
+    // ADR-015 a command with a word that holds the name code-slop, a form of the Git directory, and a write: a command
+    // of WRITERS, sed -i, find -delete, or an output redirection into a target with the name. The refused part is the
+    // first part that writes
+    private fun folderWrite(parts: List<CommandText.Part>): Refusal? {
+        val words = parts.flatMap { it.words + it.targets }
+        val name = words.firstOrNull { NAME.containsMatchIn(it) }
+        return if (name == null || words.none { word -> directory(word) }) {
+            null
+        } else {
+            parts.firstOrNull(::writes)?.let { Refusal.folderCommand(it.text, name, folder.toString()) }
+        }
+    }
+
+    private fun directory(word: String): Boolean = GIT_DIRECTORY.containsMatchIn(word) || commonPaths.any { it in word }
+
+    private fun writes(part: CommandText.Part): Boolean {
+        val words = part.words.map(::bare)
+        val names = words.map { it.substringAfterLast('/') }
+        val sed = "sed" in names && words.any { it.startsWith("-i") || it.startsWith("--in-place") }
+        return names.any { it in WRITERS } || "-delete" in words || sed || part.targets.any(NAME::containsMatchIn)
+    }
+
+    private fun configFile(path: Path): Boolean {
+        val real = real(common)
+        val worktree = path.parent?.parent == real.resolve("worktrees") && path.fileName.toString() == WORKTREE_CONFIG
+        return path == real.resolve("config") || path == real.resolve(WORKTREE_CONFIG) || worktree
     }
 
     companion object {
-        /** The shell tools whose commands [decide] checks, as the hook events name them in lowercase. */
-        val SHELLS = setOf("bash", "powershell", "monitor")
-
-        /** The edit tools whose paths [decide] checks, as the hook events name them in lowercase. */
-        val EDITS = setOf("edit", "write", "multiedit", "notebookedit", "apply_patch")
-
-        private fun late(deadline: ShellCommands.Deadline): String =
-            "the guard did not end its checks within ${deadline.seconds} seconds"
-
-        // ADR-016 whether a text is that of the runner or the shell sampler of code-slop, unchanged, which run only the
-        // CLI with their arguments. Both texts contain code-slop, so the guard opens the jar for their texts only for a
-        // script that contains it
-        private fun cliScripts(config: () -> Config): (String) -> Boolean {
-            val scripts by lazy { VendoredTexts.cliScripts(config()) }
-            return { text -> CODE_SLOP in text && text in scripts }
+        // ADR-015 the real path of a path that may not exist yet, through the real path of its nearest existing parent
+        private fun real(path: Path): Path {
+            val normal = path.toAbsolutePath().normalize()
+            var base = normal
+            while (!Files.exists(base) && base.parent != null) base = base.parent
+            return runCatching { base.toRealPath().resolve(base.relativize(normal)).normalize() }.getOrDefault(normal)
         }
 
-        private const val MAINTAINER = "--maintainer"
-        private const val CODE_SLOP = "code-slop"
-        private const val REVIEW_RECORD = "review-record"
-        private const val CDPATH = "CDPATH"
-        private const val POWERSHELL = "powershell"
+        private fun plain(path: String): String = path.removePrefix("./").trimEnd('/')
 
-        // ADR-016 a line without these characters splits into the same words in bash and in PowerShell
-        private val BASH_READS_ALIKE = Regex($$"""[^$`\\@{}()<>&#]*""")
-        private val POWERSHELL_WRITES =
-            Regex(
-                """(?i)(?<![\w-])(?:remove-item|rm|del|erase|ri|rmdir|rd|move-item|mv|mi|move|copy-item|cp|cpi|""" +
-                    """copy|set-content|sc|add-content|ac|out-file|new-item|ni|rename-item|ren|rni|clear-content|""" +
-                    """clc|tee-object|tee)(?![\w-])|>"""
+        // ADR-015 a word without a variable assignment whose value is a command substitution, and without the
+        // parentheses, braces, backticks, and $ around it, so that $(git, out=$(git, and --no-verify) read as git and
+        // --no-verify
+        private fun bare(word: String): String {
+            val value = ASSIGNED.find(word)?.takeIf { it.range.first == 0 }?.let { word.substring(it.range.last + 1) }
+            return (value ?: word).trim('(', ')', '{', '}', '`', '$')
+        }
+
+        private val ASSIGNED = Regex("""[A-Za-z_][A-Za-z0-9_]*(\[[^]]*])?\+?=(?=\$\(|`)""")
+
+        private const val GIT = "git"
+        private const val PUSH = "push"
+        private const val KEY = "core.hookspath"
+        private const val NO_VERIFY = "--no-verify"
+        private const val WORKTREE_CONFIG = "config.worktree"
+        private val SHORTEST = "--no-v".length
+        private val SETTERS = setOf("-c", "--config-env")
+        private val READS = setOf("--get", "--get-all", "--get-regexp", "--get-urlmatch", "get", "-l", "--list", "list")
+        private val UNSETS = setOf("--unset", "--unset-all", "unset")
+        private val CHANGES = UNSETS + setOf("--replace-all", "--add", "-e", "--edit", "edit")
+        private val WRITERS =
+            setOf(
+                "rm",
+                "rmdir",
+                "unlink",
+                "mv",
+                "cp",
+                "ln",
+                "touch",
+                "mkdir",
+                "tee",
+                "truncate",
+                "dd",
+                "rsync",
+                "chmod"
             )
-        private val POWERSHELL_OPEN = Regex("""[*?\[$]""")
-        private const val NOTEBOOK = "notebook_path"
+
+        // ADR-015 the name of the folder, which no letter, digit, _, ., or - follows, so that code-slop-skill and
+        // code-slop.toml do not name it
+        private val NAME = Regex(Regex.escape(Session.FOLDER) + """(?![\w.-])""")
+
+        // ADR-015 .git as a name of its own, and the options of git rev-parse that print the Git directory or a path
+        // in it
+        private val GIT_DIRECTORY =
+            Regex("""(?<![\w.-])\.git(?![\w.-])|--git-dir|--git-common-dir|--absolute-git-dir|--git-path""")
     }
 }

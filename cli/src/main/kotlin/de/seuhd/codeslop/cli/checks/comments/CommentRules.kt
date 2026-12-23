@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Files
@@ -10,11 +11,12 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * The detectors of the comment rules `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` for every
- * language without a native tool. A doc comment must be short, and any other comment must be a short pointer to a
- * decision record, a document, or an external constraint. A pointer names a record by its number, so `ADR-1` names
- * `0001-cache.md`. A pointer that opens with an exemption comment may have as many lines as an external pointer. The
- * check skips a rule that `[comments] rules` leaves out.
+ * The detectors of the comment rules `comment-is-a-reference`, `short-reference`, and `short-doc-comment` for every
+ * language without a tool. A doc comment must be short, and any other comment must be a short reference to an ADR, a
+ * document, or an external constraint. A reference names a record by its number, so `ADR-1` names
+ * `0001-cache.md`, or a record of a repository of `adr-repositories` by its name and number. A reference that opens
+ * with a suppression comment may have as many lines as an external reference. The check skips a rule that
+ * `[comments] rules` leaves out.
  */
 class CommentRules(
     private val root: Path,
@@ -26,29 +28,35 @@ class CommentRules(
     private val external = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+ \S""")
     private val linkAndWord = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+\s+\S+\s*$""")
     private val adrIds: Set<String> by lazy { adrIds() }
+    private val otherRecord =
+        policy.adrRepositories.takeIf { it.isNotEmpty() && "adr" in policy.references }?.let { names ->
+            Regex("^(?:" + names.joinToString("|", transform = Regex::escape) + """) ADR[- ]\d+\b""")
+        }
     private val anchors = mutableMapOf<String, Set<String>>()
 
-    /** Returns the message of the violation of [group], or null when it has none. */
-    fun check(group: CommentGroup): String? {
+    /** Returns the issue of [group] without a path, with its kind and the first line of [group], or null. */
+    fun check(group: CommentGroup): Issue? {
         val lines = group.text
-        return when {
-            exempt(group) || lines.isEmpty() -> null
-            group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
-            else -> pointer(lines, externalPointerStart(group) != null)
-        }
+        val found =
+            when {
+                exempt(group) || lines.isEmpty() -> null
+                group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
+                else -> reference(lines, externalReferenceStart(group) != null)
+            }
+        return found?.let { (kind, message) -> Issue("", group.line, message, kind = kind) }
     }
 
     /**
-     * The file line on which the external pointer of [group] starts with the prefix, the link, and the first word of
-     * the reason, or null when [group] is not an external pointer.
+     * The file line on which the external reference of [group] starts with the prefix, the link, and the first word
+     * of the reason, or null when [group] is not an external reference.
      */
-    fun externalPointerStart(group: CommentGroup): Int? {
-        val first = group.lines.indices.firstOrNull { !group.directives[it] && !group.exemptions[it] }
-        val pointer = !exempt(group) && !group.isDoc && "external" in policy.pointers
-        return first?.takeIf { pointer && external.containsMatchIn(group.lines[it]) }?.let { group.textLines[it] }
+    fun externalReferenceStart(group: CommentGroup): Int? {
+        val first = group.lines.indices.firstOrNull { !group.directives[it] && !group.suppressions[it] }
+        val reference = !exempt(group) && !group.isDoc && "external" in policy.references
+        return first?.takeIf { reference && external.containsMatchIn(group.lines[it]) }?.let { group.textLines[it] }
     }
 
-    /** Whether [text], the first line of an external pointer, holds only the link and the first word. */
+    /** Whether [text], the first line of an external reference, holds only the link and the first word. */
     fun holdsOnlyLinkAndWord(text: String): Boolean = linkAndWord.containsMatchIn(text)
 
     private fun exempt(group: CommentGroup): Boolean = group.directive && policy.directiveExemptsGroup
@@ -56,33 +64,35 @@ class CommentRules(
     private fun doc(
         group: CommentGroup,
         lines: List<String>
-    ): String? {
+    ): Pair<String, String>? {
         val count = if (policy.countBlankDocLines) lines.size else lines.count { it.isNotBlank() }
         val max = if (group.kind == CommentGroup.Kind.PACKAGE_DOC) policy.maxPackageLines else policy.maxDocLines
         return if (max != null && count > max) {
-            "the doc comment has $count lines, more than $max. Delete what the code or the name already shows, and " +
-                "move a decision into a decision record (short-doc-comment)."
+            LONG_DOC_COMMENT to
+                "the doc comment has $count lines, more than $max. Delete what the code or the name already shows, " +
+                "and move a decision into an ADR ([comments] max-doc-lines)."
         } else {
             null
         }
     }
 
-    private fun pointer(
+    private fun reference(
         lines: List<String>,
         external: Boolean
-    ): String? {
+    ): Pair<String, String>? {
         val first = lines.first()
-        val broken = if (external || "comment-is-a-pointer" !in policy.rules) null else target(first)
-        val exemption = EXEMPTION.containsMatchIn(first)
-        val max = if (policy.onePointerLine && !external && !exemption) 1 else policy.maxPointerLines
+        val broken = if (external || "comment-is-a-reference" !in policy.rules) null else target(first)
+        val suppression = SUPPRESSION.containsMatchIn(first)
+        val max = if (policy.oneReferenceLine && !external && !suppression) 1 else policy.maxReferenceLines
         return when {
             broken != null -> {
-                "$broken (comment-is-a-pointer)."
+                broken.first to "${broken.second} ([comments] references)."
             }
 
-            lines.size > max && "short-pointer" in policy.rules -> {
-                "the comment has ${lines.size} lines, more than $max. Move the explanation into the record " +
-                    "that it points to (short-pointer)."
+            lines.size > max && "short-reference" in policy.rules -> {
+                LONG_REFERENCE to
+                    "the comment has ${lines.size} lines, more than $max. Move the explanation into the record " +
+                    "that it refers to ([comments] max-reference-lines)."
             }
 
             else -> {
@@ -91,11 +101,15 @@ class CommentRules(
         }
     }
 
-    private fun target(first: String): String? {
-        val adr = (if ("adr-draft" in policy.pointers) ADR_OR_DRAFT else ADR).find(first)
-        val doc = if ("doc" in policy.pointers) DOC.find(first) else null
+    private fun target(first: String): Pair<String, String>? {
+        val adr = (if ("adr-draft" in policy.references) ADR_OR_DRAFT else ADR).find(first)
+        val doc = if ("doc" in policy.references) DOC.find(first) else null
         return when {
-            adr != null && "adr" in policy.pointers -> {
+            otherRecord?.containsMatchIn(first) == true -> {
+                null
+            }
+
+            adr != null && "adr" in policy.references -> {
                 record(adr)
             }
 
@@ -104,18 +118,20 @@ class CommentRules(
             }
 
             else -> {
-                "the comment is not a pointer. Delete it, or encode a rule as a type, a test, or a check, and point " +
-                    "to the reason with ${forms()}"
+                NOT_A_REFERENCE to
+                    "the comment is not a reference. Delete it, or encode a rule as a type, a test, or a check, " +
+                    "and refer to the reason with ${forms()}"
             }
         }
     }
 
-    private fun record(adr: MatchResult): String? {
+    private fun record(adr: MatchResult): Pair<String, String>? {
         val id = key(adr.groupValues.drop(1).first { it.isNotEmpty() })
         return when {
             adrDirectory == null -> {
-                "the pointer names ${adr.value}, but none of ${CommentPolicy.ADR_DIRECTORIES.joinToString()} " +
-                    "exists. Set [comments] adr-directory to the folder of the decision records"
+                MISSING_RECORD to
+                    "the reference names ${adr.value}, but none of ${CommentPolicy.ADR_DIRECTORIES.joinToString()} " +
+                    "exists. Set [comments] adr-directory to the folder of the ADRs"
             }
 
             id in adrIds -> {
@@ -123,7 +139,7 @@ class CommentRules(
             }
 
             else -> {
-                "the pointer names ${adr.value}, which is not in $adrDirectory/"
+                MISSING_RECORD to "the reference names ${adr.value}, which is not in $adrDirectory/"
             }
         }
     }
@@ -131,20 +147,20 @@ class CommentRules(
     private fun document(
         path: String,
         anchor: String
-    ): String? {
+    ): Pair<String, String>? {
         val file =
             try {
-                RepositoryPaths.resolve(root, path, "the pointer")
+                RepositoryPaths.resolve(root, path, "the reference")
             } catch (_: UnsafePathException) {
                 null
             }
         return when {
             file == null || !file.isRegularFile() -> {
-                "the pointer names $path, which does not exist"
+                MISSING_DOCUMENT to "the reference names $path, which does not exist"
             }
 
             anchor.isNotEmpty() && anchor !in anchors.getOrPut(path) { slugs(file.readText()) } -> {
-                "the pointer names $path#$anchor, but $path has no heading with this anchor"
+                MISSING_HEADING to "the reference names $path#$anchor, but $path has no heading with this anchor"
             }
 
             else -> {
@@ -155,9 +171,10 @@ class CommentRules(
 
     private fun forms(): String =
         listOfNotNull(
-            "'ADR-<number> <text>'".takeIf { "adr" in policy.pointers },
-            "'<file>.md#<anchor> <text>'".takeIf { "doc" in policy.pointers },
-            "'${policy.externalPrefix}<link> <reason>'".takeIf { "external" in policy.pointers }
+            "'ADR-<number> <text>'".takeIf { "adr" in policy.references },
+            "'<repository> ADR-<number> <text>'".takeIf { otherRecord != null },
+            "'<file>.md#<anchor> <text>'".takeIf { "doc" in policy.references },
+            "'${policy.externalPrefix}<link> <reason>'".takeIf { "external" in policy.references }
         ).let { if (it.size > 1) it.dropLast(1).joinToString() + " or " + it.last() else it.joinToString() }
 
     private fun adrIds(): Set<String> {
@@ -182,8 +199,14 @@ class CommentRules(
     }
 
     companion object {
+        private const val LONG_DOC_COMMENT = "long-doc-comment"
+        private const val LONG_REFERENCE = "long-reference"
+        private const val NOT_A_REFERENCE = "comment-that-is-not-a-reference"
+        private const val MISSING_RECORD = "reference-to-missing-record"
+        private const val MISSING_DOCUMENT = "reference-to-missing-document"
+        private const val MISSING_HEADING = "reference-to-missing-heading"
         private val ADR = Regex("""^ADR[- ](\d+)\b""")
-        private val EXEMPTION = Regex("""code-slop:\s*allow(?:-file)?\b""")
+        private val SUPPRESSION = Regex("""code-slop:\s*allow(?:-file)?\b""")
         private val ADR_OR_DRAFT = Regex("""^ADR(?:[- ](\d+)|-([a-z][a-z0-9-]*-\d{2}))\b""")
         private val ADR_FILE = Regex("""^(\d+)-.*\.md$""")
         private val DRAFT_FILE = Regex("""^([a-z][a-z0-9-]*-\d{2})-[a-z0-9-]+\.md$""")

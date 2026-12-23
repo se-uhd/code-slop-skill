@@ -12,11 +12,14 @@
 build/
 .kotlin/
 
-# Local Claude Code state, such as settings.local.json and worktrees/. The project settings, which run the hooks, and the
-# launcher of the hooks are committed.
+# The local state of an agent client below .claude/, such as settings.local.json and worktrees/. The client
+# configuration settings.json, which calls the hook commands, is committed.
 .claude/*
 !.claude/settings.json
-!.claude/hooks/
-.claude/hooks/*
-!.claude/hooks/code-slop-hook.sh
 
+
+# The packages of markdownlint-cli2, which scripts/lint-markdown-files.sh installs with npm ci.
+config/markdownlint/node_modules/
+
+# The bytecode that Python writes when check_commit_range.py in .ai-slop/ imports check_commit_format.py.
+.ai-slop/__pycache__/

@@ -89,12 +89,11 @@ class TemplatesTest {
     }
 
     @Test
-    fun `a shell string shows its command substitutions as code, and keeps its expansions of variables as text`() {
+    fun `a shell string shows its command substitutions as code, and keeps other expansions as text`() {
         val file = file("shell", $$": \"a $(sleep 1) b `date` c ${x:-'d'} $((1 + 2))\"\n")
 
-        assertThat(file.code).contains("$(sleep 1)", "`date`", "$((1 + 2))").doesNotContain("x:-")
-        assertThat(strings(file)).containsExactly("a ", " b ", $$" c ${x:-'d'} ", "")
-        assertThat(ShellCommands(file).commands(1).map { it.text }).containsExactly(file.text.trim())
+        assertThat(file.code).contains("sleep 1", "(1 + 2)").doesNotContain("x:-", "date")
+        assertThat(strings(file)).containsExactly("a ", $$" b `date` c ${x:-'d'} ", "")
     }
 
     @Test
@@ -131,70 +130,36 @@ class TemplatesTest {
     }
 
     @Test
-    fun `a heredoc body shows its command substitutions as code, and keeps the rest as text`() {
-        val text =
-            $$"cat <<EOF\na $(sleep 1) b `date` c $((1 + 2)) \\$(no) \\`no\\` ${x:-y} \"q\" 'r'\nEOF\necho end\n"
-        val file = file("shell", text)
+    fun `a heredoc body is one string up to the line of its delimiter, also with substitutions`() {
+        val file = file("shell", "cat <<EOF\na $(sleep 1) b\nEOF\necho end\n")
+        val tokens = file.tokens
 
-        assertThat(file.code).contains("$(sleep 1)", "`date`", "$((1 + 2))", "echo end").doesNotContain("no", "x:-")
-        assertThat(strings(file)).containsExactly("a ", " b ", " c ", $$" \\$(no) \\`no\\` ${x:-y} \"q\" 'r'\n")
-        assertThat(rendered(file)).startsWith("cat < < EOF \"a \" $ ( sleep 1 ) \" b \"").endsWith("EOF echo end")
-    }
-
-    @Test
-    fun `a heredoc with a quoted or escaped delimiter keeps its substitutions as text`() {
-        for (open in listOf("<<'EOF'", "<<\"EOF\"", "<<\\EOF", "<< 'EOF'")) {
-            val file = file("shell", "cat $open\na $(sleep 1) b\nEOF\n")
-
-            assertThat(file.code).describedAs(open).doesNotContain("sleep")
-            assertThat(rendered(file)).describedAs(open).contains("\"a $(sleep 1) b\n\"")
-        }
+        assertThat(strings(file)).containsExactly("a $(sleep 1) b\n")
+        assertThat(file.code).contains("echo end").doesNotContain("sleep")
+        assertThat(
+            tokens.literals.among(tokens.indices).map { tokens.literals.text(it) }
+        ).containsExactly("a $(sleep 1) b\n")
     }
 
     @Test
     fun `the body of a heredoc ends at the line of its delimiter, after the tabs that dash strips`() {
-        val dash = file("shell", "\tcat <<-EOF\n\t$(date)\n\t\tEOF\necho $(pwd)\n")
-        val plain = file("shell", "cat <<EOF\n\tEOF\nEOF \n$(date)\nEOF\necho end\n")
+        val dash = file("shell", "\tcat <<-EOF\n\tx\n\t\tEOF\necho $(pwd)\n")
+        val plain = file("shell", "cat <<EOF\n\tEOF\nEOF \nx\nEOF\necho end\n")
         val spaces = file("shell", "cat <<-EOF\n  EOF\nEOF\necho end\n")
 
-        assertThat(strings(dash)).containsExactly("\t", "\n")
-        assertThat(dash.code).contains("$(date)", "echo $(pwd)")
-        assertThat(strings(plain)).containsExactly("\tEOF\nEOF \n", "\n")
-        assertThat(plain.code).contains("$(date)", "echo end")
+        assertThat(strings(dash)).containsExactly("\tx\n")
+        assertThat(dash.code).contains("echo", "pwd")
+        assertThat(strings(plain)).containsExactly("\tEOF\nEOF \nx\n")
+        assertThat(plain.code).contains("echo end")
         assertThat(strings(spaces)).containsExactly("  EOF\n")
     }
 
     @Test
-    fun `the heredocs of one line follow each other, also after a substitution over two lines`() {
-        val file = file("shell", "cat <<A - <<B\n$(echo\nx)\nA\nb $(date)\nB\necho end\n")
+    fun `the heredocs of one line follow each other, and a here-string opens none`() {
+        val file = file("shell", "cat <<A - <<B\na\nA\nb\nB\ngrep x <<<\"\$y\"\necho end\n")
 
-        assertThat(strings(file)).containsExactly("", "\n", "b ", "\n")
-        assertThat(file.unquoted.map { file.text.substring(it.range) }).containsExactly("$(echo\nx)\n", "b $(date)\n")
-        assertThat(file.code).contains("$(echo\nx)", "$(date)", "echo end")
-    }
-
-    @Test
-    fun `a substitution in a heredoc body ends with the body, and a heredoc in it has a body of its own`() {
-        val open = file("shell", "cat <<EOF\n$(echo 'a\nEOF\necho end\n")
-        val nested = file("shell", "cat <<A\n$(cat <<B\ninner $(date)\nB\n)\nA\n# done\n")
-
-        assertThat(open.code).contains("echo end")
-        assertThat(rendered(open)).endsWith("EOF echo end")
-        assertThat(strings(nested)).containsExactly("", "inner ", "\n", "\n")
-        assertThat(nested.code).contains("$(date)")
-        assertThat(nested.comments.map { nested.text.substring(it.range) }).containsExactly("# done")
-        assertThat(file("shell", "cat <<A\n$(cat <<B)\nA\necho end\n").code).contains("echo end")
-    }
-
-    @Test
-    fun `the body of a heredoc is a literal with its substitutions, and one without them is one string token`() {
-        val tokens = file("shell", "cat <<EOF\nhello\nEOF\ncat <<EOF\nRead $(wc -l < f) lines\nEOF\n").tokens
-        val literals = tokens.literals.among(tokens.indices)
-
-        assertThat(literals.map { tokens.literals.text(it) }).containsExactly("hello\n", "Read $(wc -l < f) lines\n")
-        assertThat(tokens.render(literals.first())).isEqualTo("\"hello\n\"")
-        assertThat(ShellCommands(file("shell", "cat <<EOF\nrm -rf $(pwd) now\nEOF\n")).commands(2).map { it.words })
-            .containsExactly(listOf("$(pwd)"))
+        assertThat(file.unquoted.map { file.text.substring(it.range) }).containsExactly("a\n", "b\n")
+        assertThat(file.code).contains("grep x", "echo end")
     }
 
     companion object {

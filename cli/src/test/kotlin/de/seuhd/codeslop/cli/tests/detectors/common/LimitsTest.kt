@@ -6,7 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
 /**
- * The constant names that `boundary-from-production-constant` reads as limits in every language. Such a name contains a
+ * The constant names that `production-logic-in-test` reads as limits in every language. Such a name contains a
  * limit word, ends with a plural unit of time after another part, or starts with a configuration prefix. The names come
  * from seuhd-infra, pi-mattermost, pi-mail, and campus-coffee-consumption on 2026-12-03.
  */

@@ -9,15 +9,13 @@ tasks.named("check") {
     )
 }
 
-// ADR-008 the three jars in the release layout, so that a consumer can test a build before it is released
-tasks.register<Copy>("localRelease") {
+// ADR-001 the two jars in the release layout, so that a consumer can test a build before it is released
+tasks.register<Copy>("copyReleaseJars") {
     group = "distribution"
-    description =
-        "Copies the jars of cli, detekt, and models to build/release/<version>/, as a GitHub release has them."
+    description = "Copies the jars of cli and detekt to build/release/<version>/, as a GitHub release has them."
     from(
         project(":cli").tasks.named("shadowJar"),
-        project(":detekt").tasks.named("jar"),
-        project(":models").tasks.named("jar")
+        project(":detekt").tasks.named("jar")
     )
     into(layout.buildDirectory.dir("release/${project.version}"))
 }

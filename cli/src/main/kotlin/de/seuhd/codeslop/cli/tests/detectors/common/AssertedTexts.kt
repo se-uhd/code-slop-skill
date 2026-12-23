@@ -2,10 +2,8 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
-import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Span
-import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.backward
@@ -13,6 +11,7 @@ import de.seuhd.codeslop.cli.lang.continues
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.shell.ShellCommand
 import de.seuhd.codeslop.cli.tests.PhraseIndex
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -38,7 +37,10 @@ internal object AssertedTexts {
     private const val REFUTE = "refute"
     private const val GREP = "grep"
 
-    const val PRODUCTION_TEXT = "repeats-production-text"
+    const val PRODUCTION_TEXT = "fragile-test"
+
+    // External: https://www.dictionary.com/browse/several prose of several words, "being more than two but fewer
+    // than many"
     const val PRODUCTION_TEXT_MIN_WORDS = 3
 
     /**
@@ -72,15 +74,15 @@ internal object AssertedTexts {
         file: SourceFile,
         context: ScanContext
     ): List<Pair<Span, List<Part>>> {
-        val shell = file.language.syntax is Syntax.Shell
+        val shell = file.language.id == SHELL
         val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
         val compared = if (shell) shell(file) else code(file, testify, context.searchesOf(file.language.id))
         val absent = AbsentTexts.of(file, testify, context.searches(file))
         val excluded = Ranges(absent)
         val tests = lazy { TestSpans(file) }
         val arguments = Ranges(compared.inputs)
-        val given = Ranges(compared.inputs + LocalValues.of(file, compared.names, tests).map { it.range })
-        val locals = LocalValues.of(file, compared.reads, tests)
+        val given = Ranges(compared.inputs + LocalVariables.of(file, compared.names, tests).map { it.range })
+        val locals = LocalVariables.of(file, compared.reads, tests)
         val expected = locals.filter { local -> local.reads.any { it !in excluded } }
         val ranges =
             Ranges(
@@ -105,12 +107,11 @@ internal object AssertedTexts {
                 }
             Inputs(file, checks, tests.value, file.strings.filter { it.start in given })
         }
-        val templates = file.parts.map { it.template }.distinct()
+        val templates = OuterTemplates(file.parts.map { it.template })
         return file.strings
             .filter { span -> span.start in ranges && span.start !in excluded && span.start !in arguments }
-            .groupBy { span ->
-                templates.filter { span.start >= it.start && span.end <= it.end }.minByOrNull { it.start }
-            }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
+            .groupBy(templates::around)
+            .flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
             .map { spans ->
                 spans.first() to
                     spans.flatMap { span ->
@@ -130,7 +131,7 @@ internal object AssertedTexts {
     private fun code(
         file: SourceFile,
         testify: TestifyAssertions.Objects?,
-        library: Profile.Searches
+        library: Profile.Queries
     ): Compared {
         val tokens = file.tokens
         val reserved = file.language.reserved
@@ -253,18 +254,19 @@ internal object AssertedTexts {
     }
 
     private fun shell(file: SourceFile): Compared {
-        val commands = file.shellCommands
-        val all = commands.lines.indices.flatMap { commands.commands(it + 1) }
+        val commands = file.shellTree.commands
+        val all = commands.filter { it.statement.substitution == null }
         val compared =
             all.map { command ->
+                val spans = command.arguments.map { it.range }
                 when {
                     command.name.startsWith(ASSERT) -> {
                         val signature = AssertionSignatures.of(SHELL, command.name, testify = false)
-                        signature.values(command.argumentSpans, null).let { it to it }
+                        signature.values(spans, null).let { it to it }
                     }
 
-                    check(command, present = true) -> {
-                        listOf(command.offset until command.end) to command.argumentSpans
+                    check(command, present = true, negated = command.statement.negated) -> {
+                        listOf(command.start until command.end) to spans
                     }
 
                     else -> {
@@ -277,8 +279,8 @@ internal object AssertedTexts {
         val checks =
             all
                 .filter { it.name.startsWith(ASSERT) || it.name.startsWith(REFUTE) || check(it, present = false) }
-                .map { it.offset until it.end }
-        val searches = all.filter { it.running.firstOrNull() == GREP }.map { it.offset until it.end }.toSet()
+                .map { it.start until it.end }
+        val searches = all.filter { it.name == GREP }.map { it.start until it.end }.toSet()
         val arguments = CallInputs.shell(commands, values - searches)
         return Compared(
             values,
@@ -290,12 +292,13 @@ internal object AssertedTexts {
     }
 
     private fun check(
-        command: ShellCommands.Command,
-        present: Boolean
+        command: ShellCommand,
+        present: Boolean,
+        negated: Boolean = false
     ): Boolean {
-        val words = command.running
-        val name = words.firstOrNull().orEmpty()
-        val grep = name == GREP && (!present || ("-v" !in words && !command.negated))
+        val words = command.words.map { it.value.orEmpty() }
+        val name = command.name
+        val grep = name == GREP && (!present || ("-v" !in words && !negated))
         val test = name in setOf("[", "[[", "test") && (!present || !AbsentTexts.absent(command))
         return test || grep
     }
@@ -321,6 +324,26 @@ private class Compared(
 )
 
 private fun Tokens.offsets(range: IntRange): IntRange = this[range.first].start until this[range.last].end
+
+private class OuterTemplates(
+    templates: List<Span>
+) {
+    private val outer = mutableListOf<Span>()
+    private val starts: IntArray
+
+    init {
+        for (template in templates.distinct().sortedBy { it.start }) {
+            if (outer.isEmpty() || template.start >= outer.last().end) outer += template
+        }
+        starts = IntArray(outer.size) { outer[it].start }
+    }
+
+    fun around(span: Span): Span? {
+        val found = starts.binarySearch(span.start)
+        val index = if (found >= 0) found else -found - 2
+        return outer.getOrNull(index)?.takeIf { span.end <= it.end }
+    }
+}
 
 internal class Ranges(
     ranges: List<IntRange>

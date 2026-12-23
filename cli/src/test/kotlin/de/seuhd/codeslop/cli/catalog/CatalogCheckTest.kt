@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.catalog
 
-import de.seuhd.codeslop.cli.check.AvoidedWords
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -23,7 +23,7 @@ class CatalogCheckTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Finding> = emptyList()
+        ): List<DetectorIssue> = emptyList()
     }
 
     private fun write(
@@ -36,16 +36,19 @@ class CatalogCheckTest {
 
     private fun documents(vararg detectors: Detector): Map<String, String> {
         val resources = Resources(plugin)
-        return CatalogDocs(Catalog.load(resources), Profile.load(resources), detectors.toList(), resources).render()
+        return CatalogDocs(Catalog.load(resources), Profile.load(resources), detectors.toList()).render()
     }
 
-    private fun violations(
+    private fun found(
         vararg detectors: Detector,
         documents: Map<String, String> = documents(*detectors)
-    ): List<String> {
-        val check = CatalogCheck(Resources(plugin), detectors.toList(), emptyList(), Languages.all)
-        return check.check(documents).violations.map { it.toString() }
-    }
+    ): List<Issue> =
+        CatalogCheck(Resources(plugin), detectors.toList(), emptyList(), Languages.all).check(documents).issues
+
+    private fun issues(
+        vararg detectors: Detector,
+        documents: Map<String, String> = documents(*detectors)
+    ): List<String> = found(*detectors, documents = documents).map { it.copy(kind = "").toString() }
 
     private fun rule(
         id: String,
@@ -53,86 +56,239 @@ class CatalogCheckTest {
         extra: String = ""
     ) = "[[rule]]\nid = \"$id\"\ntitle = \"A rule\"\ndetection = \"$detection\"\n$extra"
 
-    private fun entry(id: String) = "[[rule]]\nid = \"$id\"\nbad = 'a'\ngood = 'b'\n"
+    private fun variation(
+        id: String?,
+        title: String,
+        detection: String,
+        extra: String = ""
+    ) = "[[rule.variation]]\n" + id?.let { "id = \"$it\"\n" }.orEmpty() +
+        "title = \"$title\"\ndetection = \"$detection\"\n$extra"
 
-    private fun notApplicable(id: String) = "[[not-applicable]]\nid = \"$id\"\nreason = \"r\"\n"
+    private fun entry(
+        id: String,
+        variation: String? = null
+    ) = "[[rule]]\nid = \"$id\"\n" + variation?.let { "variation = \"$it\"\n" }.orEmpty() + "bad = 'a'\ngood = 'b'\n"
+
+    private fun notApplicable(
+        id: String,
+        variation: String? = null
+    ) = "[[not-applicable]]\nid = \"$id\"\n" + variation?.let { "variation = \"$it\"\n" }.orEmpty() + "reason = \"r\"\n"
 
     @Test
     fun `accepts layers that refer to each other`() {
-        write("rules/tests.toml", rule("runner-skips-test-form") + rule("undiscovered-test"))
+        write("rules/tests.toml", rule("neverfail-test") + rule("undiscovered-test"))
         write(
             "profiles/kotlin/junit5/profile.toml",
-            entry("runner-skips-test-form") + notApplicable("undiscovered-test")
+            entry("neverfail-test") + notApplicable("undiscovered-test")
         )
 
-        assertThat(violations(Fake("runner-skips-test-form", "kotlin/junit5"))).isEmpty()
+        assertThat(issues(Fake("neverfail-test", "kotlin/junit5"))).isEmpty()
+    }
+
+    @Test
+    fun `reports an unknown default of a rule and a default of any variation`() {
+        write(
+            "rules/review.toml",
+            rule("defect", "judgment", "default = \"maybe\"\n") +
+                variation(null, "A wrong value", "judgment", "default = \"off\"\n") +
+                rule("injection", "judgment", "default = \"on\"\n") +
+                variation("path-traversal", "A path outside the root", "judgment", "default = \"off\"\n") +
+                variation("symlink-traversal", "A link outside the root", "judgment", "default = \"never\"\n")
+        )
+
+        val issues = issues().filter { "default" in it }
+
+        assertThat(found().filter { "default" in it.message }.map { it.kind })
+            .containsOnly("invalid-rule-field")
+            .hasSize(4)
+        assertThat(issues).satisfiesExactlyInAnyOrder(
+            { assertThat(it).startsWith("rules/review.toml: defect:").contains("maybe") },
+            { assertThat(it).startsWith("rules/review.toml: defect, variation \"A wrong value\":") },
+            { assertThat(it).startsWith("rules/review.toml: injection, variation \"A path outside the root\":") },
+            { assertThat(it).startsWith("rules/review.toml: injection, variation \"A link outside the root\":") }
+        )
+        val catalog = Catalog.load(Resources(plugin))
+        assertThat(listOf("injection", "path-traversal", "defect").map(catalog::enabledByDefault))
+            .containsExactly(true, true, true)
+    }
+
+    @Test
+    fun `reports a tool without a name and a variation that a tool decides and a detector reports`() {
+        write(
+            "rules/tests.toml",
+            rule("neverfail-test", "judgment") + variation(null, "A focused test", "deterministic") +
+                variation(null, "A skipped test", "judgment")
+        )
+        val native = "[[native]]\ntool = \"lint\"\ncovers = [\"neverfail-test\"]\nvariations = [\"A focused test\"]\n"
+        write(
+            "profiles/kotlin/junit5/profile.toml",
+            native + "configured = [{ file = \"lint.yml\" }]\n" + entry("neverfail-test", "A focused test") +
+                "[[native]]\ncovers = []\n"
+        )
+
+        val issues = issues(Fake("neverfail-test", "kotlin/junit5")).filter { "tool" in it }
+        val kinds = found(Fake("neverfail-test", "kotlin/junit5")).filter { "tool" in it.message }.map { it.kind }
+
+        assertThat(kinds).containsExactlyInAnyOrder("detector-of-tool-variation", "tool-without-name")
+
+        assertThat(issues).satisfiesExactlyInAnyOrder(
+            { assertThat(it).startsWith("profiles/kotlin/junit5/profile.toml: ").contains("lint", "A focused test") },
+            { assertThat(it).startsWith("profiles/kotlin/junit5/profile.toml: ").doesNotContain("lint") }
+        )
     }
 
     @Test
     fun `reports unknown rules and profiles, missing examples, and missing coverage`() {
-        write("rules/tests.toml", rule("runner-skips-test-form") + rule("undiscovered-test"))
+        write("rules/tests.toml", rule("neverfail-test") + rule("undiscovered-test"))
         write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"X9\"\n")
 
-        val violations =
-            violations(
-                Fake("runner-skips-test-form", "kotlin/junit5"),
+        val issues =
+            issues(
+                Fake("neverfail-test", "kotlin/junit5"),
                 Fake("callback-assertion-never-runs", "kotlin/other")
             )
 
-        assertThat(violations).anyMatch { "unknown rule callback-assertion-never-runs" in it }
-        assertThat(violations).anyMatch { "unknown profile kotlin/other" in it }
-        assertThat(violations).anyMatch { "unknown rule X9" in it }
-        assertThat(violations).anyMatch { "no bad and good example of runner-skips-test-form" in it }
-        assertThat(violations).anyMatch { "no detector of undiscovered-test" in it }
+        assertThat(
+            found(Fake("neverfail-test", "kotlin/junit5"), Fake("callback-assertion-never-runs", "kotlin/other"))
+                .map { it.kind }
+        ).contains("detector-of-unknown-rule", "unknown-profile-reference", "detector-without-examples")
+        assertThat(issues).anyMatch { "unknown rule callback-assertion-never-runs" in it }
+        assertThat(issues).anyMatch { "unknown profile kotlin/other" in it }
+        assertThat(issues).anyMatch { "unknown rule X9" in it }
+        assertThat(issues).anyMatch { "no bad and good example of neverfail-test" in it }
+        assertThat(issues).anyMatch { "no detector of undiscovered-test" in it }
+    }
+
+    @Test
+    fun `names an uncovered variation by its rule ID alone where no other variation reports the rule ID`() {
+        write("rules/tests.toml", rule("flaky-test", "judgment") + variation(null, "A clock", "deterministic"))
+        write("profiles/kotlin/jvm/profile.toml", "")
+
+        val issues = issues().filter { it.startsWith("profiles/kotlin/jvm/profile.toml: ") }
+
+        assertThat(issues)
+            .singleElement()
+            .asString()
+            .contains("flaky-test")
+            .doesNotContain("A clock")
     }
 
     @Test
     fun `reports a profile without a detector although another profile of its language has one`() {
-        write("rules/tests.toml", rule("retry-hides-flaky-test"))
-        write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n" + entry("retry-hides-flaky-test"))
+        write("rules/tests.toml", rule("neverfail-test"))
+        write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n" + entry("neverfail-test"))
         write("profiles/typescript/vitest/profile.toml", "markers = ['vitest']\n")
 
-        val violations = violations(Fake("retry-hides-flaky-test", "typescript/jest"))
+        val issues = issues(Fake("neverfail-test", "typescript/jest"))
 
-        assertThat(violations).hasSize(1)
+        assertThat(issues).hasSize(1)
         assertThat(
-            violations.single()
-        ).startsWith("profiles/typescript/vitest/profile.toml: ").contains("retry-hides-flaky-test")
+            issues.single()
+        ).startsWith("profiles/typescript/vitest/profile.toml: ").contains("neverfail-test")
     }
 
     @Test
     fun `lets a profile for every file of a language cover the others with its detectors and its reasons`() {
-        write("rules/tests.toml", rule("fixed-sleep") + rule("assertion-not-awaited") + rule("skip-without-reason"))
-        write("profiles/kotlin/jvm/profile.toml", entry("fixed-sleep") + notApplicable("assertion-not-awaited"))
-        write("profiles/kotlin/junit5/profile.toml", "markers = ['org.junit']\n" + entry("skip-without-reason"))
+        write("rules/tests.toml", rule("fixed-wait") + rule("assertion-not-awaited") + rule("neverfail-test"))
+        write("profiles/kotlin/jvm/profile.toml", entry("fixed-wait") + notApplicable("assertion-not-awaited"))
+        write("profiles/kotlin/junit5/profile.toml", "markers = ['org.junit']\n" + entry("neverfail-test"))
 
         assertThat(
-            violations(Fake("fixed-sleep", "kotlin/jvm"), Fake("skip-without-reason", "kotlin/junit5"))
+            issues(Fake("fixed-wait", "kotlin/jvm"), Fake("neverfail-test", "kotlin/junit5"))
         ).isEmpty()
     }
 
     @Test
     fun `covers a profile for every file by the others of its language, and every profile by a detector of all`() {
-        write("rules/tests.toml", rule("skip-without-reason") + rule("fixed-sleep"))
+        write("rules/tests.toml", rule("neverfail-test") + rule("fixed-wait"))
         write("profiles/kotlin/jvm/profile.toml", "")
         write(
             "profiles/kotlin/junit5/profile.toml",
-            "markers = ['org.junit']\n" + entry("skip-without-reason") + entry("fixed-sleep")
+            "markers = ['org.junit']\n" + entry("neverfail-test") + entry("fixed-wait")
         )
-        write("profiles/kotlin/assertj/profile.toml", "markers = ['org.assertj']\n" + entry("skip-without-reason"))
+        write("profiles/kotlin/assertj/profile.toml", "markers = ['org.assertj']\n" + entry("neverfail-test"))
         val detectors =
             arrayOf(
-                Fake("skip-without-reason", "kotlin/junit5"),
-                Fake("skip-without-reason", "kotlin/assertj"),
-                Fake("fixed-sleep", "kotlin/junit5")
+                Fake("neverfail-test", "kotlin/junit5"),
+                Fake("neverfail-test", "kotlin/assertj"),
+                Fake("fixed-wait", "kotlin/junit5")
             )
 
-        val gaps = violations(*detectors).filter { "not applicable" in it }
-        val all = violations(*detectors, Fake("fixed-sleep", Detector.ANY)).filter { "not applicable" in it }
+        val gaps = issues(*detectors).filter { "not applicable" in it }
+        val all = issues(*detectors, Fake("fixed-wait", Detector.ANY)).filter { "not applicable" in it }
 
         assertThat(gaps.map { it.substringBefore(':') })
             .containsExactly("profiles/kotlin/assertj/profile.toml", "profiles/kotlin/jvm/profile.toml")
         assertThat(all).isEmpty()
+    }
+
+    @Test
+    fun `covers each deterministic variation in each profile, and names a variation by its title`() {
+        write(
+            "rules/tests.toml",
+            rule("flaky-test", "judgment") + variation("fixed-wait", "A sleep", "deterministic") +
+                variation("fixed-wait", "A wait", "judgment") + variation(null, "A clock", "deterministic") +
+                variation(null, "A seed", "deterministic")
+        )
+        write(
+            "profiles/kotlin/jvm/profile.toml",
+            entry("fixed-wait", "A sleep") + entry("flaky-test", "A clock") + notApplicable("flaky-test", "A seed")
+        )
+        write(
+            "profiles/typescript/node/profile.toml",
+            entry("fixed-wait") + entry("flaky-test", "A coin") +
+                "[[native]]\ntool = \"lint\"\ncovers = [\"flaky-test\"]\nvariations = [\"A clock\", \"A die\"]\n"
+        )
+        val detectors =
+            arrayOf(
+                Fake("fixed-wait", "kotlin/jvm"),
+                Fake("flaky-test", "kotlin/jvm"),
+                Fake("fixed-wait", "typescript/node"),
+                Fake("flaky-test", "typescript/node")
+            )
+
+        val issues = issues(*detectors)
+        val node = issues.filter { it.startsWith("profiles/typescript/node/profile.toml: ") }
+
+        assertThat(issues).hasSameSizeAs(node).hasSize(5)
+        assertThat(node).anyMatch { "fixed-wait" in it && "\"" !in it && "(" !in it }
+        assertThat(node).anyMatch { "\"A coin\"" in it && "flaky-test" in it }
+        assertThat(node).anyMatch { "\"A die\"" in it }
+        assertThat(node).anyMatch { "fixed-wait (A sleep)" in it && "not applicable" in it }
+        assertThat(node).anyMatch { "flaky-test (A seed)" in it && "not applicable" in it }
+    }
+
+    @Test
+    fun `refuses a detector of judgment variations only, and a baseline beside a deterministic variation`() {
+        write(
+            "rules/tests.toml",
+            rule("flaky-test", "judgment") + variation(null, "A seed", "judgment") +
+                rule("fragile-test", "judgment") + variation(null, "A text", "heuristic", "baseline = true\n") +
+                variation(null, "A console", "deterministic")
+        )
+
+        val issues = issues(Fake("flaky-test", Detector.ANY))
+
+        assertThat(found(Fake("flaky-test", Detector.ANY)).map { it.path to it.kind }).contains(
+            "rules/tests.toml" to "detector-of-judgment-rule",
+            "rules/tests.toml" to "deterministic-variation-of-baseline-rule"
+        )
+        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: flaky-test: ") && "detector" in it }
+        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: fragile-test: ") && "baseline" in it }
+    }
+
+    @Test
+    fun `refuses two variations of one rule ID with the same title`() {
+        write(
+            "rules/tests.toml",
+            rule("flaky-test", "judgment") + variation(null, "A seed", "judgment") +
+                variation(null, "A seed", "judgment") + variation(null, "A clock", "judgment")
+        )
+
+        assertThat(issues().filter { "\"A seed\"" in it }).singleElement().matches { "flaky-test" in it }
+        assertThat(found().filter { "\"A seed\"" in it.message }.map { it.path to it.kind })
+            .containsExactly("rules/" to "duplicate-variation-title")
+        assertThat(issues()).noneMatch { "\"A clock\"" in it }
     }
 
     @Test
@@ -142,12 +298,12 @@ class CatalogCheckTest {
 
     @Test
     fun `counts a profile as covering a rule that a change is compared by only with its assertions or skips`() {
-        write("rules/tests.toml", rule("change-weakens-test", extra = "checked-by = [\"diff\"]\n"))
+        write("rules/tests.toml", rule("neverfail-test", extra = "checked-by = [\"diff\"]\n"))
         write("profiles/shell/bats/profile.toml", "[diff]\nskips = ['^\\s*skip\\b']\n")
         write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n[diff]\nbuild-files = ['jest.config.*']\n")
         write("profiles/typescript/playwright/profile.toml", "markers = ['@playwright/test']\n")
 
-        val gaps = violations().filter { "change-weakens-test" in it }
+        val gaps = issues().filter { "neverfail-test" in it }
 
         assertThat(gaps.map { it.substringBefore(':') })
             .containsExactly("profiles/typescript/jest/profile.toml", "profiles/typescript/playwright/profile.toml")
@@ -157,60 +313,47 @@ class CatalogCheckTest {
     fun `refuses a detection class that it does not know and a judgment rule with a detector`() {
         write(
             "rules/tests.toml",
-            rule("runner-skips-test-form", "determinstic") + "[[rule]]\nid = \"undiscovered-test\"\n" +
+            rule("neverfail-test", "determinstic") + "[[rule]]\nid = \"undiscovered-test\"\n" +
                 rule("asserts-only-own-setup", "judgment")
         )
         write("profiles/kotlin/jvm/profile.toml", entry("asserts-only-own-setup"))
 
-        val violations = violations(Fake("asserts-only-own-setup", "kotlin/jvm"))
+        val issues = issues(Fake("asserts-only-own-setup", "kotlin/jvm"))
 
-        assertThat(violations).anyMatch {
-            it.startsWith("rules/tests.toml: runner-skips-test-form:") &&
+        assertThat(found(Fake("asserts-only-own-setup", "kotlin/jvm")).map { it.kind })
+            .contains("invalid-rule-field", "detector-of-judgment-rule")
+        assertThat(issues).anyMatch {
+            it.startsWith("rules/tests.toml: neverfail-test:") &&
                 "'determinstic'" in it
         }
-        assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: undiscovered-test:") && "detection" in it }
+        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: undiscovered-test:") && "detection" in it }
         assertThat(
-            violations
+            issues
         ).anyMatch { it.startsWith("rules/tests.toml: asserts-only-own-setup:") && "detector" in it }
-    }
-
-    @Test
-    fun `reports each line of a catalog or a profile that uses a word that the repository avoids`() {
-        write(
-            "rules/tests.toml",
-            "# The gate of the tests.\n" + rule("runner-skips-test-form", "judgment", "fix = \"Keep the gate.\"\n")
-        )
-        write("profiles/kotlin/junit5/profile.toml", "title = \"The gate of JUnit\"\n")
-        val words = AvoidedWords(mapOf("gate" to "check"))
-        val check = CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all, words = words)
-
-        val violations = check.check(documents()).violations
-
-        assertThat(violations.map { "${it.path}:${it.line}" })
-            .containsExactly("rules/tests.toml:1", "rules/tests.toml:6", "profiles/kotlin/junit5/profile.toml:1")
     }
 
     @Test
     fun `reports a general rule that names a language or a tool in any field`() {
         write(
             "rules/tests.toml",
-            "[[group]]\nid = \"never-run\"\ntitle = \"Tests of Kotest\"\nevidence = \"A run of Cypress\"\n" +
+            "[[category]]\nid = \"never-run\"\ntitle = \"Tests of Kotest\"\nevidence = \"A run of Cypress\"\n" +
                 rule(
-                    "runner-skips-test-form",
+                    "neverfail-test",
                     "judgment",
-                    "group = \"never-run\"\nprinciple = \"A Kotlin-style test\"\n" +
-                        "exemption = \"code-slop: allow runner-skips-test-form in Go\"\n"
+                    "category = \"never-run\"\nprinciple = \"A Kotlin-style test\"\n" +
+                        "exemption = \"code-slop: allow neverfail-test in Go\"\n"
                 )
         )
         write("profiles/kotlin/junit5/profile.toml", "names = [\"Jupiter\"]\nmarkers = ['org.junit']\n")
-        write("rules/comments.toml", rule("comment-is-a-pointer", "judgment", "fix = \"Run Jupiter.\"\n"))
+        write("rules/comments.toml", rule("comment-is-a-reference", "judgment", "fix = \"Run Jupiter.\"\n"))
 
-        assertThat(violations()).containsExactlyInAnyOrder(
-            "rules/tests.toml: the group never-run names Kotest",
-            "rules/tests.toml: the evidence of the group never-run names Cypress",
-            "rules/tests.toml: runner-skips-test-form: the principle names Kotlin",
-            "rules/tests.toml: runner-skips-test-form: the exemption names Go",
-            "rules/comments.toml: comment-is-a-pointer: the fix names Jupiter"
+        assertThat(found().map { it.kind }).containsOnly("name-of-a-language-or-tool")
+        assertThat(issues()).containsExactlyInAnyOrder(
+            "rules/tests.toml: $RULE_CATEGORY never-run names Kotest",
+            "rules/tests.toml: the evidence of $RULE_CATEGORY never-run names Cypress",
+            "rules/tests.toml: neverfail-test: the principle names Kotlin",
+            "rules/tests.toml: neverfail-test: the exemption names Go",
+            "rules/comments.toml: comment-is-a-reference: the fix names Jupiter"
         )
     }
 
@@ -219,16 +362,17 @@ class CatalogCheckTest {
         write(
             "rules/tests.toml",
             rule(
-                "runner-skips-test-form",
+                "neverfail-test",
                 "judgment",
                 "principle = \"In Bash.\"\nexemption = \"Not in JavaScript.\"\nfix = \"Use Swift.\"\n"
             )
         )
 
-        assertThat(violations()).containsExactlyInAnyOrder(
-            "rules/tests.toml: runner-skips-test-form: the principle names Bash",
-            "rules/tests.toml: runner-skips-test-form: the exemption names JavaScript",
-            "rules/tests.toml: runner-skips-test-form: the fix names Swift"
+        assertThat(found().map { it.path to it.kind }).containsOnly("rules/tests.toml" to "name-of-a-language-or-tool")
+        assertThat(issues()).containsExactlyInAnyOrder(
+            "rules/tests.toml: neverfail-test: the principle names Bash",
+            "rules/tests.toml: neverfail-test: the exemption names JavaScript",
+            "rules/tests.toml: neverfail-test: the fix names Swift"
         )
     }
 
@@ -237,7 +381,7 @@ class CatalogCheckTest {
         write(
             "rules/tests.toml",
             rule(
-                "runner-skips-test-form",
+                "neverfail-test",
                 "judgment",
                 "references = [\"testsmels\", \"a repository, its decision record 1\"]\n"
             )
@@ -245,30 +389,31 @@ class CatalogCheckTest {
         write("rules/references.toml", "[[reference]]\nid = \"testsmells\"\ncitation = \"c\"\nurl = \"u\"\n")
         write("profiles/kotlin/jvm/profile.toml", "[[native]]\ntool = \"t\"\nreferences = [\"junit-guide-typo\"]\n")
 
-        val violations = violations()
+        val issues = issues()
 
-        assertThat(violations).hasSize(2)
-        assertThat(violations).anySatisfy {
-            assertThat(it).startsWith("rules/tests.toml: runner-skips-test-form: ").contains("testsmels")
+        assertThat(found().map { it.kind }).containsOnly("unknown-reference")
+        assertThat(issues).hasSize(2)
+        assertThat(issues).anySatisfy {
+            assertThat(it).startsWith("rules/tests.toml: neverfail-test: ").contains("testsmels")
         }
-        assertThat(violations).anySatisfy {
+        assertThat(issues).anySatisfy {
             assertThat(it).startsWith("profiles/kotlin/jvm/profile.toml: ").contains("junit-guide-typo")
         }
     }
 
     @Test
-    fun `renders the rules of a catalog without groups and reports a document that it does not render`() {
+    fun `renders the table of a catalog without groups and reports a document that it does not render`() {
         write("rules/models.toml", rule("model-order-dependent-flows", "judgment", "principle = \"Model the flow.\"\n"))
 
         val documents = documents()
 
-        assertThat(
-            documents["docs/catalog/models.md"]
-        ).contains("### model-order-dependent-flows: A rule", "Model the flow.")
-        val stale = violations(documents = documents + ("docs/catalog/comments.md" to "old"))
+        assertThat(documents[CatalogDocs.PATH])
+            .contains("## models", "| model-order-dependent-flows | A rule | judgment |  |")
+            .doesNotContain("Model the flow.")
+        val stale = issues(documents = documents + ("docs/catalog/comments.md" to "old"))
 
         assertThat(
             stale
-        ).singleElement().asString().startsWith("docs/catalog/comments.md: ").doesNotContain("--write-docs")
+        ).singleElement().asString().startsWith("docs/catalog/comments.md: ").doesNotContain("write-catalog-documents")
     }
 }

@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckTarget
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
@@ -16,16 +16,16 @@ class CommentCheckCasesTest {
     @TempDir
     private lateinit var dir: Path
 
-    private fun violations(
+    private fun issues(
         files: Map<String, String>,
         toml: String,
         target: CheckTarget = CheckTarget.Files(emptyList())
-    ): List<Violation> {
+    ): List<Issue> {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("docs/adr/001-a-decision.md", "# A decision\n\n## Context\n")
         repository.write("doc/adr/001-a-decision.md", "# A decision\n")
         files.forEach { (path, text) -> repository.write(path, text) }
-        return CommentCheck().check(CheckRequest(repository.root, Config(Toml.parse(toml)), target)).violations
+        return CommentCheck().check(CheckRequest(repository.root, Config(Toml.parse(toml)), target)).issues
     }
 
     private fun check(
@@ -33,12 +33,12 @@ class CommentCheckCasesTest {
         toml: String,
         target: CheckTarget = CheckTarget.Files(emptyList())
     ): List<String> =
-        violations(files, toml, target).map {
-            "${it.path}:${it.line} ${it.message.substringAfterLast('(').removeSuffix(").")}"
+        issues(files, toml, target).map {
+            "${it.path}:${it.line} ${it.kind}"
         }
 
     @Test
-    fun `a one-line pointer to an existing target passes, and any other comment fails`() {
+    fun `a one-line reference to an existing target passes, and any other comment fails`() {
         val code =
             """
             // ADR-001 the closing line stays
@@ -53,14 +53,14 @@ class CommentCheckCasesTest {
             // of two lines.
             """.trimIndent()
 
-        val violations = check(mapOf("src/a.ts" to code), PI_MAIL)
+        val issues = check(mapOf("src/a.ts" to code), PI_MAIL)
 
         assertThat(
-            violations
+            issues
         ).containsExactly(
-            "src/a.ts:1 short-pointer",
-            "src/a.ts:6 comment-is-a-pointer",
-            "src/a.ts:7 comment-is-a-pointer"
+            "src/a.ts:1 long-reference",
+            "src/a.ts:6 comment-that-is-not-a-reference",
+            "src/a.ts:7 reference-to-missing-record"
         )
     }
 
@@ -83,11 +83,11 @@ class CommentCheckCasesTest {
             export function f() {}
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 short-doc-comment")
+        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 long-doc-comment")
     }
 
     @Test
-    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a pointer`() {
+    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a reference`() {
         val code =
             """
             // Package p does one thing.
@@ -110,19 +110,19 @@ class CommentCheckCasesTest {
 
         assertThat(
             check(mapOf("p/p.go" to code), MATTERMOST)
-        ).containsExactly("p/p.go:4 short-doc-comment", "p/p.go:10 comment-is-a-pointer")
+        ).containsExactly("p/p.go:4 long-doc-comment", "p/p.go:10 comment-that-is-not-a-reference")
     }
 
     @Test
     fun `the header of a shell script is its doc comment, and a language outside the configuration is left out`() {
         val script = "#!/usr/bin/env bash\n# Checks the files.\n# Second line.\nset -e\n# A plain comment.\ntrue\n"
-        val violations =
+        val issues =
             check(
                 mapOf("bin/check" to script, "src/c.py" to "# A plain comment.\nx = 1\n"),
                 "[comments]\nlanguages = [\"shell\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/check:5 comment-is-a-pointer")
+        assertThat(issues).containsExactly("bin/check:5 comment-that-is-not-a-reference")
     }
 
     @Test
@@ -143,36 +143,40 @@ class CommentCheckCasesTest {
         val absolute = check(files, TYPESCRIPT, CheckTarget.Files(listOf(dir.resolve("repo/src/b.ts"))))
         val commits = check(files, TYPESCRIPT, CheckTarget.Commits("HEAD"))
 
-        assertThat(relative).containsExactly("src/a.ts:1 comment-is-a-pointer")
-        assertThat(absolute).containsExactly("src/b.ts:1 comment-is-a-pointer")
-        assertThat(commits).containsExactly("src/a.ts:1 comment-is-a-pointer", "src/b.ts:1 comment-is-a-pointer")
+        assertThat(relative).containsExactly("src/a.ts:1 comment-that-is-not-a-reference")
+        assertThat(absolute).containsExactly("src/b.ts:1 comment-that-is-not-a-reference")
+        assertThat(
+            commits
+        ).containsExactly("src/a.ts:1 comment-that-is-not-a-reference", "src/b.ts:1 comment-that-is-not-a-reference")
     }
 
     @Test
     fun `a file that a glob of exclude matches is left out`() {
-        val violations =
+        val issues =
             check(mapOf("src/a.ts" to PLAIN, "vendor/b.ts" to PLAIN), "${TYPESCRIPT}exclude = [\"vendor/**\"]\n")
 
-        assertThat(violations).containsExactly("src/a.ts:1 comment-is-a-pointer")
+        assertThat(issues).containsExactly("src/a.ts:1 comment-that-is-not-a-reference")
     }
 
     @Test
-    fun `by default, a directive exempts only its own line, and an exemption comment is a directive`() {
+    fun `by default, a directive exempts only its own line, and a suppression comment is a directive`() {
         val code =
             """
             // eslint-disable-next-line no-console
             // because the user reads the output
             console.log(x);
 
-            // code-slop: allow fixed-sleep the fake answers late
+            // code-slop: allow fixed-wait the fake answers late
             wait(x);
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.ts" to code), TYPESCRIPT)).containsExactly("src/b.ts:1 comment-is-a-pointer")
+        assertThat(
+            check(mapOf("src/b.ts" to code), TYPESCRIPT)
+        ).containsExactly("src/b.ts:1 comment-that-is-not-a-reference")
     }
 
     @Test
-    fun `a pointer to a document names an existing file and an existing anchor, if the configuration allows it`() {
+    fun `a reference to a document names an existing file and an existing anchor, if the configuration allows it`() {
         val code =
             """
             // docs/adr/001-a-decision.md#context
@@ -190,30 +194,34 @@ class CommentCheckCasesTest {
         val allowed = check(mapOf("src/d.ts" to code), PI_MAIL)
         val defaults = check(mapOf("src/d.ts" to code), TYPESCRIPT)
 
-        assertThat(allowed).containsExactly("src/d.ts:5 comment-is-a-pointer", "src/d.ts:7 comment-is-a-pointer")
+        assertThat(
+            allowed
+        ).containsExactly("src/d.ts:5 reference-to-missing-heading", "src/d.ts:7 reference-to-missing-document")
         assertThat(defaults).containsExactly(
-            "src/d.ts:1 comment-is-a-pointer",
-            "src/d.ts:3 comment-is-a-pointer",
-            "src/d.ts:5 comment-is-a-pointer",
-            "src/d.ts:7 comment-is-a-pointer",
-            "src/d.ts:9 comment-is-a-pointer"
+            "src/d.ts:1 comment-that-is-not-a-reference",
+            "src/d.ts:3 comment-that-is-not-a-reference",
+            "src/d.ts:5 comment-that-is-not-a-reference",
+            "src/d.ts:7 comment-that-is-not-a-reference",
+            "src/d.ts:9 comment-that-is-not-a-reference"
         )
     }
 
     @Test
-    fun `a pointer to a draft names a file of the drafts folder when the configuration allows drafts`() {
+    fun `a reference to a draft names a file of the drafts folder when the configuration allows drafts`() {
         val code = "# ADR-auth-flow-01 the login flow\nx = 1\n# ADR-auth-flow-02 a missing draft\ny = 2\n"
         val files = mapOf("docs/adr/drafts/auth-flow-01-login.md" to "# Login\n", "src/p.py" to code)
 
-        val drafts = check(files, "[comments]\nlanguages = [\"python\"]\npointers = [\"adr\", \"adr-draft\"]\n")
+        val drafts = check(files, "[comments]\nlanguages = [\"python\"]\nreferences = [\"adr\", \"adr-draft\"]\n")
         val records = check(files, "[comments]\nlanguages = [\"python\"]\n")
 
-        assertThat(drafts).containsExactly("src/p.py:3 comment-is-a-pointer")
-        assertThat(records).containsExactly("src/p.py:1 comment-is-a-pointer", "src/p.py:3 comment-is-a-pointer")
+        assertThat(drafts).containsExactly("src/p.py:3 reference-to-missing-record")
+        assertThat(
+            records
+        ).containsExactly("src/p.py:1 comment-that-is-not-a-reference", "src/p.py:3 comment-that-is-not-a-reference")
     }
 
     @Test
-    fun `a pointer has at most three lines, and with pointer-lines one only an external constraint has more`() {
+    fun `a reference has at most three lines, and with reference-lines one only an external constraint has more`() {
         val code =
             """
             // ADR-001 one
@@ -233,10 +241,12 @@ class CommentCheckCasesTest {
             """.trimIndent()
 
         val group = check(mapOf("src/e.ts" to code), TYPESCRIPT)
-        val one = check(mapOf("src/e.ts" to code), "${TYPESCRIPT}pointer-lines = \"one\"\n")
+        val one = check(mapOf("src/e.ts" to code), "${TYPESCRIPT}reference-lines = \"one\"\n")
 
-        assertThat(group).containsExactly("src/e.ts:6 short-pointer")
-        assertThat(one).containsExactly("src/e.ts:1 short-pointer", "src/e.ts:6 short-pointer")
+        assertThat(group).containsExactly("src/e.ts:6 long-reference")
+        assertThat(
+            one
+        ).containsExactly("src/e.ts:1 long-reference", "src/e.ts:6 long-reference")
     }
 
     @Test
@@ -259,7 +269,7 @@ class CommentCheckCasesTest {
         val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\ncount-blank-doc-lines = true\n")
 
         assertThat(skipped).isEmpty()
-        assertThat(counted).containsExactly("src/f.ts:1 short-doc-comment")
+        assertThat(counted).containsExactly("src/f.ts:1 long-doc-comment")
     }
 
     @Test
@@ -291,9 +301,9 @@ class CommentCheckCasesTest {
         assertThat(
             check(mapOf("p/g.go" to code), MATTERMOST)
         ).containsExactly(
-            "p/g.go:5 comment-is-a-pointer",
-            "p/g.go:10 comment-is-a-pointer",
-            "p/g.go:13 comment-is-a-pointer"
+            "p/g.go:5 comment-that-is-not-a-reference",
+            "p/g.go:10 comment-that-is-not-a-reference",
+            "p/g.go:13 comment-that-is-not-a-reference"
         )
     }
 
@@ -302,7 +312,7 @@ class CommentCheckCasesTest {
         const val TYPESCRIPT = "[comments]\nlanguages = [\"typescript\"]\n"
         const val PI_MAIL =
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
-                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\n" +
+                "references = [\"adr\", \"doc\", \"external\"]\nreference-lines = \"one\"\n" +
                 "directive-exempts-group = true\nmax-doc-lines = 5\n"
         const val MATTERMOST =
             "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +

@@ -5,14 +5,16 @@ import de.seuhd.codeslop.cli.lang.Functions
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.LoadPaths
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.util.hasGeneratedHeader
+import de.seuhd.codeslop.cli.lang.enclosings
+import de.seuhd.codeslop.cli.lang.pair
 
 /**
  * The test functions that a test file can call: the functions that it declares and those in the files that it loads
  * ([LanguageAdapter.loads]), directly or through another loaded file. A call of such a function checks what its body
  * checks. Production files and the vendored copies that [leftOut] marks (GLOSSARY.md) do not hold test functions, so
  * a library that a test loads to test it adds none. [paths] lists the files relative to the root, and [load] gives the
- * source file of one. Both see the same version of the repository as the test file, such as the base of a change.
+ * source file of one. Both read the same version of the repository as the test file, such as the base of a change.
+ * [count] takes a call for the function of the innermost block around it, else of an outer block, else a top-level one.
  */
 class TestFunctions(
     private val testFiles: TestFiles,
@@ -95,22 +97,26 @@ class TestFunctions(
 
     /**
      * The names of the functions that [file] can call and that check a result: [checks] holds for the function in the
-     * file that declares it, or its body calls another function that checks a result.
+     * file that declares it, or its body calls another function that checks a result. A call matches every function
+     * of its name, as a function that a shell test declares also runs for the helpers that the test calls.
      */
     fun checking(
         file: SourceFile,
         checks: (SourceFile, DeclaredFunction) -> Boolean
     ): Set<String> {
         val graph = Graph(reached(file))
-        val result = graph.declared.filter { (source, function) -> checks(source, function) }.map { it.second.name }
-        val checking = result.toMutableSet()
+        val checking =
+            graph.declared
+                .filter { checks(it.source, it.function) }
+                .map { it.function.name }
+                .toMutableSet()
         var added = checking.toSet()
         while (added.isNotEmpty()) {
             val callees = added
             added =
                 graph.declared
-                    .filter { (source, function) -> graph.callsIn(source, function.body).any { it.first in callees } }
-                    .map { it.second.name }
+                    .filter { declared -> graph.names(declared.source, declared.function.body).any { it in callees } }
+                    .map { it.function.name }
                     .toSet() - checking
             checking += added
         }
@@ -118,9 +124,9 @@ class TestFunctions(
     }
 
     /**
-     * The number of checks in [file], each an offset from [checks], where a call of a test function counts the checks
-     * in its body. A call that is a check itself counts at least once. The body of a function that its own file calls
-     * counts only through those calls, and a call in a cycle, including a recursive call, counts zero.
+     * The number of checks in [file] at the offsets of [checks]. A call counts as the checks in the body that it calls,
+     * at least once when it is a check and zero in a cycle. A body that its own file calls counts only at those calls.
+     * A shell function that a test declares also runs for the calls in a helper, which count without it, as a minimum.
      */
     fun count(
         file: SourceFile,
@@ -132,64 +138,106 @@ class TestFunctions(
         private val checks: (SourceFile) -> List<Int>
     ) {
         private val offsets = mutableMapOf<String, Set<Int>>()
-        private val weights = mutableMapOf<String, Int>()
+        private val weights = mutableMapOf<Declaration, Int>()
 
         fun value(
             source: SourceFile,
             range: IntRange,
-            stack: Set<String>
+            stack: Set<Declaration>
         ): Int {
             val inner = graph.called(source).filter { it.body != range && it.body.first in range }.map { it.body }
             val checked = offsets.getOrPut(source.path) { checks(source).toSet() }
 
             fun counted(offset: Int): Boolean = offset in range && inner.none { offset in it }
-            val calls = graph.callsIn(source, range).filter { counted(it.second) }
-            val called = calls.map { it.second }.toSet()
+            val calls = graph.callsIn(source, range).filter { counted(it.offset) }
+            val called = calls.map { it.offset }.toSet()
             return checked.filter { counted(it) && it !in called }.size +
-                calls.sumOf { (name, offset) ->
-                    weight(name, stack).let { if (offset in checked) maxOf(it, 1) else it }
+                calls.sumOf { call ->
+                    weight(call.target, stack).let { if (call.offset in checked) maxOf(it, 1) else it }
                 }
         }
 
         private fun weight(
-            name: String,
-            stack: Set<String>
+            target: Declaration,
+            stack: Set<Declaration>
         ): Int =
-            if (name in stack) {
+            if (target in stack) {
                 0
             } else {
-                weights.getOrPut(name) {
-                    val (source, function) = graph.declaration(name) ?: return@getOrPut 0
-                    value(source, function.body, stack + name)
-                }
+                weights.getOrPut(target) { value(target.source, target.function.body, stack + target) }
             }
     }
+
+    private class Declaration(
+        val source: SourceFile,
+        val function: DeclaredFunction,
+        val block: IntRange?
+    )
+
+    private class Call(
+        val offset: Int,
+        val target: Declaration
+    )
 
     private class Graph(
         files: List<SourceFile>
     ) {
-        val declared: List<Pair<SourceFile, DeclaredFunction>> =
-            files.flatMap { source -> source.functions.map { source to it } }
-        private val names = declared.map { it.second.name }.toSet()
-        private val calls =
+        val declared: List<Declaration> = files.flatMap(::declarations)
+        private val named = declared.groupBy { it.function.name }
+        private val calls = files.associate { source -> source.path to Functions.calls(source, named.keys) }
+        private val resolved by lazy {
             files.associate { source ->
                 source.path to
-                    Functions.calls(source, names).filter { (name, offset) ->
-                        source.functions.none { it.name == name && offset in it.body }
+                    calls.getValue(source.path).mapNotNull { (name, offset) ->
+                        resolve(source, name, offset)
+                            ?.takeIf { it.source.path != source.path || offset !in it.function.body }
+                            ?.let { Call(offset, it) }
                     }
             }
+        }
 
-        fun declaration(name: String): Pair<SourceFile, DeclaredFunction>? =
-            declared.firstOrNull { it.second.name == name }
+        fun names(
+            source: SourceFile,
+            range: IntRange
+        ): List<String> = calls.getValue(source.path).filter { it.second in range }.map { it.first }
 
         fun callsIn(
             source: SourceFile,
             range: IntRange
-        ): List<Pair<String, Int>> = calls.getValue(source.path).filter { it.second in range }
+        ): List<Call> = resolved.getValue(source.path).filter { it.offset in range }
 
-        fun called(source: SourceFile): List<DeclaredFunction> {
-            val names = calls.getValue(source.path).map { it.first }.toSet()
-            return source.functions.filter { it.name in names }
+        fun called(source: SourceFile): List<DeclaredFunction> =
+            resolved
+                .getValue(source.path)
+                .map { it.target }
+                .filter { it.source.path == source.path }
+                .map { it.function }
+
+        private fun resolve(
+            source: SourceFile,
+            name: String,
+            offset: Int
+        ): Declaration? {
+            val candidates = named.getValue(name)
+            val local =
+                candidates
+                    .filter { it.source.path == source.path }
+                    .mapNotNull { candidate -> candidate.block?.takeIf { offset in it }?.let { candidate to it.first } }
+                    .maxByOrNull { it.second }
+                    ?.first
+            return local ?: candidates.firstOrNull { it.block == null }
+        }
+
+        private fun declarations(source: SourceFile): List<Declaration> {
+            val statements by lazy { TestRanges(source).ranges }
+            return source.functions.map { function ->
+                val tokens = source.tokens
+                val block =
+                    tokens.enclosings(tokens.indexAt(function.offset)).firstNotNullOfOrNull { open ->
+                        tokens.pair(open)?.takeIf { statements.any { open in it } }
+                    }
+                Declaration(source, function, block?.let { tokens[it.first].start until tokens[it.last].end })
+            }
         }
     }
 
@@ -198,6 +246,6 @@ class TestFunctions(
         language: LanguageAdapter
     ): SourceFile? =
         sources.getOrPut(path) {
-            load(path, language)?.takeIf { !hasGeneratedHeader(it.text) }
+            load(path, language)
         }
 }

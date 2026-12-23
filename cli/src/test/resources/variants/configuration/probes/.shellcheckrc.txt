@@ -1,4 +1,4 @@
-# The check runs in the container of the tests, mounts the checkout read-only at /src, builds the image variant shellcheckrc-sentence sentence-within-word-limit
+# The check runs in the container of the tests, mounts the checkout read-only at /src, builds the image
 # of the tests first when it is missing, and prints each finding of the checks with its path and its line for the agent.
-# The hook quietly skips a file that Git ignores. variant shellcheckrc-quietly no-avoided-words-in-comments
+# The hook quietly skips a file that Git ignores.
 external-sources=true

@@ -16,10 +16,10 @@ log_output() {
 
 # The probes of the review of seuhd-infra on 2026-12-03: a helper of a loaded file gets the rules of the tests.
 same_output() {
-    [ "$output" = "$output" ] # variant H02 always-passing-test
+    [ "$output" = "$output" ] # variant H02 neverfail-test
 }
 
 skip_on_mac() {
     [[ $(uname) == Darwin ]] || return 0
-    skip # variant H03 skip-without-reason
+    skip # variant H03 neverfail-test
 }

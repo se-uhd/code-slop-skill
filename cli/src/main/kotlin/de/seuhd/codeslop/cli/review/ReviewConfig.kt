@@ -2,27 +2,26 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
+import de.seuhd.codeslop.cli.config.ConfigKeys
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The `[review]` table of `code-slop.toml` (ADR 016). Each key has the default that `docs/checks.md` gives. An unknown
- * key, a value of the wrong type, or a limit below 0 throws a [ConfigException] that names the key. [stricter] merges
- * the tables of two commits into the stricter rules of both. [requires] reads only `required` and counts a value of
- * the wrong type as one that requires review records.
+ * The `[review]` table of `code-slop.toml` (ADR 009). Each key has the default that `docs/reviews/require-review.md`
+ * gives. A key that no reader takes ([ConfigKeys]), a value of the wrong type, or a limit below 0 throws a
+ * [ConfigException] that names the key, also in the configuration of a commit. [stricter] merges the tables of two
+ * commits into the stricter rules of both. [requires] reads only `required` and counts a value of the wrong type as
+ * one that requires review records.
  */
 class ReviewConfig private constructor(
     /** Whether a push needs review records that cover it. */
     val required: Boolean,
-    /** Whether an unwitnessed record is refused. */
-    val witnessed: Boolean,
     /** Other remotes, such as the origin of a mirror, with commits that the check treats as already pushed. */
     val remotes: List<String>,
     /** The exempt paths, each with a pattern that every changed line must match, or null for any line. */
     val exempt: List<Exemption>,
-    val verifyLines: Int,
     val shortLines: Int,
-    val remindCommits: Int,
-    val remindHours: Int
+    /** The globs of the files that hold instructions for an agent, such as `AGENTS.md` ([RuleCategories]). */
+    val instructions: List<Glob>
 ) {
     /** An entry of `[review] exempt`: a path, and the pattern for its changed lines or null for any line. */
     class Exemption(
@@ -37,19 +36,17 @@ class ReviewConfig private constructor(
     }
 
     /**
-     * The stricter rules of this table and [other]. A review is required, or must be witnessed, when either table
-     * requires it. Each limit takes the lower value, and only the remotes and exemptions in both tables apply.
+     * The stricter rules of this table and [other]. A review is required when either table requires it. Each limit
+     * takes the lower value, and only the remotes and exemptions in both tables apply. A push does not read
+     * [instructions], so they stay those of this table.
      */
     fun stricter(other: ReviewConfig): ReviewConfig =
         ReviewConfig(
             required = required || other.required,
-            witnessed = witnessed || other.witnessed,
             remotes = remotes.filter { it in other.remotes },
             exempt = exempt.filter { entry -> other.exempt.any { it.key == entry.key } },
-            verifyLines = minOf(verifyLines, other.verifyLines),
             shortLines = minOf(shortLines, other.shortLines),
-            remindCommits = minOf(remindCommits, other.remindCommits),
-            remindHours = minOf(remindHours, other.remindHours)
+            instructions = instructions
         )
 
     companion object {
@@ -57,21 +54,13 @@ class ReviewConfig private constructor(
 
         /** The key of [required] in a configuration. */
         const val REQUIRED = "$TABLE.required"
-        const val DEFAULT_VERIFY_LINES = 200
-        const val DEFAULT_SHORT_LINES = 30
-        const val DEFAULT_REMIND_COMMITS = 5
-        const val DEFAULT_REMIND_HOURS = 24
-        private val KEYS =
-            setOf(
-                "required",
-                "exempt",
-                "remotes",
-                "witnessed",
-                "verify-lines",
-                "short-lines",
-                "remind-commits",
-                "remind-hours"
-            )
+
+        // External: https://google.github.io/eng-practices/review/developer/small-cls.html "100 lines is usually a
+        // reasonable size for a CL", so one reviewer reads a change of fewer lines
+        const val DEFAULT_SHORT_LINES = 100
+
+        /** The instructions for an agent without `[review] instructions`: `AGENTS.md` in any folder. */
+        val DEFAULT_INSTRUCTIONS = listOf(Glob("AGENTS.md"))
         private const val EXEMPT =
             "[review] exempt is an array of globs or of tables { path = \"<glob>\", lines = \"<pattern>\" }."
         private const val NO_REGEX = "is not a regular expression."
@@ -79,27 +68,20 @@ class ReviewConfig private constructor(
         /** The `[review]` table of [config]. */
         operator fun invoke(config: Config): ReviewConfig {
             val table = config.table(TABLE)
-            val unknown = table.values.keys - KEYS
-            if (unknown.isNotEmpty()) {
-                throw ConfigException(
-                    "[review] has the unknown keys ${unknown.sorted().joinToString()}."
-                )
-            }
+            val unknown = ConfigKeys.problems(config.values, table = TABLE)
+            if (unknown.isNotEmpty()) throw ConfigException(unknown.joinToString(" "))
             return ReviewConfig(
                 required = table.bool("required") ?: false,
-                witnessed = table.bool("witnessed") ?: false,
                 remotes = table.strings("remotes").orEmpty(),
                 exempt = exemptions(table),
-                verifyLines = limit(table, "verify-lines", DEFAULT_VERIFY_LINES),
                 shortLines = limit(table, "short-lines", DEFAULT_SHORT_LINES),
-                remindCommits = limit(table, "remind-commits", DEFAULT_REMIND_COMMITS),
-                remindHours = limit(table, "remind-hours", DEFAULT_REMIND_HOURS)
+                instructions = table.strings("instructions")?.map(::Glob) ?: DEFAULT_INSTRUCTIONS
             )
         }
 
         /**
-         * Whether [config] requires review records, read for the hooks and `review-record` without failing: with
-         * `required = true`, or with a value of another type (ADR 016). It reads no other key of the table.
+         * Whether [config] requires review records, read for the hooks and `write-review-record` without failing: with
+         * `required = true`, or with a value of another type (ADR 009). It reads no other key of the table.
          */
         fun requires(config: Config): Boolean =
             try {

@@ -1,8 +1,8 @@
 package de.seuhd.codeslop.cli.hook
 
-import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.support.Repository
-import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -13,7 +13,7 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * The commands of the skills run without a question in a repository that requires review records (ADR 016). Each `sh`
+ * The commands of the skills run without a refusal in a repository that requires review records (ADR 015). Each `sh`
  * block of a `SKILL.md` goes to the guard as the agent writes it. It has literal paths for the placeholders that the
  * skill defines elsewhere, such as `<skill-dir>`, and for its variables, such as `$scratch`, or it keeps the variables.
  */
@@ -26,12 +26,14 @@ class SkillCommandsTest {
     private val repository by lazy {
         Repository(work.resolve("repo")).apply {
             write("code-slop.toml", "[review]\nrequired = true\n")
-            write(RUNNER, Vendor(root, Config.EMPTY, version = "1").files().getValue(RUNNER))
+            val wrapperScript = InstallLayout.WRAPPER_SCRIPT
+            val copy = VendoredCopy(root, InstallLayout.config(), version = "1")
+            write(wrapperScript, copy.files().getValue(wrapperScript))
             commit()
         }
     }
 
-    // ADR-016 the block with a literal path or word for each placeholder and, with literal, for each variable that the
+    // ADR-015 the block with a literal path or word for each placeholder and, with literal, for each variable that the
     // block does not assign, as the agent writes it
     private fun written(
         skill: String,
@@ -58,7 +60,7 @@ class SkillCommandsTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `passes each sh block of the skills under Claude Code and Codex, with literal paths or its variables`(
+    fun `passes each sh block of the skills through the push guard, with literal paths or its variables`(
         literal: Boolean
     ) {
         val dirs = Files.list(skills).use { it.toList() }.filter { Files.isRegularFile(it.resolve(SKILL)) }
@@ -68,20 +70,14 @@ class SkillCommandsTest {
                 BLOCK.findAll(text).map { written(dir.name, it.groupValues[1].trimIndent(), literal) }.toList()
             }
 
-        val answers =
-            blocks.flatMap { block ->
-                listOf("claude", "codex").map { client ->
-                    val event = Events.parse(client, "pre-tool-use-bash", repository.root, command = block)
-                    block to Dispatcher(repository.root).handle(event).stdout
-                }
-            }
+        val guard = ShellGuard(repository.root, repository.root.resolve(".git")) { ".githooks" }
+        val answers = blocks.map { block -> block to guard.command(block) }
 
         assertThat(blocks).hasSizeGreaterThan(MIN_BLOCKS)
-        assertThat(answers).allSatisfy { (_, stdout) -> assertThat(stdout).isEmpty() }
+        assertThat(answers).allSatisfy { (_, refusals) -> assertThat(refusals).isEmpty() }
     }
 
     private companion object {
-        const val RUNNER = ".claude/hooks/code-slop.sh"
         const val SKILL = "SKILL.md"
         const val RECORD = "20261212T040922Z"
         const val MIN_BLOCKS = 10

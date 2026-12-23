@@ -17,7 +17,7 @@ class LineCommentTest {
     private fun findings(code: String): List<String> = rule.lintSourceIn(repository, code, "010", "017")
 
     @Test
-    fun `LineComment accepts a pointer with a text to an ADR and an external constraint of up to three lines`() {
+    fun `LineComment accepts a reference with a text to an ADR and an external constraint of up to three lines`() {
         val code =
             "// ADR-010 the limit of the checks\nval limit = 70\n\n// ADR-010 the checks, ADR-017 the comments\n" +
                 "val both = 2\n\n// External: https://example.org/issue The library fails\n// for an empty list, " +
@@ -27,7 +27,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports a pointer without a text and a pointer to an ADR that does not exist`() {
+    fun `LineComment reports a reference without a text and a reference to an ADR that does not exist`() {
         val code =
             "// ADR-010\nval a = 1\n\n// ADR-010, ADR-017\nval b = 2\n\n// ADR-011 a text\nval c = 3\n\n" +
                 "// ADR-010 a text, ADR-999 another\nval d = 4\n\n// ADR-0101 four digits\nval e = 5"
@@ -43,7 +43,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports an external constraint of four lines and an ADR pointer with a second line`() {
+    fun `LineComment reports an external constraint of four lines and an ADR reference with a second line`() {
         val code =
             "// External: https://example.org a\n// b\n// c\n// d\nval x = 1\n\n// ADR-010 the limit\n// The limit." +
                 "\nval y = 2"
@@ -52,7 +52,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports an exemption comment outside a pointer, and a group that ends with one`() {
+    fun `LineComment reports an exemption comment outside a reference, and a group that ends with one`() {
         val code =
             "// code-slop: allow repeats-production-text the message is the contract\nval a = 1\n\n" +
                 "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
@@ -62,7 +62,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts an exemption comment inside a pointer to an ADR`() {
+    fun `LineComment accepts an exemption comment inside a reference to an ADR`() {
         val code =
             "// ADR-010 code-slop: allow boundary-from-production-constant the constant is the requirement\n" +
                 "val b = 2"
@@ -71,7 +71,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts a pointer of two or three lines whose first line holds an exemption comment`() {
+    fun `LineComment accepts a reference of two or three lines whose first line holds an exemption comment`() {
         val code =
             "// ADR-010 code-slop: allow boundary-from-production-constant the constant\n// is the requirement\n" +
                 "val b = 2\n\n// ADR-010 code-slop: allow-file fixed-sleep the server\n// answers late\n" +
@@ -81,7 +81,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports a pointer of four lines, with or without an exemption comment`() {
+    fun `LineComment reports a reference of four lines, with or without an exemption comment`() {
         val code =
             "// ADR-010 code-slop: allow fixed-sleep the server\n// answers\n// late\n// on purpose\nval a = 1\n\n" +
                 "// ADR-010 the server\n// answers\n// late\n// on purpose\nval b = 2"
@@ -90,7 +90,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports a pointer of two lines without an exemption comment, and checks the ADR with one`() {
+    fun `LineComment reports a reference of two lines without an exemption comment, and checks the ADR with one`() {
         val code =
             "// ADR-010 the limit\n// The limit.\nval a = 1\n\n" +
                 "// ADR-099 code-slop: allow fixed-sleep the server\n// answers late\nval b = 2"
@@ -106,14 +106,14 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts a pointer whose text is one word or starts with a number`() {
+    fun `LineComment accepts a reference whose text is one word or starts with a number`() {
         val code = "// ADR-010 limits\nval a = 1\n\n// ADR-010 2 checks\nval b = 2"
 
         assertEquals(emptyList<String>(), findings(code))
     }
 
     @Test
-    fun `LineComment reports a pointer whose text has no word`() {
+    fun `LineComment reports a reference whose text has no word`() {
         assertEquals(listOf(FORMAT), findings("// ADR-010 -\nval a = 1").map { it.take(PREFIX) })
     }
 
@@ -162,7 +162,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports every pointer to an ADR when no folder of ADRs exists`() {
+    fun `LineComment reports every reference to an ADR when no folder of ADRs exists`() {
         val configured = LineComment(RuleConfig(mapOf("adrDirectory" to "missing")))
 
         val findings = configured.lintSourceIn(repository, "// ADR-010 the limit\nval a = 1", "010")
@@ -173,6 +173,6 @@ class LineCommentTest {
     private companion object {
         const val PREFIX = 12
         val FORMAT = "Delete the comment.".take(PREFIX)
-        val UNKNOWN = "The pointer names".take(PREFIX)
+        val UNKNOWN = "The reference names".take(PREFIX)
     }
 }

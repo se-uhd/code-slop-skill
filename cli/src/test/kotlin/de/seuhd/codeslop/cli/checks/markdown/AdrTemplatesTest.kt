@@ -6,20 +6,18 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * The templates of Michael Nygard and of MADR, which `decision-record-follows-template` reads the same way as the
- * template of a consumer.
+ * The templates of Michael Nygard and of MADR, which `architecture-decision-record` reads the same way as the template
+ * of a consumer.
  */
 class AdrTemplatesTest {
     private fun check(
         template: String,
         records: Map<String, String>,
-        adr: String = "    adr:\n      template: adr/template.md\n"
+        minOptions: Int = 0
     ): List<String> {
-        val yaml =
-            "files:\n  - path: adr/template.md\n    source: \"test\"\n  - glob: \"adr/*.md\"\n$adr" +
-                "    source: \"test\"\n"
         val files = (records + ("adr/template.md" to template)).mapValues { it.value.trimIndent().lines() }
-        return MarkdownLimits.parse(yaml, "limits.yml").check(files).map { "${it.path}: ${it.message}" }
+        val rules = MarkdownRules(null, AdrSettings("adr/template.md", minOptions))
+        return rules.check(files).map { "${it.path}: ${it.message}" }
     }
 
     private fun nygard(
@@ -70,7 +68,7 @@ class AdrTemplatesTest {
             )
 
         assertThat(check(MADR, records)).isEmpty()
-        assertThat(check(MADR, records, "    adr:\n      template: adr/template.md\n      minOptions: 2\n")).isEmpty()
+        assertThat(check(MADR, records, minOptions = 2)).isEmpty()
     }
 
     @Test
@@ -85,7 +83,7 @@ class AdrTemplatesTest {
                 "adr/0006-f.md" to madr(options = 1)
             )
 
-        val found = check(MADR, records, "    adr:\n      template: adr/template.md\n      minOptions: 2\n")
+        val found = check(MADR, records, minOptions = 2)
 
         assertThat(
             found.map {
@@ -153,14 +151,6 @@ class AdrTemplatesTest {
     @ValueSource(strings = ["adr/1-use-markdown.md", "adr/0001-Use-Markdown.md", "adr/0001_use.md"])
     fun `a record without a number of three digits or a name in kebab case fails`(path: String) {
         assertThat(check(NYGARD, mapOf(path to nygard())).filter { "name" in it }).hasSize(1)
-    }
-
-    @Test
-    fun `fileName sets the pattern of the name of a record`() {
-        val adr = "    adr:\n      template: adr/template.md\n      fileName: 'ADR-\\d+-[a-z-]+\\.md'\n"
-
-        assertThat(check(NYGARD, mapOf("adr/ADR-1-a-choice.md" to nygard()), adr)).isEmpty()
-        assertThat(check(NYGARD, mapOf("adr/0001-a-choice.md" to nygard()), adr)).hasSize(1)
     }
 
     @Test
@@ -239,7 +229,7 @@ class AdrTemplatesTest {
 
     @Test
     fun `a bare ID names a record of the folder of the template only`() {
-        val structure = AdrStructure(MADR.lines(), AdrSettings("adr/template.md"), "test")
+        val structure = AdrStructure(MADR.lines(), AdrSettings("adr/template.md"))
         val record = madr("status: superseded by ADR-0001\ndate: 2026-11-29").lines()
 
         assertThat(structure.check("adr/0002-b.md", record, setOf("adr/0001-a.md", "adr/0002-b.md"))).isEmpty()
@@ -256,10 +246,8 @@ class AdrTemplatesTest {
     }
 
     @Test
-    fun `a template without options needs none, also with a minimum of options in its entry`() {
-        val adr = "    adr:\n      template: adr/template.md\n      minOptions: 2\n"
-
-        assertThat(check(NYGARD, mapOf("adr/0001-a.md" to nygard()), adr)).isEmpty()
+    fun `a template without options needs none, also with a minimum of options`() {
+        assertThat(check(NYGARD, mapOf("adr/0001-a.md" to nygard()), minOptions = 2)).isEmpty()
     }
 
     @Test

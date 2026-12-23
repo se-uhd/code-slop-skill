@@ -10,7 +10,6 @@
       </trusted-artifacts>
       <ignored-keys>
          <ignored-key id="0548F2E9D52EC853" reason="Key couldn't be downloaded from any key server"/>
-         <ignored-key id="09A79E1E15A04694" reason="Key couldn't be downloaded from any key server"/>
       </ignored-keys>
       <trusted-keys>
          <trusted-key id="0181A4828FA27B6BE6F1F5A68611CD28F472E006">
@@ -31,7 +30,6 @@
             <trusting group="org.codehaus.woodstox"/>
             <trusting group="^com[.]fasterxml($|([.].*))" regex="true"/>
          </trusted-key>
-         <trusted-key id="2AA10FE5DCA6933F716FA3FB60C016A23015A049" group="org.sat4j"/>
          <trusted-key id="2B34821418CF19CF1F2A8352953E02E4F573B46F" group="jakarta.platform"/>
          <trusted-key id="2DB4F1EF0FA761ECC4EA935C86FDC7E2A11262CB" group="org.apache.commons"/>
          <trusted-key id="2E3A1AFFE42B5F53AF19F780BCF4173966770193" group="org.jetbrains" name="annotations"/>
@@ -44,10 +42,10 @@
          <trusted-key id="33DF5973C4D9680D74CCC194EF25ED2BB284F879" group="nl.stokpop.typemapper"/>
          <trusted-key id="33FD4BFD33554634053D73C0C2148900BCD3C2AF" group="^org[.]jetbrains($|([.].*))" regex="true"/>
          <trusted-key id="34441E504A937F43EB0DAEF96A65176A0FB1CD0B" group="org.apache.groovy" name="groovy-bom"/>
-         <trusted-key id="3E07544E2175A6B3608C515A5FEC689CA7E7B6BD" group="org.eclipse.jdt" name="org.eclipse.jdt.annotation"/>
          <trusted-key id="41CD49B4EF5876F9E9F691DABAC30622339994C4" group="org.jspecify" name="jspecify"/>
          <trusted-key id="475F3B8E59E6E63AA78067482C7B12F2A511E325" group="org.slf4j"/>
          <trusted-key id="47EB6836245D2D40E89DFB4136D4E9618F3ADAB5" group="io.github.oshai"/>
+         <trusted-key id="47FF105DF431FF5416B821FEAECDB81D38EA9C89" group="org.commonmark"/>
          <trusted-key id="4857D1CE04E78FAB2A172E8F39B48E1BADDB933F" group="com.gradleup.shadow"/>
          <trusted-key id="48B086A7D843CFA258E83286928FBF39003C0425" group="org.springframework" name="spring-framework-bom"/>
          <trusted-key id="4C5F68D09D42BA7FAC888DF9A929EA2321FDBF8F">
@@ -69,6 +67,7 @@
          <trusted-key id="6A93161EB1990E8346E7BA2B23738DFD7C40DE43" group="org.apache.ant"/>
          <trusted-key id="6F538074CCEBF35F28AF9B066A0975F8B1127B83" group="org.jetbrains.kotlin"/>
          <trusted-key id="78DF98EF7F95578FD545B9A159A7C2A1BD98C013" group="org.jdom" name="jdom2"/>
+         <trusted-key id="79156E0351AF8604DE9B186B09A79E1E15A04694" group="org.vafer" name="jdependency"/>
          <trusted-key id="84789D24DF77A32433CE1F079EB80E92EB2135B1" group="org.apache" name="apache"/>
          <trusted-key id="84A57AA4E0A825D5D57BB4EF0548F2E9D52EC853" group="info.solidsoft.gradle.pitest" name="gradle-pitest-plugin"/>
          <trusted-key id="8569C95CADC508B09FE90F3002216ED811210DAA" group="io.github.detekt.sarif4k"/>
@@ -79,15 +78,12 @@
          <trusted-key id="AA417737BD805456DB3CBDDE6601E5C08DCCBB96" group="info.picocli" name="picocli"/>
          <trusted-key id="ADBC987D1A7B91DB6B0AAA81995EFBF4A3D20BEB" group="com.pinterest.ktlint"/>
          <trusted-key id="BE685132AFD2740D9095F9040CC0B712FEE75827" group="org.assertj" name="assertj-core"/>
-         <trusted-key id="C08C18EE1706DB378BD993C8019586D44BD80213" group="net.sourceforge.plantuml" name="plantuml-mit"/>
          <trusted-key id="C642C34710EBB0393E61DAA321B33BA4C47F8117" group="me.tongfei" name="progressbar"/>
-         <trusted-key id="C668130C58722C9DC1C0FC633F1EB974E7AB9B37" group="org.alloytools"/>
          <trusted-key id="C7BE5BCC9FEC15518CFDA882B0F3710FA64900E7" group="com.google.code.gson"/>
          <trusted-key id="D477D51812E692011DB11E66A6EA2E2BF22E0543" group="io.github.java-diff-utils"/>
          <trusted-key id="E0D98C5FD55A8AF232290E58DEE12B9896F97E34" group="org.pcollections" name="pcollections"/>
          <trusted-key id="E77417AC194160A3FABD04969A259C7EE636C5ED" group="com.google.errorprone"/>
          <trusted-key id="E7DC75FC24FB3C8DFE8086AD3D5839A2262CBBFB" group="org.jetbrains.kotlinx"/>
-         <trusted-key id="EAFC1F3B2FCED6AFD046C7D5734AEF3D43509290" group="org.osgi"/>
          <trusted-key id="EE0CA873074092F806F59B65D364ABAA39A47320" group="com.google.errorprone"/>
          <trusted-key id="F3FF33E96F18AA62DD580F9651FBF517CE6D6B80" group="org.gradle.kotlin" name="gradle-kotlin-dsl-plugins"/>
          <trusted-key id="F4DD59C90148BDC52BEB90A4530AA5F25C25011F">
@@ -95,7 +91,6 @@
             <trusting group="commons-io"/>
             <trusting group="org.apache.commons"/>
          </trusted-key>
-         <trusted-key id="F4FD8D1EA4A590D774A6BA777B534D9959CF9EAC" group="biz.aQute.bnd"/>
          <trusted-key id="FF6E2C001948C5F2F38B0CC385911F425EC61B51">
             <trusting group="org.apiguardian"/>
             <trusting group="org.opentest4j"/>
@@ -154,14 +149,6 @@
          </artifact>
          <artifact name="shadow-gradle-plugin-9.6.1.module">
             <sha256 value="dabee846ad818d012ceb002d61fac34fb4937f74eeeb4c964519318a2a260d25" origin="Generated by Gradle" reason="A key couldn't be downloaded"/>
-         </artifact>
-      </component>
-      <component group="commons-cli" name="commons-cli" version="1.1">
-         <artifact name="commons-cli-1.1.jar">
-            <pgp value="636DE9055C4C75C7BD9830771241BC872C5E4EC0"/>
-         </artifact>
-         <artifact name="commons-cli-1.1.pom">
-            <sha256 value="a9c281a6ce06276f6fb3e93944532c81a3a6657d1ca1a8cd7161064e097c7c45" origin="Generated by Gradle" reason="Artifact is not signed"/>
          </artifact>
       </component>
       <component group="commons-codec" name="commons-codec" version="1.22.0">
@@ -406,21 +393,6 @@
          </artifact>
          <artifact name="xmlresolver-5.3.3.module">
             <sha256 value="0de8a50604391b65039c8ffa3f141189227ec79ac53323e13e2ba7288cb79e8e" origin="Generated by Gradle" reason="A key couldn't be downloaded"/>
-         </artifact>
-      </component>
-      <component group="se-uhd.ai-slop-skill" name="glossary-format" version="bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652">
-         <artifact name="glossary-format-bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652.md">
-            <sha256 value="4b0ab0a39123b79fbf9ecf6516fd72dc0a31dff5c9415ce23ae98ab487d7eb71" origin="ai-slop-skill 2026-12_rev5 at raw.githubusercontent.com" reason="Artifact is not signed"/>
-         </artifact>
-      </component>
-      <component group="se-uhd.ai-slop-skill" name="rules-general" version="bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652">
-         <artifact name="rules-general-bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652.md">
-            <sha256 value="ae8c1f5d402006313bafd1acea39ce71b62fa6e33313ea9b0131ab3961153db1" origin="ai-slop-skill 2026-12_rev5 at raw.githubusercontent.com" reason="Artifact is not signed"/>
-         </artifact>
-      </component>
-      <component group="se-uhd.ai-slop-skill" name="rules-ste" version="bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652">
-         <artifact name="rules-ste-bf7ae6f7bc06bd020122c6f2b8ed1fae905d5652.md">
-            <sha256 value="69530e36cacf673558f0a2cba8b7bf76550e3d2831867d1abb77f4a26949d6f3" origin="ai-slop-skill 2026-12_rev5 at raw.githubusercontent.com" reason="Artifact is not signed"/>
          </artifact>
       </component>
    </components>

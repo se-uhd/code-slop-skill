@@ -26,12 +26,12 @@ class OptionsTest {
     }
 
     @Test
-    fun `accepts any flag when the subcommand names none`() {
-        val options = Options.parse(listOf("--anything", "--other=x"), valued)
+    fun `rejects every flag when the subcommand names none`() {
+        val options = Options.parse(listOf("--root", "a", "b"), valued)
 
-        assertThat(options.flag("--anything")).isTrue()
-        assertThat(options.flag("--other=x")).isTrue()
-        assertThat(options.flag("--check")).isFalse()
+        assertThat(options.positional).containsExactly("b")
+        assertThatThrownBy { Options.parse(listOf("--anything"), valued) }.isInstanceOf(UsageException::class.java)
+        assertThatThrownBy { Options.parse(listOf("--other=x"), valued) }.isInstanceOf(UsageException::class.java)
     }
 
     @Test
@@ -39,6 +39,17 @@ class OptionsTest {
         assertThat(Options.help(listOf("a", "--root", "--help"))).isTrue()
         assertThat(Options.help(listOf("a", "--", "--help"))).isFalse()
         assertThat(Options.help(listOf("--helpful"))).isFalse()
+    }
+
+    @Test
+    fun `keeps the options of a command without arguments, and names the first argument that is left`() {
+        val options = Options.parse(listOf("--root", "a"), valued)
+
+        assertThat(options.withoutArguments("check-x")).isSameAs(options)
+        assertThatThrownBy { Options.parse(listOf("first", "--root", "a", "next"), valued).withoutArguments("check-x") }
+            .isInstanceOf(UsageException::class.java)
+            .hasMessageContainingAll("check-x", "first")
+            .hasMessageNotContaining("next")
     }
 
     @Test

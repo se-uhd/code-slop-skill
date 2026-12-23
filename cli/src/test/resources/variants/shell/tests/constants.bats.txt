@@ -9,21 +9,21 @@ load_mac() {
 @test "L01 the agent runs brew as the owner of Homebrew with BREW_SECONDS" {
   load_mac agent.sh
   brew_section
-  [[ $(cat "$BATS_TEST_TMPDIR/run-as") == "$BREW_SECONDS 501 "*" $BREW_HOME/bin/brew" ]] || false # variant L01 boundary-from-production-constant
-  [[ $(tail -n 1 "$BATS_TEST_TMPDIR/run-as") == "$MAS_SECONDS 501 "*" outdated --json" ]] || false # variant L02 boundary-from-production-constant
+  [[ $(cat "$BATS_TEST_TMPDIR/run-as") == "$BREW_SECONDS 501 "*" $BREW_HOME/bin/brew" ]] || false # variant L01 production-logic-in-test
+  [[ $(tail -n 1 "$BATS_TEST_TMPDIR/run-as") == "$MAS_SECONDS 501 "*" outdated --json" ]] || false # variant L02 production-logic-in-test
 }
 
 @test "L03 the agent asks Homebrew again after CACHE_SECONDS, and after RETRY_SECONDS" {
   load_mac agent.sh
-  section brew $((1000 + CACHE_SECONDS - 1)) yes # variant L03 boundary-from-production-constant
-  section brew $((1000 + CACHE_SECONDS + 2 * RETRY_SECONDS)) yes # variant L04 boundary-from-production-constant
-  [ "$SECTION" = "{\"checked_at\":$((1000 + CACHE_SECONDS))}" ] # variant L05 boundary-from-production-constant
+  section brew $((1000 + CACHE_SECONDS - 1)) yes # variant L03 production-logic-in-test
+  section brew $((1000 + CACHE_SECONDS + 2 * RETRY_SECONDS)) yes # variant L04 production-logic-in-test
+  [ "$SECTION" = "{\"checked_at\":$((1000 + CACHE_SECONDS))}" ] # variant L05 production-logic-in-test
 }
 
 @test "L06 the agent waits SEND_SECONDS for the VM" {
   load_mac agent.sh
   run send_report
-  [ "$(cat "$BATS_TEST_TMPDIR/seconds")" = "$SEND_SECONDS" ] # variant L06 boundary-from-production-constant
+  [ "$(cat "$BATS_TEST_TMPDIR/seconds")" = "$SEND_SECONDS" ] # variant L06 production-logic-in-test
   [[ $output == *"$(say rejected "$SCHEMA")"* ]] || false
   # The builder of an expected text takes the constant for the text, as at line 459 of seuhd-infra.
   [[ $output == *"$(say timed_out "$RECEIVER" "$SEND_SECONDS")"* ]] || false

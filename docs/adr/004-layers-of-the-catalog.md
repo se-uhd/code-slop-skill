@@ -1,4 +1,4 @@
-# How does the repository keep the general rules apart from their implementations?
+# How does code-slop keep its rules apart from the languages?
 
 ## Decision Metadata
 
@@ -8,48 +8,66 @@ Accepted
 
 ### Date
 
-2026-11-27
+2026-12-22
 
 ### Involved
 
 * Sebastian Baltes (decision)
-* Claude Code (analysis and implementation)
+* Claude Opus 5.5 (implementation)
 
 ## Context
 
-The test catalog has to grow with new languages, frameworks, mutation tools, and patterns. Reviews of five
-repositories found the same test smells in Kotlin, Go, TypeScript, Swift, and shell, each in the idiom of its
-framework. A rule written for one framework does not carry over to the next framework, and a scanner that hard-codes its
-languages has to change for each new language.
+The test catalog grows with new languages, frameworks, mutation tools, and test smells. In November 2026, reviews of
+five repositories found the same test smells in Kotlin, Go, TypeScript, Swift, and shell, each in the idiom of its
+framework. A rule written for one framework does not carry over to the next one, and a command that hard-codes its
+languages has to change for each new language. The review skills and `scan-tests` apply the same rules, so that a
+review and a detector report the same rule ID for the same test smell.
 
 ## Considered Options
 
-* One catalog per language, each with its own rules.
-* General rules, profiles per framework, and implementations that a registry finds.
+* One catalog per language, each with its own rules, examples, and detectors.
+* Catalogs whose rules name no language, a profile per framework that shows how each rule appears there, and detectors
+  and mutation adapters that `java.util.ServiceLoader` finds.
 
 ## Decision(s)
 
-The second option (`docs/design.md`, Layers).
+The second option. A rule states its principle once, so a new framework adds a profile and leaves the rules as they
+are, and a new detector or mutation adapter adds a class and leaves the core as it is. A catalog per language would
+hold each rule once per language, and a change of a rule would have to change each copy.
 
-* `plugins/code-slop/rules/` holds the general catalogs as TOML. A general rule does not contain the name of a language,
-  a framework, or a tool.
+* `plugins/code-slop/rules/<catalog>.toml` holds the catalogs `tests`, `review`, and `markdown`. No text of a rule or a
+  rule category, such as its principle or its rationale, names a language, a framework, a tool, or a repository that
+  code-slop was measured on. The references of a rule may name them.
 * `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule in one framework with a bad and a
-  good example. It lists the rules that do not apply, each with a reason, and the native tool that checks a rule. Its
-  `[diff]` table names the assertion and skip syntax and the build files that `change-weakens-test` compares in a
-  change.
-* Language adapters, detectors, and mutation adapters are `java.util.ServiceLoader` services, so a new one takes a
-  class and a line in its service file.
-* The data files are in the plugin directory, because a client installs only that directory, and a skill reads them by
-  paths relative to its own directory. The jar holds the plugin directory under `code-slop/`.
-* `code-slop catalog --check` runs in `gradle check` and keeps the layers apart. It checks that every reference names an
-  existing rule, that no general rule contains the name of a language or a tool, and that `docs/catalog/` is current. In
-  each profile, every deterministic rule needs a detector, a reason, or, for a rule that `diff` checks, such as
-  `change-weakens-test`, the syntax in `[diff]`. A test runs every bad and good example through the scanner, including
-  its selection of the profiles.
+  good example. It lists the rules and variations that do not apply, each with a reason, and the tools that already
+  decide a variation ([ADR 022](022-tools-that-the-profiles-name.md)). Its `[diff]` table names the syntax of
+  assertions and skips and the build files whose thresholds the variation "A change that weakens a check" of
+  `workaround` compares in a change. A profile without `markers` applies to every test file of its language, so its
+  entries hold for the whole language.
+* Detectors and mutation adapters are `java.util.ServiceLoader` services, so a new one is a class and a line in its
+  service file, and `RegistryTest` fails when the line is missing. The detectors of a language import no detector of
+  another language, and the command line runs a mutation adapter only through its interface. How code-slop reads the
+  files of a language is in [ADR 029](029-files-of-a-language.md).
+* The catalogs, the profiles, and the skills are in `plugins/code-slop/`, because a client installs only the plugin
+  directory and a skill reads the catalogs by paths relative to its own directory. The jar holds this directory under
+  `code-slop/`, so `scan-tests` reads the same catalogs and profiles as the skills, also without a checkout of
+  code-slop.
+* `CatalogCheckoutTest` runs the check of the catalogs on this checkout in `gradle test`. Each detector, profile entry,
+  adapter, and reference must name something that exists, and each test profile must detect each deterministic
+  variation, leave it to a tool, or declare it not applicable. For the variation "A change that weakens a check" of
+  `workaround`, a test profile names its assertions and skips in `[diff]` instead of a detector. `docs/catalog/rules.md`
+  must hold what `gradle :cli:writeCatalogDocuments` writes: one summary table per catalog with the rule ID, the title,
+  the detection, and the detectors of each rule and variation. `ProfileExamplesTest` runs every bad and good example
+  through `scan-tests`, so that `scan-tests` selects the profiles as it does in a repository.
 
 ## Consequences
 
-* A detector needs an entry with examples in its profile, so the examples both document and test the detector.
-* A rule that a detector decides in one framework but that needs judgment in another is deterministic in the catalog,
-  and the other profile declares it not applicable, with the reason. In a profile without markers, an entry holds for
-  the whole language.
+* A detector needs an entry with both examples in its profile, so the examples document and test the detector.
+* A rule that a detector decides in one framework but that needs judgment in another stays deterministic in the
+  catalog, and the other profile declares it not applicable, with the reason.
+* `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and they
+  pass the check of the catalogs and the example test without a change of other code.
+* The text of a rule cannot show how a framework writes its test smell. A reader finds that in the examples of the
+  profile of the framework.
+* After a change of a rule or a profile, `CatalogCheckoutTest` fails until `gradle :cli:writeCatalogDocuments` writes
+  `docs/catalog/rules.md` again.

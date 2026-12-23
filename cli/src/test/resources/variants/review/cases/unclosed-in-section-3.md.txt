@@ -1,0 +1,18 @@
+# Review
+
+## 1. Scope
+
+## 2. Summary
+
+## 3. Issues
+
+### I1. A
+- Severity: major
+- Files: `a.sh:3`
+- Status: open
+- Evidence:
+
+```text
+exit 1
+
+## 4. Checks

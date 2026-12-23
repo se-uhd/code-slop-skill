@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 
 /**
- * A profile from `profiles/<language>/<framework>/profile.toml`, which states how the general rules appear in one
+ * A profile from `profiles/<language>/<framework>/profile.toml`, which states how the rules appear in one
  * framework of one language. It applies to a test file of its language that contains one of its [markers], or to every
  * test file of the language when it has neither markers nor build markers. It also applies to every test file when a
  * build file of the repository matches one of its [buildMarkers].
@@ -12,22 +12,22 @@ import de.seuhd.codeslop.cli.config.Toml
 data class Profile(
     val id: String,
     val language: String,
-    /** `tests` for a profile of the test catalog, which the scanner applies, or `comments` for the comment check. */
+    /** `tests` for a profile of the test catalog, which `scan-tests` applies, or `comments` for the comment check. */
     val kind: String,
     val markers: List<Regex>,
     val buildMarkers: List<BuildMarker>,
-    /** The keys of the rules that the profile shows with examples. */
-    val entries: List<String>,
+    /** The rules and variations that the profile shows with examples. */
+    val entries: List<Ref>,
     /**
-     * The keys of the rules that the profile declares not applicable. In an [everyFile] profile, they hold for the
+     * The rules and variations that the profile declares not applicable. In an [everyFile] profile, they hold for the
      * whole language.
      */
-    val notApplicable: List<String>,
+    val notApplicable: List<Ref>,
     val config: Config,
-    /** What `change-weakens-test` counts when a test file of the profile changes, from the table `[diff]`. */
+    /** What `diff` counts for `workaround` when a test file of the profile changes, from the table `[diff]`. */
     val diff: Diff = Diff.of(config.table(DIFF)),
-    /** The searches of a text in `[searches]`, which `repeats-production-text` uses to find checks of absence. */
-    val searches: Searches = Searches.of(config.table(SEARCHES)),
+    /** The queries in `[queries]`, which `fragile-test` uses to find checks of absence. */
+    val searches: Queries = Queries.of(config.table(SEARCHES)),
     /**
      * The calls that state expectations of the test doubles, from the table `[doubles]`. They do not hold test inputs.
      */
@@ -48,7 +48,24 @@ data class Profile(
     )
 
     /**
-     * The syntax of a framework that `change-weakens-test` counts in a change. Each match of [assertions] in the code
+     * An entry of the profile that names the rule ID [id], and the [variation] by its title where several variations
+     * report that rule ID.
+     */
+    data class Ref(
+        val id: String,
+        val variation: String? = null
+    ) {
+        /** Whether this entry names [rule], a rule or a variation, as [rules] are those that report its ID. */
+        fun names(
+            rule: CatalogRule,
+            rules: List<CatalogRule>
+        ): Boolean =
+            id == rule.id &&
+                (variation == rule.title || (variation == null && rules.count { it.variationOf != null } <= 1))
+    }
+
+    /**
+     * The syntax of a framework that `diff` counts for `workaround` in a change. Each match of [assertions] in the code
      * of a test file is an assertion, and each match of [skips] is a skip, with `^` and `$` matching at each line.
      * [buildFiles] are globs of the build files whose thresholds a change must not lower. [thresholds] match the key
      * paths of the thresholds whose names lack the words threshold, minimum, and coverage, such as `lines` of nyc.
@@ -75,26 +92,26 @@ data class Profile(
     }
 
     /**
-     * The searches of a text in a library. A call whose name matches [calls], such as `queryByText` of Testing Library,
-     * searches for the texts of its arguments. A matcher in [present], such as `toBeInTheDocument`, passes when the
-     * search finds its text. With `.not` before such a matcher, `repeats-production-text` reads a check of absence.
+     * The queries of a library. A call whose name matches [calls], such as `queryByText` of Testing Library, is a
+     * query for the texts of its arguments. A matcher in [present], such as `toBeInTheDocument`, passes when the
+     * query finds its text. With `.not` before such a matcher, `fragile-test` reads a check of absence.
      */
-    data class Searches(
+    data class Queries(
         val calls: List<Regex>,
         val present: Set<String>
     ) {
-        /** Whether the call [name] searches the text of its first argument. */
+        /** Whether the call [name] is a query for the text of its first argument. */
         fun searches(name: String): Boolean = calls.any { it.matches(name) }
 
-        /** These searches together with those of [other]. */
-        operator fun plus(other: Searches): Searches = Searches(calls + other.calls, present + other.present)
+        /** These queries together with those of [other]. */
+        operator fun plus(other: Queries): Queries = Queries(calls + other.calls, present + other.present)
 
         companion object {
-            val NONE = Searches(emptyList(), emptySet())
+            val NONE = Queries(emptyList(), emptySet())
 
-            /** Reads the table [config], the `[searches]` of a profile. */
-            fun of(config: Config): Searches =
-                Searches(
+            /** Reads the table [config], the `[queries]` of a profile. */
+            fun of(config: Config): Queries =
+                Queries(
                     config.strings("calls").orEmpty().map(::Regex),
                     config.strings("present").orEmpty().toSet()
                 )
@@ -102,14 +119,14 @@ data class Profile(
     }
 
     /**
-     * The calls with which the test doubles of a framework state a call that they expect of the code under test, such
+     * The calls with which the test doubles of a framework state a call that they expect of the system under test, such
      * as `On` of testify. A text in the arguments or the lambda of a call in [checks] is part of the expectation. So is
      * a text in a later call of its chain up to a call in [results], such as `Return`, which sets the result of the
-     * double. `repeats-production-text` does not read a text of an expectation as a test input.
+     * double. `fragile-test` does not read a text of an expectation as a test input.
      */
     data class Doubles(
         val checks: List<Regex>,
-        val results: List<Regex>
+        private val results: List<Regex>
     ) {
         /** Whether the call [name] starts an expectation of a test double. */
         fun checks(name: String): Boolean = checks.any { it.matches(name) }
@@ -146,11 +163,13 @@ data class Profile(
                         config.tables("build").map {
                             BuildMarker(it.string("file").orEmpty(), Regex(it.string("contains").orEmpty()))
                         },
-                    entries = config.tables("rule").mapNotNull { it.string("id") },
-                    notApplicable = config.tables("not-applicable").mapNotNull { it.string("id") },
+                    entries = config.tables("rule").mapNotNull(::ref),
+                    notApplicable = config.tables("not-applicable").mapNotNull(::ref),
                     config = config
                 )
             }
+
+        private fun ref(entry: Config): Ref? = entry.string("id")?.let { Ref(it, entry.string("variation")) }
 
         val bundled: List<Profile> by lazy { load(Resources.bundled()) }
 
@@ -158,7 +177,7 @@ data class Profile(
         const val TESTS = "tests"
 
         private const val DIFF = "diff"
-        private const val SEARCHES = "searches"
+        private const val SEARCHES = "queries"
         private const val DOUBLES = "doubles"
     }
 }

@@ -1,0 +1,118 @@
+# Dependabot does not support mise, so this workflow checks the tools in mise.toml, such as Java, Gradle, and TLC.
+# Every week it runs `mise outdated --bump` and opens or updates an issue when a pin no longer covers the newest release
+# of a tool. A newer version within a pin only needs `mise install`, so the workflow does not report it. Bump the pins
+# by hand.
+name: report outdated version pins
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+  workflow_dispatch: {} # allow manual runs
+
+permissions: {}
+
+# A manual run waits for the weekly one, so that two runs never edit the same issue.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  report-outdated-version-pins:
+    name: Report outdated pins
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # read mise.toml
+      issues: write # open, update, and close the issue of the outdated pins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no step pushes back to the repository
+
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install: false # only mise itself is needed, because `mise outdated` does not need the tools installed
+
+      - name: Report the outdated pins in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A nonzero exit with valid JSON means that a tool is behind. Without valid JSON, only the exit code counts.
+          set +e
+          report_json="$(mise outdated --bump --local --json 2>/dev/null)"
+          status=$?
+          set -e
+          if ! printf '%s' "$report_json" | jq -e . >/dev/null 2>&1; then
+            if [ "$status" -ne 0 ]; then
+              echo "::error::mise outdated failed (exit $status) and produced no valid JSON."
+              exit 1
+            fi
+            report_json='{}'
+          fi
+
+          # A null `bump` means that the newer version is within the pin, which mise install handles.
+          actionable="$(printf '%s' "$report_json" | jq -c '[to_entries[].value | select(.bump != null)]')"
+
+          # mise cannot list the versions of an http tool, so the step compares TLC with the latest release of tlaplus.
+          tlc_pinned="$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' mise.toml)"
+          if [ -z "$tlc_pinned" ]; then
+            echo "::error::Could not read the version of http:tla2tools from mise.toml."
+            exit 1
+          fi
+          if ! tlc_latest="$(gh release view --repo tlaplus/tlaplus --json tagName --jq '.tagName | ltrimstr("v")')"; then
+            echo "::error::Could not read the latest release of tlaplus/tlaplus."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$tlc_pinned" "$tlc_latest" | sort -V | tail -1)" != "$tlc_pinned" ]; then
+            actionable="$(printf '%s' "$actionable" | jq -c --arg pinned "$tlc_pinned" --arg latest "$tlc_latest" \
+              '. + [{name: "http:tla2tools", requested: $pinned, latest: $latest, bump: $latest}]')"
+          fi
+
+          # git-sumi is an http tool as well, with its version in the table [tools."http:git-sumi"].
+          sumi_pinned="$(sed -n '/^\[tools\."http:git-sumi"\]$/,/^\[/s/^version = "\([^"]*\)"$/\1/p' mise.toml)"
+          if [ -z "$sumi_pinned" ]; then
+            echo "::error::Could not read the version of http:git-sumi from mise.toml."
+            exit 1
+          fi
+          if ! sumi_latest="$(gh release view --repo welpo/git-sumi --json tagName --jq '.tagName | ltrimstr("v")')"; then
+            echo "::error::Could not read the latest release of welpo/git-sumi."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$sumi_pinned" "$sumi_latest" | sort -V | tail -1)" != "$sumi_pinned" ]; then
+            actionable="$(printf '%s' "$actionable" | jq -c --arg pinned "$sumi_pinned" --arg latest "$sumi_latest" \
+              '. + [{name: "http:git-sumi", requested: $pinned, latest: $latest, bump: $latest}]')"
+          fi
+          count="$(printf '%s' "$actionable" | jq 'length')"
+          existing="$(gh issue list --label mise-outdated --state open --json number --jq '.[0].number // empty')"
+
+          if [ "$count" -eq 0 ]; then
+            echo "No pin of mise.toml needs a change."
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "Closed: no pin of mise.toml needs a change."
+              echo "Closed stale issue #$existing"
+            fi
+            exit 0
+          fi
+
+          echo "Outdated pins:"
+          printf '%s' "$actionable" | jq -r '.[] | "  \(.name): \(.requested) -> \(.bump) (latest \(.latest))"'
+
+          gh label create mise-outdated --color FBCA04 \
+            --description "Outdated mise-managed tools" --force
+
+          table="$(printf '%s' "$actionable" | jq -r '.[] | "\(.name)\t\(.requested)\t\(.latest)\t\(.bump)"')"
+          # shellcheck disable=SC2016 # the backticks are Markdown of the issue, not a command
+          body="$(printf 'A pin of `mise.toml` no longer covers the latest release of a tool:
+
+          ```
+          tool	pinned	latest	bump-to
+          %s
+          ```
+
+          Bump the pin by hand, http:tla2tools and http:git-sumi together with their checksums, and run `mise install`. The workflow updates this issue weekly and closes it when no pin needs a change.' "$table")"
+
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body "$body"
+            echo "Updated issue #$existing"
+          else
+            gh issue create --title "mise: a tool pin needs bumping" --label mise-outdated --body "$body"
+          fi

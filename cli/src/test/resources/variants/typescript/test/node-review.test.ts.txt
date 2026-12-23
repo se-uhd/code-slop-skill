@@ -4,20 +4,20 @@ import { scheduler } from "node:timers/promises";
 import { suite, test } from "node:test";
 import { total, load } from "../src/app.ts";
 
-suite.only("focused suite", () => {}); // variant N01 focused-test
-test("context skip", (t) => { t.skip(); assert.equal(total(1, 2), 3); }); // variant N02 skip-without-reason
+suite.only("focused suite", () => {});
+test("context skip", (t) => { t.skip(); assert.equal(total(1, 2), 3); }); // variant N02 neverfail-test
 test("context skip with a message", (t) => { t.skip("Waits for issue 42"); assert.equal(total(1, 2), 3); });
 test("t", async () => {
   const x = total(1, 2);
-  strictEqual(x, x); // variant N03 always-passing-test
-  assert.strict.equal(x, x); // variant N04 always-passing-test
-  assert.throws(() => total(1, 2), Error); // variant N05 broad-expected-failure
-  throws(() => total(1, 2)); // variant N06 broad-expected-failure
-  rejects(load()); // variant N07 assertion-not-awaited,broad-expected-failure
+  strictEqual(x, x); // variant N03 neverfail-test
+  assert.strict.equal(x, x); // variant N04 neverfail-test
+  assert.throws(() => total(1, 2), Error); // variant N05 neverfail-test
+  throws(() => total(1, 2)); // variant N06 neverfail-test
+  rejects(load()); // variant N07 neverfail-test
   await rejects(load(), TypeError);
   const sleep = promisify(setTimeout);
-  await sleep(1000); // variant N08 fixed-sleep
-  await scheduler.wait(1000); // variant N09 fixed-sleep
+  await sleep(1000); // variant N08 fixed-wait
+  await scheduler.wait(1000); // variant N09 fixed-wait
 });
 test("waits for an event with a limit, as in test/extension/prompts.test.ts of pi-mattermost", async () => {
   const emitted: number[] = [];
@@ -27,5 +27,5 @@ test("waits for an event with a limit, as in test/extension/prompts.test.ts of p
 });
 test("sleeps once for each case", async () => {
   const cases = [1, 2];
-  for (let i = 0; i < cases.length; i++) await new Promise((resolve) => setTimeout(resolve, 20)); // variant N10 fixed-sleep
+  for (let i = 0; i < cases.length; i++) await new Promise((resolve) => setTimeout(resolve, 20)); // variant N10 fixed-wait
 });

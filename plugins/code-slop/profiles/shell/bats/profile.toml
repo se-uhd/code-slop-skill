@@ -1,21 +1,26 @@
 title = "Bats"
-markers = ['(?m)^\s*@test\s', '^#!.*\bbats\b']
+markers = ['(?m)^\s*@test\s', '(?m)[^ \t()]+[ \t]*\(?\)?[ \t]+\{[ \t]+#[ \t]*@test[ \t]*$', '^#!.*\bbats\b']
 header = "#!/usr/bin/env bats"
 
 [[native]]
 tool = "ShellCheck"
-rules = [
-    "SC2314 and SC2315 for a negation that does not fail a Bats test",
-    "SC2251 for a negation that skips errexit",
-    "SC2155 for a declaration that hides the status of a command substitution",
+configured = [
+  { file = ".shellcheckrc" },
+  { file = "mise.toml", contains = '\bshellcheck\b' },
+  { file = ".github/workflows/*", contains = '\bshellcheck\b' },
 ]
-covers = ["ignored-check-status"]
+rules = [
+    "SC2314 and SC2315 for a negation at the top level of a Bats test that does not end it",
+    "SC2251 for a negation that skips errexit in a script that is no Bats file",
+    "SC2155 for a declaration whose value is or holds a command substitution itself, also in double quotes",
+]
+covers = ["neverfail-test"]
 
 [[reference]]
 id = "bats-gotchas"
 citation = "Bats-core documentation, Gotchas."
 url = "https://bats-core.readthedocs.io/en/stable/gotchas.html"
-quote = "Older versions, like 3.2 on MacOS, don't abort the test when they fail, unless they are the last command before the (test) function returns"
+quote = "The set -e handling of [[ ]] and (( )) changed in Bash 4.1. Older versions, like 3.2 on MacOS, don’t abort the test when they fail, unless they are the last command before the (test) function returns"
 
 [[reference]]
 id = "bats-writing-tests"
@@ -35,16 +40,26 @@ citation = "Bats-core documentation, Writing tests, Focusing on tests with bats:
 url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
 quote = "If a test with the tag bats:focus is encountered in a test suite, all other tests will be filtered out and only those tagged with this tag will be executed."
 
+[[native]]
+tool = "bats-core"
+configured = [{ file = "*.bats" }]
+rules = ["a run with a test tagged bats:focus fails unless BATS_NO_FAIL_FOCUS_RUN is set"]
+covers = ["neverfail-test"]
+references = ["bats-writing-tests-focus"]
+
 [[rule]]
-id = "ignored-check-status"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 references = ["bats-gotchas", "bats-writing-tests"]
 bad = '''
 @test "deploy refuses an unsigned tag" {
     run deploy v1.0.0
     [ "$status" -eq 1 ] && grep -q refused <<<"$output"
     [[ $output != *"E: "* ]]
-    local log=$(cat deploy.log)
-    ! grep -q unsigned <<<"$log"
+    local lines=$(($(wc -l <deploy.log)))
+    if [ "$lines" -gt 0 ]; then
+        ! grep -q unsigned deploy.log
+    fi
     echo done
 }
 '''
@@ -62,7 +77,8 @@ good = '''
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 @test "backup writes a dump" {
     run backup
@@ -89,7 +105,8 @@ good = '''
 '''
 
 [[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 @test "backup writes a dump" {
     skip
@@ -102,7 +119,7 @@ good = '''
 '''
 
 [[rule]]
-id = "fixed-sleep"
+id = "fixed-wait"
 bad = '''
 @test "the service starts" {
     start_service
@@ -134,7 +151,8 @@ good = '''
 '''
 
 [[rule]]
-id = "uncontrolled-clock-or-locale"
+id = "flaky-test"
+variation = "An uncontrolled wall clock, time zone, or locale"
 bad = '''
 @test "the check ends in time" {
     SECONDS=0
@@ -153,7 +171,8 @@ good = '''
 '''
 
 [[rule]]
-id = "double-reads-arguments-by-position"
+id = "fragile-test"
+variation = "A double that reads arguments by position"
 bad = '''
 curl() {
     out=${@: -2:1}
@@ -167,7 +186,8 @@ curl() {
 '''
 
 [[rule]]
-id = "retry-hides-flaky-test"
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
 references = ["bats-writing-tests-retries"]
 bad = '''
 BATS_TEST_RETRIES=2
@@ -185,25 +205,8 @@ good = '''
 '''
 
 [[rule]]
-id = "focused-test"
-references = ["bats-writing-tests-focus"]
-bad = '''
-# bats test_tags=bats:focus
-@test "backup writes a dump" {
-    run backup
-    [ "$status" -eq 0 ]
-}
-'''
-good = '''
-# bats test_tags=database
-@test "backup writes a dump" {
-    run backup
-    [ "$status" -eq 0 ]
-}
-'''
-
-[[rule]]
-id = "repeats-production-text"
+id = "fragile-test"
+variation = "The test repeats a text that the production code spells out"
 bad = '''
 @test "order refuses an empty order" {
     run order
@@ -222,7 +225,8 @@ die 3 "an order needs at least one item"
 '''
 
 [[rule]]
-id = "swallowed-failure"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 @test "the backup keeps its dump" {
     run backup
@@ -240,12 +244,13 @@ good = '''
 '''
 
 [[rule]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 bad = '''
 @test "the install leaves no key in the keys file" {
     run install_receiver
     [ "$status" -eq 0 ]
-    run ! grep -q '^[^#]' keys
+    ! grep -q '^[^#]' keys
 }
 '''
 good = '''
@@ -257,7 +262,8 @@ good = '''
 '''
 
 [[rule]]
-id = "proof-by-absent-log-line"
+id = "fragile-test"
+variation = "The test proves that nothing changed only by a missing log line"
 bad = '''
 @test "a failed import keeps the old certificate" {
     run install_cert new.crt
@@ -278,7 +284,7 @@ log "ERROR: the import stopped or restarted $unit"
 '''
 
 [[rule]]
-id = "expected-from-code-under-test"
+id = "production-logic-in-test"
 bad = '''
 @test "the summary names the outdated packages" {
     run bin/summary report.json
@@ -297,7 +303,7 @@ def summary: .outdated[] | "\(.name) \(.installed) < \(.current)";
 '''
 
 [[rule]]
-id = "boundary-from-production-constant"
+id = "production-logic-in-test"
 bad = '''
 @test "the agent asks Homebrew again after six hours" {
     source lib/cache.sh
@@ -318,73 +324,38 @@ CACHE_SECONDS=21600
 '''
 
 [[not-applicable]]
-id = "sets-unit-configuration"
-reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and a reviewer judges it."
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
+reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and a reviewer judges it. A stub on the path replaces a program by its name, and a reviewer judges what it replaces."
 
 [[not-applicable]]
-id = "logs-instead-of-failing"
-reason = "A test that only echoes has no check, which `always-passing-test` covers through an unread run."
+id = "sensitive-equality"
+reason = "Shell has no error values or objects. A test compares text by design."
 
 [[not-applicable]]
-id = "compares-error-by-text"
-reason = "Shell has no error values."
-
-[[not-applicable]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 reason = "A stub that counts its calls is a function of the test, which a reviewer judges."
 
 [[not-applicable]]
-id = "reaches-into-internals"
-reason = "A test sources the script and sees its functions by design, which a reviewer judges."
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
+reason = "A test sources the script and calls its functions by design, which a reviewer judges."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "A test reads the output of run by design, and a reviewer judges whether the text is a contract."
-
-[[not-applicable]]
-id = "searches-source-text"
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
 reason = "A test that greps a script instead of running it is rare, and a reviewer judges it."
 
 [[not-applicable]]
-id = "runner-skips-test-form"
-reason = "Bats runs every @test block."
-
-[[not-applicable]]
-id = "undiscovered-test"
-reason = "Bats runs the files that its command line names, which the scanner does not read."
-
-[[not-applicable]]
-id = "assertion-not-awaited"
-reason = "Shell has no asynchronous assertions."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "Bats has no assertion builders."
-
-[[not-applicable]]
-id = "system-test-checks-back-door"
+id = "back-door-manipulation"
+variation = "A system test checks a result through a back door"
 reason = "A test runs the script as a client does, and a file that the script writes is part of its interface, which a reviewer judges."
 
 [[not-applicable]]
-id = "system-test-calls-back-door"
+id = "back-door-manipulation"
+variation = "A system test runs its action through a back door"
 reason = "A test runs the script as a client does, and a test that sources the script calls its functions by design, which a reviewer judges."
 
-[[not-applicable]]
-id = "unit-test-starts-infrastructure"
-reason = "A test of a script starts the programs that the script calls, and a reviewer judges the level of the test."
-
-[[not-applicable]]
-id = "integration-test-mocks-subject"
-reason = "A stub on the path replaces a program by its name, and a reviewer judges what it replaces."
-
-[[not-applicable]]
-id = "controller-test-mocks-services"
-reason = "A script has no controllers."
-
-# An assertion is a command that fails the test when it fails: a test command such as `[[`, an `assert` or `refute`
-# helper, or `run` with an expected status, such as `run -1 grep`. So is `grep`, `cmp`, or `diff` at the start of a
-# line, unless a pipe, `&&`, or `|| true` follows it. A `grep` in a pipe or in a command substitution checks nothing. A
-# skip is the command `skip`, not a variable of that name, such as `skip=$(say skipped)`.
 [diff]
 assertions = [
     '^[ \t]*\[\[?[ \t]',

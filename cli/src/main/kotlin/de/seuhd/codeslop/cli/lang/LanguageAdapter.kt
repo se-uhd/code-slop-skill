@@ -7,18 +7,19 @@ import java.util.ServiceLoader
 
 /**
  * What the core needs from a programming language or a configuration file format: file names, extensions,
- * interpreters, test file patterns, and the syntax of comments and string literals. Each adapter is a service in
- * `META-INF/services`, so that adding a language does not change any other code.
+ * interpreters, test file patterns, and the syntax of comments and string literals. A language with test files is a
+ * class and a service in `META-INF/services`, and a language without test files is a row of [CommentLanguages], so
+ * that adding a language does not change any other code.
  */
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
     val id: String
 
-    /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
+    /** The names of the language and its commands, such as `Go` and `go test`, which no rule may use. */
     val names: List<String> get() = listOf(id)
 
     /** The file extensions of the language, or none for a format that only [fileNames] name, such as newsyslog.conf. */
-    val extensions: Set<String> get() = emptySet()
+    val extensions: Set<String>
 
     /**
      * Globs that match files of the language regardless of extension, such as `Dockerfile`. A glob without `/` matches
@@ -26,14 +27,8 @@ interface LanguageAdapter {
      */
     val fileNames: List<String> get() = emptyList()
 
-    /** Patterns for test file paths relative to the repository root, or none when the language has no convention. */
+    /** Patterns for test file paths relative to the repository root, or none for a language that scan-tests skips. */
     val testPatterns: List<Regex> get() = emptyList()
-
-    /**
-     * Whether the test scanner reads the test files of the language. Other checks use the [testPatterns] either way,
-     * such as `check-messages`, which skips the messages in tests.
-     */
-    val scanned: Boolean get() = true
 
     /** A test file path that [testPatterns] match. The profile tests put each example at this path. */
     val exampleTestPath: String? get() = null
@@ -46,15 +41,15 @@ interface LanguageAdapter {
     val interpreters: List<String> get() = emptyList()
 
     /**
-     * The languages whose tests run code in this language, such as shell for jq, since a script runs jq modules through
-     * `jq`. The test scanner compares the text of such a test with the production code in both languages.
+     * The languages whose code the tests of this language run, such as jq for the shell, since a script runs jq modules
+     * through `jq`. `scan-tests` compares the text of such a test with the production code in both languages.
      */
-    val testedThrough: Set<String> get() = emptySet()
+    val alsoRuns: Set<String> get() = emptySet()
 
     /**
      * Globs, relative to the repository root, for generated files and code from other projects, such as the files
-     * under `build` in the root or a vendored package. The scanner skips them. A directory of the same name deeper in
-     * the tree holds sources, such as a package.
+     * under `build` in the root or a vendored package. `scan-tests` and the other checks skip them. A directory of
+     * the same name deeper in the tree holds sources, such as a package.
      */
     val generated: List<String> get() = emptyList()
 
@@ -66,7 +61,8 @@ interface LanguageAdapter {
 
     /**
      * The pattern of the head of a named function, such as `fun total` in Kotlin, with the name in the group `name`.
-     * Null when no rule reads the functions of the language. [Functions] finds the body after the head.
+     * Null when no rule reads the functions of the language, and for the shell, whose functions [Functions] reads from
+     * the syntax tree of shfmt. [Functions] finds the body after the head.
      */
     val functions: Regex? get() = null
 
@@ -78,126 +74,18 @@ interface LanguageAdapter {
         file: SourceFile,
         testDirectory: String
     ): List<Regex> = emptyList()
-
-    /**
-     * How one of the [interpreters] takes a program in its arguments, such as `awk '{ print $1 }'`. The shell lexer
-     * uses it to find such programs in shell scripts. Null for a language without such a command.
-     */
-    val programs: ProgramArguments? get() = null
-}
-
-/**
- * The options of an interpreter command that the shell lexer reads to find the program among the arguments. A word with
- * one dash can group several one-letter options, such as `-ne` for perl, and its last letter can take its value from
- * the next word. A long option can take its value after `=`. `--` ends the options.
- */
-data class ProgramArguments(
-    /** The options whose value is a program, such as `-e` in perl. */
-    val program: Set<String> = emptySet(),
-    /** The options whose value is the program file, such as `-f` in awk, where `-` and `/dev/stdin` mean stdin. */
-    val file: Set<String> = emptySet(),
-    /** The other options with values and the number of values that each takes, such as 2 for `--arg` in jq. */
-    val values: Map<String, Int> = emptyMap(),
-    /** The options that take a value only in the same word, such as `-i.bak` in perl, never from the next word. */
-    val attached: Set<String> = emptySet(),
-    /** Whether the first argument that is not an option is the program, as in awk, or the program file, as in perl. */
-    val first: Boolean = true
-) {
-    /** The programs among the arguments of a command: the indexes of their words, and whether stdin holds a program. */
-    data class Found(
-        val words: List<Int>,
-        val stdin: Boolean
-    )
-
-    /**
-     * The programs among [arguments], the words after the interpreter name in the source. Without a program or file
-     * option, the first argument that is not an option is the program, or the program file when [first] is false.
-     */
-    fun find(arguments: List<String>): Found {
-        val reader = Reader(arguments)
-        reader.read()
-        val given = reader.programOption || reader.files.isNotEmpty()
-        val head = reader.positional.firstOrNull()
-        val stdin =
-            reader.files.any { it in STDIN } ||
-                (!first && !given && (head == null || arguments[head] == "-"))
-        val programs = if (!given && first && head != null) listOf(head) else reader.programs
-        return Found(programs, stdin)
-    }
-
-    private inner class Reader(
-        private val arguments: List<String>
-    ) {
-        val programs = mutableListOf<Int>()
-        val files = mutableListOf<String>()
-        val positional = mutableListOf<Int>()
-        var programOption = false
-            private set
-        private var index = 0
-
-        fun read() {
-            var options = true
-            while (index < arguments.size) {
-                val word = arguments[index]
-                when {
-                    !options || !word.startsWith("-") || word == "-" -> positional += index
-                    word == "--" -> options = false
-                    word.startsWith("--") -> option(word.substringBefore('='), word.substringAfter('=', ""))
-                    else -> letters(word)
-                }
-                index++
-            }
-        }
-
-        private fun letters(word: String) {
-            for (at in 1 until word.length) {
-                val name = "-${word[at]}"
-                val known = name in program || name in file || name in values
-                if (!word[at].isLetterOrDigit() || name in attached || known) {
-                    if (known) option(name, word.substring(at + 1))
-                    return
-                }
-            }
-        }
-
-        private fun option(
-            name: String,
-            value: String
-        ) {
-            val next = arguments.getOrNull(index + 1)
-            when (name) {
-                in program -> {
-                    programOption = true
-                    if (value.isEmpty() && next != null) programs += ++index
-                }
-
-                in file -> {
-                    files += value.ifEmpty { next.orEmpty().also { index++ } }
-                }
-
-                else -> {
-                    index += values[name]?.let { if (value.isEmpty()) it else it - 1 } ?: 0
-                }
-            }
-        }
-    }
-
-    private companion object {
-        private val STDIN = setOf("-", "/dev/stdin")
-    }
 }
 
 /**
  * The syntax of comments and string literals in a language. A [Syntax.CLike] language has line comments, such as `//`
- * or `#`, and block comments. [Syntax.Shell] has `#` comments and heredocs, and [Syntax.Yaml] has `#` comments and YAML
- * scalars.
+ * or `#`, and block comments, and the shell is one of them. [Syntax.Yaml] has `#` comments and YAML scalars.
  */
 sealed interface Syntax {
     data class CLike(
         val lineComments: List<String>,
-        val blockComment: Pair<String, String>?,
-        val nestedBlockComments: Boolean,
-        val strings: List<StringForm>,
+        val blockComment: Pair<String, String>? = null,
+        val nestedBlockComments: Boolean = false,
+        val strings: List<StringForm> = emptyList(),
         /** Whether a `/` where an expression starts opens a regular expression literal, as in JavaScript. */
         val regexLiterals: Boolean = false,
         /**
@@ -222,9 +110,13 @@ sealed interface Syntax {
         val continuedComments: Boolean = false,
         /** Whether a backslash right before a line comment marker makes it text, as in newsyslog.conf. */
         val escapedComments: Boolean = false,
+        /** Whether a line comment opens only at the start of a word, as `#` in the shell, but not in `$#` or `a#b`. */
+        val wordComments: Boolean = false,
+        /** Whether a backslash outside a string escapes the next character, as `\'` in the shell does. */
+        val escapes: Boolean = false,
         /**
-         * Whether `<<WORD` opens a heredoc, a string from the next line up to the line `WORD`, as in a Dockerfile.
-         * `<<-WORD` allows tabs before the closing `WORD`, and quotes around `WORD` are ignored.
+         * Whether `<<WORD` opens a heredoc, a string from the next line up to the line `WORD`, as in a Dockerfile and
+         * the shell. `<<-WORD` allows tabs before the closing `WORD`, and quotes around `WORD` are ignored.
          */
         val heredocs: Boolean = false
     ) : Syntax {
@@ -242,15 +134,6 @@ sealed interface Syntax {
             private val LONG_COMMENT = Regex("""^--\[(=*)\[""")
         }
     }
-
-    /**
-     * The shell: `#` comments, quotes, and heredocs. Command substitutions in a double-quoted string and in the body of
-     * a heredoc with an unquoted delimiter, such as `<<EOF`, are code. A body ends at the line that is the delimiter,
-     * after leading tabs for `<<-`, and the bodies of several heredocs on one line follow each other. The clause
-     * patterns of a `case` statement do not run, and a command starts after each. A string or a heredoc can hold a
-     * program in another language ([LanguageAdapter.programs]).
-     */
-    data object Shell : Syntax
 
     /**
      * YAML: a `#` at the start of a line or after white space opens a comment. A quote opens a scalar only where a
@@ -301,10 +184,11 @@ data class StringForm(
     val namedEscapes: Boolean = false
 )
 
-/** The registry of the language adapters. */
+/** The registry of the language adapters: the services of `META-INF/services` and the rows of [CommentLanguages]. */
 object Languages {
     val all: List<LanguageAdapter> by lazy {
-        ServiceLoader.load(LanguageAdapter::class.java, LanguageAdapter::class.java.classLoader).toList()
+        ServiceLoader.load(LanguageAdapter::class.java, LanguageAdapter::class.java.classLoader).toList() +
+            CommentLanguages.all
     }
 
     fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
@@ -376,6 +260,9 @@ object Languages {
         }
 
     private const val ENV = "env"
+
+    // External: https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/imgact.h IMG_SHSIZE, the bytes that
+    // the kernel of macOS reads for an interpreter line
     private const val MAX_SHEBANG_BYTES = 512
     private val SPACE = Regex("""\s+""")
     private val VERSION = Regex("""[\d.]+$""")

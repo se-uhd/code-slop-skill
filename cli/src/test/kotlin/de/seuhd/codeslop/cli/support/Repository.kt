@@ -2,7 +2,6 @@ package de.seuhd.codeslop.cli.support
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 
 /**
  * A Git repository in a temporary directory for tests that run Git. Git runs without the global and the system
@@ -13,6 +12,9 @@ class Repository(
     dir: Path
 ) {
     val root: Path = Files.createDirectories(dir).toRealPath()
+
+    /** The date of each later commit, such as `@1700000000 +0000`, or null for the time of the commit. */
+    var date: String? = null
 
     init {
         git("init", "-q", "-b", "main")
@@ -37,15 +39,9 @@ class Repository(
     }
 
     fun git(vararg args: String): String {
-        val process =
-            isolatedGit(root, args.toList())
-                .redirectErrorStream(true)
-                .start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(
-            process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0
-        ) { "git ${args.toList()}: $output" }
-        return output.trim()
+        val ended = isolatedGit(root, args.toList(), date).redirectErrorStream(true).finish(TIMEOUT)
+        check(ended.code == 0) { "git ${args.toList()}: ${ended.output}" }
+        return ended.output.trim()
     }
 
     companion object {
@@ -53,13 +49,12 @@ class Repository(
 
         /** Creates a bare repository in [dir], such as the remote of a push. */
         fun bare(dir: Path) {
-            val process =
+            val ended =
                 isolatedGit(
                     dir,
                     listOf("init", "-q", "--bare", "-b", "main")
-                ).redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText()
-            check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) { "git init --bare: $output" }
+                ).redirectErrorStream(true).finish(TIMEOUT)
+            check(ended.code == 0) { "git init --bare: ${ended.output}" }
         }
     }
 }

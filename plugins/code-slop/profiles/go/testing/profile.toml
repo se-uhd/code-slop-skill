@@ -8,26 +8,13 @@ quote = "func TestXxx(*testing.T) where Xxx does not start with a lowercase lett
 
 [[native]]
 tool = "go vet"
+configured = [{ file = "*_test.go" }]
 rules = ["the tests analyzer, which go test also runs and which fails the package when a test has a wrong signature or name"]
-covers = ["undiscovered-test"]
+covers = ["neverfail-test"]
 
 [[rule]]
-id = "undiscovered-test"
-references = ["go-testing"]
-bad = '''
-func Testtotal(t *testing.T) {
-}
-
-func TestTotal(cart Cart) {
-}
-'''
-good = '''
-func TestTotal(t *testing.T) {
-}
-'''
-
-[[rule]]
-id = "skip-without-reason"
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
 bad = '''
 func TestTotal(t *testing.T) {
 	t.Skip()
@@ -40,7 +27,8 @@ func TestTotal(t *testing.T) {
 '''
 
 [[rule]]
-id = "logs-instead-of-failing"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 func TestTotal(t *testing.T) {
 	if got := total(); got != 300 {
@@ -57,7 +45,7 @@ func TestTotal(t *testing.T) {
 '''
 
 [[rule]]
-id = "fixed-sleep"
+id = "fixed-wait"
 bad = '''
 func TestPoll(t *testing.T) {
 	start()
@@ -77,7 +65,8 @@ func TestPoll(t *testing.T) {
 '''
 
 [[rule]]
-id = "sets-unit-configuration"
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
 bad = '''
 func TestPoll(t *testing.T) {
 	p := newPoller()
@@ -96,7 +85,7 @@ var (
 '''
 
 [[rule]]
-id = "compares-error-by-text"
+id = "sensitive-equality"
 bad = '''
 if err.Error() != ErrNotFound.Error() {
 	t.Fatal(err)
@@ -109,7 +98,8 @@ if !errors.Is(err, ErrNotFound) {
 '''
 
 [[rule]]
-id = "always-passing-test"
+id = "neverfail-test"
+variation = "A missing or weak assertion"
 bad = '''
 if got != got {
 	t.Fatal(got)
@@ -122,7 +112,8 @@ if got != 300 {
 '''
 
 [[rule]]
-id = "uncontrolled-clock-or-locale"
+id = "flaky-test"
+variation = "An uncontrolled wall clock, time zone, or locale"
 bad = '''
 order := Order{CreatedAt: time.Now()}
 '''
@@ -131,7 +122,8 @@ order := Order{CreatedAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
 '''
 
 [[rule]]
-id = "double-discards-needed-data"
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
 bad = '''
 func (l *fakeLogger) Info(msg string, _ ...any) {
 	l.messages = append(l.messages, msg)
@@ -144,7 +136,8 @@ func (l *fakeLogger) Info(msg string, args ...any) {
 '''
 
 [[rule]]
-id = "repeats-production-text"
+id = "fragile-test"
+variation = "The test repeats a text that the production code spells out"
 bad = '''
 func TestOrder(t *testing.T) {
 	if err.Error() != "an order needs at least one item" {
@@ -165,76 +158,42 @@ var ErrEmptyOrder = errors.New("an order needs at least one item")
 '''
 
 [[not-applicable]]
-id = "boundary-from-production-constant"
-reason = "A test in a package uses the constants of the package without a qualifier, so the scanner cannot distinguish a reference from a local value, and a reviewer judges it."
-
-[[not-applicable]]
-id = "ignored-check-status"
-reason = "Go has no command lists whose status the runner ignores."
-
-[[not-applicable]]
-id = "checks-calls-not-outcome"
+id = "overcoupled-test"
 reason = "The testing package has no doubles, and go/testify covers the call counts of its mocks."
 
 [[not-applicable]]
-id = "reaches-into-internals"
-reason = "A test in the same package reads unexported fields by design, so a reviewer judges a field that only the production code should set."
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
+reason = "A test in the same package reads unexported fields by design. A reviewer judges a field that only the production code should set."
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "A test captures log output through a handler that it passes in, so tests rarely search the console text, and a reviewer judges such a search."
-
-[[not-applicable]]
-id = "searches-source-text"
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
 reason = "Tests rarely read the source text of the package, and a reviewer judges a test that does."
 
 [[not-applicable]]
-id = "runner-skips-test-form"
-reason = "go test reports a test function with the wrong form under `undiscovered-test`."
-
-[[not-applicable]]
-id = "assertion-not-awaited"
-reason = "The assertions of the testing package are synchronous."
-
-[[not-applicable]]
-id = "assertion-without-check"
-reason = "The testing package has no assertion builders."
-
-[[not-applicable]]
-id = "focused-test"
-reason = "go test has no marker in the source that runs one test alone."
-
-[[not-applicable]]
-id = "swallowed-failure"
-reason = "A failed test stops its goroutine through runtime.Goexit, which recover does not catch."
-
-[[not-applicable]]
-id = "broad-expected-failure"
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
 reason = "The testing package has no expected errors. go/testify covers its error assertions."
 
 [[not-applicable]]
-id = "retry-hides-flaky-test"
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
 reason = "go test does not retry a failed test."
 
 [[not-applicable]]
-id = "system-test-checks-back-door"
-reason = "A Go test builds the components of the application itself, without a dependency injection framework, so a reviewer judges whether a value comes through the interface."
+id = "back-door-manipulation"
+variation = "A system test checks a result through a back door"
+reason = "A Go test builds the components of the application itself, without a dependency injection framework. A reviewer judges whether a value comes through the interface."
 
 [[not-applicable]]
-id = "system-test-calls-back-door"
-reason = "A Go test builds the components of the application itself, without a dependency injection framework, so a reviewer judges which call is the action."
+id = "back-door-manipulation"
+variation = "A system test runs its action through a back door"
+reason = "A Go test builds the components of the application itself, without a dependency injection framework. A reviewer judges which call is the action."
 
 [[not-applicable]]
-id = "unit-test-starts-infrastructure"
-reason = "A Go test marks its level with a build tag or with `testing.Short`, which the scanner does not read, so a reviewer judges the level."
-
-[[not-applicable]]
-id = "integration-test-mocks-subject"
-reason = "The name of a Go test names a function, not an integrated component, so a reviewer judges what a double replaces."
-
-[[not-applicable]]
-id = "controller-test-mocks-services"
-reason = "A handler test runs the handler with the response recorder of the standard library, and a reviewer judges whether the repository tests its controllers through requests to the running application."
+id = "production-logic-in-test"
+reason = "No detector reads the logic of a Go test, and a reviewer judges an expected value that the test computes."
 
 [diff]
 assertions = ['\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(']

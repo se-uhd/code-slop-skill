@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.checks.testing
 
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 
 /**
  * A temporary Git repository for the check tests, with commits by any author. Git runs without the global and the
@@ -71,15 +71,9 @@ class GitRepository private constructor(
     fun head(): String = git("rev-parse", "HEAD").trim()
 
     fun git(vararg args: String): String {
-        val process =
-            isolatedGit(root, args.toList())
-                .redirectErrorStream(true)
-                .start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS) && process.exitValue() == 0) {
-            "git ${args.joinToString(" ")}: $output"
-        }
-        return output
+        val ended = isolatedGit(root, args.toList()).redirectErrorStream(true).finish(TIMEOUT_SECONDS)
+        check(ended.code == 0) { "git ${args.joinToString(" ")}: ${ended.output}" }
+        return ended.output
     }
 
     companion object {

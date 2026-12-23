@@ -6,7 +6,7 @@ import org.springframework.boot.test.system.OutputCaptureRule
 
 class LogTest {
     @get:Rule
-    val output = OutputCaptureRule() // variant E30 searches-console-for-log-level
+    val output = OutputCaptureRule()
 
     @Test
     fun e30() {

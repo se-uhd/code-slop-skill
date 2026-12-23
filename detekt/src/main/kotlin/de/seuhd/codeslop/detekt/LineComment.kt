@@ -17,16 +17,17 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
 /**
- * Reports each comment other than KDoc, unless it is a one-line pointer `// ADR-NNN <text>` to an ADR in the folder
- * `adrDirectory`, where the number has any count of digits. `// External: <link> <reason>` with at most three lines
- * also passes, for a constraint of a library or platform. Comments on consecutive lines count as one comment (rules
- * `comment-is-a-pointer` and `short-pointer`). An exemption comment goes inside such a pointer, as in
- * `// ADR-024 code-slop: allow skip-without-reason <reason>`, and its reason can continue on two more lines.
+ * Reports each comment other than KDoc, unless it is a one-line reference `// ADR-NNN <text>` to an ADR in the folder
+ * `adrDirectory`, where the number has any count of digits. `// External: <link> <reason>` with at most `maxLines`
+ * lines also passes, for a constraint of a library or platform. Comments on consecutive lines count as one comment
+ * (`comment-is-a-reference` and `short-reference` of `[comments] rules`). A suppression comment goes inside a
+ * reference, as in `// ADR-024 code-slop: allow neverfail-test <reason>`, which can then have up to `maxLines` lines.
  */
 class LineComment(
     config: Config
 ) : Rule(config, "Comments other than KDoc must be '// ADR-NNN <text>' or '// External: <link> <reason>'.") {
     private val adrDirectory: String by config(DEFAULT_ADR_DIRECTORY)
+    private val maxLines: Int by config(MAX_LINES)
 
     override fun visitKtFile(file: KtFile) {
         super.visitKtFile(file)
@@ -43,7 +44,7 @@ class LineComment(
         }
         val adrs by lazy { adrNumbers(Path.of(file.virtualFilePath)) }
         for (group in groups) {
-            val numbers = pointedAdrs(group)
+            val numbers = referencedAdrs(group)
             val message =
                 when {
                     numbers != null -> {
@@ -77,19 +78,19 @@ class LineComment(
     private fun lineComments(group: List<PsiComment>): Boolean = group.all { it.tokenType == KtTokens.EOL_COMMENT }
 
     private fun external(group: List<PsiComment>): Boolean =
-        lineComments(group) && group.size <= MAX_LINES && EXTERNAL.matches(firstText(group))
+        lineComments(group) && group.size <= maxLines && EXTERNAL.matches(firstText(group))
 
-    private fun pointedAdrs(group: List<PsiComment>): List<String>? {
-        val pointer = firstText(group)
+    private fun referencedAdrs(group: List<PsiComment>): List<String>? {
+        val reference = firstText(group)
         val text =
-            POINTER
-                .matchEntire(pointer)
+            REFERENCE
+                .matchEntire(reference)
                 ?.groupValues
                 ?.get(1)
                 .orEmpty()
-        val lines = if (EXEMPTION.containsMatchIn(pointer)) MAX_LINES else 1
+        val lines = if (SUPPRESSION.containsMatchIn(reference)) maxLines else 1
         val wellFormed = group.size <= lines && lineComments(group) && text.replace(ADR, "").any { it.isLetter() }
-        return if (wellFormed) ADR.findAll(pointer).map { it.groupValues[1] }.toList() else null
+        return if (wellFormed) ADR.findAll(reference).map { it.groupValues[1] }.toList() else null
     }
 
     private fun adrNumbers(source: Path): Set<BigInteger> {
@@ -111,14 +112,15 @@ class LineComment(
     }
 
     private companion object {
+        // ADR-005 an external reference and a reference with a suppression comment have up to three lines
         const val MAX_LINES = 3
         private val ADR = Regex("""ADR-(\d+)\b""")
-        private val EXEMPTION = Regex("""code-slop:\s*allow(?:-file)?\b""")
-        private val POINTER = Regex("""ADR-\d+ (.+)""")
+        private val SUPPRESSION = Regex("""code-slop:\s*allow(?:-file)?\b""")
+        private val REFERENCE = Regex("""ADR-\d+ (.+)""")
         private val ADR_FILE = Regex("""(\d+)-.+\.md""")
         private val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
         const val FORMAT =
-            "Delete the comment. Encode a rule as a type, a test, or a check. Record a decision in an ADR, and point " +
+            "Delete the comment. Encode a rule as a type, a test, or a check. Record a decision in an ADR, and refer " +
                 "to it with '// ADR-NNN <text>'. For a constraint of a library or platform, write " +
                 "'// External: <link> <reason>'."
 
@@ -127,6 +129,6 @@ class LineComment(
         fun unknown(
             number: String,
             directory: String
-        ) = "The pointer names ADR-$number, which is not in $directory/. Point to the ADR that states the reason."
+        ) = "The reference names ADR-$number, which is not in $directory/. Refer to the ADR that states the reason."
     }
 }

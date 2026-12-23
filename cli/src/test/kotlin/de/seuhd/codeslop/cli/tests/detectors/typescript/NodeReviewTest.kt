@@ -65,7 +65,7 @@ class NodeReviewTest {
 
     @Test
     fun `finds a limit that a test imports from production code, and no constant of a support or missing file`() {
-        val config = Config(mapOf("tests" to mapOf("rules" to mapOf(RULE to mapOf("prefixes" to listOf("WATCH"))))))
+        val config = Config(mapOf("rules" to mapOf(RULE to mapOf("prefixes" to listOf("WATCH")))))
         val text =
             """
             import { MAX_FIELD_BYTES, WATCH_FOR_MS, NAME } from '../src/build.ts'
@@ -114,7 +114,7 @@ class NodeReviewTest {
         val result = scanner.scan(null, Baseline(emptyMap()))
 
         assertThat((result.errors + result.candidates).map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("test/fake-tmux.ts:2 double-reads-arguments-by-position")
+            .containsExactly("test/fake-tmux.ts:2 fragile-test")
     }
 
     @Test
@@ -130,12 +130,12 @@ class NodeReviewTest {
         val production = mapOf("src/build.ts" to "export const MAX_FIELD_BYTES = 65536\n")
         val library = mapOf("src/build.ts" to "export const MAX_ROWS = 10\n")
 
-        val findings = Detection(root).findings(NodeBoundaryConstant(), "test/a.test.ts", text, production)
+        val issues = Detection(root).issues(NodeBoundaryConstant(), "test/a.test.ts", text, production)
         val absolute = "import { MAX_ROWS } from 'src/build.ts'\nf(MAX_ROWS)\n"
         val top = Detection(root).lines(NodeBoundaryConstant(), "a.test.ts", absolute, library)
 
-        assertThat(findings.map { it.line }).containsExactly(5)
-        assertThat(findings.single().message).contains("MAX_FIELD_BYTES")
+        assertThat(issues.map { it.line }).containsExactly(5)
+        assertThat(issues.single().message).contains("MAX_FIELD_BYTES")
         assertThat(top).isEmpty()
     }
 
@@ -168,7 +168,7 @@ class NodeReviewTest {
                 files = files
             ).scan(null, Baseline(emptyMap()))
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("test/fake-host.ts:2 double-discards-needed-data")
+            .containsExactly("test/fake-host.ts:2 neverfail-test")
     }
 
     private fun write(
@@ -180,6 +180,6 @@ class NodeReviewTest {
     }
 
     private companion object {
-        const val RULE = "boundary-from-production-constant"
+        const val RULE = "neverfail-test"
     }
 }

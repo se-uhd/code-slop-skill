@@ -57,11 +57,11 @@ internal object Conditions {
 }
 
 /**
- * `skip-without-reason`: `XCTSkip()` without a reason, and `XCTSkipIf` or `XCTSkipUnless` with a condition that always
+ * `neverfail-test`: `XCTSkip()` without a reason, and `XCTSkipIf` or `XCTSkipUnless` with a condition that always
  * skips.
  */
 class XctestSkipWithoutReason :
-    CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
+    CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -81,17 +81,19 @@ class XctestSkipWithoutReason :
 }
 
 /**
- * `fixed-sleep`: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to
+ * `fixed-wait`: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to
  * fulfill an expectation that the test waits for. A run loop that runs once before a date returns at its first event,
  * so it does not count. Nor does a sleep in a child task of a task group that takes the first result with `next()` and
  * then calls `cancelAll()`. Such a sleep races the other children and sets the deadline of a wait for an event.
  */
 class XctestSleep :
     CallDetector(
-        "fixed-sleep",
+        "fixed-wait",
         PROFILE,
         "A fixed sleep makes the test slow and flaky. Wait for an expectation instead."
     ) {
+    override val standIn get() = true
+
     override fun matches(
         file: SourceFile,
         call: Call
@@ -109,16 +111,18 @@ class XctestSleep :
 }
 
 /**
- * `fixed-sleep` as a candidate: a block that a queue runs after a delay and that acts on the code under test, such as a
- * call that frees a resource that the code waits for. Whether the code sees the event in time depends on the delay.
+ * `fixed-wait` as a warning: a block that a queue runs after a delay and that acts on the system under test, such as a
+ * call that frees a resource that the code waits for. Whether the code receives the event in time depends on the delay.
  */
 class XctestDelayedAction :
     CallDetector(
-        "fixed-sleep",
+        "fixed-wait",
         PROFILE,
-        "A block runs after a fixed delay, so the outcome depends on the time. Trigger the event when the code waits."
+        "The outcome depends on the time, because a block runs after a fixed delay. Trigger the event when the " +
+            "code waits."
     ) {
-    override val severity = Severity.CANDIDATE
+    override val severity = Severity.WARNING
+    override val standIn get() = true
 
     override fun matches(
         file: SourceFile,
@@ -185,15 +189,15 @@ internal object Delays {
 }
 
 /**
- * `always-passing-test`: an assertion that cannot fail: a constant condition, a value compared with itself, two
+ * `neverfail-test`: an assertion that cannot fail: a constant condition, a value compared with itself, two
  * compared literals, also with a comparison that holds for equal values, such as `XCTAssertLessThanOrEqual`, and `nil`
  * checked for nil.
  */
 class XctestTrivialAssertion :
     CallDetector(
-        "always-passing-test",
+        "neverfail-test",
         PROFILE,
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+        "The assertion cannot fail. Compare the result of the system under test with an independent value."
     ) {
     override fun matches(
         file: SourceFile,

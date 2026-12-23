@@ -3,13 +3,12 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.LoadPaths
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.util.hasGeneratedHeader
 
 /**
  * The support files in the repository: each stub script that [TestFiles.supportOf] accepts, and each file that a test
  * loads ([TestFunctions.loaded]) and that no glob of `[tests] exclude` matches. A loaded file is a module that a
  * TypeScript test imports by a relative path, such as `test/fake-tmux.ts`, or the file of `load helper` in bats. It is
- * in the language of the test and is not a test, production code, a generated file, or an unchanged copy from `vendor`.
+ * in the language of the test and is not a test, production code, a generated file, or a vendored copy.
  */
 class SupportFiles(
     private val testFiles: TestFiles,
@@ -26,7 +25,7 @@ class SupportFiles(
         (paths ?: context.repositoryFiles)
             .filter { testFiles.mayBeSupport(it) && !context.link(it) }
             .mapNotNull { path ->
-                context.read(path)?.takeIf { !hasGeneratedHeader(it) }?.let { text ->
+                context.read(path)?.let { text ->
                     testFiles.supportOf(path, text)?.let { SourceFile(path, it, text) }
                 }
             }
@@ -52,7 +51,7 @@ class SupportFiles(
             .mapNotNull { (path, language) ->
                 val loaders = context.functions.loaders(path, language)
                 val file = if (loaders.isEmpty()) null else context.sources.of(path, language)
-                file?.takeIf { !hasGeneratedHeader(it.text) }?.let { Loaded(it, loaders) }
+                file?.let { Loaded(it, loaders) }
             }
     }
 }

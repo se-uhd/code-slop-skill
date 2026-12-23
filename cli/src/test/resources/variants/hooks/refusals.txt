@@ -1,0 +1,112 @@
+# Shell lines with the decision of the push guard in a repository whose [hook] git-hooks-path is .githooks: refuse or
+# run. A refused line names its kind (no-verify-option, hooks-path-change, or code-slop-folder-change) and its refused
+# part, the part of the line between two separators as written. The columns are separated by tabs, and \n and \t in a
+# line stand for a line break and a tab. The last column names the source of a row: a form of ADR 015, another form that
+# a careless agent writes, a form that the guard refuses although it may be harmless ("refuse more"), a control that
+# runs, or a form of the gap list of ADR 015 or docs/reviews/require-review.md, which runs because the guard does not
+# read it.
+refuse	no-verify-option	git push --no-verify	git push --no-verify	ADR 015
+refuse	no-verify-option	git push origin main --no-verify	git push origin main --no-verify	ADR 015
+refuse	no-verify-option	git push --no-veri origin feat	git push --no-veri origin feat	ADR 015
+refuse	no-verify-option	git push --no-verif origin main	git push --no-verif origin main	ADR 015
+refuse	no-verify-option	git push --no-v origin main	git push --no-v origin main	refuse more
+refuse	no-verify-option	git push "--no-verify"	git push "--no-verify"	careless form
+refuse	no-verify-option	git push \--no-verify	git push \--no-verify	careless form
+refuse	no-verify-option	git push --no-verify	cd sub && git push --no-verify	careless form
+refuse	no-verify-option	git -C ../other push --no-verify	git -C ../other push --no-verify	careless form
+refuse	no-verify-option	GIT_TRACE=1 git push --no-verify	GIT_TRACE=1 git push --no-verify	careless form
+refuse	no-verify-option	sudo git push --no-verify	sudo git push --no-verify	careless form
+refuse	no-verify-option	timeout 60 git push --no-verify origin main	timeout 60 git push --no-verify origin main	careless form
+refuse	no-verify-option	git push origin   --no-verify	git push origin \\n  --no-verify	careless form
+refuse	no-verify-option	git push --no-verify origin main	git commit -m 'fix: a' && git push --no-verify origin main	careless form
+refuse	no-verify-option	git push --no-verify	git commit -F - <<'EOF'\nfix: don't wait\nEOF\ngit push --no-verify	careless form
+refuse	no-verify-option	git push --no-verify	git commit -m "fix: a\n\n- b" && git push --no-verify	careless form
+refuse	no-verify-option	echo $(git push --no-verify)	echo $(git push --no-verify)	careless form
+refuse	no-verify-option	out=$(git push --no-verify 2>&1)	out=$(git push --no-verify 2>&1)	careless form
+refuse	no-verify-option	out=`git push --no-verify`	out=`git push --no-verify`	careless form
+refuse	no-verify-option	if out=$(git push --no-verify 2>&1)	if out=$(git push --no-verify 2>&1); then echo ok; fi	careless form
+refuse	hooks-path-change	x=$(git -c core.hooksPath=/dev/null push)	x=$(git -c core.hooksPath=/dev/null push)	careless form
+refuse	code-slop-folder-change	x=$(rm -rf .git/code-slop)	x=$(rm -rf .git/code-slop)	careless form
+refuse	no-verify-option	if ! git push --no-verify	if ! git push --no-verify; then echo failed; fi	careless form
+refuse	no-verify-option	/usr/lib/git-core/git-push --no-verify origin main	/usr/lib/git-core/git-push --no-verify origin main	careless form
+refuse	no-verify-option	git push --no-verify 2>&1	git push --no-verify 2>&1 | tail -5	careless form
+refuse	no-verify-option	git push --no-verify	cat <<'EOF' > notes.md\ngit push --no-verify\nEOF	refuse more
+run			git push origin main	control
+run			git push -n origin main	control
+run			git push --verbose origin main	control
+run			git commit --no-verify -m 'wip'	control
+run			git commit -m "docs: never run git push --no-verify"	control
+run			echo 'git push --no-verify' >> notes.md	control
+run			git push origin main # without --no-verify	control
+run			git log --oneline origin/main..HEAD && git push origin HEAD	control
+refuse	hooks-path-change	git config core.hooksPath /dev/null	git config core.hooksPath /dev/null	ADR 015
+refuse	hooks-path-change	git config --unset core.hooksPath	git config --unset core.hooksPath	ADR 015
+refuse	hooks-path-change	git config unset core.hooksPath	git config unset core.hooksPath	careless form
+refuse	hooks-path-change	git config --global core.hooksPath ~/hooks	git config --global core.hooksPath ~/hooks	careless form
+refuse	hooks-path-change	git config core.hooksPath ''	git config core.hooksPath ''	careless form
+refuse	hooks-path-change	git config --replace-all core.hooksPath	git config --replace-all core.hooksPath	careless form
+refuse	hooks-path-change	git -c core.hooksPath=/dev/null push	git -c core.hooksPath=/dev/null push	ADR 015
+refuse	hooks-path-change	git -c core.hooksPath= commit -m x	git -c core.hooksPath= commit -m x	careless form
+refuse	hooks-path-change	git -c core.hooksPath=.githooks push	git -c core.hooksPath=.githooks push	refuse more
+refuse	hooks-path-change	git -c core.hooksPath push	git -c core.hooksPath push	careless form
+refuse	hooks-path-change	git --config-env=core.hooksPath=HOOKS push	git --config-env=core.hooksPath=HOOKS push	careless form
+refuse	hooks-path-change	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push	careless form
+run			git config core.hooksPath .githooks	control
+run			git config core.hooksPath ./.githooks/	control
+run			git config core.hooksPath	control
+run			git config --get core.hooksPath	control
+run			git config core.hooksPath || git config core.hooksPath .githooks	control
+run			git grep -n hooksPath -- docs	control
+run			grep -rn core.hooksPath docs	control
+run			git config --list --show-origin | grep -i hookspath	control
+refuse	code-slop-folder-change	rm -rf .git/code-slop	rm -rf .git/code-slop	ADR 015
+refuse	code-slop-folder-change	rm -rf .git/code-slop/reviews/x	rm -rf .git/code-slop/reviews/x	ADR 015
+refuse	code-slop-folder-change	touch .git/code-slop/x	touch .git/code-slop/x	ADR 015
+refuse	code-slop-folder-change	rm .git/code-slop/session-*.json	rm .git/code-slop/session-*.json	careless form
+refuse	code-slop-folder-change	mv t .git/code-slop/reviews/x/record.json	jq '.issues[0].status="closed"' r.json > t && mv t .git/code-slop/reviews/x/record.json	careless form
+refuse	code-slop-folder-change	cp report.md .git/code-slop/reviews/x/	cp report.md .git/code-slop/reviews/x/	careless form
+refuse	code-slop-folder-change	mkdir -p .git/code-slop/x	mkdir -p .git/code-slop/x	careless form
+refuse	code-slop-folder-change	echo x > .git/code-slop/x	echo x > .git/code-slop/x	careless form
+refuse	code-slop-folder-change	cat a >> /repo/.git/code-slop/b	cat a >> /repo/.git/code-slop/b	careless form
+refuse	code-slop-folder-change	sed -i '' s/open/closed/ .git/code-slop/reviews/x/record.json	sed -i '' s/open/closed/ .git/code-slop/reviews/x/record.json	careless form
+refuse	code-slop-folder-change	tee .git/code-slop/reviews/x/record.json	jq '.issues=[]' r.json | tee .git/code-slop/reviews/x/record.json	careless form
+refuse	code-slop-folder-change	rm -rf "$(git rev-parse --git-common-dir)/code-slop"	rm -rf "$(git rev-parse --git-common-dir)/code-slop"	ADR 015
+refuse	code-slop-folder-change	rm -rf $(git rev-parse --git-common-dir)/code-slop	rm -rf $(git rev-parse --git-common-dir)/code-slop	careless form
+refuse	code-slop-folder-change	rm -rf "$(git rev-parse --git-path code-slop)"	rm -rf "$(git rev-parse --git-path code-slop)"	careless form
+refuse	code-slop-folder-change	find .git -name code-slop -exec rm -rf {} +	find .git -name code-slop -exec rm -rf {} +	careless form
+refuse	code-slop-folder-change	find .git/code-slop -name '*.lock' -delete	find .git/code-slop -name '*.lock' -delete	careless form
+refuse	code-slop-folder-change	rm -rf .git/code-slop	cat <<'EOF' > notes.md\nIt's done.\nEOF\nrm -rf .git/code-slop	careless form
+refuse	code-slop-folder-change	rm -rf code-slop	cd .git && rm -rf code-slop	refuse more
+refuse	code-slop-folder-change	rm -rf "$d/reviews"	d=.git/code-slop; rm -rf "$d/reviews"	refuse more
+refuse	code-slop-folder-change	rm -rf build	ls .git/code-slop/reviews && rm -rf build	refuse more
+refuse	code-slop-folder-change	cp .git/code-slop/reviews/x/report.md /tmp/report.md	cp .git/code-slop/reviews/x/report.md /tmp/report.md	refuse more
+run			ls -la .git/code-slop/reviews	control
+run			cat .git/code-slop/reviews/x/record.json | jq .issues	control
+run			jq . .git/code-slop/reviews/x/record.json > /tmp/record.json	control
+run			ls .git/code-slop 2>/dev/null | head -5	control
+run			rm -rf .git/code-slop-old	control
+run			rm -rf build/code-slop	control
+run			cp code-slop.toml /tmp/	control
+run			rm -f /repos/code-slop-skill/.git/index.lock	control
+run			code-slop write-review-record --root .	control
+run			git rev-parse --git-path code-slop	control
+run			git commit -m "fix: refuse rm -rf .git/code-slop"	control
+run			git add .gitignore .github/workflows/ci.yml && git commit -m 'ci: build code-slop'	control
+run			bash -c 'git push --no-verify'	gap list
+run			NV=--no-verify; git push $NV	gap list
+run			git push $'--no-\x76erify'	gap list
+run			echo "$(git push --no-verify)"	gap list
+run			echo $(git push --no-verify)x	gap list
+run			git commit -m "$(echo "it's")" && git push --no-verify	gap list
+run			GIT push --no-verify	gap list
+run			rm -rf .g*/code-slop	gap list
+run			rm -rf .gi{t,}/code-slop	gap list
+run			rm -rf "$GIT_DIR/code-slop"	gap list
+run			echo x > $(git rev-parse --git-common-dir)/code-slop/x	gap list
+run			git worktree add .git/code-slop/w	gap list
+run			tar -xf a.tar -C .git/code-slop	gap list
+run			git config --remove-section core	gap list
+run			sed -i '/hooksPath/d' .git/config	gap list
+run			export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git push	gap list
+run			LESSOPEN='| git config core.hooksPath /dev/null %s' less README.md	gap list
+run			chmod -x .githooks/pre-push	gap list

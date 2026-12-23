@@ -1,10 +1,16 @@
 package de.seuhd.codeslop.cli
 
-/** An error in the arguments of a subcommand. */
+/** An error in the arguments of a command, with the [kind] of its row, such as `unknown-option`. */
 class UsageException(
-    message: String,
-    cause: Throwable? = null
-) : IllegalArgumentException(message, cause)
+    override val message: String,
+    cause: Throwable? = null,
+    val kind: String = USAGE_ERROR
+) : IllegalArgumentException(message, cause) {
+    companion object {
+        /** The kind of a usage error that has no kind of its own. */
+        const val USAGE_ERROR = "usage-error"
+    }
+}
 
 /** The options and positional arguments of a subcommand. */
 class Options(
@@ -16,6 +22,12 @@ class Options(
 
     fun flag(name: String): Boolean = name in flags
 
+    /** These options of the [command] that takes no argument. A usage error names the first argument that is left. */
+    fun withoutArguments(command: String): Options {
+        val stray = positional.firstOrNull() ?: return this
+        throw UsageException("$command takes no argument, but got $stray")
+    }
+
     companion object {
         /** The flag after which a command prints its usage instead of running. */
         const val HELP = "--help"
@@ -23,7 +35,7 @@ class Options(
         /** Whether [args] contain [HELP] before a `--`, whichever options the command takes. */
         fun help(args: List<String>): Boolean = HELP in args.takeWhile { it != "--" }
 
-        /** Parses [args]. The options in [valued] take a value, and [known] lists the flags, or allows any if empty. */
+        /** Parses [args]. The options in [valued] take a value, [known] lists the flags, and any other flag fails. */
         fun parse(
             args: List<String>,
             valued: Set<String> = emptySet(),
@@ -50,15 +62,17 @@ class Options(
                     }
 
                     arg in valued -> {
-                        values[arg] = args.getOrNull(++i) ?: throw UsageException("$arg needs a value")
+                        values[arg] =
+                            args.getOrNull(++i)
+                                ?: throw UsageException("$arg needs a value", kind = "missing-option-value")
                     }
 
-                    known.isEmpty() || arg in known -> {
+                    arg in known -> {
                         flags += arg
                     }
 
                     else -> {
-                        throw UsageException("unknown option $arg")
+                        throw UsageException("unknown option $arg", kind = "unknown-option")
                     }
                 }
                 i++

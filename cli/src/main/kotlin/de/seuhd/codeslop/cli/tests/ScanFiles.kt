@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
  * The files that a scan reads: the test files, the files that a test loads, and the data files. `scan-tests --list`
- * and `--list-data` print them, and the hooks pick the test files of a change from them.
+ * prints them, and the hooks pick the test files of a change from them.
  */
 class ScanFiles internal constructor(
     private val context: ScanContext,
@@ -17,7 +17,7 @@ class ScanFiles internal constructor(
     fun tests(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
     /**
-     * The files among [paths], or in the whole repository when [paths] is null, that the scanner checks with the test
+     * The files among [paths], or in the whole repository when [paths] is null, that `scan-tests` checks with the test
      * rules: the test files and the files that a test loads, such as `tests/helper.bash`.
      */
     fun scanned(paths: List<String>?): List<String> {
@@ -29,6 +29,16 @@ class ScanFiles internal constructor(
         return (tests + support.loaded(paths, read).map { it.file.path }).distinct()
     }
 
-    /** The data files that a production file names or `[tests] data` lists. Their values count as production text. */
-    fun data(): List<String> = languages.flatMap { context.data.of(context.production(it.id)) }.distinct().sorted()
+    /**
+     * The data files among [paths], or in the whole repository when [paths] is null, that a production file names or
+     * `[tests] data` lists. Their values count as production text.
+     */
+    fun data(paths: List<String>?): List<String> {
+        val named = paths?.toSet()
+        return languages
+            .flatMap { context.data.of(context.production(it.id)) }
+            .filter { named == null || it in named }
+            .distinct()
+            .sorted()
+    }
 }

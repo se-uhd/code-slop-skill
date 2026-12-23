@@ -3,17 +3,4 @@ de.seuhd.codeslop.cli.lang.go.GoLanguage
 de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
 de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
 de.seuhd.codeslop.cli.lang.shell.ShellLanguage
-de.seuhd.codeslop.cli.lang.lua.LuaLanguage
 de.seuhd.codeslop.cli.lang.python.PythonLanguage
-de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
-de.seuhd.codeslop.cli.lang.jq.JqLanguage
-de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
-de.seuhd.codeslop.cli.lang.toml.TomlLanguage
-de.seuhd.codeslop.cli.lang.yaml.YamlLanguage
-de.seuhd.codeslop.cli.lang.xml.XmlLanguage
-de.seuhd.codeslop.cli.lang.dockerfile.DockerfileLanguage
-de.seuhd.codeslop.cli.lang.shellcheckrc.ShellcheckrcLanguage
-de.seuhd.codeslop.cli.lang.newsyslog.NewsyslogLanguage
-de.seuhd.codeslop.cli.lang.awk.AwkLanguage
-de.seuhd.codeslop.cli.lang.perl.PerlLanguage
-de.seuhd.codeslop.cli.lang.sed.SedLanguage

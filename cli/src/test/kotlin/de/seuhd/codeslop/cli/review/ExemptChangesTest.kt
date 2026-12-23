@@ -1,18 +1,21 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.util.BuildVersion
-import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * The changes in a tree that do not need a review: those of a consumer update and those that `[review] exempt` covers
- * (ADR 016).
+ * (ADR 009).
  */
 class ExemptChangesTest {
     @TempDir
@@ -239,7 +242,6 @@ class ExemptChangesTest {
             ExemptChanges(Trees(reviews.root), listOf(config)) { emptyMap() }.exempt(from, to)
         }
         val base = commit("gradle.properties", "version=1\n")
-        val binary = commit("gradle.properties", "version=1\n\u0000x\n")
         val empty = commit("sub/new.properties", "")
         reviews.repository.git("update-index", "--chmod=+x", "sub/new.properties")
         reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: run new.properties\n\n- Run it")
@@ -252,8 +254,7 @@ class ExemptChangesTest {
         val threshold = commit("sub/app.properties", "threshold=80\n")
         val changelog = commit("docs/CHANGELOG-\u00fc.md", "## 1\n")
 
-        assertThat(exempt(base, binary)).isFalse()
-        assertThat(exempt(binary, empty)).isFalse()
+        assertThat(exempt(base, empty)).isFalse()
         assertThat(exempt(empty, executable)).isFalse()
         assertThat(exempt(app, version)).isTrue()
         assertThat(exempt(version, threshold)).isFalse()
@@ -308,6 +309,62 @@ class ExemptChangesTest {
     }
 
     @Test
+    fun `exempts a change of only binary files by their content, but no binary configuration or hook`() {
+        val config = Config.parse(reviews.root, "code-slop.toml", "")
+        val changes = ExemptChanges(Trees(reviews.root), listOf(config)) { emptyMap() }
+        commit(".gitattributes", "*.txt -diff\n*.png diff\n")
+        val image = commit("logo.png", "\u0000one\n")
+        val changed = commit("logo.png", "\u0000two\n")
+        val notes = commit("notes.txt", "one\ntwo\n")
+        val both = commit("logo.png", "\u0000three\n")
+        val hook = commit(".githooks/pre-push", "\u0000hook\n")
+        val configuration = commit("code-slop.toml", "\u0000toml\n")
+
+        assertThat(changes.exempt(image, changed)).isTrue()
+        assertThat(changes.reviewed(image, changed)).isEmpty()
+        assertThat(changes.exempt(changed, notes)).isFalse()
+        assertThat(changes.reviewed(changed, both)).containsExactly(entry("notes.txt", 2))
+        assertThat(changes.exempt(both, hook)).isFalse()
+        assertThat(changes.reviewed(both, hook)).containsExactly(entry(".githooks/pre-push", 0))
+        assertThat(changes.exempt(hook, configuration)).isFalse()
+        assertThat(changes.exempt("0".repeat(GITLINK), image)).isFalse()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["none", "tree", "info", "global"])
+    fun `decides a binary file by its content, whatever source of attributes marks it`(source: String) {
+        val attributes = "c.kt binary\nlogo.png diff\n"
+        when (source) {
+            "tree" -> {
+                commit(".gitattributes", attributes)
+            }
+
+            "info" -> {
+                val info = Files.createDirectories(reviews.root.resolve(".git/info"))
+                Files.writeString(info.resolve("attributes"), attributes)
+            }
+
+            "global" -> {
+                val file = Files.writeString(work.resolve("attributes"), attributes)
+                reviews.repository.git("config", "core.attributesFile", file.toString())
+            }
+        }
+        val changes =
+            ExemptChanges(Trees(reviews.root), listOf(Config.parse(reviews.root, "code-slop.toml", ""))) {
+                emptyMap()
+            }
+        reviews.repository.write("logo.png", "\u0000one\n")
+        val from = commit("c.kt", "val x = 1\n")
+        val image = commit("logo.png", "\u0000two\n")
+        val text = commit("c.kt", (1..LINES).joinToString("") { "val x$it = 2\n" })
+
+        assertThat(changes.exempt(from, image)).isTrue()
+        assertThat(changes.reviewed(from, image)).isEmpty()
+        assertThat(changes.exempt(image, text)).isFalse()
+        assertThat(changes.reviewed(image, text)).containsExactly(entry("c.kt", LINES + 1))
+    }
+
+    @Test
     fun `refuses a change of a submodule that the Git settings leave out of the diff`() {
         val exempt =
             ExemptChanges(Trees(reviews.root), listOf(Config.parse(reviews.root, "code-slop.toml", ""))) {
@@ -324,11 +381,14 @@ class ExemptChangesTest {
         reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: move lib\n\n- Move it")
 
         assertThat(exempt.exempt(linked, reviews.head())).isFalse()
+        assertThat(exempt.reviewed(linked, reviews.head())).containsEntry("lib", 2)
     }
 
     @Test
-    fun `exempts the deletion of a file in the data directory that this version does not write, and not its edit`() {
-        val stale = ".claude/code-slop/catalog/old.toml"
+    fun `exempts the deletion of a file in a directory of the copy that install no longer writes, not its edit`() {
+        val stale = "${InstallLayout.PLUGIN_DIR}/rules/old.toml"
+        commit("code-slop.toml", LAYOUT)
+        commit(InstallLayout.WRAPPER_SCRIPT, "#!/bin/sh\n")
         val from = commit(stale, "old\n")
         val edited = commit(stale, "edited\n")
         reviews.repository.git("rm", "-q", stale)
@@ -342,13 +402,16 @@ class ExemptChangesTest {
     }
 
     @Test
-    fun `exempts only the copies that the configurations of both commits vendor with the same text`() {
+    fun `exempts only the copies that the configurations of both commits install with the same text`() {
         val config = { text: String ->
             Config.parse(reviews.root, "code-slop.toml", "[review]\nrequired = true\n$text")
         }
-        val both = config("")
-        val claude = config("[vendor]\nskills-dir = \".claude/skills\"\n")
-        val texts = Vendor(reviews.root, both, version = BuildVersion.CURRENT).files()
+        val both = config("[install]\n${InstallLayout.TOML}")
+        val claude =
+            config(
+                "[install]\nskills-dir = [\".claude/skills\"]\nplugin-dir = \"${InstallLayout.PLUGIN_DIR}\"\n"
+            )
+        val texts = VendoredCopy(reviews.root, both, version = BuildVersion.CURRENT).files()
         val change = { path: String, configs: List<Config> ->
             val from = commit(path, "# old\n")
             ExemptChanges(Trees(reviews.root), configs).exempt(from, commit(path, checkNotNull(texts[path])))
@@ -360,30 +423,28 @@ class ExemptChangesTest {
     }
 
     @Test
-    fun `never exempts the directory of the hooks or the manifest that the configuration of either commit names`() {
+    fun `never exempts the directory of the hooks that the configuration of either commit names`() {
         val config = { text: String -> Config.parse(reviews.root, "code-slop.toml", text) }
-        val listed = config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n")
-        val strict = config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n[hook]\ngit-hooks-path = \"hooks\"\n")
-        val manifest =
-            config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n[vendor]\nmanifest = \"meta/vendor.tsv\"\n")
+        val listed = config("[review]\nexempt = [\"hooks/**\"]\n")
+        val strict = config("[review]\nexempt = [\"hooks/**\"]\n[hook]\ngit-hooks-path = \"hooks\"\n")
         val from = commit("hooks/pre-push", "#!/bin/sh\n")
-        val to = commit("meta/vendor.tsv", "a\n").also { commit("hooks/pre-push", "#!/bin/sh\nexit 0\n") }
-        val head = reviews.head()
+        val head = commit("hooks/pre-push", "#!/bin/sh\nexit 0\n")
         val exempt = { configs: List<Config> -> ExemptChanges(Trees(reviews.root), configs) { emptyMap() } }
 
         assertThat(exempt(listOf(listed)).exempt(from, head)).isTrue()
-        assertThat(exempt(listOf(listed, strict)).exempt(to, head)).isFalse()
-        assertThat(exempt(listOf(listed, manifest)).exempt(from, to)).isFalse()
+        assertThat(exempt(listOf(listed, strict)).exempt(from, head)).isFalse()
     }
 
     @Test
-    fun `exempts a copy with the text of this version, and never the configuration, the manifest, or a hook`() {
+    fun `exempts a copy with the text of this version, also the pre-push script, never the configuration or a hook`() {
         val copy = ".claude/skills/review-tests/SKILL.md"
+        val script = "${InstallLayout.PLUGIN_DIR}/hooks/pre-push"
+        commit("code-slop.toml", LAYOUT)
 
         assertThat(exempt(copy, "# old\n", "# new\n", mapOf(copy to "# new\n"))).isTrue()
         assertThat(exempt(copy, "# new\n", "# edited\n", mapOf(copy to "# new\n"))).isFalse()
-        assertThat(exempt(".claude/code-slop/vendor.tsv", "a\n", "b\n", mapOf(".claude/code-slop/vendor.tsv" to "b\n")))
-            .isFalse()
+        assertThat(exempt(script, "#!/bin/sh\n", "#!/bin/sh\nexit 0\n", mapOf(script to "#!/bin/sh\nexit 0\n")))
+            .isTrue()
         assertThat(
             exempt(
                 ".githooks/pre-push",
@@ -395,9 +456,13 @@ class ExemptChangesTest {
         assertThat(exempt("code-slop.toml", "[review]\nrequired = true\n", "[review]\nrequired = false\n")).isFalse()
     }
 
-    private fun deletion(config: String): Boolean {
+    private fun deletion(
+        config: String,
+        path: String = "${InstallLayout.PLUGIN_DIR}/rules/x.toml",
+        earlier: Boolean = true
+    ): Boolean {
         commit("code-slop.toml", config)
-        val path = ".claude/code-slop/catalog/rules/x.toml"
+        if (earlier) commit(InstallLayout.WRAPPER_SCRIPT, "#!/bin/sh\n")
         val from = commit(path, "x = 1\n")
         reviews.repository.git("rm", "-q", path)
         reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: delete x\n\n- Delete it")
@@ -406,29 +471,43 @@ class ExemptChangesTest {
     }
 
     @Test
-    fun `exempts the deletion of a file below the data folder of vendor for a configuration that vendor accepts`() {
-        assertThat(deletion("[review]\nrequired = true\n")).isTrue()
+    fun `exempts the deletion of a file below a directory of the copy for a configuration that install accepts`() {
+        assertThat(deletion(LAYOUT)).isTrue()
     }
 
     @Test
-    fun `does not exempt a deletion below the data folder of vendor for a configuration that vendor refuses`() {
-        assertThat(deletion("[vendor]\nskills-dir = \"/opt/skills\"\n")).isFalse()
+    fun `does not exempt a deletion below a directory of the copy for a configuration that install refuses`() {
+        assertThat(deletion("[install]\n$PLUGIN_DIR\nskills-dir = [\"/opt/skills\"]\n")).isFalse()
+    }
+
+    @Test
+    fun `does not exempt a deletion below a directory of the copy before the commit of an earlier copy`() {
+        assertThat(deletion(LAYOUT, earlier = false)).isFalse()
+    }
+
+    @Test
+    fun `exempts a deletion in the folder of a listed skill, not of a code-slop skill outside the list`() {
+        assertThat(deletion(LAYOUT, ".claude/skills/review-tests/references/old.md")).isTrue()
+        assertThat(deletion(LAYOUT, ".claude/skills/review-diff/SKILL.md")).isFalse()
     }
 
     private companion object {
         const val OTHER_LINE = "<sha256 value=\"1\"/>"
         const val GITLINK = 40
+        const val LINES = 150
         const val ROOT = "<verification-metadata xmlns=\"https://schema.gradle.org/dependency-verification\">\n"
         const val END = "</verification-metadata>\n"
         const val SKILL = "<dir>/review-tests/SKILL.md"
+        val LAYOUT = "[review]\nrequired = true\n[install]\n${InstallLayout.TOML}"
+        const val PLUGIN_DIR = "plugin-dir = \"${InstallLayout.PLUGIN_DIR}\""
         const val RELEASE =
             "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar"
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["/opt/skills", ""])
-    fun `takes a configuration with a skills-dir that vendor refuses as one that does not vendor a file`(dir: String) {
-        val from = commit("code-slop.toml", "[vendor]\nskills-dir = \"$dir\"\n")
+    fun `takes a configuration with a skills-dir that install refuses as one that installs no file`(dir: String) {
+        val from = commit("code-slop.toml", "[install]\n$PLUGIN_DIR\nskills-dir = [\"$dir\"]\n")
         val to = commit("README.md", "# Notes\n")
 
         val exempt = ExemptChanges(Trees(reviews.root), listOf(Config.committed(reviews.root, to))).exempt(from, to)

@@ -34,15 +34,13 @@ class CommentCheckTest {
         toml: String
     ): List<String> {
         val result = result(files, toml)
-        return result.violations.map {
-            "${it.path}:${it.line} ${it.message.substringAfterLast(
-                '('
-            ).removeSuffix(").")}"
+        return result.issues.map {
+            "${it.path}:${it.line} ${it.kind}"
         }
     }
 
     @Test
-    fun `a one-line pointer to an existing target passes, and any other comment fails`() {
+    fun `a one-line reference to an existing target passes, and any other comment fails`() {
         val code =
             """
             // ADR-001 the closing line stays
@@ -57,14 +55,14 @@ class CommentCheckTest {
             // of two lines.
             """.trimIndent()
 
-        val violations = check(mapOf("src/a.ts" to code), PI_MAIL)
+        val issues = check(mapOf("src/a.ts" to code), PI_MAIL)
 
         assertThat(
-            violations
+            issues
         ).containsExactly(
-            "src/a.ts:1 short-pointer",
-            "src/a.ts:6 comment-is-a-pointer",
-            "src/a.ts:7 comment-is-a-pointer"
+            "src/a.ts:1 long-reference",
+            "src/a.ts:6 comment-that-is-not-a-reference",
+            "src/a.ts:7 reference-to-missing-record"
         )
     }
 
@@ -87,11 +85,11 @@ class CommentCheckTest {
             export function f() {}
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 short-doc-comment")
+        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 long-doc-comment")
     }
 
     @Test
-    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a pointer`() {
+    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a reference`() {
         val code =
             """
             // Package p does one thing.
@@ -114,19 +112,19 @@ class CommentCheckTest {
 
         assertThat(
             check(mapOf("p/p.go" to code), MATTERMOST)
-        ).containsExactly("p/p.go:4 short-doc-comment", "p/p.go:10 comment-is-a-pointer")
+        ).containsExactly("p/p.go:4 long-doc-comment", "p/p.go:10 comment-that-is-not-a-reference")
     }
 
     @Test
     fun `the header of a shell script is its doc comment, and a language outside the configuration is left out`() {
         val script = "#!/usr/bin/env bash\n# Checks the files.\n# Second line.\nset -e\n# A plain comment.\ntrue\n"
-        val violations =
+        val issues =
             check(
                 mapOf("bin/check" to script, "src/c.py" to "# A plain comment.\nx = 1\n"),
                 "[comments]\nlanguages = [\"shell\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/check:5 comment-is-a-pointer")
+        assertThat(issues).containsExactly("bin/check:5 comment-that-is-not-a-reference")
     }
 
     @Test
@@ -135,18 +133,18 @@ class CommentCheckTest {
         val python = "#!/usr/bin/env -S python3 -u\na = 1\n# A plain comment.\nprint(a)\n"
         val notify = "#!/usr/bin/osascript\nset a to 1\n-- A plain comment.\ndisplay dialog a\n"
         val ruby = "#!/usr/bin/env ruby\n# A comment.\n"
-        val violations =
+        val issues =
             check(
                 mapOf("bin/release" to lua, "bin/report" to python, "bin/notify" to notify, "bin/other" to ruby),
                 "[comments]\nlanguages = [\"lua\", \"python\", \"applescript\"]\n"
             )
 
         assertThat(
-            violations
+            issues
         ).containsExactly(
-            "bin/notify:3 comment-is-a-pointer",
-            "bin/release:3 comment-is-a-pointer",
-            "bin/report:3 comment-is-a-pointer"
+            "bin/notify:3 comment-that-is-not-a-reference",
+            "bin/release:3 comment-that-is-not-a-reference",
+            "bin/report:3 comment-that-is-not-a-reference"
         )
     }
 
@@ -173,7 +171,7 @@ class CommentCheckTest {
 
         assertThat(
             check(mapOf("p/p.go" to code), MATTERMOST)
-        ).containsExactly("p/p.go:7 comment-is-a-pointer", "p/p.go:13 comment-is-a-pointer")
+        ).containsExactly("p/p.go:7 comment-that-is-not-a-reference", "p/p.go:13 comment-that-is-not-a-reference")
     }
 
     @Test
@@ -181,25 +179,25 @@ class CommentCheckTest {
         val script = "#!/usr/bin/env bash\nwork() {\n  #! A narrative comment.\n  true\n}\n"
 
         assertThat(check(mapOf("bin/a.sh" to script), "[comments]\nlanguages = [\"shell\"]\n"))
-            .containsExactly("bin/a.sh:3 comment-is-a-pointer")
+            .containsExactly("bin/a.sh:3 comment-that-is-not-a-reference")
     }
 
     @Test
     fun `without languages in its configuration, a repository has no comment to check and the check reports this`() {
         val result = result(mapOf("bin/a.sh" to "# A narrative comment.\ntrue\n"), "[markdown]\n")
 
-        assertThat(result.violations).isEmpty()
+        assertThat(result.issues).isEmpty()
         assertThat(result.notes.single()).contains("[comments] languages")
     }
 
     @Test
-    fun `the lines of a valid exemption comment are no comment text, and the rest of its comment still counts`() {
+    fun `the lines of a valid suppression comment are no comment text, and the rest of its comment still counts`() {
         val code =
             """
-            // code-slop: allow always-passing-test the fake answers late
+            // code-slop: allow neverfail-test the fake answers late
             const a = 1;
 
-            // code-slop: allow short-pointer the license
+            // code-slop: allow short-reference the license
             // text stays verbatim
             // as the license asks
             // External: https://example.org/x The text of the license.
@@ -225,49 +223,17 @@ class CommentCheckTest {
 
         assertThat(
             check(mapOf("src/a.ts" to code), PI_MAIL)
-        ).containsExactly("src/a.ts:4 short-pointer", "src/a.ts:13 comment-is-a-pointer")
+        ).containsExactly("src/a.ts:4 long-reference", "src/a.ts:13 comment-that-is-not-a-reference")
     }
 
     @Test
-    fun `a repository can require the exemption comment inside a pointer, so that a bare one fails as a comment`() {
+    fun `a repository can require the suppression comment inside a reference, so that a bare one fails as a comment`() {
         val code =
-            "// code-slop: allow always-passing-test the fake answers late\nconst a = 1;\n" +
-                "// ADR-001 code-slop: allow always-passing-test the fake answers late\nconst b = 2;\n"
-        val toml = "$PI_MAIL[exemptions]\nafter = ['ADR-\\d{3} ']\n"
+            "// code-slop: allow neverfail-test the fake answers late\nconst a = 1;\n" +
+                "// ADR-001 code-slop: allow neverfail-test the fake answers late\nconst b = 2;\n"
+        val toml = "$PI_MAIL[suppressions]\nafter = ['ADR-\\d{3} ']\n"
 
-        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 comment-is-a-pointer")
-    }
-
-    @Test
-    fun `with only the avoided words, a comment with an avoided word fails outside a directive and an exemption`() {
-        val code =
-            "// The gate of the\n// build drift.\nconst a = 1; // eslint-disable-line gate\n/** One gate. */\n" +
-                "// code-slop: allow no-avoided-words-in-comments the comment quotes a record\n// The gate stays.\n" +
-                "const b = 2;\n" +
-                "const c = 3; // code-slop: allow no-avoided-words-in-comments the gate is a quoted name\n"
-        val toml =
-            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"no-avoided-words-in-comments\"]\n\n" +
-                "[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
-
-        val violations = check(mapOf("src/a.ts" to code), toml)
-
-        assertThat(
-            violations
-        ).containsExactly(
-            "src/a.ts:1 no-avoided-words-in-comments",
-            "src/a.ts:2 no-avoided-words-in-comments",
-            "src/a.ts:4 no-avoided-words-in-comments"
-        )
-    }
-
-    @Test
-    fun `an avoided word in the second of two doc comments on consecutive lines fails on its own line`() {
-        val code = "/** One. */\n/**\n * The gate.\n */\nconst a = 1;\n"
-        val toml =
-            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"no-avoided-words-in-comments\"]\n\n" +
-                "[vocabulary.avoid]\ngate = \"check\"\n"
-
-        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:3 no-avoided-words-in-comments")
+        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 comment-that-is-not-a-reference")
     }
 
     @Test
@@ -311,7 +277,7 @@ class CommentCheckTest {
     private companion object {
         const val PI_MAIL =
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
-                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\n" +
+                "references = [\"adr\", \"doc\", \"external\"]\nreference-lines = \"one\"\n" +
                 "directive-exempts-group = true\nmax-doc-lines = 5\n"
         const val MATTERMOST =
             "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +

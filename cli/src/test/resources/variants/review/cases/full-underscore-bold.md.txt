@@ -1,0 +1,21 @@
+# Review
+
+## 1. Scope
+
+Text.
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+__I1. The guard passes__
+
+- __Severity:__ major
+- __Files:__ `a.txt:2`
+- __Status:__ open
+
+## 4. Deterministic checks
+
+None.

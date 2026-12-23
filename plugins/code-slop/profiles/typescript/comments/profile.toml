@@ -10,28 +10,33 @@ directives = [
   '^/\*\s*(?:global|globals|exported|jshint|jslint)\s', '^///\s?<reference ', '^//[#@] source(?:Mapping)?URL=',
 ]
 
-[[rule]]
-id = "comment-is-a-pointer"
+# npm decides the lock file part of unpinned-dependency of rules/review.toml.
+[[reference]]
+id = "npm-ci"
+citation = "npm Docs, npm ci, Description."
+url = "https://docs.npmjs.com/cli/v11/commands/npm-ci"
+quote = "If dependencies in the package lock do not match those in package.json, npm ci will exit with an error, instead of updating the package lock."
+
+[[native]]
+tool = "npm"
+configured = [
+  { file = ".github/workflows/*", contains = '\bnpm ci\b' },
+  { file = "Makefile", contains = '\bnpm ci\b' },
+  { file = "mise.toml", contains = '\bnpm ci\b' },
+  { file = "*.sh", contains = '\bnpm ci\b' },
+]
+rules = ["npm ci, which fails when package-lock.json is missing or does not match package.json"]
+covers = ["unpinned-dependency"]
+references = ["npm-ci"]
+
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "// Keep the closing line.\nlines.push(closing);"
 good = "// ADR-009 the closing line stays\nlines.push(closing);"
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = "/**\n * Sends.\n * It sends.\n * It sends again.\n * It retries.\n * It logs.\n * It returns.\n */"
 good = "/** Sends the mail and returns its id. */"
-
-[[rule]]
-id = "no-unfinished-work-marker"
-tool = "ESLint: no-warning-comments"
-bad = "// TODO: remove the retry"
-good = "const retries = 0;"
-
-# The messages that a program prints, logs, or throws: the string literals in a call whose simple or qualified name
-# matches a pattern in `calls`. check-messages applies the writing rules of rules/writing.toml to them.
-[messages]
-calls = [
-  'console\.(?:log|info|warn|error|debug)', '[A-Z]\w*Error', '(?:\w+\.)*(?:log|logger)\.(?:trace|debug|info|warn|error)',
-  '(?:process\.)?(?:stdout|stderr)\.write',
-]

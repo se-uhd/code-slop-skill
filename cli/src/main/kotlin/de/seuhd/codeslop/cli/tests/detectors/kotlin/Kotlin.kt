@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.lastBefore
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.typeArgumentsStart
 import de.seuhd.codeslop.cli.lang.word
 
 internal data class Annotation(
@@ -21,7 +22,10 @@ internal data class Annotation(
 }
 
 internal object Kotlin {
-    private const val MAX_FUN_DISTANCE = 6
+    // External: https://kotlinlang.org/spec/syntax-and-grammar.html#grammar-rule-functionDeclaration a receiver type
+    // ends with a dot before the name of the function, and a nullable one with `?.`, which the lexer reads as one token
+    private val RECEIVER_SYMBOLS = listOf(".", "?.", "?")
+
     private val MODIFIERS =
         setOf(
             "public",
@@ -150,7 +154,34 @@ internal object Kotlin {
         val open = close?.takeIf { tokens.isSymbol(it, ")") }?.let { tokens.pair(it)?.first }
         val body =
             tokens.isSymbol(start - 1, "=") && open != null &&
-                (1..MAX_FUN_DISTANCE).any { tokens.isWord(open - it, "fun") }
+                declaresFunction(tokens, open)
         return tokens.isWord(start - 1, "return") || body
     }
+
+    /**
+     * Whether the parameter list that opens at [open] belongs to a function head on its line: `fun`, then type
+     * parameters, a receiver type that may be nullable, and the name, such as `fun <T> List<T>?.second(`.
+     */
+    fun declaresFunction(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        val line = tokens.line(open)
+        val start =
+            generateSequence(open - 1) { index -> headStep(tokens, index) }
+                .takeWhile { it >= 0 && tokens.line(it) == line }
+                .firstOrNull { tokens.isWord(it, "fun") || headStep(tokens, it) == null }
+        return start != null && tokens.isWord(start, "fun")
+    }
+
+    private fun headStep(
+        tokens: Tokens,
+        index: Int
+    ): Int? =
+        when {
+            tokens.isWord(index, "fun") -> null
+            tokens.word(index) != null || RECEIVER_SYMBOLS.any { tokens.isSymbol(index, it) } -> index - 1
+            tokens[index].text.all { it == '>' } -> tokens.typeArgumentsStart(index)?.minus(1)
+            else -> null
+        }
 }

@@ -2,7 +2,6 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
-import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
@@ -10,6 +9,7 @@ import de.seuhd.codeslop.cli.lang.backward
 import de.seuhd.codeslop.cli.lang.enclosing
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.shell.ShellCommand
 import de.seuhd.codeslop.cli.lang.word
 
 internal object AbsentTexts {
@@ -66,13 +66,13 @@ internal object AbsentTexts {
 
     /**
      * The character ranges of [file] that hold texts that its tests expect to be absent, which
-     * `repeats-production-text` does not count. Such a text is the needle of a search or an operand of a comparison,
-     * and the assertion passes when the text is missing, as described in `docs/design.md`.
+     * `fragile-test` does not count. Such a text is the needle of a search or an operand of a comparison,
+     * and the assertion passes when the text is missing.
      */
     fun of(
         file: SourceFile,
         testify: TestifyAssertions.Objects?,
-        library: Profile.Searches = Profile.Searches.NONE
+        library: Profile.Queries = Profile.Queries.NONE
     ): List<IntRange> {
         val tokens = file.tokens
         val searches =
@@ -90,19 +90,20 @@ internal object AbsentTexts {
     /** Whether [call] searches a text, such as `strings.Contains`, `contains(x)`, or a method that [library] lists. */
     fun searches(
         call: Call,
-        library: Profile.Searches
+        library: Profile.Queries
     ): Boolean = call.name in CONTAINS || call.simpleName in METHODS || library.searches(call.simpleName)
 
     /** Whether the shell test command [command], such as `[[ $output != *"x"* ]]`, passes when its text is missing. */
-    fun absent(command: ShellCommands.Command): Boolean {
-        val operators = command.arguments.filter { it in SHELL }
-        val negations = command.words.filter { it == "!" }.size + operators.filter { it == "!=" }.size
+    fun absent(command: ShellCommand): Boolean {
+        val operators = command.arguments.mapNotNull { it.value }.filter { it in SHELL }
+        val negated = if (command.statement.negated) 1 else 0
+        val negations = negated + command.words.count { it.value == "!" } + operators.filter { it == "!=" }.size
         return operators.size == 1 && negations % 2 == 1
     }
 
     private fun search(
         call: Call,
-        library: Profile.Searches
+        library: Profile.Queries
     ): Search? {
         val rest = call.rest.map { it.name }
         val counted = rest.singleOrNull() in COUNTS
@@ -137,7 +138,7 @@ internal object AbsentTexts {
         file: SourceFile,
         call: Call,
         testify: TestifyAssertions.Objects?,
-        library: Profile.Searches
+        library: Profile.Queries
     ): List<Pair<IntRange, Boolean>> {
         val tokens = file.tokens
         val asserted = testify?.let { TestifyAssertions.arguments(file, call, it) }
@@ -159,7 +160,7 @@ internal object AbsentTexts {
     private fun matcher(
         tokens: Tokens,
         entry: Call,
-        library: Profile.Searches
+        library: Profile.Queries
     ): Boolean? {
         val matcher = entry.rest.firstOrNull { it.name != "not" } ?: return null
         val negated = entry.rest.takeWhile { it.name == "not" }.size % 2 == 1

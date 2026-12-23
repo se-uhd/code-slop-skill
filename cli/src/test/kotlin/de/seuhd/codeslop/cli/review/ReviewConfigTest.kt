@@ -7,7 +7,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
-/** The keys of `[review]` with their defaults, and the keys and values that the configuration rejects (ADR 016). */
+/** The keys of `[review]` with their defaults, and the keys and values that the configuration rejects (ADR 009). */
 class ReviewConfigTest {
     private fun review(toml: String): ReviewConfig = ReviewConfig(Config(Toml.parse(toml)))
 
@@ -15,11 +15,29 @@ class ReviewConfigTest {
     fun `has the defaults of docs-checks without the table`() {
         val review = review("")
 
-        assertThat(listOf(review.required, review.witnessed)).containsExactly(false, false)
-        assertThat(listOf(review.verifyLines, review.shortLines, review.remindCommits, review.remindHours))
-            .containsExactly(200, 30, 5, 24)
+        assertThat(review.required).isFalse()
+        assertThat(review.shortLines).isEqualTo(100)
         assertThat(review.exempt).isEmpty()
+        assertThat(listOf("AGENTS.md", "pkg/AGENTS.md", "CLAUDE.md").map { path -> instruction(review, path) })
+            .containsExactly(true, true, false)
     }
+
+    @Test
+    fun `reads the instructions for an agent as globs in place of the default, and refuses another type`() {
+        val review = review("[review]\ninstructions = [\"CLAUDE.md\", \"skills/**/*.md\"]\n")
+
+        val paths = listOf("CLAUDE.md", "skills/review/SKILL.md", "skills/review/run.py", "AGENTS.md")
+
+        assertThat(paths.map { instruction(review, it) }).containsExactly(true, true, false, false)
+        assertThatThrownBy { review("[review]\ninstructions = \"CLAUDE.md\"\n") }
+            .isInstanceOf(ConfigException::class.java)
+            .hasMessageContaining("instructions")
+    }
+
+    private fun instruction(
+        review: ReviewConfig,
+        path: String
+    ): Boolean = review.instructions.any { it.matches(path) }
 
     @Test
     fun `merges two tables into the stricter rules, with the remotes and the exemptions of both`() {
@@ -30,14 +48,14 @@ class ReviewConfigTest {
             )
         val default =
             review(
-                "[review]\nwitnessed = true\nverify-lines = 50\nremotes = [\"origin\"]\n" +
+                "[review]\nremotes = [\"origin\"]\n" +
                     "exempt = [{ path = \"gradle.properties\", lines = \"^version=\" }, \"gen/**\"]\n"
             )
 
         val stricter = ref.stricter(default)
 
-        assertThat(listOf(stricter.required, stricter.witnessed)).containsExactly(true, true)
-        assertThat(listOf(stricter.verifyLines, stricter.shortLines)).containsExactly(50, 10)
+        assertThat(stricter.required).isTrue()
+        assertThat(listOf(stricter.shortLines, default.stricter(ref).shortLines)).containsExactly(10, 10)
         assertThat(stricter.remotes).containsExactly("origin")
         assertThat(stricter.exempt.map { it.path.matches("gradle.properties") to it.lines?.pattern })
             .containsExactly(true to "^version=")
@@ -47,14 +65,13 @@ class ReviewConfigTest {
     fun `reads each key, and an exemption as a glob or as a path with a pattern of its lines`() {
         val review =
             review(
-                "[review]\nrequired = true\nwitnessed = true\nremotes = [\"origin\"]\nverify-lines = 100\n" +
-                    "short-lines = 10\nremind-commits = 3\nremind-hours = 12\n" +
+                "[review]\nrequired = true\nremotes = [\"origin\"]\n" +
+                    "short-lines = 10\n" +
                     "exempt = [\"docs/**\", { path = \"gradle.properties\", lines = \"^version=\" }]\n"
             )
 
         assertThat(review.remotes).containsExactly("origin")
-        assertThat(listOf(review.verifyLines, review.shortLines, review.remindCommits, review.remindHours))
-            .containsExactly(100, 10, 3, 12)
+        assertThat(review.shortLines).isEqualTo(10)
         assertThat(review.exempt.map { it.path.matches("docs/a/b.md") to it.lines?.pattern })
             .containsExactly(true to null, false to "^version=")
     }
@@ -63,6 +80,9 @@ class ReviewConfigTest {
     fun `refuses an unknown key, a value of the wrong type, a limit below 0, and an exemption without a path`() {
         listOf(
             "[review]\nrequire = true\n" to "require",
+            "[review]\nverify-lines = 200\n" to "verify-lines",
+            "[review]\nremind-commits = 5\n" to "remind-commits",
+            "[review]\nremind-hours = 12\n" to "remind-hours",
             "[review]\nrequired = \"yes\"\n" to "required",
             "[review]\nshort-lines = -1\n" to "short-lines",
             "[review]\nexempt = [{ lines = \"x\" }]\n" to "exempt",

@@ -8,7 +8,7 @@ import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.detectors.common.TestifyAssertions
@@ -27,15 +27,15 @@ internal object Testify {
 }
 
 /**
- * `broad-expected-failure`: `Error(t, err)`, which passes for any error, also through `assert.New(t)`, a suite, or the
+ * `neverfail-test`: `Error(t, err)`, which passes for any error, also through `assert.New(t)`, a suite, or the
  * `Require()` of a suite.
  */
 class TestifyAnyError :
     TestifyAssertionDetector(
-        "broad-expected-failure",
+        "neverfail-test",
         "The test passes for any error. Check it with errors.Is or errors.As."
     ) {
-    override val severity = Severity.CANDIDATE
+    override val severity = Severity.WARNING
 
     override fun matches(
         file: SourceFile,
@@ -59,12 +59,12 @@ abstract class TestifyAssertionDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val objects = TestifyAssertions.Objects.of(file)
         return file.calls
             .filter { call ->
                 TestifyAssertions.arguments(file, call, objects)?.let { matches(file, call, it) } == true
-            }.map { Finding(it.line, message) }
+            }.map { DetectorIssue(it.line, message) }
             .distinct()
     }
 
@@ -76,12 +76,12 @@ abstract class TestifyAssertionDetector(
 }
 
 /**
- * `compares-error-by-text`: a sentinel error compared by its text, in `EqualError`, `ErrorContains`, `Equal`, or
+ * `sensitive-equality`: a sentinel error compared by its text, in `EqualError`, `ErrorContains`, `Equal`, or
  * `Contains`.
  */
 class TestifySentinelText :
     TestifyAssertionDetector(
-        "compares-error-by-text",
+        "sensitive-equality",
         "The test compares a sentinel error by its text. Use require.ErrorIs."
     ) {
     override fun matches(
@@ -99,12 +99,12 @@ class TestifySentinelText :
 }
 
 /**
- * `checks-calls-not-outcome`: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count
- * of 0 checks that nothing happened, and 1 is the plain `Once`, so neither is a finding.
+ * `overcoupled-test`: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count
+ * of 0 checks that nothing happened, and 1 is the plain `Once`, so neither is an issue.
  */
 class TestifyCallCounts :
     CallDetector(
-        "checks-calls-not-outcome",
+        "overcoupled-test",
         PROFILE,
         "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
     ) {
@@ -127,18 +127,20 @@ class TestifyCallCounts :
     }
 
     private companion object {
+        // External: https://pkg.go.dev/github.com/stretchr/testify/mock#Mock.AssertNumberOfCalls the expected count is
+        // the third argument, after the test and the name of the method
         const val COUNT = 2
     }
 }
 
 /**
- * `always-passing-test`: a testify assertion that cannot fail: a value compared with itself, two literals, a constant
+ * `neverfail-test`: a testify assertion that cannot fail: a value compared with itself, two literals, a constant
  * condition, or a literal checked for nil.
  */
 class TestifyTrivialAssertion :
     TestifyAssertionDetector(
-        "always-passing-test",
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+        "neverfail-test",
+        "The assertion cannot fail. Compare the result of the system under test with an independent value."
     ) {
     override fun matches(
         file: SourceFile,

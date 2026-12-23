@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` reads a string literal or a local value among the arguments of a call inside a compared
+ * `fragile-test` reads a string literal or a local variable among the arguments of a call inside a compared
  * value as a test input. A compared text that the same test also passes as such an argument counts as supplied. A
  * search, a value builder, and a matcher in a chain do not give an input, so their texts stay compared text.
  */
@@ -20,7 +20,7 @@ class CallInputsTest {
     private val scan by lazy { RepositoryScan(root) }
 
     private val searches by lazy {
-        RepositoryScan(root, Config(Toml.parse("[tests.searches]\ncalls = ['withText']\nreason = 'the helpers'\n")))
+        RepositoryScan(root, Config(Toml.parse("[tests.queries]\ncalls = ['withText']\nreason = 'the helpers'\n")))
     }
 
     private val kotlin = mapOf("src/main/kotlin/Notice.kt" to "val notice = \"the channel is archived\"\n")
@@ -50,7 +50,7 @@ class CallInputsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/NoticeTest.kt", text, kotlin))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/NoticeTest.kt", text, kotlin))
             .containsExactly(17)
     }
 
@@ -72,7 +72,7 @@ class CallInputsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/NoticeTest.kt", text, kotlin))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/NoticeTest.kt", text, kotlin))
             .containsExactly(4, 5, 7, 8, 9, 10)
     }
 
@@ -96,9 +96,9 @@ class CallInputsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "app/notice_test.go", text, production))
+        assertThat(scan.errors("fragile-test", "app/notice_test.go", text, production))
             .containsExactly(4, 7)
-        assertThat(searches.errors("repeats-production-text", "app/notice_test.go", text, production))
+        assertThat(searches.errors("fragile-test", "app/notice_test.go", text, production))
             .containsExactly(4, 7, 10, 12)
     }
 
@@ -131,9 +131,9 @@ class CallInputsTest {
                 "shop/greet.py" to "GREETING = \"Hello from the variant module\"\n"
             )
 
-        assertThat(scan.errors("repeats-production-text", "Tests/EchoTests.swift", swift, production))
+        assertThat(scan.errors("fragile-test", "Tests/EchoTests.swift", swift, production))
             .containsExactly(8)
-        assertThat(scan.errors("repeats-production-text", "tests/test_echo.py", python, production))
+        assertThat(scan.errors("fragile-test", "tests/test_echo.py", python, production))
             .containsExactly(6)
     }
 
@@ -157,7 +157,7 @@ class CallInputsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "test/order.bats", text, production))
+        assertThat(scan.errors("fragile-test", "test/order.bats", text, production))
             .containsExactly(9, 10, 11, 12)
     }
 }

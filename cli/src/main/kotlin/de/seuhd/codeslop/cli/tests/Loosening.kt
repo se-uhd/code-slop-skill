@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.RuleSwitches
+import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
@@ -8,11 +10,11 @@ import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Path
 
 /**
- * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
+ * `workaround` for the configuration: what the configuration [current] of the working tree checks less than
  * that of a base revision. A change can stop the scan from checking a rule, a test file, a data file, or a form of the
- * exemption comment. It can also add a search to `[tests.searches]` that removes findings, drop a convention of
- * `[tests] conventions`, or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent.
- * `scan-tests --check-baseline-against` and the hooks report the changes.
+ * suppression comment. It can also add a query to `[tests.queries]` that removes issues, turn off a rule in `[rules]`,
+ * or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent, and [Config.committed]
+ * reads the base as it is. `check-baseline` and the hooks report the changes.
  */
 class Loosening(
     base: Config,
@@ -22,7 +24,7 @@ class Loosening(
 
     /**
      * The changes, each as the end of a sentence that starts with "the configuration", such as
-     * `turns off skip-without-reason`.
+     * `turns off neverfail-test`.
      */
     fun changes(): List<String> =
         buildList {
@@ -30,7 +32,7 @@ class Loosening(
             addAll(heuristics())
             addAll(rules())
             addAll(searches())
-            addAll(exemptions())
+            addAll(suppressions())
             addAll(bash())
             addAll(hooks())
         }
@@ -43,7 +45,6 @@ class Loosening(
             addAll(added.map { "adds $it to [tests] exclude" })
             addAll(dropped(INCLUDE).map { "drops $it from [tests] include" })
             addAll(dropped(DataFiles.KEY).map { "drops $it from [tests] data" })
-            addAll(dropped(Decisions.CONVENTIONS).map { "drops $it from [tests] conventions" })
         }
     }
 
@@ -56,20 +57,21 @@ class Loosening(
         )
 
     private fun rules(): List<String> {
-        val ids = base.table(RULES).values.keys + current.table(RULES).values.keys
-        return ids.sorted().flatMap { id ->
-            val before = base.table("$RULES.$id")
-            val after = current.table("$RULES.$id")
-            if (before.bool(ENABLED) == false) emptyList() else rule(id, before, after)
+        val before = RuleSwitches(base)
+        val after = RuleSwitches(current)
+        val catalog = Catalog.bundled
+        return (before.named + after.named).map(catalog::ruleOf).distinct().sorted().flatMap { id ->
+            if (!before.enabled(id)) emptyList() else rule(id, before.options(id), after.options(id), after.enabled(id))
         }
     }
 
     private fun rule(
         id: String,
         before: Config,
-        after: Config
+        after: Config,
+        enabled: Boolean
     ): List<String> {
-        val table = "[tests.rules.$id]"
+        val table = "[rules.$id]"
         val excluded = before.strings(EXCLUDE).orEmpty().toSet()
         val prefixes = after.strings(PREFIXES).orEmpty()
         val dropped = before.strings(PREFIXES).orEmpty().filter { id == BOUNDARY_CONSTANT && it !in prefixes }
@@ -77,7 +79,7 @@ class Loosening(
         val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
         val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }
         return buildList {
-            addAll(listOfNotNull("turns off $id".takeIf { after.bool(ENABLED) == false }))
+            addAll(listOfNotNull("turns off $id".takeIf { !enabled }))
             addAll(
                 after
                     .strings(EXCLUDE)
@@ -91,29 +93,29 @@ class Loosening(
     }
 
     private fun searches(): List<String> =
-        listOf(SearchSettings.CALLS, SearchSettings.PRESENT).flatMap { key ->
-            val path = "${SearchSettings.TABLE}.$key"
+        listOf(QuerySettings.CALLS, QuerySettings.PRESENT).flatMap { key ->
+            val path = "${QuerySettings.TABLE}.$key"
             val before = base.strings(path).orEmpty().toSet()
             current
                 .strings(path)
                 .orEmpty()
                 .filter { it !in before }
-                .map { "adds $it to [tests.searches] $key" }
+                .map { "adds $it to [tests.queries] $key" }
         }
 
-    private fun exemptions(): List<String> {
+    private fun suppressions(): List<String> {
         val before = base.strings(AFTER).orEmpty()
         val after = current.strings(AFTER).orEmpty()
         return if (before.isNotEmpty() && after.isEmpty()) {
-            listOf("removes [exemptions] after, so a plain exemption comment counts")
+            listOf("removes [suppressions] after, so a plain suppression comment counts")
         } else {
             after.filter { it !in before && (before.isNotEmpty() || plain(it)) }.map {
-                "adds '$it' to [exemptions] after"
+                "adds '$it' to [suppressions] after"
             }
         }
     }
 
-    // ADR-005 the first pattern of [exemptions] after sets a prefix for the exemption comment, and it weakens the check
+    // ADR-005 the first pattern of [suppressions] after sets a prefix for the suppression comment and weakens the check
     // only when it also matches an empty prefix, because the plain comment then still counts
     private fun plain(pattern: String): Boolean = runCatching { Regex(pattern).matches("") }.getOrDefault(true)
 
@@ -133,7 +135,7 @@ class Loosening(
                 if (before != null && newer(before, after)) add(change)
                 addAll(files)
             }
-        return changes.map { "$it, so ignored-check-status no longer flags [[ ]] and (( )) in the middle of a test" }
+        return changes.map { "$it, so neverfail-test no longer flags [[ ]] and (( )) in the middle of a test" }
     }
 
     private fun newer(
@@ -147,21 +149,21 @@ class Loosening(
         }
 
     companion object {
-        const val RULE = "change-weakens-test"
-
-        /** The first word of each message after the rule key and before the revision, which [BaselineGuard] finds. */
-        const val AGAINST = "Against"
+        /** The kind of the row of a change of the configuration that checks less. */
+        const val LOOSENED = "loosened-configuration"
+        private const val INVALID = "invalid-configuration"
         private const val INCLUDE = "tests.include"
         private const val HEURISTICS = "tests.heuristics"
-        private const val RULES = "tests.rules"
-        private const val ENABLED = "enabled"
         private const val EXCLUDE = "exclude"
         private const val PREFIXES = "prefixes"
         private const val MIN_WORDS = "min-words"
-        private const val AFTER = "exemptions.after"
+        private const val AFTER = "suppressions.after"
         private const val BASH = "tests.bats.bash"
         private const val BASH_FILES = "tests.bats.bash-files"
-        private const val BOUNDARY_CONSTANT = "boundary-from-production-constant"
+        private const val BOUNDARY_CONSTANT = "neverfail-test"
+
+        // External: https://bats-core.readthedocs.io/en/stable/gotchas.html Bash 4.1 changed the set -e handling of
+        // [[ ]] and (( ))
         private const val FOUR = 4
 
         private val CHECKED_BASH = KotlinVersion(FOUR, 1)
@@ -172,28 +174,32 @@ class Loosening(
         }
 
         /**
-         * The [RULE] violations of [current], or of the configuration in the worktree [root], against each
+         * The issues of [Weakening.RULE] of [current], or of the configuration in the worktree [root], against each
          * configuration file at [commit], which [label] names, or against the defaults when [commit] is null. A
-         * configuration that cannot be read, such as one in two files at once, is a violation itself, so a hook blocks.
+         * configuration that cannot be read, such as one in two files at once, is an issue itself, so a hook blocks.
          */
-        fun violations(
+        fun issues(
             root: Path,
             commit: String?,
             label: String,
             current: Config? = null
-        ): List<Violation> {
+        ): List<Issue> {
             val working =
                 current ?: runCatching { Config.load(root) }.getOrElse { e ->
                     if (e !is ConfigException && e !is Toml.TomlException && e !is UnsafePathException) throw e
                     val toml = e is Toml.TomlException
                     val text = if (toml) "The configuration is not valid TOML: ${e.message}." else e.message
-                    return listOf(Violation(Config.files(root).first(), null, "[$RULE] $text"))
+                    return listOf(Issue(Config.files(root).first(), null, text.orEmpty(), kind = INVALID))
                 }
-            val path = working.source?.let { root.relativize(it).toString() } ?: Config.FILE_NAMES.first()
             val bases = commit?.let { Config.committedFiles(root, it) }.orEmpty().ifEmpty { listOf(Config.EMPTY) }
-            return bases.flatMap { Loosening(it, working).changes() }.distinct().map {
-                Violation(path, null, "[$RULE] $AGAINST $label, the configuration $it.")
-            }
+            val issues =
+                bases.flatMap { base ->
+                    val path = working.name ?: base.name.orEmpty()
+                    Loosening(base, working).changes().map {
+                        Issue(path, null, "Against $label, the configuration $it.", kind = LOOSENED)
+                    }
+                }
+            return issues.distinct()
         }
     }
 }

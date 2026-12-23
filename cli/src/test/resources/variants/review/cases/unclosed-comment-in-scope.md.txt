@@ -1,0 +1,21 @@
+# R
+
+## 1. Scope
+
+Text.
+
+<!-- markdownlint-disable MD013
+
+## 2. Summary
+
+Text.
+
+## 3. Issues
+
+### I1. A
+
+- Severity: major
+- Files: `a.sh:3`
+- Status: open
+
+## 4. Checks

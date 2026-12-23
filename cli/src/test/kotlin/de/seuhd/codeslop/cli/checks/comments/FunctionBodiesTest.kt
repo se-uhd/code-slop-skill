@@ -52,7 +52,7 @@ class FunctionBodiesTest {
     @Test
     fun `a shell function has a body in a subshell or on a later line, and a test of Bats has one too`() {
         val script =
-            $$"run() (\n    case $1 in a) true ;; esac\n)\nwork()\n{\n    true\n}\nfunction other (\n    true\n)\n" +
+            $$"run() (\n    case $1 in (a) true ;; esac\n)\nwork()\n{\n    true\n}\nfunction other (\n    true\n)\n" +
                 "@test \"the (first) test\" {\n    true\n}\n"
 
         assertThat(bodies("shell", script)).containsExactly(2..3, 6..7, 9..10, 12..13)

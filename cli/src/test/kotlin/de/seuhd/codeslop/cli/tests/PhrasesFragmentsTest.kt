@@ -2,8 +2,13 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 class PhrasesFragmentsTest {
     private fun phrases(
@@ -45,6 +50,28 @@ class PhrasesFragmentsTest {
     }
 
     @Test
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `counts the words after a run of 2,000,000 digits in linear time`() {
+        val text = "1".repeat(LONG) + " limit"
+
+        val (words, work) = withCpuTime { Phrases.words(text) }
+
+        assertThat(words).isEqualTo(1)
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `splits a value at a placeholder after 2,000,000 characters of interpolations that never close`() {
+        val value = "\${".repeat(LONG / 2) + " the limit %d is near"
+
+        val (phrases, work) = withCpuTime { Phrases.ofValue(value) }
+
+        assertThat(phrases.map { it.text.takeLast(TAIL) }).containsExactly("{ the limit", "is near")
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+    }
+
+    @Test
     fun `links each phrase of a template to the phrase after its value, and closes the last one`() {
         val kotlin = $$"val a = \"Hello $name, welcome to $place\"\nval b = \"sent %d files, the limit\"\n"
 
@@ -54,5 +81,11 @@ class PhrasesFragmentsTest {
             Phrase("sent", after = true, next = "files, the limit"),
             Phrase("files, the limit", before = true)
         )
+    }
+
+    private companion object {
+        const val LINEAR_SECONDS = 10L
+        const val LONG = 2_000_000
+        const val TAIL = 11
     }
 }

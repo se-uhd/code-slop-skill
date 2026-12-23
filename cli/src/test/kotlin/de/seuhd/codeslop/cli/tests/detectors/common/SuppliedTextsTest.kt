@@ -7,8 +7,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * `repeats-production-text` and `compares-incidental-prose` skip an asserted text that the same test supplies earlier
- * in a string literal outside all checks, such as the input of the code under test. A text from another test, a
+ * Both text variations of `fragile-test` skip an asserted text that the same test supplies earlier
+ * in a string literal outside all checks, such as the input of the system under test. A text from another test, a
  * message, a failure, an expectation of a test double, or an expected value is not an input. Neither is a copy of a
  * text that the production code contains.
  */
@@ -63,7 +63,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "pi/test/e2e/phase4_test.go", text, production))
+        assertThat(scan.errors("fragile-test", "pi/test/e2e/phase4_test.go", text, production))
             .containsExactly(24, 30)
     }
 
@@ -107,7 +107,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "app/notice_test.go", text, production))
+        assertThat(scan.errors("fragile-test", "app/notice_test.go", text, production))
             .containsExactly(13, 26)
     }
 
@@ -165,9 +165,9 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/MockitoTest.kt", mockito, production))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/MockitoTest.kt", mockito, production))
             .containsExactly(8, 14)
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/MockkTest.kt", mockk, production))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/MockkTest.kt", mockk, production))
             .containsExactly(8, 14)
     }
 
@@ -190,7 +190,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/NoticeTest.kt", text, production))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/NoticeTest.kt", text, production))
             .containsExactly(10)
     }
 
@@ -210,7 +210,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/MockkTest.kt", text, production))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/MockkTest.kt", text, production))
             .containsExactly(7)
     }
 
@@ -240,7 +240,7 @@ class SuppliedTextsTest {
             })
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/channel.test.ts", text, production))
+        assertThat(scan.errors("fragile-test", "src/channel.test.ts", text, production))
             .containsExactly(12, 17)
     }
 
@@ -264,7 +264,7 @@ class SuppliedTextsTest {
             })
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/greet.test.ts", text, production)).containsExactly(7)
+        assertThat(scan.errors("fragile-test", "src/greet.test.ts", text, production)).containsExactly(7)
     }
 
     @Test
@@ -318,11 +318,11 @@ class SuppliedTextsTest {
                 "bin/order.sh" to "echo \"the shop is empty\"\n"
             )
 
-        assertThat(scan.errors("repeats-production-text", "tests/test_shop.py", python, production))
+        assertThat(scan.errors("fragile-test", "tests/test_shop.py", python, production))
             .containsExactly(7, 11)
-        assertThat(scan.errors("repeats-production-text", "Tests/OrderTests.swift", swift, production))
+        assertThat(scan.errors("fragile-test", "Tests/OrderTests.swift", swift, production))
             .containsExactly(10)
-        assertThat(scan.errors("repeats-production-text", "test/order.bats", bats, production)).containsExactly(8)
+        assertThat(scan.errors("fragile-test", "test/order.bats", bats, production)).containsExactly(8)
     }
 
     @Test
@@ -374,7 +374,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "blocker/choices_test.go", text, production))
+        assertThat(scan.errors("fragile-test", "blocker/choices_test.go", text, production))
             .containsExactly(7, 7, 13, 20, 24, 33)
     }
 
@@ -406,7 +406,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "src/test/kotlin/ServiceTest.kt", text, production))
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/ServiceTest.kt", text, production))
             .containsExactly(4, 6)
     }
 
@@ -421,7 +421,7 @@ class SuppliedTextsTest {
                 assert got == w
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "tests/test_log.py", text, production)).containsExactly(2, 3)
+        assertThat(scan.errors("fragile-test", "tests/test_log.py", text, production)).containsExactly(2, 3)
     }
 
     @Test
@@ -446,7 +446,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "app/notice_test.go", text, production)).containsExactly(12)
+        assertThat(scan.errors("fragile-test", "app/notice_test.go", text, production)).containsExactly(12)
     }
 
     @Test
@@ -467,7 +467,7 @@ class SuppliedTextsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.candidates("compares-incidental-prose", "src/test/kotlin/EchoTest.kt", text))
+        assertThat(scan.candidates("fragile-test", "src/test/kotlin/EchoTest.kt", text))
             .containsExactly(10)
     }
 }

@@ -5,11 +5,11 @@ import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Finding
+import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
- * `order-dependent-tests`: a file that enables the node:test mock timers two or more times per run. A test, a subtest,
+ * `order-dependent-test`: a file that enables the node:test mock timers two or more times per run. A test, a subtest,
  * a `before`, a group, or the file enables them once, and a `beforeEach` or `afterEach` once per test in its scope. A
  * loop or a `forEach`, `map`, or `flatMap` callback doubles the count, and a skipped test counts, as its skip is
  * temporary. A reset keeps each pending timer in the queue, so clearing a timer after the reset removes a timer of a
@@ -17,27 +17,33 @@ import de.seuhd.codeslop.cli.tests.ScanContext
  * the first parameter of a test or hook function.
  */
 class NodeTestMockTimers : Detector {
-    override val rule = "order-dependent-tests"
+    override val rule = "order-dependent-test"
     override val profile = "typescript/node-test"
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
+    ): List<DetectorIssue> {
         val calls = NodeTestCalls(file)
         val mocks =
             file.calls
                 .filter(calls::enables)
                 .associateWith { calls.runs(it.link.index) }
                 .filterValues { it > 0 }
-        return if (mocks.values.sum() < 2) emptyList() else mocks.keys.map { Finding(it.line, MESSAGE) }.distinct()
+        return if (mocks.values.sum() <
+            2
+        ) {
+            emptyList()
+        } else {
+            mocks.keys.map { DetectorIssue(it.line, MESSAGE) }.distinct()
+        }
     }
 
     private companion object {
         const val MESSAGE =
             "The file enables the mock timers two or more times, in tests, groups, or hooks. Clearing a timer after " +
-                "one mock is reset removes a timer of a later mock. Before each reset, stop the code under test so " +
-                "that it clears its timers, and name the call in an exemption comment. Otherwise, enable one mock " +
+                "one mock is reset removes a timer of a later mock. Before each reset, stop the system under test so " +
+                "that it clears its timers, and name the call in a suppression comment. Otherwise, enable one mock " +
                 "for the file from before() to after() and let each test clear its timers, or move each test to a " +
                 "file of its own."
     }

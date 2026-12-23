@@ -7,8 +7,8 @@ doc-markers = []
 doc-header = true
 directives = []
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = """
 [Service]
@@ -20,13 +20,13 @@ good = """
 # ADR-009 the socket of the local mode
 RuntimeDirectory=mattermost"""
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = """
 # Mattermost server, installed from the release tarball. install.sh renders the @...@
 # placeholders from /etc/seuhd-infra/config and installs the result to /etc/systemd/system.
-# Based on the unit in the Mattermost docs for tarball installs. The docs also suggest
+# Based on the unit in the Mattermost docs for tarball installs. The docs also list
 # BindsTo=postgresql.service, which this unit leaves out: a restart of PostgreSQL by
 # unattended-upgrades would stop Mattermost without starting it again.
 [Unit]

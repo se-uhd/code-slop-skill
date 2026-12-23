@@ -2,9 +2,9 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
-import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.shell.ShellCommand
 import de.seuhd.codeslop.cli.lang.word
 
 internal object CallInputs {
@@ -56,7 +56,7 @@ internal object CallInputs {
         )
 
     /**
-     * The arguments, without labels, of the calls inside [values] of [file] that pass a value to the code under test.
+     * The arguments, without labels, of the calls inside [values] of [file] that pass a value to the system under test.
      * The arguments of a search of [library], of a value builder such as `listOf`, and of a call in the matcher of an
      * assertion chain of [assertions] do not count.
      */
@@ -64,7 +64,7 @@ internal object CallInputs {
         file: SourceFile,
         assertions: List<Pair<Call, List<IntRange>>>,
         values: List<IntRange>,
-        library: Profile.Searches
+        library: Profile.Queries
     ): List<IntRange> {
         val within = Ranges(values)
         val calls = file.calls.filter { it.link.index in within }
@@ -88,14 +88,13 @@ internal object CallInputs {
      * such as `grep` and `echo`.
      */
     fun shell(
-        commands: ShellCommands,
+        commands: List<ShellCommand>,
         values: List<IntRange>
     ): List<IntRange> =
-        values
-            .flatMap(commands::substitutions)
-            .flatMap { it.commands }
+        commands
+            .filter { command -> command.statement.substitution != null && values.any { command.start in it } }
             .filter { it.name !in SHELL_VALUES }
-            .flatMap { it.argumentSpans }
+            .flatMap { command -> command.arguments.map { it.range } }
 
     /** The arguments among [arguments] of a shell file [file] that start with a quote, such as `"x y"`. */
     fun quoted(
@@ -123,7 +122,7 @@ internal object CallInputs {
 
     private fun needles(
         search: Call,
-        library: Profile.Searches
+        library: Profile.Queries
     ): List<IntRange> {
         val haystack =
             search.name in AbsentTexts.CONTAINS || (search.position == 0 && !library.searches(search.simpleName))

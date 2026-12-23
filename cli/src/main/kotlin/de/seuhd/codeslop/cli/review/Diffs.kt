@@ -1,8 +1,9 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitBlobs
 
-/** Reads diffs, file contents, and `git blame` output in the repository of [trees]. */
+/** Reads diffs and file contents in the repository of [trees]. */
 class Diffs(
     private val trees: Trees
 ) {
@@ -19,21 +20,39 @@ class Diffs(
         val mode: Boolean
     )
 
-    /** The number of added and removed lines per file from the tree [from] to the tree [to]. A binary file counts 1. */
-    fun changedLines(
+    /**
+     * The changed files from the tree [from] to the tree [to], each with its number of added and removed lines, or null
+     * when Git fails. A binary file has no lines and maps to null. Its content decides, whatever attribute marks it: a
+     * file is binary when either of its blobs is, and the lines of a text file are those of `git diff --text`.
+     */
+    fun changes(
         from: String,
         to: String
-    ): Map<String, Int> =
-        Git
-            .run(root, "diff", *PLAIN, "--no-renames", "--numstat", "-z", from, to)
-            ?.split('\u0000')
-            ?.mapNotNull { line ->
-                val fields = line.split('\t', limit = NUMSTAT_FIELDS)
-                if (fields.size < NUMSTAT_FIELDS) return@mapNotNull null
-                val count = (fields[0].toIntOrNull() ?: 1) + (fields[1].toIntOrNull() ?: 0)
-                fields[2] to count
-            }?.toMap()
-            .orEmpty()
+    ): Map<String, Int?>? {
+        val raw = Git.paths(root, "diff", *PLAIN, "--no-renames", "--raw", "--no-abbrev", "-z", from, to)
+        val numstat = Git.paths(root, "diff", *PLAIN, "--no-renames", "--numstat", "-z", from, to)
+        val blobs = raw.orEmpty().windowed(2, 2).associate { (header, path) -> path to blobs(header) }
+        val binary = raw?.let { GitBlobs.binary(root, blobs.values.flatten()) }
+        if (numstat == null || binary == null) return null
+        return numstat.associate { record ->
+            val (added, removed, path) = record.split('\t', limit = NUMSTAT_FIELDS)
+            path to
+                when {
+                    blobs[path].orEmpty().any { it in binary } -> null
+                    added != "-" -> added.toInt() + removed.toInt()
+                    else -> change(from, to, path).let { it.removed.size + it.added.size }
+                }
+        }
+    }
+
+    // External: https://git-scm.com/docs/git-diff#_raw_output_format the fields of a line of --raw, where the mode
+    // 000000 marks the side without a file and 160000 a submodule, whose commit is no blob of the repository
+    private fun blobs(header: String): List<String> {
+        val (oldMode, newMode, oldId, newId) = header.removePrefix(":").split(' ')
+        return listOf(oldMode to oldId, newMode to newId)
+            .filter { (mode, _) -> mode != NO_FILE && mode != GITLINK }
+            .map { it.second }
+    }
 
     /**
      * The lines of [path] that the diff from [from] to [to] removes and adds, with a binary file diffed as text. Only
@@ -51,7 +70,7 @@ class Diffs(
         var mode = false
         val diff =
             Git
-                .run(root, "--literal-pathspecs", "diff", *PLAIN, *SINGLE, from, to, "--", path)
+                .run(root, "diff", *PLAIN, *SINGLE, from, to, "--", path)
                 .orEmpty()
         for (line in diff.split('\n').map { it.removeSuffix("\r") }) {
             when {
@@ -87,42 +106,24 @@ class Diffs(
     /** The object ID that Git gives [text] as a file. */
     fun hash(text: String): String? = Git.exec(root, listOf("hash-object", "--stdin"), input = text)?.text
 
-    /** The commits that last changed lines [start] to [end] of [path] in [commit], or in the working tree if null. */
-    fun blame(
-        commit: String?,
-        path: String,
-        start: Int,
-        end: Int
-    ): Set<String>? {
-        val args =
-            buildList {
-                addAll(listOf("blame", "--porcelain", "-L", "$start,$end"))
-                addAll(listOfNotNull(commit))
-                addAll(listOf("--", path))
-            }
-        return Git
-            .run(root, *args.toTypedArray())
-            ?.lines()
-            ?.mapNotNull { BLAME.find(it)?.groupValues?.get(1) }
-            ?.toSet()
-    }
-
     private companion object {
+        // External: https://git-scm.com/docs/git-diff#_other_diff_formats a line of --numstat holds the added lines,
+        // the deleted lines, and the path
         const val NUMSTAT_FIELDS = 3
+        const val NO_FILE = "000000"
+        const val GITLINK = "160000"
 
-        // ADR-016 a diff of the whole tree without an external diff program, colors, or text conversion, and with the
+        // ADR-009 a diff of the whole tree without an external diff program, colors, or text conversion, and with the
         // submodules that the user configuration or .gitmodules ignores
         private val PLAIN =
             arrayOf("--no-ext-diff", "--no-color", "--no-textconv", "--ignore-submodules=none", "--no-relative")
 
-        // ADR-016 the changed lines of one file without context, with a binary file diffed as text and a submodule
+        // ADR-009 the changed lines of one file without context, with a binary file diffed as text and a submodule
         // shown as its commits
         private val SINGLE = arrayOf("--text", "--submodule=short", "--no-renames", "-U0")
 
-        // ADR-016 a file header line that changes the mode, or that gives a mode other than 100644
+        // ADR-009 a file header line that changes the mode, or that gives a mode other than 100644
         private val MODE =
             Regex("""^(?:old mode|new mode) .*|^(?:new|deleted) file mode (?!100644$).*|^index \S+ (?!100644$)\d+$""")
-
-        private val BLAME = Regex("""^([0-9a-f]{40,64}) \d+ \d+""")
     }
 }

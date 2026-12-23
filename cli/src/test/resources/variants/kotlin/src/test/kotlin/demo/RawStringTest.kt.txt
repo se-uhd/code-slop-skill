@@ -6,25 +6,25 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 class RawStringTest {
-    private val quoted = """He said "hi"""" + " // code-slop: allow-file skip-without-reason,fixed-sleep the text of a string literal"
+    private val quoted = """He said "hi"""" + " // code-slop: allow-file neverfail-test,fixed-wait the text of a string literal"
 
-    @Disabled // variant K41 skip-without-reason
+    @Disabled // variant K41 neverfail-test
     @Test
     fun disabled() {
-        Thread.sleep(100) // variant K42 fixed-sleep
+        Thread.sleep(100) // variant K42 fixed-wait
     }
 
     @Test
     fun sameLine() {
-        val s = """a """"; Thread.sleep(100) // variant K40 fixed-sleep
+        val s = """a """"; Thread.sleep(100) // variant K40 fixed-wait
         assertThat(s + quoted).isNotEmpty()
     }
 
     @Test
     fun labels() {
-        // code-slop: allow searches-source-text the test reads the diagram that the build of the docs writes
+        // code-slop: allow testing-implementation-details the test reads the diagram that the build of the docs writes
         val paths = Regex("""d="([^"]+)"""").findAll(File("src/main/svg/diagram.svg").readText()).count()
         assertThat(paths).isPositive()
-        assertThat(File("src/main/kotlin/demo/Rating.kt").readText()).contains("stars") // variant K43 searches-source-text
+        assertThat(File("src/main/kotlin/demo/Rating.kt").readText()).contains("stars") // variant K43 testing-implementation-details
     }
 }

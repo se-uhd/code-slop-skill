@@ -44,7 +44,7 @@ class SkillHeadersTest {
     }
 
     @Test
-    fun `each skill has a description of at most 1024 characters that vendor copies without a change`() {
+    fun `each skill has a description of at most 1024 characters that install copies without a change`() {
         assertThat(headers()).allSatisfy { _, fields ->
             val description = fields["description"] as? String
             assertThat(description).isNotBlank().hasSizeLessThanOrEqualTo(MAX_DESCRIPTION)

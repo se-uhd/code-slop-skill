@@ -10,14 +10,14 @@ function-lead = '(?<![\w$.])def\s+[A-Za-z_]'
 body-delimiters = [":", ";"]
 directives = []
 
-[[rule]]
-id = "comment-is-a-pointer"
+[[convention]]
+check = "comment-is-a-reference"
 tool = "check-comments"
 bad = "def report:\n    # The entries that the sections leave out.\n    entries as $sent\n    | sections as $sections\n    | {dropped: ($sent - ($sections | entries))};"
 good = "def report:\n    # ADR-016 the VM stores a limited number of entries\n    entries as $sent\n    | sections as $sections\n    | {dropped: ($sent - ($sections | entries))};"
 
-[[rule]]
-id = "short-doc-comment"
+[[convention]]
+check = "short-doc-comment"
 tool = "check-comments"
 bad = """
 # The lines that mac-check reads from the report in the input: "section KIND STATUS TIME" for
@@ -32,9 +32,3 @@ good = """
 # each section, and "item KIND ID INSTALLED CURRENT NAME" for each item. The items are the
 # pending updates other than macOS, the outdated packages of Homebrew, and the outdated apps.
 def lines: "section brew \\(.brew.status) \\(.brew.checked_at)";"""
-
-# The messages that a program prints: the string literals in a call whose name matches a pattern in `calls`. error
-# stops the program with its message, and debug writes its message to stderr. check-messages applies the writing rules
-# of rules/writing.toml to them.
-[messages]
-calls = ['error', 'debug']

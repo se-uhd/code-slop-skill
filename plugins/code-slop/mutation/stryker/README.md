@@ -18,9 +18,10 @@ skip the mutation step and state the reason.
 ## Read
 
 ```sh
-code-slop mutation --tool stryker reports/mutation/mutation.json
+code-slop summarize-mutants --tool stryker reports/mutation/mutation.json
 ```
 
 The adapter reads `killedBy` and `coveredBy` of each mutant and the test names in `testFiles`. With the test runner of
 Node.js, Stryker runs the whole suite for each mutant and has no data per test. When a killed mutant has no `killedBy`
-or the report has no `testFiles`, the summary prints `Tests that do not kill a mutant: unknown`.
+or the report has no `testFiles`, the summary prints
+`[unknown-mutant-killing-tests] Tests that pass with every mutant: unknown`.

@@ -86,6 +86,15 @@ class TokensTest {
     }
 
     @Test
+    fun `finds the opening bracket of the type arguments that a closing bracket ends, and none for a comparison`() {
+        val nested = file("kotlin", "Map<String, List<Int>>").tokens
+        val comparison = file("kotlin", "x > 1").tokens
+
+        assertThat(listOf(nested.typeArgumentsStart(7), nested.typeArgumentsStart(8))).containsExactly(5, 1)
+        assertThat(comparison.typeArgumentsStart(1)).isNull()
+    }
+
+    @Test
     fun `resolves the aliases of Kotlin imports and drops the companion`() {
         val imports =
             file(
@@ -164,14 +173,5 @@ class TokensTest {
         val polling = listOf(" a", " b", " c", "\nd").map { name -> file.loops.polling(file.text.indexOf(name) + 1) }
 
         assertThat(polling).containsExactly(false, true, true, false)
-    }
-
-    @Test
-    fun `splits a shell line into commands outside quotes and conditions`() {
-        val file = file("shell", "[[ a && b ]] && echo \"x && y\" | grep -q x; ! X=1 run cmd >&2 # c && d\n")
-
-        val commands = ShellCommands(file).commands(1).map { it.name to it.operator }
-
-        assertThat(commands).containsExactly("[[" to "&&", "echo" to "|", "grep" to ";", "run" to null)
     }
 }

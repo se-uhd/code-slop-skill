@@ -6,7 +6,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
-/** The hook state files in the code-slop directory, which hook calls that run in parallel share. */
+/** The state files in the code-slop folder, which commands that run in parallel share. */
 object StateFiles {
     /**
      * Creates [dir] and runs [action] while it holds a lock on the file [lock] in [dir]. The lock lasts until the file
@@ -24,13 +24,21 @@ object StateFiles {
         }
     }
 
-    /** Replaces [file] with [text] in one atomic move, so that a reader never sees a partly written file. */
+    /**
+     * Replaces [file] with [text] through the file `<file>.tmp` and one atomic move, so that a command that reads the
+     * file never reads a partly written file. The next call replaces a `<file>.tmp` that an interrupted call left, and
+     * a failed call removes it. The caller holds a lock for [file], because all calls write the same `<file>.tmp`.
+     */
     fun replace(
         file: Path,
         text: String
     ) {
-        val temporary = Files.createTempFile(file.parent, file.fileName.toString(), ".tmp")
-        Files.writeString(temporary, text)
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        val temporary = file.resolveSibling("${file.fileName}.tmp")
+        try {
+            Files.writeString(temporary, text)
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
     }
 }

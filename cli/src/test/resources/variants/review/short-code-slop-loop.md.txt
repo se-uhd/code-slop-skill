@@ -17,19 +17,19 @@ subagent ran all seven areas and the disproving pass, so it counts as a short re
 
 ## 3. Findings
 
-### F1. `Symbol.for(...)` without a semicolon makes the next statement the body of a loop, so one mock counts twice
+### I1. `Symbol.for(...)` without a semicolon makes the next statement the body of a loop, so one mock counts twice
 
 - **Severity:** minor
 - **Files:** `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/Loops.kt:56`, `Loops.kt:27`, `NodeTestMockTimers.kt:81`
 - **Status:** open
-- Rule: `follow-the-contract`. Disproving pass: confirmed.
+- Rule: `defect`. Disproving pass: confirmed.
 
-### F2. A loop that `Loops` knows to run once still doubles the count
+### I2. A loop that `Loops` knows to run once still doubles the count
 
 - Severity: minor
 - Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/Loops.kt:27`
 - Status: open
-- Rule: `follow-the-contract`. Disproving pass: confirmed.
+- Rule: `defect`. Disproving pass: confirmed.
 
 ## 4. Deterministic checks
 

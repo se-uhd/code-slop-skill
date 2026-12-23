@@ -59,13 +59,12 @@ class ScanContextTest {
     }
 
     @Test
-    fun `reads a file up to two million bytes`() {
-        write("limit.txt", "a".repeat(2_000_000))
+    fun `reads a regular file of any size, and no folder or missing file`() {
         write("large.txt", "a".repeat(2_000_001))
         write("dir/a.txt", "a")
 
-        assertThat(context().read("limit.txt")).hasSize(2_000_000)
-        assertThat(context().read("large.txt")).isNull()
+        assertThat(context().read("large.txt")).hasSize(2_000_001)
+        assertThat(context().read("large.txt", strict = true)).hasSize(2_000_001)
         assertThat(context().read("dir")).isNull()
         assertThat(context().read("missing.txt")).isNull()
     }
@@ -190,11 +189,11 @@ class ScanContextTest {
     fun `reads the configuration of a rule`() {
         val config =
             Config(
-                mapOf("tests" to mapOf("rules" to mapOf("repeats-production-text" to mapOf("min-words" to 4L))))
+                mapOf("rules" to mapOf("fragile-test" to mapOf("min-words" to 4L)))
             )
         val context = ScanContext(work, config, TestFiles(work, config), emptyList(), emptyList())
 
-        assertThat(context.ruleConfig("repeats-production-text").int("min-words")).isEqualTo(4)
-        assertThat(context.ruleConfig("fixed-sleep").int("min-words")).isNull()
+        assertThat(context.ruleConfig("fragile-test").int("min-words")).isEqualTo(4)
+        assertThat(context.ruleConfig("fixed-wait").int("min-words")).isNull()
     }
 }

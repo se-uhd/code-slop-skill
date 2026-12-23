@@ -2,14 +2,32 @@ package de.seuhd.codeslop.cli.json
 
 /**
  * Reads and writes JSON (RFC 8259). An object is a [Map], an array a [List], a number a [Long] or a [Double], and
- * `null` is null.
+ * `null` is null. The reader keeps the open objects and arrays on a stack of its own instead of the call stack, so that
+ * it reads a value nested to any depth.
  */
 object Json {
-    fun parse(text: String): Any? {
+    fun parse(text: String): Any? = read(Reader(text))
+
+    /**
+     * The string values of the JSON [text] in their order, without the member names, each with the number of its line.
+     * Like [parse], it throws [JsonException] for a text that is not JSON.
+     */
+    fun strings(text: String): List<Pair<Int, String>> {
         val reader = Reader(text)
+        read(reader)
+        var line = 1
+        var at = 0
+        return reader.strings.map { (offset, value) ->
+            line += text.substring(at, offset).count { it == '\n' }
+            at = offset
+            line to value
+        }
+    }
+
+    private fun read(reader: Reader): Any? {
         val value = reader.value()
-        reader.skipWhitespace()
-        if (!reader.atEnd) reader.fail("unexpected text after the value")
+        reader.scanner.skipWhitespace()
+        if (!reader.scanner.atEnd) reader.scanner.fail("unexpected text after the value")
         return value
     }
 
@@ -123,56 +141,119 @@ object Json {
     }
 
     private class Reader(
+        text: String
+    ) {
+        val scanner = Scanner(text)
+        val strings = mutableListOf<Pair<Int, String>>()
+
+        fun value(): Any? {
+            val open = ArrayDeque<Nested>()
+            var value = begin(open)
+            while (value === Opened || open.isNotEmpty()) {
+                value = if (value === Opened) begin(open) else end(open, value)
+            }
+            return value
+        }
+
+        private fun begin(open: ArrayDeque<Nested>): Any? {
+            (open.lastOrNull() as? Members)?.next(member())
+            scanner.skipWhitespace()
+            val nested =
+                when (scanner.peek()) {
+                    '{' -> Members()
+                    '[' -> Elements()
+                    else -> return scalar()
+                }
+            scanner.skip()
+            scanner.skipWhitespace()
+            return if (scanner.consume(nested.close)) nested.value else Opened.also { open.addLast(nested) }
+        }
+
+        private fun end(
+            open: ArrayDeque<Nested>,
+            item: Any?
+        ): Any? {
+            val nested = open.last()
+            nested.add(item)
+            scanner.skipWhitespace()
+            if (scanner.consume(',')) return Opened
+            if (!scanner.consume(nested.close)) scanner.fail("expected '${nested.close}'")
+            return open.removeLast().value
+        }
+
+        private fun member(): String {
+            scanner.skipWhitespace()
+            val key = scanner.string()
+            scanner.skipWhitespace()
+            if (!scanner.consume(':')) scanner.fail("expected ':'")
+            return key
+        }
+
+        private fun scalar(): Any? =
+            when (val c = scanner.peek()) {
+                '"' -> {
+                    val offset = scanner.pos
+                    scanner.string().also { strings += offset to it }
+                }
+
+                't' -> {
+                    scanner.literal("true", true)
+                }
+
+                'f' -> {
+                    scanner.literal("false", false)
+                }
+
+                'n' -> {
+                    scanner.literal("null", null)
+                }
+
+                else -> {
+                    if (c == '-' || c.isDigit()) scanner.number() else scanner.fail("unexpected '$c'")
+                }
+            }
+    }
+
+    private object Opened
+
+    private sealed class Nested(
+        val close: Char
+    ) {
+        abstract val value: Any
+
+        abstract fun add(item: Any?)
+    }
+
+    private class Members : Nested('}') {
+        override val value = linkedMapOf<String, Any?>()
+        private var key = ""
+
+        fun next(name: String) {
+            key = name
+        }
+
+        override fun add(item: Any?) {
+            value[key] = item
+        }
+    }
+
+    private class Elements : Nested(']') {
+        override val value = mutableListOf<Any?>()
+
+        override fun add(item: Any?) {
+            value += item
+        }
+    }
+
+    private class Scanner(
         private val text: String
     ) {
-        private var pos = 0
+        var pos = 0
+            private set
 
         val atEnd: Boolean get() = pos >= text.length
 
-        fun value(): Any? {
-            skipWhitespace()
-            return when (val c = peek()) {
-                '{' -> obj()
-                '[' -> array()
-                '"' -> string()
-                't' -> literal("true", true)
-                'f' -> literal("false", false)
-                'n' -> literal("null", null)
-                else -> if (c == '-' || c.isDigit()) number() else fail("unexpected '$c'")
-            }
-        }
-
-        private fun obj(): Map<String, Any?> {
-            val result = linkedMapOf<String, Any?>()
-            pos++
-            skipWhitespace()
-            if (peek() == '}') return result.also { pos++ }
-            do {
-                skipWhitespace()
-                val key = string()
-                skipWhitespace()
-                if (!consume(':')) fail("expected ':'")
-                result[key] = value()
-                skipWhitespace()
-            } while (consume(','))
-            if (!consume('}')) fail("expected '}'")
-            return result
-        }
-
-        private fun array(): List<Any?> {
-            val result = mutableListOf<Any?>()
-            pos++
-            skipWhitespace()
-            if (peek() == ']') return result.also { pos++ }
-            do {
-                result += value()
-                skipWhitespace()
-            } while (consume(','))
-            if (!consume(']')) fail("expected ']'")
-            return result
-        }
-
-        private fun string(): String {
+        fun string(): String {
             if (!consume('"')) fail("expected a string")
             val out = StringBuilder()
             while (true) {
@@ -196,14 +277,14 @@ object Json {
             } ?: fail("unknown escape \\$c$digits")
         }
 
-        private fun number(): Number {
+        fun number(): Number {
             val start = pos
             while (!atEnd && (text[pos].isDigit() || text[pos] in "+-.eE")) pos++
             val token = text.substring(start, pos)
             return token.toLongOrNull() ?: token.toDoubleOrNull() ?: fail("bad number '$token'")
         }
 
-        private fun literal(
+        fun literal(
             word: String,
             value: Any?
         ): Any? {
@@ -216,13 +297,19 @@ object Json {
             while (!atEnd && text[pos].isWhitespace()) pos++
         }
 
-        private fun peek(): Char = if (atEnd) fail("unexpected end of the text") else text[pos]
+        fun skip() {
+            pos++
+        }
 
-        private fun consume(c: Char): Boolean = (!atEnd && text[pos] == c).also { if (it) pos++ }
+        fun peek(): Char = if (atEnd) fail("unexpected end of the text") else text[pos]
+
+        fun consume(c: Char): Boolean = (!atEnd && text[pos] == c).also { if (it) pos++ }
 
         fun fail(message: String): Nothing = throw JsonException("position $pos: $message")
 
         companion object {
+            // External: https://www.rfc-editor.org/rfc/rfc8259#section-7 the escape of a character with four
+            // hexadecimal digits
             const val HEX_DIGITS = 4
             const val HEX = 16
             private val ESCAPES = mapOf('b' to '\b', 'f' to '\u000c', 'n' to '\n', 'r' to '\r', 't' to '\t')

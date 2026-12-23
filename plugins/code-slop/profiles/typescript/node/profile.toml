@@ -2,7 +2,7 @@ title = "The Node.js runtime"
 names = ["Node.js", "Node"]
 
 [[rule]]
-id = "fixed-sleep"
+id = "fixed-wait"
 bad = '''
 await new Promise((resolve) => setTimeout(resolve, 500))
 for (let i = 0; i < 3; i++) {
@@ -21,7 +21,8 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve))
 '''
 
 [[rule]]
-id = "uncontrolled-clock-or-locale"
+id = "flaky-test"
+variation = "An uncontrolled wall clock, time zone, or locale"
 bad = '''
 const order = { createdAt: Date.now() }
 '''
@@ -35,7 +36,8 @@ while (!order.paid) {
 '''
 
 [[rule]]
-id = "double-reads-arguments-by-position"
+id = "fragile-test"
+variation = "A double that reads arguments by position"
 bad = '''
 const output = args[3]
 const [command, ...rest] = args.slice(4)
@@ -45,7 +47,7 @@ const output = parseArgs(args).output
 '''
 
 [[rule]]
-id = "rewrites-own-expected-output"
+id = "production-logic-in-test"
 bad = '''
 writeFileSync(golden, render(order))
 '''
@@ -55,7 +57,8 @@ writeFileSync(join(tmp, 'order.txt'), render(order))
 '''
 
 [[rule]]
-id = "repeats-production-text"
+id = "fragile-test"
+variation = "The test repeats a text that the production code spells out"
 bad = '''
 assert.equal(error.message, 'An order needs at least one item')
 '''
@@ -67,12 +70,8 @@ production = '''
 throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
 '''
 
-[[not-applicable]]
-id = "sets-unit-configuration"
-reason = "A wait or a limit of the unit is an option or an argument with the same syntax as any other value, such as `pollMs: 20`. Only its default in the production code shows that the test changes it, so the review compares the two."
-
 [[rule]]
-id = "boundary-from-production-constant"
+id = "production-logic-in-test"
 bad = '''
 import { MAX_TITLE } from './src/order.ts'
 assert.equal(title('x'.repeat(MAX_TITLE + 1)), undefined)
@@ -87,7 +86,8 @@ export const MAX_TITLE = 80
 '''
 
 [[rule]]
-id = "double-discards-needed-data"
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
 bad = '''
 import type { Host } from './src/host.ts'
 class FakeHost implements Host {
@@ -106,19 +106,12 @@ export interface Host { compact(instructions: string, done: () => void): void }
 '''
 
 [[not-applicable]]
-id = "logs-instead-of-failing"
-reason = "A test fails by an exception or a rejected promise, so a test that only logs has no assertion, which `always-passing-test` covers in a review."
-
-[[not-applicable]]
-id = "ignored-check-status"
-reason = "JavaScript has no command lists whose status the runner ignores."
-
-[[not-applicable]]
-id = "compares-error-by-text"
-reason = "A test compares an error by its class, and `broad-expected-failure` covers a matcher that accepts any error."
+id = "sensitive-equality"
+reason = "A test compares an error by its class, and a reviewer judges a comparison of the string form of an object."
 
 [[rule]]
-id = "reaches-into-internals"
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
 bad = '''
 await (runtime as unknown as { control(c: { action: string }): Promise<void> }).control({ action: 'status' })
 '''
@@ -127,44 +120,19 @@ await runtime.handle({ action: 'status' })
 '''
 
 [[not-applicable]]
-id = "searches-console-for-log-level"
-reason = "A test that reads the console output replaces the console, which a reviewer judges."
-
-[[not-applicable]]
-id = "searches-source-text"
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
 reason = "Tests rarely read the source text, and a reviewer judges a test that does."
 
 [[not-applicable]]
-id = "runner-skips-test-form"
-reason = "The runners run a test function whatever it returns."
+id = "back-door-manipulation"
+variation = "A system test checks a result through a back door"
+reason = "A test imports the modules of the application without a dependency injection framework. A reviewer judges whether a value comes through the interface."
 
 [[not-applicable]]
-id = "undiscovered-test"
-reason = "The runner configuration selects the test files, and the scanner does not read it."
-
-[[not-applicable]]
-id = "swallowed-failure"
-reason = "An empty catch around an assertion is rare, and a reviewer judges it."
-
-[[not-applicable]]
-id = "system-test-checks-back-door"
-reason = "A test imports the modules of the application without a dependency injection framework, so a reviewer judges whether a value comes through the interface."
-
-[[not-applicable]]
-id = "system-test-calls-back-door"
-reason = "A test imports the modules of the application without a dependency injection framework, so a reviewer judges which call is the action."
-
-[[not-applicable]]
-id = "unit-test-starts-infrastructure"
-reason = "The runner configuration sets the level of a test, and the scanner does not read it, so a reviewer judges the level."
-
-[[not-applicable]]
-id = "integration-test-mocks-subject"
-reason = "A mock of a module replaces an import by its path, which the scanner does not resolve, and a reviewer judges it."
-
-[[not-applicable]]
-id = "controller-test-mocks-services"
-reason = "A handler test follows the server framework, and a reviewer judges whether the repository tests its controllers through requests to the running application."
+id = "back-door-manipulation"
+variation = "A system test runs its action through a back door"
+reason = "A test imports the modules of the application without a dependency injection framework. A reviewer judges which call is the action."
 
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']

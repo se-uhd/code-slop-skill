@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.catalog.Profile
-import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.check.SuppressionComment
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
@@ -13,15 +13,15 @@ import org.junit.jupiter.params.provider.MethodSource
 class CommentExtractorTest {
     private val typescript = checkNotNull(Languages.byId("typescript"))
     private val docMarker = CommentSyntax(listOf("/**"), null, null, false, null, emptySet(), false, null, emptyList())
-    private val exemptionComment = ExemptionComment(emptyList(), emptySet())
-    private val shell = CommentExtractor(CommentSyntax.of("shell", emptyList()), exemptionComment)
+    private val suppressionComment = SuppressionComment(emptyList(), emptySet())
+    private val shell = CommentExtractor(CommentSyntax.of("shell", emptyList()), suppressionComment)
 
     private fun groups(
         language: String,
         path: String,
         text: String
     ): List<CommentGroup> =
-        CommentExtractor(CommentSyntax.of(language, emptyList()), exemptionComment).groups(
+        CommentExtractor(CommentSyntax.of(language, emptyList()), suppressionComment).groups(
             SourceFile(path, checkNotNull(Languages.byId(language)), text)
         )
 
@@ -35,10 +35,10 @@ class CommentExtractorTest {
     fun `without the conventions of a profile, a comment with a doc marker is a block comment`() {
         val file = SourceFile("a.ts", typescript, "/** One. */\nconst a = 1;\n")
 
-        assertThat(CommentExtractor(CommentSyntax.NONE, exemptionComment).groups(file).map { it.kind })
+        assertThat(CommentExtractor(CommentSyntax.NONE, suppressionComment).groups(file).map { it.kind })
             .containsExactly(CommentGroup.Kind.BLOCK)
         assertThat(
-            CommentExtractor(docMarker, exemptionComment).groups(file).map { it.kind }
+            CommentExtractor(docMarker, suppressionComment).groups(file).map { it.kind }
         ).containsExactly(CommentGroup.Kind.DOC)
     }
 
@@ -46,7 +46,7 @@ class CommentExtractorTest {
     fun `a comment before code on its line is no trailing comment, and a comment after code is one`() {
         val file = SourceFile("a.ts", typescript, "const a = 1;\n/* x */ const b = 2;\nconst c = 3; // y\n")
 
-        val groups = CommentExtractor(docMarker, exemptionComment).groups(file)
+        val groups = CommentExtractor(docMarker, suppressionComment).groups(file)
 
         assertThat(groups.map { it.line to it.trailing }).containsExactly(2 to false, 3 to true)
     }
@@ -55,26 +55,26 @@ class CommentExtractorTest {
     fun `two doc comments on consecutive lines form one group that keeps the line of each text line`() {
         val file = SourceFile("a.ts", typescript, "/** One. */\n/**\n * Two.\n *\n * Three.\n */\nconst a = 1;\n")
 
-        val group = CommentExtractor(docMarker, exemptionComment).groups(file).single()
+        val group = CommentExtractor(docMarker, suppressionComment).groups(file).single()
 
         assertThat(group.lines.zip(group.textLines)).containsExactly("One." to 1, "Two." to 3, "" to 4, "Three." to 5)
     }
 
     @Test
-    fun `the lines of an exemption comment are no comment text, unless the exemption comment follows other text`() {
-        val known = setOf("always-passing-test")
-        val bare = ExemptionComment(emptyList(), known)
-        val pointer = ExemptionComment(listOf(Regex("ADR-\\d{3} ")), known)
+    fun `the lines of a suppression comment are no comment text, unless the suppression comment follows other text`() {
+        val known = setOf("neverfail-test")
+        val bare = SuppressionComment(emptyList(), known)
+        val reference = SuppressionComment(listOf(Regex("ADR-\\d{3} ")), known)
         val file =
             SourceFile(
                 "a.ts",
                 typescript,
-                "// code-slop: allow always-passing-test the fake\n// answers late\n//\n// The rest.\nconst a = 1;\n" +
-                    "// ADR-001 code-slop: allow always-passing-test the fake\n// answers late\nconst b = 2;\n"
+                "// code-slop: allow neverfail-test the fake\n// answers late\n//\n// The rest.\nconst a = 1;\n" +
+                    "// ADR-001 code-slop: allow neverfail-test the fake\n// answers late\nconst b = 2;\n"
             )
 
         val plain = CommentExtractor(docMarker, bare).groups(file)
-        val prefixed = CommentExtractor(docMarker, pointer).groups(file)
+        val prefixed = CommentExtractor(docMarker, reference).groups(file)
 
         assertThat(plain.map { it.text.size }).containsExactly(2, 2)
         assertThat(prefixed.map { it.text.size }).containsExactly(4, 2)
@@ -137,8 +137,8 @@ class CommentExtractorTest {
     @Test
     fun `the examples of short-doc-comment of the shell profile are doc comments above a variable`() {
         val rule =
-            Profile.bundled.single { it.id == "shell/comments" }.config.tables("rule").single {
-                it.string("id") == "short-doc-comment"
+            Profile.bundled.single { it.id == "shell/comments" }.config.tables("convention").single {
+                it.string("check") == "short-doc-comment"
             }
 
         listOf("bad", "good").forEach { key ->
@@ -194,50 +194,14 @@ class CommentExtractorTest {
     }
 
     @Test
-    fun `reads the comments of a program in a shell script with the conventions of its language`() {
+    fun `reads a comment inside the program of an interpreter in a shell script as text of its string`() {
         val script =
             "#!/usr/bin/env bash\n# ADR-001 the agent\nlisten() {\n    awk '/^p/ { pid = 1 }\n" +
-                $$"        # Skip the loopback addresses.\n        { print pid }' \"$1\"\n" +
-                "    jq -n '# Not the header of a module.\n        .[0]'\n" +
-                $$"    perl -e 'my $n = $#ARGV; # no comment\n        # A comment of perl.\n        print $n'\n}\n"
+                "        # Skip the loopback addresses.\n        { print pid }' f\n}\n"
 
         val groups = groups("shell", "mac/agent.sh", script)
 
-        assertThat(groups.map { it.line to it.kind }).containsExactly(1 to DOC, 5 to LINE, 7 to LINE, 10 to LINE)
-        assertThat(groups.map { it.lines.last() }).containsExactly(
-            "ADR-001 the agent",
-            "Skip the loopback addresses.",
-            "Not the header of a module.",
-            "A comment of perl."
-        )
-        assertThat(groups.filter { it.license }).isEmpty()
-    }
-
-    @Test
-    fun `a comment of a program above a definition of its language is a doc comment of the program`() {
-        val script =
-            "f() {\n    jq -n '\n        # entry: one entry.\n        def entry: {name};\n" +
-                "        [entry]'\n}\n"
-
-        val groups = groups("shell", "lib/report.sh", script)
-
-        assertThat(groups.map { it.line to it.kind }).containsExactly(3 to DOC)
-    }
-
-    @Test
-    fun `an exemption comment of a program exempts the code of the program below it, and no line after it`() {
-        val rule = "no-avoided-words-in-comments"
-        val exemption = ExemptionComment(emptyList(), setOf(rule))
-        val script =
-            "awk '\n    # code-slop: allow $rule the name of a field\n    { print \"quietly\" }' f\n" +
-                "# quietly\n"
-        val file = SourceFile("a.sh", checkNotNull(Languages.byId("shell")), script)
-        val groups = CommentExtractor(CommentSyntax.of("shell", emptyList()), exemption).groups(file)
-
-        val exempt = CommentExemptions(file, groups, exemption)
-
-        assertThat(exempt.covers(rule, 3)).isTrue()
-        assertThat(exempt.covers(rule, 4)).isFalse()
+        assertThat(groups.map { it.line to it.kind }).containsExactly(1 to DOC)
     }
 
     companion object {

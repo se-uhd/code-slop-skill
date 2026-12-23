@@ -25,11 +25,8 @@ class Snapshots(
      * The [Worktree] of the tracked and staged files and of the untracked files that Git lists, except secret files.
      * A new index from HEAD has no stat data, so Git hashes every file again, even one that changed within a second.
      */
-    fun worktree(): Worktree {
-        val index = Files.createTempFile("code-slop-index", "")
-        try {
-            Files.delete(index)
-            val env = mapOf("GIT_INDEX_FILE" to index.toString())
+    fun worktree(): Worktree =
+        withIndex { env ->
             Git.exec(root, listOf("read-tree", "HEAD"), env = env)
             Git.exec(root, listOf("add", "-u"), env = env)
             val staged = Git.paths(root, "diff", "--cached", "--name-only", "--diff-filter=A", "-z").orEmpty()
@@ -41,7 +38,33 @@ class Snapshots(
                 val paths = untracked.keys.joinToString("\u0000", postfix = "\u0000")
                 Git.exec(root, listOf("add", "--pathspec-from-file=-", "--pathspec-file-nul"), paths, env)
             }
-            return Worktree(tree, untracked, if (untracked.isEmpty()) tree else writeTree(env))
+            Worktree(tree, untracked, if (untracked.isEmpty()) tree else writeTree(env))
+        }
+
+    /** A file to add to a tree: its path, its mode, such as `100644`, and the object ID of its content. */
+    data class File(
+        val path: String,
+        val mode: String,
+        val blob: String
+    )
+
+    /** The tree [tree] with [files] added, or null when Git fails, such as for a blob that `git gc` removed. */
+    fun withFiles(
+        tree: String,
+        files: List<File>
+    ): String? =
+        withIndex { env ->
+            val entries = files.joinToString("") { "${it.mode} ${it.blob}\t${it.path}\u0000" }
+            Git.exec(root, listOf("read-tree", tree), env = env)
+            Git.exec(root, listOf("update-index", "-z", "--index-info"), entries, env)
+            Git.exec(root, listOf("write-tree"), env = env)?.takeIf { it.code == 0 }?.text
+        }
+
+    private fun <T> withIndex(action: (Map<String, String>) -> T): T {
+        val index = Files.createTempFile("code-slop-index", "")
+        try {
+            Files.delete(index)
+            return action(mapOf("GIT_INDEX_FILE" to index.toString()))
         } finally {
             Files.deleteIfExists(index)
         }
@@ -79,7 +102,7 @@ class Snapshots(
         ref: String,
         commit: String
     ) {
-        checkNotNull(Git.exec(root, listOf("update-ref", ref, commit))?.takeIf { it.code == 0 }) {
+        checkNotNull(Git.exec(root, listOf("update-ref", ref, commit), hooks = true)?.takeIf { it.code == 0 }) {
             "git update-ref $ref failed in $root"
         }
     }

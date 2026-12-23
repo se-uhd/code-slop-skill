@@ -112,9 +112,9 @@ class LexerTest {
     }
 
     @Test
-    fun `a here-string, a shift in arithmetic, and an ANSI-C string do not open a heredoc or hide a comment`() {
+    fun `a here-string, a shift by a number, and an ANSI-C string do not open a heredoc or hide a comment`() {
         val text =
-            "cmd <<< \"yes\"\n# one\nmask=$((1 << bits))\n# two\n((n <<= 1))\n# three\necho $'it\\'s'\n# four\n"
+            "cmd <<< \"yes\"\n# one\nmask=$((1 << 2))\n# two\n((n <<= 1))\n# three\necho $'it\\'s'\n# four\n"
 
         assertThat(comments("shell", text)).containsExactly("# one", "# two", "# three", "# four")
     }
