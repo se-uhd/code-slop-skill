@@ -157,6 +157,7 @@ against the code of a JVM application are in
 | [docs/design/checkout.md](docs/design/checkout.md) | contributor who works in this repository | the thresholds, the tests of the running time, the weekly PIT run, and the hooks of a checkout |
 | [docs/design/mutation-testing.md](docs/design/mutation-testing.md) | contributor before a pull request | `scripts/check-mutation-score.sh`, the results that it reuses, its gaps, and its costs |
 | [docs/release.md](docs/release.md) | maintainer of code-slop | the steps of a release, the update of a consumer, and the test of a consumer branch |
+| [docs/roadmap.md](docs/roadmap.md) | maintainer of code-slop | the open work after 2026-12_rev7 |
 | [docs/catalog/rules.md](docs/catalog/rules.md) | maintainer of a repository that uses code-slop, and contributor | the rules of the catalogs, generated from `plugins/code-slop/rules/` and the profiles |
 | [docs/adr/](docs/adr/) | contributor | the architecture decision records |
 

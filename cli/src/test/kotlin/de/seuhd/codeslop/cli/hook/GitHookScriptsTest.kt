@@ -44,19 +44,19 @@ class GitHookScriptsTest {
     }
 
     @Test
-    fun `runs check-review of a release before 2026-12_rev4 that the remote pins, as of any other release`() {
-        own(remote = BEFORE)
+    fun `stops the push when the jar that the worktree pins refuses check-push, as one before 2026-12_rev7 does`() {
+        own(remote = OLDER)
         java(exitCode = 2)
 
         val (code, output) = push(repository.root, "main")
 
         assertThat(code).isNotZero()
-        assertThat(output).contains("-jar ${installed(BEFORE)} check-review --pre-push origin $remote")
+        assertThat(output).contains("-jar ${installed(OLDER)} check-push origin $remote")
     }
 
     @Test
-    fun `runs check-review of the pinned release once the remote pins the first release with it`() {
-        own(remote = FIRST)
+    fun `runs the jar of the pinned release and lets the push pass only on exit code 0`() {
+        own(remote = PINNED)
         java(exitCode = 2)
 
         val (refused, output) = push(repository.root, "main")
@@ -70,12 +70,12 @@ class GitHookScriptsTest {
 
     @Test
     fun `stops the push with the note of the wrapper script when Java or the jar is missing, or the jar differs`() {
-        own(remote = FIRST)
+        own(remote = PINNED)
         val noJava = push(repository.root, "main")
         java(exitCode = 0)
         data.resolve("installs/http-code-slop-cli").toFile().deleteRecursively()
         val missing = push(repository.root, "main")
-        Files.writeString(jar(FIRST), "a jar that stayed after the pin moved")
+        Files.writeString(jar(PINNED), "a jar that stayed after the pin moved")
         val stale = push(repository.root, "main")
 
         assertThat(listOf(noJava, missing, stale)).allSatisfy { (code, output) ->
@@ -83,13 +83,13 @@ class GitHookScriptsTest {
             assertThat(output).contains("code-slop:").doesNotContain("java ", "is not checked")
         }
         assertThat(noJava.second).contains("Java 25")
-        assertThat(missing.second).contains(FIRST).doesNotContain(installed(FIRST).toString())
-        assertThat(stale.second).contains(installed(FIRST).toString())
+        assertThat(missing.second).contains(PINNED).doesNotContain(installed(PINNED).toString())
+        assertThat(stale.second).contains(installed(PINNED).toString())
     }
 
     @Test
     fun `stops the push while the wrapper script of this checkout differs from HEAD, and runs it after its commit`() {
-        own(remote = FIRST)
+        own(remote = PINNED)
         java(exitCode = 0)
         val wrapper = repository.root.resolve("plugins/code-slop/hooks/run-code-slop.sh")
         Files.writeString(wrapper, Files.readString(wrapper) + "# a change that no commit holds\n")
@@ -126,23 +126,23 @@ class GitHookScriptsTest {
 
     @Test
     fun `checks the push with the release of the worktree, also an older one, and stops it without a pin`() {
-        own(remote = FIRST)
+        own(remote = PINNED)
         java(exitCode = 2)
-        repository.write("mise.toml", pin(BEFORE))
+        repository.write("mise.toml", pin(OLDER))
 
         val older = push(repository.root, "main")
         repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
         val (code, output) = push(repository.root, "main")
 
         assertThat(older.first).isNotZero()
-        assertThat(older.second).contains("-jar ${installed(BEFORE)} check-review --pre-push origin $remote")
+        assertThat(older.second).contains("-jar ${installed(OLDER)} check-push origin $remote")
         assertThat(code).isNotZero()
         assertThat(output).contains("code-slop:", "mise.toml").doesNotContain("java ")
     }
 
     @Test
     fun `stops a new branch with a note to fetch when the clone lacks the default branch, also without a pin`() {
-        own(remote = FIRST)
+        own(remote = PINNED)
         java(exitCode = 0)
         val other = work.resolve("other")
         repository.git("clone", "-q", remote.toString(), other.toString())
@@ -161,7 +161,7 @@ class GitHookScriptsTest {
     }
 
     @Test
-    fun `runs check-review on a first push to a remote without refs only when the worktree pins a release`() {
+    fun `runs check-push on a first push to a remote without refs only when the worktree pins a release`() {
         script(".githooks/pre-push", Files.readString(checkout.resolve(".githooks/pre-push")))
         script("plugins/code-slop/hooks/run-code-slop.sh", plugin("hooks/run-code-slop.sh"))
         repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
@@ -173,13 +173,13 @@ class GitHookScriptsTest {
         java(exitCode = 2)
 
         val unpinned = push(repository.root, "main")
-        repository.write("mise.toml", pin(FIRST))
+        repository.write("mise.toml", pin(PINNED))
         val (code, output) = git(repository.root, "push", "-q", "other", "main")
 
         assertThat(unpinned.first).isZero()
         assertThat(unpinned.second).contains("code-slop:", "mise.toml").doesNotContain("java ")
         assertThat(code).isNotZero()
-        assertThat(output).contains("-jar ${installed(FIRST)} check-review --pre-push other $other")
+        assertThat(output).contains("-jar ${installed(PINNED)} check-push other $other")
     }
 
     @Test
@@ -212,7 +212,7 @@ class GitHookScriptsTest {
 
     @Test
     fun `checks a push from a linked worktree with the release that the worktree pins`() {
-        own(remote = FIRST)
+        own(remote = PINNED)
         java(exitCode = 0)
 
         val (code, output) = push(worktree("topic"), "topic")
@@ -247,7 +247,7 @@ class GitHookScriptsTest {
         val (code, output) = git(topic, "commit", "-q", "-a", "-m", "docs: change a file in a linked worktree")
 
         assertThat(code).isZero()
-        assertThat(output).contains("-jar ${installed(FIRST)} scan-commit-tests HEAD")
+        assertThat(output).contains("-jar ${installed(PINNED)} scan-commit-tests HEAD")
     }
 
     private fun own(remote: String?) {
@@ -260,7 +260,7 @@ class GitHookScriptsTest {
         script(".githooks/${hook.first}", hook.second)
         script("$PLUGIN_DIR/hooks/run-code-slop.sh", plugin("hooks/run-code-slop.sh"))
         script("$PLUGIN_DIR/hooks/pre-push", plugin("hooks/pre-push"))
-        published(pin(FIRST))
+        published(pin(PINNED))
     }
 
     private fun published(pin: String) {
@@ -287,9 +287,9 @@ class GitHookScriptsTest {
         checkNotNull(javaClass.getResource("/variants/hooks/$path.txt")).readText()
 
     // ADR-009 .githooks/pre-push runs the push check of the release that mise.toml pins, by its name in that release
-    private fun ownCheck(): String = "-jar ${installed(FIRST)} check-review --pre-push origin $remote"
+    private fun ownCheck(): String = "-jar ${installed(PINNED)} check-push origin $remote"
 
-    private fun vendoredCheck(): String = "-jar ${installed(FIRST)} check-push origin $remote"
+    private fun vendoredCheck(): String = "-jar ${installed(PINNED)} check-push origin $remote"
 
     private fun installed(version: String): Path =
         data.resolve("installs/http-code-slop-cli/$version/code-slop-cli-$version.jar")
@@ -359,8 +359,8 @@ class GitHookScriptsTest {
 
     private companion object {
         const val TIMEOUT = 60L
-        const val BEFORE = "2026-12_rev3"
-        const val FIRST = "2026-12_rev4"
+        const val OLDER = "2026-12_rev3"
+        const val PINNED = "2026-12_rev4"
         const val PLUGIN_DIR = ".claude/code-slop"
         const val PRE_PUSH = "#!/bin/sh\nexec sh $PLUGIN_DIR/hooks/pre-push \"$@\"\n"
         val TOOLS =

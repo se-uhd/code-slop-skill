@@ -2,7 +2,8 @@
 
 Maintainer guidance for code-slop. The plugin catches tests that cannot fail and tests coupled to implementation
 details, and it checks Markdown files and comments in the repositories that use it. The design is in
-`docs/design.md`, the terms are in `GLOSSARY.md`, and the decisions are in `docs/adr/`.
+`docs/design.md`, the terms are in `GLOSSARY.md`, the decisions are in `docs/adr/`, and the open work is in
+`docs/roadmap.md`.
 
 ## Build
 

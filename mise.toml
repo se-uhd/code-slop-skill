@@ -22,7 +22,7 @@ shellcheck = '0.12.0'
 shfmt = '3.15.0'
 # The latest code-slop release. The Git hook .githooks/pre-push runs the push check of this jar, so that the jar built
 # from this checkout does not check its own push (ADR 009). Move the pin after each release (docs/release.md).
-"http:code-slop-cli" = { version = "2026-12_rev5", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:909ef5272710a4d507bb1f1500c1282441d4ae46e14a42e454951c649ff9da6d" }
+"http:code-slop-cli" = { version = "2026-12_rev7", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:9f03cd3d400182c2e4d4f018d5dd3a13fe5261a8c908c2c2721df0f01c38d1e9" }
 # TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
 # against the checksum. The URL names a copy of the jar of TLA+ 1.8.0, built from commit 8650790, in a release of this
 # repository, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master.
