@@ -76,10 +76,3 @@ between the two glossaries and need one meaning first:
   that form below a bold line in place of its heading gives no issue and no refusal (ADR 030).
 - The examples of `plugins/code-slop/profiles/yaml/comments/profile.toml` still cite Sall (2013) for the 7 minutes of a
   README.
-
-## Branches
-
-These branches of the clone of the maintainer hold commits that `feat/rev7`, whose tree the release commit of
-2026-12_rev7 holds as one commit, does not contain: `backup/rev7-before-rebase`, `feat/adr-repositories`,
-`feat/csv-files`, `fix/rev7-names-a1`, `fix/rev7-names-a2`, `fix/rev7-names-infra`, `fix/rev7-names-models`, and
-`fix/rev7-names-skills`. Each needs a decision: merge a part into a later release, or delete it.
