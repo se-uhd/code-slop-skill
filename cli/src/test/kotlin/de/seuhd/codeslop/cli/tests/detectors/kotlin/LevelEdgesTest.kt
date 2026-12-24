@@ -587,9 +587,7 @@ class LevelEdgesTest {
         const val DEPTH = 40
         const val LAST_CHECK = 410
         const val PATH = "src/test/kotlin/OrderSystemTest.kt"
-        const val PATH_UNIT = "src/test/kotlin/PaymentTest.kt"
         const val INTEGRATION = "src/test/kotlin/OrderServiceIntegrationTest.kt"
-        const val UNIT = "class PaymentTest {\n    @Test\n    fun adds() {}\n}\n"
         val PRODUCTION =
             mapOf(
                 "src/main/kotlin/OrderService.kt" to

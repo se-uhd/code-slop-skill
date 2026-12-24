@@ -127,7 +127,7 @@ class ReportIssues private constructor(
                     val text = "${report.quote(rest[it])} repeats the heading of line ${line(rest[end])}"
                     problem(STRAY_HEADING, line(rest[it]), text)
                 }
-            return ReportIssues(parsed.issues, (parsed.problems + again + fences).sortedBy { it.line })
+            return ReportIssues(parsed.issues, listOf(parsed.problems, again, fences).flatten().sortedBy { it.line })
         }
 
         private fun problem(

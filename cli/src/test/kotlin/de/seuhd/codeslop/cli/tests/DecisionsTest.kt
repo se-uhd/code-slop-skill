@@ -74,7 +74,7 @@ class DecisionsTest {
     fun `needs a reason to raise min-words above its default, and none to add a prefix of a boundary constant`() {
         val rules =
             mapOf(
-                "neverfail-test" to mapOf("prefixes" to listOf("MAX_")),
+                "untested-requirement" to mapOf("prefixes" to listOf("MAX_")),
                 "fragile-test" to mapOf("min-words" to 4L),
                 "neverfail-test" to mapOf("min-words" to 9L, "prefixes" to listOf("X_")),
                 "flaky-test" to mapOf("prefixes" to listOf("MAX_", "MIN_", "LIMIT_"))

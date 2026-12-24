@@ -190,7 +190,7 @@ class ChangedLinesHistory internal constructor(
             private fun decode(text: String): Earlier? =
                 try {
                     val stream = ObjectInputStream(ByteArrayInputStream(Base64.getDecoder().decode(text)))
-                    stream.setObjectInputFilter(ALLOWED)
+                    stream.objectInputFilter = ALLOWED
                     stream.readObject() as? Earlier
                 } catch (e: IOException) {
                     unreadable(e)

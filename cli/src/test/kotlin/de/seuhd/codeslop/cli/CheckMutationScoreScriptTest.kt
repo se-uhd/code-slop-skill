@@ -73,8 +73,8 @@ class CheckMutationScoreScriptTest {
         stub(
             "gradle",
             $$"printf '%s\\n' \"$*\" >> \"$RUNS\"\n" +
-                $$"case \"$*\" in *:p:pitest*) mkdir -p p/build/reports/pitest\n" +
-                $$"  case \"$*\" in *--rerun*) kind=rerun ;; *) kind=first ;; esac\n" +
+                "case \"$*\" in *:p:pitest*) mkdir -p p/build/reports/pitest\n" +
+                "  case \"$*\" in *--rerun*) kind=rerun ;; *) kind=first ;; esac\n" +
                 $$"  [ ! -f \"$WORK/$kind.xml\" ] || cp \"$WORK/$kind.xml\" p/build/reports/pitest/mutations.xml\n" +
                 $$"  echo \"$kind\" > p/build/reports/pitest/index.html\n" +
                 $$"  [ \"$kind\" = first ] || exit $$rerunExit ;; esac\n"

@@ -59,7 +59,7 @@ class EditRefusalsTest {
     fun `refuses a write through a symbolic link to the code-slop folder and through an absolute path`() {
         Files.createDirectories(repository.root.resolve(".git/code-slop"))
         Files.createSymbolicLink(repository.root.resolve("records"), repository.root.resolve(".git/code-slop"))
-        val guard = ShellGuard(repository.root, repository.root.resolve(".git"), { ".githooks" })
+        val guard = ShellGuard(repository.root, repository.root.resolve(".git")) { ".githooks" }
 
         val paths = listOf("records/x.json", "${repository.root}/.git/code-slop/x", "records.txt")
 

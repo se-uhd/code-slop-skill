@@ -26,7 +26,7 @@ class SuppressionsTest {
         text: String
     ) = Suppressions(
         SourceFile(path, Languages.byId(language)!!, text),
-        SuppressionComment(emptyList(), setOf("fixed-wait", "neverfail-test", "neverfail-test")),
+        SuppressionComment(emptyList(), setOf("fixed-wait", "neverfail-test")),
         classBodies = false
     ).covered("neverfail-test", text)
 

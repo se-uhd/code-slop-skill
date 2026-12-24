@@ -76,14 +76,14 @@ class CommentRulesCommandTest {
         val ROW = Regex("""^(\S+:\d+): \[([a-z-]+)] """)
         const val TOML = "[comments]\nlanguages = [\"shell\"]\nmax-doc-lines = 2\nmax-line-length = 60\n"
         val SCRIPT =
-            """
+            $$"""
             #!/bin/sh
             # Line one of the doc.
             # Line two of the doc.
             # Line three of the doc.
             NAME=value
             # A plain comment.
-            echo "${'$'}NAME"
+            echo "$NAME"
             # ADR-001 the first line
             # of a reference with
             # four lines in all

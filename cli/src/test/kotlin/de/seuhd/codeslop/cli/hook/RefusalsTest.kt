@@ -50,7 +50,7 @@ class RefusalsTest {
     }
 
     // ADR-015 the guard of a worktree in the temporary directory, which needs no repository, since it reads only words
-    private fun guard(root: Path = work): ShellGuard = ShellGuard(root, root.resolve(".git"), { HOOKS })
+    private fun guard(root: Path = work): ShellGuard = ShellGuard(root, root.resolve(".git")) { HOOKS }
 
     @ParameterizedTest
     @MethodSource("rows")
@@ -136,7 +136,7 @@ class RefusalsTest {
 
     @Test
     fun `reads the hooks folder only for a command that names core hooksPath`() {
-        val guard = ShellGuard(work, work.resolve(".git"), { error("the guard read the hooks folder") })
+        val guard = ShellGuard(work, work.resolve(".git")) { error("the guard read the hooks folder") }
 
         val refusals = guard.command("git status && git push origin main && git config user.name A")
 
@@ -149,7 +149,7 @@ class RefusalsTest {
         Repository(work.resolve("tree")).git("init", "-q", "--separate-git-dir", separate.toString())
         val root = work.resolve("tree").toRealPath()
         val common = separate.toRealPath()
-        val guard = ShellGuard(root, common, { HOOKS })
+        val guard = ShellGuard(root, common) { HOOKS }
 
         val inside = guard.command("rm -rf $common/code-slop/reviews")
         val beside = guard.command("rm -rf $common/code-slop-old $common/other")

@@ -12,7 +12,15 @@ class ChangelogVersionsTest {
     private fun lines(
         headings: List<String>,
         entries: List<String> = listOf("### Added", "", "- a")
-    ): List<String> = listOf("# Changelog", "") + headings.flatMap { listOf(it, "") + entries + "" }
+    ): List<String> =
+        buildList {
+            addAll(listOf("# Changelog", ""))
+            for (heading in headings) {
+                addAll(listOf(heading, ""))
+                addAll(entries)
+                add("")
+            }
+        }
 
     private fun rows(
         lines: List<String>,

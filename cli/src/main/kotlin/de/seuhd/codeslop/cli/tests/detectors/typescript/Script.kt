@@ -137,6 +137,4 @@ private fun name(
     return tokens.word(parameter.first)?.takeIf { typed }
 }
 
-private val CLOSING = setOf(")", "]", "}")
 private val FUNCTION_BODY = setOf("=>", "{", ":")
-private val ENDING_SYMBOLS = setOf(")", "]", "}", "++", "--", "!")

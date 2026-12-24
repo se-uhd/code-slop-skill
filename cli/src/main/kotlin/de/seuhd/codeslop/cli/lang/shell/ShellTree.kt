@@ -105,11 +105,13 @@ class ShellNode internal constructor(
     val children: List<ShellNode>
         get() =
             map.entries
+                .asSequence()
                 .filter { it.key != "Comments" }
-                .flatMap { (_, value) -> if (value is List<*>) value else listOf(value) }
+                .flatMap { (_, value) -> value as? List<*> ?: listOf(value) }
                 .filterIsInstance<Map<*, *>>()
                 .filter { "Offset" !in it }
                 .map { ShellNode(it, offsets) }
+                .toList()
 }
 
 internal class Offsets private constructor(

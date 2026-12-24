@@ -50,17 +50,14 @@ class Running(
     val handle: ProcessHandle get() = process.toHandle()
 
     /** Waits up to [seconds] for the end of the process, then does what [ProcessBuilder.finish] does. */
-    fun finish(seconds: Long): Ended {
-        try {
+    fun finish(seconds: Long): Ended =
+        use {
             val ended = process.waitFor(seconds, TimeUnit.SECONDS)
             if (!ended) stop()
             val result = Ended(process.waitFor(), text(dir.resolve(OUTPUT)), text(dir.resolve(ERROR)))
             check(ended) { "$command did not end within $seconds seconds: ${result.output}${result.error}" }
-            return result
-        } finally {
-            close()
+            result
         }
-    }
 
     override fun close() {
         if (process.isAlive) stop()

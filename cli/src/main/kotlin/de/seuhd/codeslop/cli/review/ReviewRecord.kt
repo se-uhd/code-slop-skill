@@ -79,7 +79,7 @@ data class ReviewRecord(
     val report: String
 ) {
     fun json(): Map<String, Any?> =
-        linkedMapOf<String, Any?>(
+        linkedMapOf(
             "id" to id,
             "kind" to kind,
             "previous" to previous,

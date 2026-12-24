@@ -22,8 +22,6 @@ class RecorderTest {
 
     private fun stored(id: String?): ReviewRecord = (store.read(id!!) as RecordStore.Valid).record
 
-    private fun store(other: Reviews): RecordStore = RecordStore(Trees(other.root))
-
     @Test
     fun `writes the base and the head, the issues as open, and a ref of the head`() {
         val base = reviews.head()
@@ -302,7 +300,7 @@ class RecorderTest {
             assertThat(it.result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
         }
         assertThat(
-            OutputRows.kinds((kind.result.failures + report.result.failures + base.result.failures).joinToString("\n"))
+            OutputRows.kinds(listOf(kind, report, base).flatMap { it.result.failures }.joinToString("\n"))
         ).containsExactly("unknown-review-type", "unreadable-report", "unknown-commit")
         assertThat(base.result.failures.single()).contains("--base")
     }

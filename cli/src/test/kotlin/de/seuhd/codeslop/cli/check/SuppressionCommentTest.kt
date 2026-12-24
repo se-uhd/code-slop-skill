@@ -9,14 +9,14 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SuppressionCommentTest {
-    private val known = setOf("neverfail-test", "neverfail-test", "short-reference")
+    private val known = setOf("neverfail-test", "fragile-test", "short-reference")
     private val bare = SuppressionComment(emptyList(), known)
     private val reference =
         SuppressionComment.from(Config(Toml.parse("[suppressions]\nafter = ['ADR-\\d{3} ']\n")), known)
 
     @Test
     fun `a suppression comment at the start of a line with known rules and a reason exempts these rules`() {
-        val directive = bare.parse("code-slop: allow neverfail-test, neverfail-test the fake answers late")
+        val directive = bare.parse("code-slop: allow neverfail-test, fragile-test the fake answers late")
 
         assertThat(
             directive
@@ -24,7 +24,7 @@ class SuppressionCommentTest {
             SuppressionComment.Allow(
                 "",
                 false,
-                setOf("neverfail-test", "neverfail-test"),
+                setOf("neverfail-test", "fragile-test"),
                 "the fake answers late"
             )
         )

@@ -31,9 +31,13 @@ class TestScanCheck : Check {
         fun toResult(result: ScanResult): CheckResult =
             CheckResult(
                 issues =
-                    result.errors.map {
-                        Issue(it.path, it.line, it.message, it.rule != Scanner.SUPPRESSION_COMMENT, it.kind)
-                    } + result.baselineIssues + result.configIssues,
+                    listOf(
+                        result.errors.map {
+                            Issue(it.path, it.line, it.message, it.rule != Scanner.SUPPRESSION_COMMENT, it.kind)
+                        },
+                        result.baselineIssues,
+                        result.configIssues
+                    ).flatten(),
                 failures = result.failures,
                 notes = reported(result) + result.notes
             )

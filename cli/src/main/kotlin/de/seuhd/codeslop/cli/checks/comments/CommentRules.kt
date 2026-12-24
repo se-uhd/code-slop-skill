@@ -29,9 +29,10 @@ class CommentRules(
     private val linkAndWord = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+\s+\S+\s*$""")
     private val adrIds: Set<String> by lazy { adrIds() }
     private val otherRecord =
-        policy.adrRepositories.takeIf { it.isNotEmpty() && "adr" in policy.references }?.let { names ->
-            Regex("^(?:" + names.joinToString("|", transform = Regex::escape) + """) ADR[- ]\d+\b""")
-        }
+        policy.adrRepositories
+            .takeIf { it.isNotEmpty() && "adr" in policy.references }
+            ?.joinToString("|", "^(?:", """) ADR[- ]\d+\b""", transform = Regex::escape)
+            ?.toRegex()
     private val anchors = mutableMapOf<String, Set<String>>()
 
     /** Returns the issue of [group] without a path, with its kind and the first line of [group], or null. */

@@ -401,8 +401,11 @@ internal object Words {
 
             else -> {
                 val (open, close) = NAMES.getValue(node.type.orEmpty())
-                listOf(ShellWord.token(node.start, open)) + flatten(node.node("X"), text) +
-                    ShellWord.token(node.end - close.length, close)
+                buildList {
+                    add(ShellWord.token(node.start, open))
+                    addAll(flatten(node.node("X"), text))
+                    add(ShellWord.token(node.end - close.length, close))
+                }
             }
         }
 
@@ -440,7 +443,7 @@ internal object Words {
         val operator = node.string("Op")?.let { ShellWord.token(at, it) }
         return when (node.type) {
             "BinaryTest", "BinaryArithm" -> {
-                flatten(node.node("X"), text) + listOfNotNull(operator) + flatten(node.node("Y"), text)
+                listOf(flatten(node.node("X"), text), listOfNotNull(operator), flatten(node.node("Y"), text)).flatten()
             }
 
             "UnaryTest", "UnaryArithm" -> {

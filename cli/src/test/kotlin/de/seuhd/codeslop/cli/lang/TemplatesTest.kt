@@ -156,7 +156,7 @@ class TemplatesTest {
 
     @Test
     fun `the heredocs of one line follow each other, and a here-string opens none`() {
-        val file = file("shell", "cat <<A - <<B\na\nA\nb\nB\ngrep x <<<\"\$y\"\necho end\n")
+        val file = file("shell", $$"cat <<A - <<B\na\nA\nb\nB\ngrep x <<<\"$y\"\necho end\n")
 
         assertThat(file.unquoted.map { file.text.substring(it.range) }).containsExactly("a\n", "b\n")
         assertThat(file.code).contains("grep x", "echo end")

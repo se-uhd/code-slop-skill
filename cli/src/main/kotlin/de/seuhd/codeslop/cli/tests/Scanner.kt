@@ -93,9 +93,12 @@ class Scanner(
         val loaded = support.loaded(paths, scanned)
         for (file in loaded) issues += scanFile(file.file, loaders = file.loaders)
         val unread =
-            (scanned + stubs + loaded.map { it.file }).filter { it.language.id == SHELL }.mapNotNull { file ->
-                file.shellTree.failure?.let { row(UNREAD_SHELL_FILE, "$UNREAD_NOTE $it", file.path) }
-            }
+            listOf(scanned, stubs, loaded.map { it.file })
+                .flatten()
+                .filter { it.language.id == SHELL }
+                .mapNotNull { file ->
+                    file.shellTree.failure?.let { row(UNREAD_SHELL_FILE, "$UNREAD_NOTE $it", file.path) }
+                }
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures +=
                 row(INVALID_SETTING, "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\".")

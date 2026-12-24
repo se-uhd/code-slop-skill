@@ -34,11 +34,12 @@ class AssertedTextsTest {
     }
 
     private fun case(index: Int): String =
-        "test('case $index', () => {\n  assert.equal(sum($index), `the sum of \${$index} and two is not ready`)\n})\n"
+        $$"test('case $$index', () => {\n" +
+            $$"  assert.equal(sum($$index), `the sum of ${$$index} and two is not ready`)\n})\n"
 
     private fun nested(name: String): String =
         "test('$name', () => {\n" +
-            "  assert.equal($name(), `the $name of \${user(`the user with \${id} and more`)} is not ready`)\n})\n"
+            $$"  assert.equal($$name(), `the $$name of ${user(`the user with ${id} and more`)} is not ready`)\n})\n"
 
     @Test
     fun `counts a template once, with the template in its interpolation, and each later template on its own`() {
@@ -50,7 +51,7 @@ class AssertedTextsTest {
     @Test
     @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `takes the asserted texts of many template strings in time linear in their number`() {
-        val rows = (0 until TEMPLATES).joinToString("") { "    `the sum of \${$it} and two`,\n" }
+        val rows = (0 until TEMPLATES).joinToString("") { $$"    `the sum of ${$$it} and two`,\n" }
         val test = "test('rows', () => {\n  assert.deepEqual(rows(), [\n$rows  ])\n})\n"
 
         val (texts, work) = withCpuTime { texts(test) }

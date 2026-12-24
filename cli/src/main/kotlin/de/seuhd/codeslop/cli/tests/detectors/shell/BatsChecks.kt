@@ -30,6 +30,7 @@ class BatsSwallowedCheck : Detector {
         context: ScanContext
     ): List<DetectorIssue> =
         file.shellTree.tests
+            .asSequence()
             .flatMap { BatsTests.statements(file, it) }
             .filter { it.operator == ShellStatement.OR && it.right?.first?.let(BatsTests::succeeds) == true }
             .flatMap { list ->
@@ -41,6 +42,7 @@ class BatsSwallowedCheck : Detector {
             }.map { DetectorIssue(file.lineOf(it.start), MESSAGE) }
             .distinct()
             .sortedBy { it.line }
+            .toList()
 
     private fun check(command: ShellCommand): Boolean {
         val name = command.name
@@ -92,11 +94,13 @@ class BatsIgnoredNegation : Detector {
                         .map { it.start }
                 }.toSet()
         return tree.bodies
+            .asSequence()
             .flatMap { BatsTests.statements(file, it) }
             .filter { it.negated && !it.last && !it.condition && it.substitution == null && it !in handled }
             .filter { it.parent != null || it.start !in top }
             .map { DetectorIssue(file.lineOf(it.start), MESSAGE) }
             .distinct()
+            .toList()
     }
 
     private companion object {
@@ -123,11 +127,13 @@ class BatsMaskedStatus : Detector {
         var end = -1
         val starts =
             file.shellTree.substitutions
+                .asSequence()
                 .map { it.first }
                 .sortedBy { it.start }
                 .filter { substitution -> (substitution.start >= end).also { if (it) end = substitution.end } }
                 .filter { it.type == "CmdSubst" }
                 .map { it.start }
+                .toList()
         return file.shellTree.commands
             .filter { it.name in DECLARATIONS && it.statement.owner != null }
             .filter { command ->
@@ -161,6 +167,7 @@ class BatsNegatedGrep : Detector {
         context: ScanContext
     ): List<DetectorIssue> =
         file.shellTree.bodies
+            .asSequence()
             .mapNotNull { body ->
                 body.body
                     .node("Cmd")
@@ -171,6 +178,7 @@ class BatsNegatedGrep : Detector {
             .filter { it.negated && it.command?.runs("grep") == true }
             .map { DetectorIssue(file.lineOf(it.start), MESSAGE) }
             .distinct()
+            .toList()
 
     private companion object {
         const val MESSAGE =

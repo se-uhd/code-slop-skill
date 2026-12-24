@@ -172,7 +172,7 @@ object Json {
         private fun end(
             open: ArrayDeque<Nested>,
             item: Any?
-        ): Any? {
+        ): Any {
             val nested = open.last()
             nested.add(item)
             scanner.skipWhitespace()

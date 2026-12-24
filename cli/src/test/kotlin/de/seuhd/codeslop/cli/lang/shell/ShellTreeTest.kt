@@ -69,8 +69,8 @@ class ShellTreeTest {
 
     @Test
     fun `decodes the escapes of an ANSI-C string, and gives no value for an escape of a code point`() {
-        assertThat(shellWord($$"$'a\\tb\\'c'").value).isEqualTo("a\tb'c")
-        assertThat(shellWord($$"$'\\x41'").value).isNull()
+        assertThat(shellWord("$'a\\tb\\'c'").value).isEqualTo("a\tb'c")
+        assertThat(shellWord("$'\\x41'").value).isNull()
         assertThat(shellWord("'a\\tb'").value).isEqualTo("a\\tb")
     }
 
@@ -93,8 +93,8 @@ class ShellTreeTest {
     fun `reads the words of a command with their literal values, globs, and texts without quotes`() {
         val words = tree($$"cp \"$DIR\"/a.sh 'b c' \"d\\$e\" $(f) x\\ y\n", "x.sh").commands.first().words
 
-        assertThat(words.map { it.value }).containsExactly("cp", null, "b c", "d\$e", null, "x y")
-        assertThat(words.map { it.glob }).containsExactly("cp", "*/a.sh", "b c", "d\$e", "*", "x y")
+        assertThat(words.map { it.value }).containsExactly("cp", null, "b c", $$"d$e", null, "x y")
+        assertThat(words.map { it.glob }).containsExactly("cp", "*/a.sh", "b c", $$"d$e", "*", "x y")
         assertThat(words[1].unquoted).isEqualTo($$"$DIR/a.sh")
         assertThat(words[1].leading).isEqualTo($$"$DIR")
         assertThat(words[1].rest).isEqualTo("/a.sh")

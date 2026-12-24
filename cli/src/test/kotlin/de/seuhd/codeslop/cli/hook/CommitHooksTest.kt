@@ -29,14 +29,14 @@ class CommitHooksTest {
         val repository = Repository(Files.createTempDirectory(work, "$hook-$exitCode-"))
         val text = Files.readString(checkout.resolve(".githooks/$hook"))
         val script = repository.write(".githooks/$hook", text + appended)
-        repository.write("plugins/code-slop/hooks/run-code-slop.sh", "echo \"wrapper \$*\"\n")
+        repository.write("plugins/code-slop/hooks/run-code-slop.sh", "echo \"wrapper $*\"\n")
         for (file in listOf(".ai-slop/check_commit_format.py", ".ai-slop/commit-format.json")) {
             repository.write(file, Files.readString(checkout.resolve(file)))
         }
         repository.write("message", message)
         val mise = work.resolve("bin-$hook-$exitCode/mise")
         Files.createDirectories(mise.parent)
-        Files.writeString(mise, "#!/bin/sh\necho \"mise \$*\"\nexit $exitCode\n")
+        Files.writeString(mise, "#!/bin/sh\necho \"mise $*\"\nexit $exitCode\n")
         mise.toFile().setExecutable(true)
         return ProcessBuilder("sh", script.toString(), "message")
             .directory(repository.root.toFile())

@@ -78,7 +78,7 @@ class CommentCheck : Check {
         return CheckResult(issues)
     }
 
-    private inner class Run(
+    private class Run(
         request: CheckRequest,
         private val policy: CommentPolicy,
         private val rules: CommentRules

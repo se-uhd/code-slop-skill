@@ -55,7 +55,10 @@ class ScanTestsCommandTest {
 
     @Test
     fun `lists a file that a test loads as a support file`() {
-        repository.write("tests/order.bats", "load helper\n\n@test \"a\" {\n  run total\n  [ \"\$status\" -eq 0 ]\n}\n")
+        repository.write(
+            "tests/order.bats",
+            $$"load helper\n\n@test \"a\" {\n  run total\n  [ \"$status\" -eq 0 ]\n}\n"
+        )
         repository.write("tests/helper.bash", "total() {\n  echo 3\n}\n")
         repository.commit()
 

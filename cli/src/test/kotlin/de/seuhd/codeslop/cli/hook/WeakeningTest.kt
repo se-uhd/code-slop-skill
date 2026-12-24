@@ -92,10 +92,10 @@ class WeakeningTest {
         val checks = $$"@test \"x\" {\n    run true\n    [ \"$status\" -eq 0 ]\n    [ -z \"$output\" ]\n}\n"
         val build = "gradle.properties"
         repository.write(BATS, checks + PADDING)
-        repository.write(build, "mutationThreshold=90\n" + PADDING)
+        repository.write(build, "mutationThreshold=90\n$PADDING")
         repository.commit()
         repository.write(BATS, checks.replace($$"    [ -z \"$output\" ]\n", "") + PADDING)
-        repository.write(build, "mutationThreshold=80\n" + PADDING)
+        repository.write(build, "mutationThreshold=80\n$PADDING")
 
         val results =
             listOf(BATS, build).map {
@@ -245,7 +245,7 @@ class WeakeningTest {
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
     fun `counts the functions of a loaded file over two million bytes in both states`(removed: Boolean) {
-        val sized = { name: String -> "$name() {\n$STATUS}\n" + PADDING }
+        val sized = { name: String -> "$name() {\n$STATUS}\n$PADDING" }
         repository.write("tests/helper.bash", sized("check_ok"))
         repository.write("tests/large.bash", sized("check_large"))
         repository.write(LINKED_TEST, SIZED_CALLS)

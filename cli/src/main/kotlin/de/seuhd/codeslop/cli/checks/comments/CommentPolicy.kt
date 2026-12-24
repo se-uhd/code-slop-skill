@@ -44,18 +44,21 @@ data class CommentPolicy(
      * [adrRepositories] that is not one word are problems too. [named] is true when the table lists its rules.
      */
     fun problems(named: Boolean = false): List<String> =
-        listOfNotNull(
-            "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
-            "[comments] rules names short-doc-comment, which needs max-doc-lines or max-package-lines.".takeIf {
-                named && "short-doc-comment" in rules && maxDocLines == null && maxPackageLines == null
-            },
-            "[comments] rules names short-comment-lines, which needs max-line-length.".takeIf {
-                named && "short-comment-lines" in rules && maxLineLength == null
-            }
-        ) + directives.mapNotNull(::invalid) +
+        listOf(
+            listOfNotNull(
+                "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
+                "[comments] rules names short-doc-comment, which needs max-doc-lines or max-package-lines.".takeIf {
+                    named && "short-doc-comment" in rules && maxDocLines == null && maxPackageLines == null
+                },
+                "[comments] rules names short-comment-lines, which needs max-line-length.".takeIf {
+                    named && "short-comment-lines" in rules && maxLineLength == null
+                }
+            ),
+            directives.mapNotNull(::invalid),
             adrRepositories.filterNot(REPOSITORY_NAME::matches).map {
                 "[comments] adr-repositories holds \"$it\", which is not a name of letters, digits, '.', '_', and '-'."
             }
+        ).flatten()
 
     /** The patterns of [directives]. Throws [ConfigException] for a pattern that is not a valid regular expression. */
     fun directivePatterns(): List<Regex> =

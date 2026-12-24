@@ -130,7 +130,7 @@ class BatsDetectorsTest {
     @Test
     fun `finds a negation that ShellCheck does not report, in a branch, before &&, or in a function of a Bats file`() {
         val text =
-            $$"""
+            """
             check() {
                 ! grep -q a log
                 echo
@@ -323,7 +323,7 @@ class BatsDetectorsTest {
                 [[ $output != *"some other text here"* ]]
             }
             """.trimIndent()
-        val production = mapOf("lib/import.sh" to "log \"ERROR: the import stopped or restarted \$unit\"\n")
+        val production = mapOf("lib/import.sh" to $$"log \"ERROR: the import stopped or restarted $unit\"\n")
 
         val found = Detection(root).lines(BatsAbsentLogLine(), "tests/deploy.bats", text, production)
 

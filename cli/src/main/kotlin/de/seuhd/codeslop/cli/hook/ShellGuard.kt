@@ -160,7 +160,7 @@ class ShellGuard(
         private const val KEY = "core.hookspath"
         private const val NO_VERIFY = "--no-verify"
         private const val WORKTREE_CONFIG = "config.worktree"
-        private val SHORTEST = "--no-v".length
+        private const val SHORTEST = "--no-v".length
         private val SETTERS = setOf("-c", "--config-env")
         private val READS = setOf("--get", "--get-all", "--get-regexp", "--get-urlmatch", "get", "-l", "--list", "list")
         private val UNSETS = setOf("--unset", "--unset-all", "unset")

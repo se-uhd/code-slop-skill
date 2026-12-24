@@ -39,15 +39,12 @@ class PathspecSettingsTest {
         repository.write(IGNORED, sleepy(10))
         val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
         val command =
-            listOf(java) + coverageAgent +
-                listOf(
-                    "-cp",
-                    System.getProperty("java.class.path"),
-                    "de.seuhd.codeslop.cli.MainKt",
-                    "check-files",
-                    TEST,
-                    IGNORED
-                )
+            buildList {
+                add(java)
+                addAll(coverageAgent)
+                addAll(listOf("-cp", System.getProperty("java.class.path"), "de.seuhd.codeslop.cli.MainKt"))
+                addAll(listOf("check-files", TEST, IGNORED))
+            }
         val ended =
             ProcessBuilder(command)
                 .directory(repository.root.toFile())

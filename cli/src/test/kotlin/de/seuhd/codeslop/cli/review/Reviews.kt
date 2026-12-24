@@ -145,6 +145,5 @@ class Reviews(
     private companion object {
         const val TIMEOUT = 60L
         const val EPOCH = 1_700_000_000L
-        val VERDICT = Regex("""- Categories: robustness-(\d+)\n- Verdict: (.+)""")
     }
 }

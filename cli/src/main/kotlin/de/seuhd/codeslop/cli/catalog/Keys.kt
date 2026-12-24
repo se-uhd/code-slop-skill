@@ -74,7 +74,7 @@ internal class Keys(
         }
 
     private fun categories(): List<Issue> =
-        catalog.rules.groupBy { it.catalog }.flatMap { (name, rules) ->
+        catalog.rules.map { it.catalog }.distinct().flatMap { name ->
             val categories =
                 catalog.categories
                     .filter { it.catalog == name }

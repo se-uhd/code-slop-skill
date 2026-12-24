@@ -43,7 +43,7 @@ class ChangedFiles(
         val tracked = Git.paths(root, "diff", "--name-only", "-z", "--no-renames", "HEAD").orEmpty()
         val existing = worktrees.relative(root, (tracked + untracked).map(root::resolve))
         val result = if (config.hookEnabled("stop")) checks(config, existing).blocking() else CheckResult()
-        val notes = result.notes + GitHooks.notes(root, config) + uncommitted()
+        val notes = listOf(result.notes, GitHooks.notes(root, config), uncommitted()).flatten()
         val session = sessionId?.let { Session(Session.stateDir(worktrees.commonDir(root)), it) }
         if (session == null) return Outcome(result.issues, notes, result.issues.isNotEmpty())
         val asking = config.bool("hook.$DOCUMENTS") == true

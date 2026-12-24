@@ -56,7 +56,7 @@ class SnapshotsTest {
         val seen = work.resolve("seen")
         val hooks = Files.createDirectories(work.resolve("hooks"))
         val hook = hooks.resolve("reference-transaction")
-        Files.writeString(hook, "#!/bin/sh\necho \"${'$'}{GIT_LITERAL_PATHSPECS-unset}\" >> '$seen'\n")
+        Files.writeString(hook, $$"#!/bin/sh\necho \"${GIT_LITERAL_PATHSPECS-unset}\" >> '$$seen'\n")
         Files.setPosixFilePermissions(hook, PosixFilePermissions.fromString("rwxr-xr-x"))
         repository.git("config", "core.hooksPath", hooks.toString())
 

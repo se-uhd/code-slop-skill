@@ -37,10 +37,10 @@ class LintMarkdownFilesScriptTest {
         Files.writeString(lint.resolve("node_modules/.installed-lock.json"), "{}\n")
         stub(
             lint.resolve("node_modules/.bin/markdownlint-cli2"),
-            "printf '%s\\n' \"\$@\" >> '${work.resolve(LINTED)}'\n"
+            "printf '%s\\n' \"$@\" >> '${work.resolve(LINTED)}'\n"
         )
-        stub(work.resolve("bin/mise"), "[ \"\$1\" = exec ] && shift\n[ \"\$1\" = -- ] && shift\nexec \"\$@\"\n")
-        stub(work.resolve("bin/vale"), "printf '%s\\n' \"\$@\" >> '${work.resolve(CHECKED)}'\n")
+        stub(work.resolve("bin/mise"), "[ \"$1\" = exec ] && shift\n[ \"$1\" = -- ] && shift\nexec \"$@\"\n")
+        stub(work.resolve("bin/vale"), "printf '%s\\n' \"$@\" >> '${work.resolve(CHECKED)}'\n")
     }
 
     private fun lint(root: Path) =

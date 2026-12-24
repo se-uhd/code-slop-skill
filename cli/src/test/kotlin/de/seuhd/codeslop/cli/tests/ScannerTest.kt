@@ -559,7 +559,7 @@ class ScannerTest {
 
     @Test
     fun `skips the detectors of a sleep and of the clock in a helper that a bats test loads, but not in a test`() {
-        val body = $$"  sleep 2\n  ( sleep 1; unlock ) &\n  now=$(date +%s)\n  ((SECONDS < 10))\n"
+        val body = "  sleep 2\n  ( sleep 1; unlock ) &\n  now=$(date +%s)\n  ((SECONDS < 10))\n"
         repository.write("tests/a.bats", "setup() {\n  load helper\n}\n@test \"x\" {\n  run deploy\n}\n")
         repository.write("tests/helper.bash", "wait_up() {\n$body}\n")
         repository.write("tests/b.bats", "@test \"y\" {\n$body}\n")

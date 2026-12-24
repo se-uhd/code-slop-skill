@@ -67,13 +67,12 @@ class ReviewCommandsTest {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val fix = reviews.commit("src/app.sh", "echo 1\n")
-        val root = listOf("--root", reviews.root.toString())
-        val open = listOf("--report", reviews.report("open", "I1 major src/app.sh:1 open"))
-        val full = listOf("write-review-record", "--base", base, "--head", head, "--type", "full") + open + root
-        val closed = listOf("--report", reviews.report("closed", "I1 major src/app.sh:1 closed"))
+        val write = listOf("write-review-record", "--root", reviews.root.toString(), "--report")
+        val open = reviews.report("open", "I1 major src/app.sh:1 open")
+        val full = write + listOf(open, "--base", base, "--head", head, "--type", "full")
+        val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
         val followUp = { id: String ->
-            listOf("write-review-record", "--base", head, "--head", fix, "--type", "follow-up", "--previous", id) +
-                closed + root
+            write + listOf(closed, "--base", head, "--head", fix, "--type", "follow-up", "--previous", id)
         }
 
         val records = (1..TRIALS).flatMap { together(full, full) }

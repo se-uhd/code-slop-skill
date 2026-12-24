@@ -56,9 +56,6 @@ class TestLevelsTest {
             .isEmpty()
     }
 
-    private fun unit(statement: String): String =
-        "class OrderTest {\n    @Test\n    fun adds() {\n        $statement\n    }\n}\n"
-
     private fun integration(member: String): String = subject("OrderServiceIntegrationTest", member)
 
     private fun subject(

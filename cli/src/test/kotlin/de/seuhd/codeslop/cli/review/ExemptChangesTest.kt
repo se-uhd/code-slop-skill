@@ -498,7 +498,7 @@ class ExemptChangesTest {
         const val ROOT = "<verification-metadata xmlns=\"https://schema.gradle.org/dependency-verification\">\n"
         const val END = "</verification-metadata>\n"
         const val SKILL = "<dir>/review-tests/SKILL.md"
-        val LAYOUT = "[review]\nrequired = true\n[install]\n${InstallLayout.TOML}"
+        const val LAYOUT = "[review]\nrequired = true\n[install]\n${InstallLayout.TOML}"
         const val PLUGIN_DIR = "plugin-dir = \"${InstallLayout.PLUGIN_DIR}\""
         const val RELEASE =
             "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar"

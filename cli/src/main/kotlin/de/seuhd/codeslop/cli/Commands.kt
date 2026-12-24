@@ -28,8 +28,7 @@ import java.nio.file.Path
 internal object Commands {
     val ALL: List<Command>
         get() =
-            checks + tests + HookCommands.COMMANDS + installs + ReviewCommands.COMMANDS +
-                mutation
+            listOf(checks, tests, HookCommands.COMMANDS, installs, ReviewCommands.COMMANDS, mutation).flatten()
 
     private val checks =
         listOf(

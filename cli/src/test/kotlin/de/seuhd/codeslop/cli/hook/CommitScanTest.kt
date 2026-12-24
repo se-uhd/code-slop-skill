@@ -131,13 +131,13 @@ class CommitScanTest {
     @Test
     fun `reads the configuration of a parent as it is, so that the upgrade commit names its old keys`() {
         val test = "test/orders.bats"
-        val bats = "@test \"starts\" {\n    run start\n    [ \"\$status\" -eq 0 ]\n}\n"
+        val bats = $$"@test \"starts\" {\n    run start\n    [ \"$status\" -eq 0 ]\n}\n"
         val earlier = "[tests.searches]\ncalls = [\"verify_output\"]\nreason = \"verify_output asserts the output\"\n"
         repository.write("code-slop.toml", earlier)
         repository.write(test, bats)
         repository.commit()
         repository.write("code-slop.toml", earlier.replace("tests.searches", "tests.queries"))
-        repository.write(test, bats + "\n@test \"stops\" {\n    run stop\n    [ \"\$status\" -eq 0 ]\n}\n")
+        repository.write(test, $$"$$bats\n@test \"stops\" {\n    run stop\n    [ \"$status\" -eq 0 ]\n}\n")
         repository.commit()
 
         val result = check()

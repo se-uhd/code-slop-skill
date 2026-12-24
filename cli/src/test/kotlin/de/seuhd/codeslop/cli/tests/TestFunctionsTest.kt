@@ -172,11 +172,11 @@ class TestFunctionsTest {
     @Test
     fun `counts a function that a test declares only for the calls in that test, not in a helper that it calls`() {
         val local =
-            $$"""
-                printf() {
-                    [[ -n x ]]
-                    builtin printf "$@"
-                }
+            """
+            printf() {
+                [[ -n x ]]
+                builtin printf "$@"
+            }
             """.trimIndent().prependIndent("    ") + "\n"
         val calls = "    printf '%s\\n' x\n".repeat(50)
         val text = "load helper\n@test \"a\" {\n$local    say hello\n}\n@test \"b\" {\n$calls}\n"

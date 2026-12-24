@@ -86,7 +86,7 @@ object HookCommands {
                         )
                     }
                 }
-            (listOfNotNull(heading) + issues + outcome.notes).forEach(terminal.err::println)
+            listOf(listOfNotNull(heading), issues, outcome.notes).flatten().forEach(terminal.err::println)
             if (outcome.blocks) CheckResult.EXIT_ISSUES else CheckResult.EXIT_CLEAN
         }
 
@@ -104,7 +104,11 @@ object HookCommands {
         terminal: Terminal,
         result: CheckResult
     ): Int {
-        (result.issues.map { it.toString() } + result.failures + result.notes).forEach(terminal.err::println)
+        listOf(
+            result.issues.map { it.toString() },
+            result.failures,
+            result.notes
+        ).flatten().forEach(terminal.err::println)
         return result.exitCode
     }
 

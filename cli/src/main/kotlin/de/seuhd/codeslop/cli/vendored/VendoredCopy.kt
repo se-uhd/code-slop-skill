@@ -120,9 +120,11 @@ class VendoredCopy(
         }
         return CheckResult(
             notes =
-                deleted.keys.map { row(DELETED_FILE, "is not part of code-slop $version.", it) } +
-                    written.keys.map { row(WRITTEN_FILE, "is a copy of code-slop $version.", it) } +
+                listOf(
+                    deleted.keys.map { row(DELETED_FILE, "is not part of code-slop $version.", it) },
+                    written.keys.map { row(WRITTEN_FILE, "is a copy of code-slop $version.", it) },
                     ignored(files.keys)
+                ).flatten()
         )
     }
 

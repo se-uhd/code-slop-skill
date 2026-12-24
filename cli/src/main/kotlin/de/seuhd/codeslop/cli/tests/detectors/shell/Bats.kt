@@ -96,11 +96,13 @@ class BatsCheckBeforeAnd : Detector {
         val loaders = if (test) emptyList() else context.functions.loaders(file.path, file.language)
         val oldBash = (listOf(file) + loaders).any { bash(context.config, it.path)?.let(::beforeFourOne) == true }
         return file.shellTree.bodies
+            .asSequence()
             .flatMap { BatsTests.statements(file, it) }
             .filter { !it.last && !it.condition && it.substitution == null }
             .flatMap { statement -> issues(file, statement, oldBash) }
             .distinct()
             .sortedBy { it.line }
+            .toList()
     }
 
     private fun issues(

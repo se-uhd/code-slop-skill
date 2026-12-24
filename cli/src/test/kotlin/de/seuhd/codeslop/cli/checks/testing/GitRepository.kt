@@ -49,25 +49,6 @@ class GitRepository private constructor(
         git("switch", "-q", "-c", name, "HEAD~1")
     }
 
-    fun switchAndMerge(
-        target: String,
-        branch: String
-    ) {
-        git("switch", "-q", target)
-        git(
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=test@example.org",
-            "merge",
-            "-q",
-            "--no-ff",
-            branch,
-            "-m",
-            "Merge branch $branch"
-        )
-    }
-
     fun head(): String = git("rev-parse", "HEAD").trim()
 
     fun git(vararg args: String): String {

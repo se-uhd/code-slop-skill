@@ -63,7 +63,7 @@ class PhrasesFragmentsTest {
     @Test
     @Timeout(value = HANG_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `splits a value at a placeholder after 2,000,000 characters of interpolations that never close`() {
-        val value = "\${".repeat(LONG / 2) + " the limit %d is near"
+        val value = $$"${".repeat(LONG / 2) + " the limit %d is near"
 
         val (phrases, work) = withCpuTime { Phrases.ofValue(value) }
 

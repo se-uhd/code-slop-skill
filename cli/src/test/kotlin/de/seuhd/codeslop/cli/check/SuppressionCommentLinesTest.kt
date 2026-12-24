@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 /** Suppression comments that continue on the following lines of the same comment. */
 class SuppressionCommentLinesTest {
-    private val known = setOf("neverfail-test", "neverfail-test")
+    private val known = setOf("neverfail-test", "fragile-test")
     private val bare = SuppressionComment(emptyList(), known)
     private val reference =
         SuppressionComment.from(Config(Toml.parse("[suppressions]\nafter = ['ADR-\\d{3} ']\n")), known)
@@ -41,10 +41,10 @@ class SuppressionCommentLinesTest {
 
     @Test
     fun `the keys stand on the first line, so a key on the second line is a word of the reason`() {
-        val found = bare.read(listOf("code-slop: allow neverfail-test,", "neverfail-test the fake is late"))
+        val found = bare.read(listOf("code-slop: allow neverfail-test,", "fragile-test the fake is late"))
 
         assertThat(allow(found.single()).rules).containsExactly("neverfail-test")
-        assertThat(allow(found.single()).reason).contains("neverfail-test")
+        assertThat(allow(found.single()).reason).contains("fragile-test")
     }
 
     @Test

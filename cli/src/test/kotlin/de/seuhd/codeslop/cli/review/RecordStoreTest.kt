@@ -71,8 +71,8 @@ class RecordStoreTest {
         val scope = "Complete.\n"
         Files.writeString(report, Files.readString(report).replace(scope, scope + PADDING.repeat(LARGE)))
         val state = checkNotNull(Git.commonDir(reviews.root)).resolve("code-slop")
-        val args = listOf("--report", "$report", "--base", base, "--head", head, "--type", "full")
-        val write = javaProcess(listOf(MAIN, "write-review-record") + args + listOf("--root", "${reviews.root}"))
+        val command = listOf(MAIN, "write-review-record", "--root", "${reviews.root}", "--report", "$report")
+        val write = javaProcess(command + listOf("--base", base, "--head", head, "--type", "full"))
         val temporary = { name: String -> name.startsWith("record-") }
         val left = (1..ATTEMPTS).firstNotNullOfOrNull { write.killedWhen(state, TIMEOUT, temporary).ifEmpty { null } }
 
