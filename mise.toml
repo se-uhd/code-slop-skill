@@ -24,8 +24,9 @@ shfmt = '3.15.0'
 # from this checkout does not check its own push (ADR 009). Move the pin after each release (docs/release.md).
 "http:code-slop-cli" = { version = "2026-12_rev5", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:909ef5272710a4d507bb1f1500c1282441d4ae46e14a42e454951c649ff9da6d" }
 # TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
-# against the checksum.
-"http:tla2tools" = { version = "1.8.0", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7" }
+# against the checksum. The URL names a copy of the jar of TLA+ 1.8.0, built from commit 8650790, in a release of this
+# repository, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master.
+"http:tla2tools" = { version = "1.8.0-8650790", url = "https://github.com/se-uhd/code-slop-skill/releases/download/tla2tools-{{ version }}/tla2tools.jar", checksum = "sha256:146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89" }
 
 # git-sumi checks the subject and the length of the lines of each commit message in .githooks/commit-msg and in CI,
 # with config/sumi.toml. mise checks the archive of each platform against the SHA-256 that the release lists.
