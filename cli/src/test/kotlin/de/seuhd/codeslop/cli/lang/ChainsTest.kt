@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.lang
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class ChainsTest {
     private fun file(
@@ -89,6 +91,17 @@ class ChainsTest {
         assertThat(call.link.typeArguments?.let(file.tokens::render)).isEqualTo("String")
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["string | null", "string[]", "'a' | 'b'", "{ id: number }", "(a: string) => void", "Map<K, V>"]
+    )
+    fun `reads each type between the type arguments of a call`(type: String) {
+        val call = file("typescript", "expect<$type>(s).toBe(s)").calls.last()
+
+        assertThat(call.name).isEqualTo("expect.toBe")
+        assertThat(call.chain.arguments(call.chain.links.first())).hasSize(1)
+    }
+
     @Test
     fun `ends a chain at a line break before a bracket`() {
         val tokens = file("kotlin", "assertThat(x)\n(w)").tokens
@@ -160,9 +173,11 @@ class ChainsTest {
     @Test
     fun `reads a comparison as no type arguments, also at the end of a file`() {
         val comparison = calls("kotlin", "if (retries < max && elapsed > (timeout * 2)) fail()")
+        val unformatted = calls("kotlin", "if (retries<max && elapsed>(timeout * 2)) fail()")
         val last = calls("kotlin", "val ok = count < limit")
 
         assertThat(comparison).containsExactly("fail")
+        assertThat(unformatted).containsExactly("fail")
         assertThat(last).isEmpty()
     }
 }

@@ -3,8 +3,8 @@
 A detector is a class that reports the findings of one rule or variation in the test files of one profile, and
 `cli/src/main/resources/META-INF/services/de.seuhd.codeslop.cli.tests.Detector` lists each detector. The table
 `tests` of [docs/catalog/rules.md](../catalog/rules.md) names the profiles that have a detector for each rule, and
-[scan-tests.md](../consumers/scan-tests.md) describes the command and its configuration. The sections below say what
-each group of detectors reads and decides, and the exact rules live in three places:
+[scan-tests.md](../consumers/scan-tests.md) describes the command and its configuration. The exact rules live in three
+places:
 
 - the code in `cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/` and `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/`,
   with the detectors of each language in `tests/detectors/<language>/` and the shared readers in
@@ -30,9 +30,10 @@ must therefore check the name of a call before it reads the arguments, and it mu
 `IntRange.size` (`Ranges.kt`), because `count()` visits each token. Otherwise, the scan takes time quadratic in the
 depth of nested calls.
 
-The commas of type arguments do not separate the arguments of a call (`Tokens.commas`). In Kotlin, Swift, and
-TypeScript, the white space tells the brackets of type arguments from comparisons, as the formatters of these languages
-write them: `Map<String, Int>` holds type arguments, and `a < b` compares two values.
+The commas of type arguments do not separate the arguments of a call. In Kotlin, Swift, and TypeScript,
+`Tokens.pairAngles` takes a `<` directly after a name as the start of type arguments, as in `Map<String, Int>`, and
+a `<` after a blank as a comparison, because the formatters write them so. In TypeScript, a `<` also starts type
+arguments where no value can stand before it, such as after `(`, `,`, `?.`, or `async`.
 
 ### Test functions
 

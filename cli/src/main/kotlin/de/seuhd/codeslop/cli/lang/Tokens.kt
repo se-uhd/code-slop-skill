@@ -49,6 +49,7 @@ class Tokens(
     val literals: Literals = Literals(this, tokenizer.templates())
 
     internal val innermost: IntArray by lazy { innermost(list, partners) }
+    internal val angles: IntArray by lazy { pairAngles() }
 
     fun isSymbol(
         index: Int,

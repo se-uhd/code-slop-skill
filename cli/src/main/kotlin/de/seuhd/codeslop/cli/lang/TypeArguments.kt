@@ -20,29 +20,66 @@ internal fun Tokens.commas(
     close: Int
 ): List<Int> {
     val commas = mutableListOf<Int>()
-    val angles = ArrayDeque<Int>()
     var index = open + 1
     while (index in open until close) {
-        when {
-            isSymbol(index, ",") -> commas += index
-            opensTypes(index) -> angles += commas.size
-            closesTypes(index) -> angles.removeLastOrNull()?.let { commas.subList(it, commas.size).clear() }
-        }
-        index =
-            if (this[index].kind == Token.Kind.SYMBOL && this[index].text in OPENING) partner(index) + 1 else index + 1
+        if (isSymbol(index, ",")) commas += index
+        val nested = this[index].kind == Token.Kind.SYMBOL && this[index].text in OPENING
+        index = if (nested) partner(index) + 1 else maxOf(angles[index], index) + 1
     }
     return commas
 }
 
-private fun Tokens.opensTypes(index: Int): Boolean {
-    val name = this[index - 1].kind == Token.Kind.WORD && adjacent(index - 1)
-    return file.language.typeArguments && isSymbol(index, "<") && !isSymbol(index + 1, "<") &&
-        (name || isSymbol(index - 1, "(") || isSymbol(index - 1, ","))
+internal fun Tokens.pairAngles(): IntArray {
+    val ends = IntArray(size) { -1 }
+    val open = ArrayDeque<Int>()
+    for (index in indices.filter { this[it].kind == Token.Kind.SYMBOL }) {
+        val last = open.lastOrNull()?.takeIf { it != BARRIER }
+        when {
+            this[index].text in OPENING -> {
+                open += BARRIER
+            }
+
+            this[index].text in ENDS -> {
+                while (open.isNotEmpty() && open.last() != BARRIER) open.removeLast()
+                if (this[index].text in CLOSING) open.removeLastOrNull()
+            }
+
+            opensTypes(index) -> {
+                open += index
+            }
+
+            last != null && closesTypes(last, index) -> {
+                ends[open.removeLast()] = index
+            }
+        }
+    }
+    return ends
 }
 
-private fun Tokens.closesTypes(index: Int): Boolean =
-    isSymbol(index, ">") && !(adjacent(index) && this[index + 1].kind != Token.Kind.SYMBOL)
+private fun Tokens.opensTypes(index: Int): Boolean =
+    file.language.typeArguments && index > 0 && isSymbol(index, "<") && !isSymbol(index + 1, "<") &&
+        (startsType(index) || (this[index - 1].kind == Token.Kind.WORD && adjacent(index - 1)))
+
+private fun Tokens.startsType(index: Int): Boolean =
+    file.language.id == "typescript" &&
+        (
+            isWord(index - 1, "async", "function", "as", "satisfies", "new") ||
+                (this[index - 1].kind == Token.Kind.SYMBOL && this[index - 1].text !in BEFORE_OPERATOR)
+        )
+
+private fun Tokens.closesTypes(
+    open: Int,
+    index: Int
+): Boolean = isSymbol(index, ">") && (startsType(open) || !adjacentOperand(index))
+
+private fun Tokens.adjacentOperand(index: Int): Boolean =
+    index + 1 < size && adjacent(index) && this[index + 1].kind != Token.Kind.SYMBOL &&
+        file.text[this[index + 1].start] != '`'
 
 private fun Tokens.adjacent(index: Int): Boolean = this[index].end == this[index + 1].start
 
 private val OPENING = setOf("(", "[", "{")
+private val CLOSING = setOf(")", "]", "}")
+private val BEFORE_OPERATOR = CLOSING + setOf("!", "++", "--", "<", ">")
+private val ENDS = CLOSING + setOf(";", "&&", "||")
+private const val BARRIER = -2

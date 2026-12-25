@@ -107,32 +107,12 @@ class Chain(
             tokens: Tokens,
             open: Int
         ): IntRange? {
-            val close = if (tokens.isSymbol(open, "<")) closingAngle(tokens, open) else -1
+            val close = tokens.angles.getOrElse(open) { -1 }
             val after = tokens.getOrNull(label(tokens, close + 1))
             val follows =
                 close > open && after != null && (after.isSymbol("(") || after.isSymbol("{") || after.isSymbol("::"))
             return if (follows) (open + 1) until close else null
         }
-
-        private fun closingAngle(
-            tokens: Tokens,
-            open: Int
-        ): Int {
-            var depth = 0
-            var index = open
-            var close = -1
-            while (close < 0 && index < tokens.size && typeToken(tokens[index])) {
-                if (tokens[index].isSymbol("<")) depth++
-                if (tokens[index].isSymbol(">") && --depth == 0) close = index
-                index++
-            }
-            return close
-        }
-
-        private fun typeToken(token: Token): Boolean =
-            token.kind == Token.Kind.WORD || (token.kind == Token.Kind.SYMBOL && token.text in TYPE_SYMBOLS)
-
-        private val TYPE_SYMBOLS = setOf(".", ",", "?", "*", ":", "<", ">")
     }
 }
 
