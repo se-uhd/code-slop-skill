@@ -46,9 +46,8 @@ code in the CLI.
 * Own CommonMark rules in the regular expressions of `ReportIssues`: the indentation of fences, the info strings, list
   items and their continuation lines, lazy continuation lines, quotes, setext headings, HTML blocks, and the end of a
   fenced block at the end of its list item.
-* The library commonmark-java, `org.commonmark:commonmark`, according to its README
-  (<https://github.com/commonmark/commonmark-java>) a "Java library for parsing and rendering Markdown text according
-  to the CommonMark specification", whose core "has no dependencies".
+* The library commonmark-java, `org.commonmark:commonmark`, a parser whose core "has no dependencies" according to its
+  README (<https://github.com/commonmark/commonmark-java>).
 * A release with the gap left open, with the limits of the parser in the documentation.
 
 ## Decision(s)
@@ -71,15 +70,15 @@ The maintainer chose commonmark-java on 2026-12-23 and rejected the other two op
   heading `### I<n>. <title>` outside a list and a quote. The body of a finding ends at the next heading.
 * A field line is a line of a paragraph at any depth of the body, in a list item or a quote included. A second line of
   a field in one body is refused as `duplicate-issue-field`, and a field line outside a body as `field-outside-issue`.
-  A regular expression finds the field name in the text of the line without its markup, because CommonMark has no
-  fields. The name may be plain, bold, italic, in a code span, or in an HTML tag, with the colon inside or outside the
-  markup.
+  A regular expression reads the field from the source of the line, because CommonMark has no fields and reads the
+  underscores of a path such as `src/__init__.py` as emphasis. The name may be plain, bold, italic, in a code span, or
+  in an HTML tag, with the colon inside or outside the markup.
 * A fenced or an indented code block holds no heading and no field line. A fenced block without a closing fence is
   refused as `unclosed-fence`, also where CommonMark ends it at the end of the document or of its list item.
-* A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or a
-  field line is refused. A comment that no line closes would otherwise hide every later finding. In a report without a
-  section 3, the heading lines and the field lines of each HTML block are refused too, since a comment may hide the
-  heading `## 3.`.
+* A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or holds
+  a field name before a colon is refused. A comment that no line closes would otherwise hide every later finding. In a
+  report without a section 3, the same lines of each HTML block are refused too, since a comment may hide the heading
+  `## 3.`.
 
 Shadow moves the packages of commonmark-java to `de.seuhd.codeslop.shaded.commonmark`, as it moved SnakeYAML while the
 CLI used it, keeps its license as `META-INF/LICENSE-commonmark-java.txt`, and leaves out its `module-info.class`.
@@ -100,8 +99,8 @@ CLI used it, keeps its license as `META-INF/LICENSE-commonmark-java.txt`, and le
   because no block of CommonMark sets such a line apart from prose. Under `report-template.md`, each finding must have
   its heading and its field lines, and none of the 58 stored reports holds a list or a table before its first finding.
 * A code span with a name and a value starts no field line, because two stored reports of 2026-12-23 start a line of
-  prose so, as in `` `Status: 200 on each request.` ``. A finding with such fields below a bold line in place of its
-  heading gives no finding and no refusal.
+  prose so, as in `` `Status: 200 on each request.` ``. A name in a link starts none either. A finding with such fields
+  below a bold line in place of its heading gives no finding and no refusal.
 * In a quoted diff, a fence on a context line with no info string and at most 2 spaces of indentation in its file closes
   a fence of the same character around the diff, unless that fence is longer, as a fence line in any other quote does.
   The record agrees with the rendered report. Under `report-template.md`, a fence around a quote must be longer

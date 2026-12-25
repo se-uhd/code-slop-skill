@@ -38,6 +38,8 @@ in the README. Every release is also a Git tag.
   `` `Severity:` major ``.
 - `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
   `(val row) = read()`.
+- `write-review-record` reads a field in an item of a task list, such as `- [ ] Status: open`.
+- `write-review-record` refuses each line of an HTML block with a field name before a colon, also after other text.
 - `scan-tests --warnings` no longer reports `isNotNull()` and `isNotEmpty()` before another link of the same chain, as
   in `assertThat(items).isNotEmpty().allSatisfy { ... }`.
 - `scan-tests --warnings` reports `isNotEmpty()` only after a function such as `assertThat(x)` or after `then(x)` of
