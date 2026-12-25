@@ -68,6 +68,36 @@ class HookCommandsTest {
     }
 
     @Test
+    fun `check-files prints the note on a loosened configuration after its issue`() {
+        repository.write("code-slop.toml", "[suppressions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.commit()
+        repository.write("code-slop.toml", "[hook]\nstop = true\n")
+
+        val (code, err) = run("check-files", "code-slop.toml")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(err))
+            .containsExactly("code-slop.toml" to "loosened-configuration", null to "advice")
+    }
+
+    @Test
+    fun `check-changed-files prints the notes on a loosened configuration after its issue`() {
+        repository.write("code-slop.toml", "[suppressions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.commit()
+        repository.write("code-slop.toml", "[hook]\nstop = true\n")
+
+        val (code, err) = run("check-changed-files")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(err)).containsExactly(
+            "code-slop" to "blocking-issues",
+            "code-slop.toml" to "loosened-configuration",
+            null to "advice",
+            "code-slop.toml" to "changed-configuration-file"
+        )
+    }
+
+    @Test
     fun `check-files keeps only the issues on the lines that differ from HEAD`() {
         repository.write(test, sleepy(10))
         repository.commit()
