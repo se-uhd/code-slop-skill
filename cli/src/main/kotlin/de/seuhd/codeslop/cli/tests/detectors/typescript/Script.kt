@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.word
 
 internal object Script {
@@ -69,7 +70,7 @@ internal object Script {
                     val skip = chain.links.getOrNull(1)?.takeIf { it.name == "skip" && it.calls.isNotEmpty() }
                     val arguments = skip?.let { chain.arguments(it) }
                     arguments != null && chain.links.size == 2 &&
-                        arguments.all { it.count() == 1 && tokens[it.first].kind == Token.Kind.STRING } &&
+                        arguments.all { it.size == 1 && tokens[it.first].kind == Token.Kind.STRING } &&
                         arguments.all { tokens[it.first].text.isBlank() }
                 }
         }
@@ -133,7 +134,7 @@ private fun name(
     tokens: Tokens,
     parameter: IntRange
 ): String? {
-    val typed = parameter.count() == 1 || tokens.getOrNull(parameter.first + 1)?.text in setOf(":", "=", "?")
+    val typed = parameter.size == 1 || tokens.getOrNull(parameter.first + 1)?.text in setOf(":", "=", "?")
     return tokens.word(parameter.first)?.takeIf { typed }
 }
 

@@ -8,6 +8,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.typeArgumentsStart
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
@@ -160,7 +161,7 @@ class NodeTestAnyError :
         val arguments = call.arguments
         val second = arguments.getOrNull(1)
         val message = second?.let { file.code[tokens[it.first].start] } in QUOTES
-        val error = second?.let { it.count() == 1 && tokens.isWord(it.first, "Error") } == true
+        val error = second?.let { it.size == 1 && tokens.isWord(it.first, "Error") } == true
         return NodeAssert.method(file, call) in setOf("throws", "rejects") && call.link.calls.size == 1 &&
             (arguments.size < 2 || message || error)
     }
@@ -339,7 +340,7 @@ internal object Timers {
         val sleep = call.name in SLEEPS || (call.position == 0 && call.simpleName in promisified)
         val timer = !sleep && call.simpleName == "setTimeout" && global(call)
         val delay = call.arguments.getOrNull(if (timer) 1 else 0)
-        val waits = delay != null && !(delay.count() == 1 && tokens[delay.first].text == "0")
+        val waits = delay != null && !(delay.size == 1 && tokens[delay.first].text == "0")
         val active = (sleep || timer) && waits && !file.loops.polling(tokens[call.link.index].start)
         return when {
             !active -> null
@@ -358,7 +359,7 @@ internal object Timers {
         val arrow = callback.firstOrNull { tokens.isSymbol(it, "=>") }
         val body = arrow?.let { body(tokens, (it + 1)..callback.last) }
         return when {
-            callback.count() == 1 -> tokens.word(callback.first)
+            callback.size == 1 -> tokens.word(callback.first)
             body == null || body.isEmpty() -> null
             else -> tokens.word(body.first)?.takeIf { called(tokens, body) }
         }

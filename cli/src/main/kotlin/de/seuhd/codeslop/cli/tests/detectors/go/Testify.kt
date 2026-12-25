@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.neverNull
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
@@ -43,7 +44,7 @@ class TestifyAnyError :
         arguments: List<IntRange>
     ): Boolean =
         call.simpleName == "Error" &&
-            arguments.singleOrNull()?.let { it.count() == 1 && file.tokens.word(it.first) != null } == true
+            arguments.singleOrNull()?.let { it.size == 1 && file.tokens.word(it.first) != null } == true
 }
 
 /**

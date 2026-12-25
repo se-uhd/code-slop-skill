@@ -12,7 +12,7 @@ object Expressions {
         tokens: Tokens,
         range: IntRange
     ): Boolean {
-        val first = if (tokens.isSymbol(range.first, "-") && range.count() == 2) range.first + 1 else range.first
+        val first = if (tokens.isSymbol(range.first, "-") && range.size == 2) range.first + 1 else range.first
         val token = tokens.getOrNull(first) ?: return false
         return first == range.last &&
             (

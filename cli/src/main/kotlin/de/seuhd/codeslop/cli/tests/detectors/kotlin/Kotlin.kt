@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.typeArgumentsStart
 import de.seuhd.codeslop.cli.lang.word
 
@@ -135,7 +136,7 @@ internal object Kotlin {
         tokens: Tokens,
         range: IntRange
     ): IntRange =
-        if (tokens.word(range.first) != null && tokens.isSymbol(range.first + 1, "=") && range.count() > 2) {
+        if (tokens.word(range.first) != null && tokens.isSymbol(range.first + 1, "=") && range.size > 2) {
             (range.first + 2)..range.last
         } else {
             range

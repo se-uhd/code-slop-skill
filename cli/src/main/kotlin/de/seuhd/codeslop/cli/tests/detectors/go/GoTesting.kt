@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.qualified
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
@@ -178,7 +179,7 @@ class GoSkipWithoutReason : CallDetector("neverfail-test", PROFILE, "A skip with
         val tokens = file.tokens
         val blank =
             call.arguments.all {
-                it.count() == 1 && tokens[it.first].kind == Token.Kind.STRING &&
+                it.size == 1 && tokens[it.first].kind == Token.Kind.STRING &&
                     tokens[it.first].text.isBlank()
             }
         return call.simpleName in setOf("Skip", "SkipNow", "Skipf") && call.position > 0 && blank

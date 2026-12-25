@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.qualified
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
@@ -82,9 +83,10 @@ class JvmSleep : Detector {
         file: SourceFile,
         call: Call
     ): Boolean {
+        if (call.simpleName != "pollDelay" || call.position == 0) return false
         val tokens = file.tokens
         val delay = call.arguments.firstOrNull()
-        val zero = delay != null && delay.count() == 1 && tokens[delay.first].text in setOf("0", "0L")
+        val zero = delay != null && delay.size == 1 && tokens[delay.first].text in setOf("0", "0L")
         val awaitility =
             file.imports
                 .resolve(
@@ -92,8 +94,7 @@ class JvmSleep : Detector {
                         .first()
                         .name
                 ).startsWith("org.awaitility.")
-        return call.simpleName == "pollDelay" && call.position > 0 && awaitility && delay != null && !zero &&
-            tokens.render(delay) !in setOf("Duration . ZERO", "ZERO")
+        return awaitility && delay != null && !zero && tokens.render(delay) !in setOf("Duration . ZERO", "ZERO")
     }
 
     private fun dispatched(

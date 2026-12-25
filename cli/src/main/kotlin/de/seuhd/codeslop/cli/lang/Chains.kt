@@ -287,7 +287,8 @@ class Call(
             val receiver = if (tokens.isSymbol(index - 1, ")")) tokens.partner(index - 1) else -1
             val before = beforeTypeParameters(tokens, index - 1)
             val member = tokens.getOrNull(before - 1)?.text in MEMBER_ACCESS
-            return (tokens.getOrNull(before)?.text in DECLARATIONS && !member) ||
+            val declaration = tokens.getOrNull(before)?.text in DECLARATIONS && !member
+            return (declaration && tokens.line(index - 1) == tokens.line(index)) ||
                 (receiver > 0 && tokens.isWord(receiver - 1, "func"))
         }
 

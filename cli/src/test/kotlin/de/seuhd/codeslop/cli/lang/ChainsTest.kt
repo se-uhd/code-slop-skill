@@ -105,9 +105,17 @@ class ChainsTest {
 
         assertThat(kotlin).containsExactly("run")
         assertThat(go).contains("s.listen").doesNotContain("Start")
-        assertThat(
-            calls("kotlin", "val a = cart.type\nrun()\nval b = cart?.type\nstop()")
-        ).containsExactly("run", "stop")
+    }
+
+    @Test
+    fun `reads a call on the line after a value with the name of a keyword`() {
+        val members = "val a = cart.type\nrun()\nval b = cart?.type\nstop()\nval c = Cart::type\nwait()\n"
+
+        assertThat(calls("kotlin", members)).containsExactly("run", "stop", "wait")
+        assertThat(calls("kotlin", "val kind = type\nrun()\n")).containsExactly("run")
+        assertThat(calls("typescript", "const kind = type\nrun()\n")).containsExactly("run")
+        assertThat(calls("kotlin", "cart.type shouldBe(a)\ncart?.type shouldBe(b)\nCart::type shouldBe(c)\n"))
+            .containsExactly("shouldBe", "shouldBe", "shouldBe")
     }
 
     @Test

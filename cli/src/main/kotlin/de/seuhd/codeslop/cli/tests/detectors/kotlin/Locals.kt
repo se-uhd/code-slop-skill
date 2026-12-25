@@ -69,12 +69,16 @@ internal object Locals {
     private fun declared(
         tokens: Tokens,
         at: Int
-    ): IntRange? =
-        when {
+    ): IntRange? {
+        val open = bracket(tokens, at)
+        return when {
             tokens.isSymbol(at - 1, "(") && tokens.isWord(at - 2, "for") -> header(tokens, at - 1)
-            !tokens.isWord(at - 1, "val", "var") || bracket(tokens, at) != null -> null
-            else -> assigned(tokens, at, tokens.statementEnd(at)) ?: IntRange.EMPTY
+            !tokens.isWord(at - 1, "val", "var") -> null
+            open == null -> assigned(tokens, at, tokens.statementEnd(at)) ?: IntRange.EMPTY
+            tokens.isWord(open - 1, "when") -> assigned(tokens, at, tokens.partner(open) - 1)
+            else -> null
         }
+    }
 
     private fun bracket(
         tokens: Tokens,

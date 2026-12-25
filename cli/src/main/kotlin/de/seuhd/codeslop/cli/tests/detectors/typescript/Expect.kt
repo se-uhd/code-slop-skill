@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -101,7 +102,7 @@ abstract class ThrowWithoutType(
                 }
             }.filter { link ->
                 val arguments = tokens.arguments(link.calls.first())
-                val single = arguments.singleOrNull()?.takeIf { it.count() == 1 }?.let { tokens[it.first] }
+                val single = arguments.singleOrNull()?.takeIf { it.size == 1 }?.let { tokens[it.first] }
                 val any = single?.kind == Token.Kind.STRING && file.code[single.start] == '/' && single.text in ANY
                 val broad = single?.isWord("Error") == true || any
                 (arguments.isEmpty() && link.name != "toBeInstanceOf") || broad ||

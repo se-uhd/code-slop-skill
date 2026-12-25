@@ -72,4 +72,11 @@ class GitTest {
         assertThat(rules).containsExactly(entry("a.log", ".gitignore:2: *.log"))
         assertThat(Git.ignoreRules(repository.root, emptyList())).isEmpty()
     }
+
+    @Test
+    fun `gives the exit code of a command that ends before it reads its input`() {
+        val output = Git.exec(repository.root, listOf("no-such-command"), input = "x".repeat(10_000_000))
+
+        assertThat(output?.code).isEqualTo(1)
+    }
 }

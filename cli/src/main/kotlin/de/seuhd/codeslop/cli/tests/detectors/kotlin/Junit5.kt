@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.lang.statementEnd
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
@@ -300,7 +301,7 @@ class Junit5DisabledWithoutReason : Detector {
         val arguments = call.arguments
         val reason = arguments.drop(if (call.simpleName == "abort" || call.simpleName == ABORTED) 0 else 1)
         val unexplained = !Reasons.given(reason.joinToString(" ") { range -> stringsOf(tokens, range) })
-        val constant = arguments.firstOrNull()?.takeIf { it.count() == 1 }?.let { tokens[it.first].text }
+        val constant = arguments.firstOrNull()?.takeIf { it.size == 1 }?.let { tokens[it.first].text }
         val junit =
             call.name.startsWith("org.junit.") || call.name.startsWith("Assumptions.") || call.simpleName == ABORTED
         return junit && unexplained &&
@@ -372,18 +373,18 @@ class Junit5BroadException :
         call: Call
     ): Boolean {
         val tokens = file.tokens
-        val type = call.link.typeArguments ?: call.arguments.firstOrNull()?.let { Expressions.classLiteral(tokens, it) }
-        val condition = call.arguments.firstOrNull()?.let { Kotlin.value(tokens, it) }
+        val argument = call.arguments.firstOrNull()
+        val condition = argument?.let { Kotlin.value(tokens, it) }
         val chain = condition?.let { Chain.at(tokens, it.first) }
         val outcome = if (call.simpleName == "assertTrue") "isFailure" else "isSuccess"
         val caught =
             call.simpleName in setOf("assertTrue", "assertFalse") && chain?.name == "runCatching.$outcome" &&
                 chain.links.first().called && chain.end == condition.last
-        return call.simpleName == "assertFails" || caught ||
-            (
-                call.simpleName in setOf("assertThrows", "assertFailsWith") && type != null &&
-                    Expressions.broad(tokens, type)
-            )
+        if (call.simpleName !in setOf("assertThrows", "assertFailsWith")) {
+            return call.simpleName == "assertFails" || caught
+        }
+        val type = call.link.typeArguments ?: argument?.let { Expressions.classLiteral(tokens, it) }
+        return type != null && Expressions.broad(tokens, type)
     }
 }
 
@@ -415,7 +416,7 @@ class Junit5TrivialAssertion :
             }
 
             "assertNull" -> {
-                arguments.firstOrNull()?.let { it.count() == 1 && tokens.isWord(it.first, "null") } == true
+                arguments.firstOrNull()?.let { it.size == 1 && tokens.isWord(it.first, "null") } == true
             }
 
             else -> {

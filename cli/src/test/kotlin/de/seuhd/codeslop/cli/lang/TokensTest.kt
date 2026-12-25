@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.lang
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 class TokensTest {
     private fun file(
@@ -182,29 +182,54 @@ class TokensTest {
     }
 
     @ParameterizedTest
-    @CsvSource(
-        delimiter = '|',
-        textBlock = """
-            body as Map<String, Any>                    | 1
-            mapOf<String, List<Int>>(), 2               | 2
-            body as? Map<String, (Int, Int) -> Unit>?   | 1
-            Pair<A, B>::class, C                        | 2
-            Map<A<B, C>, D<E, F>>(), G<H, I>()          | 2
-            a < b, c > d                                | 2
-            a < b, c > -d                               | 2
-            a < 3, b > (c)                              | 2
-            a < b, "x", c > (d)                         | 3
-            a < b, ".", c > (d)                         | 3
-            a > b, c < d, e                             | 3
-            a[1, b                                      | 1
-            g(a < b), c > (d)                           | 2"""
+    @ValueSource(
+        strings = [
+            "kotlin: a; Map<B, C>()",
+            "kotlin: body as Map<String, Any>",
+            "kotlin: body as Map<kotlin.String, Any>",
+            "kotlin: body as Map<String?, Any>",
+            "kotlin: body as Map<*, Any>",
+            "kotlin: body as Map<T & Any, Any>",
+            "kotlin: body as? Map<String, (Int, Int) -> Unit>?",
+            "kotlin: mapOf<String, List<Int>>(); 2",
+            "kotlin: Pair<A, B>::class; C",
+            "kotlin: Map<A<B, C>, D<E, F>>(); G<H, I>()",
+            "kotlin: x as Outer<A, B>.Inner; y",
+            "kotlin: a < b; c > d",
+            "kotlin: a < b; c > -d",
+            "kotlin: a < b; c > +d",
+            "kotlin: a < b; c > !d",
+            "kotlin: a < 3; b > (c)",
+            "kotlin: a < b; \"x\"; c > (d)",
+            "kotlin: a < b; \".\"; c > (d)",
+            "kotlin: a > b; c < d; e",
+            "kotlin: a < b; c < d; e > f",
+            "kotlin: a[1, b",
+            "kotlin: g(a < b); c > (d)",
+            "go: a << b; c >> d",
+            "go: t; 1<<bits; value>>bits",
+            "go: a < b; c > &d",
+            "go: a < b; c > *d",
+            "swift: a < b; c > ~d",
+            "swift: a < b; c > .zero",
+            "swift: Dictionary<String, Int>.self; c",
+            "typescript: a < n; b >> 2",
+            "typescript: mask << n; x >>> 2",
+            "typescript: a < b; 'x'; c > d",
+            "typescript: a < b; x => c > d",
+            "typescript: x as Record<string, unknown>",
+            "typescript: x as Map<string, () => void>; y",
+            "typescript: x as Pick<User, 'id' | 'name'>; y",
+            "typescript: x as Map<A | B, C>; y",
+            "typescript: x as Box<T extends U ? V : W, Y>; z"
+        ]
     )
-    fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(
-        arguments: String,
-        count: Int
-    ) {
-        val tokens = file("kotlin", "f($arguments)").tokens
+    fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(row: String) {
+        val [language, list] = row.split(": ", limit = 2)
+        val arguments = list.split("; ")
+        val tokens = file(language, "f(${arguments.joinToString()})").tokens
 
-        assertThat(tokens.arguments(1)).hasSize(count)
+        assertThat(tokens.arguments(1).map(tokens::render))
+            .isEqualTo(arguments.map { argument -> file(language, argument).tokens.let { it.render(it.indices) } })
     }
 }

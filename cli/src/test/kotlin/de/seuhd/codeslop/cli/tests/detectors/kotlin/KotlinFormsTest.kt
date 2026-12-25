@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.Duration
 
-/** The forms from the second adversarial review that the Kotlin detectors find, each next to a form that passes. */
+/** The forms of a defect that the Kotlin detectors find, each next to a form that passes. */
 class KotlinFormsTest {
     @TempDir
     lateinit var root: Path
@@ -383,22 +383,32 @@ class KotlinFormsTest {
     @Test
     @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `reads nested arguments and nested variables in time linear in their depth`() {
-        val arguments = "check(\n".repeat(DEPTH) + "Thread.sleep(1)" + ")".repeat(DEPTH)
         val variables = "val a = run {\n".repeat(DEPTH) + "File(\"src/main/App.kt\")" + "}".repeat(DEPTH)
+        val runs =
+            listOf(
+                JvmSleep() to nested("check(\n", "Thread.sleep(1)"),
+                JvmSleep() to nested("launch(\n", "Thread.sleep(1)"),
+                JvmSourceText() to nested("File(\n", "File(\"src/main/App.kt\")"),
+                JvmSourceText() to variables,
+                Junit5BroadException() to JUNIT + nested("check(\n", "assertFails { }"),
+                Junit5DisabledWithoutReason() to JUNIT + nested("check(\n", "Assumptions.assumeTrue(false)")
+            ).map { [detector, text] -> withCpuTime { lines(detector, text) } }
 
-        val [sleeps, sleepWork] = withCpuTime { lines(JvmSleep(), arguments) }
-        val [reads, readWork] = withCpuTime { lines(JvmSourceText(), variables) }
-
-        assertThat(sleeps).containsExactly(DEPTH + 1)
-        assertThat(reads).containsExactly(DEPTH + 1)
-        assertThat(
-            listOf(sleepWork, readWork)
-        ).allSatisfy { assertThat(it).isLessThan(Duration.ofSeconds(LINEAR_SECONDS)) }
+        assertThat(runs).allSatisfy { [found, work] ->
+            assertThat(found).containsExactly(DEPTH + 1)
+            assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
+        }
     }
+
+    private fun nested(
+        call: String,
+        innermost: String
+    ) = call.repeat(DEPTH) + innermost + ")".repeat(DEPTH)
 
     private companion object {
         const val LINEAR_SECONDS = 5L
-        const val DEPTH = 40_000
+        const val DEPTH = 160_000
+        const val JUNIT = "import org.junit.jupiter.api.*; "
         const val STAR = "import org.assertj.core.api.Assertions.*\n"
         const val LAST_CHECK = "    runCatching { assertThat(total).isEqualTo(3) }"
     }

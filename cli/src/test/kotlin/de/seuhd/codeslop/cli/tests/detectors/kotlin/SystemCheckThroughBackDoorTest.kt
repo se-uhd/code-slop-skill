@@ -218,10 +218,11 @@ class SystemCheckThroughBackDoorTest {
             "for ([val row, val count] in listOf(dataSource.connection to 1))",
             "listOf(dataSource.connection to 1).forEach { (row, _) ->",
             "listOf(dataSource.connection to 1).forEach { [row, _] ->",
-            "listOf(dataSource.connection to 1).forEach { [val row, val count] ->"
+            "listOf(dataSource.connection to 1).forEach { [val row, val count] ->",
+            "when (val row = dataSource.connection) { else ->"
         ]
     )
-    fun `follows a destructured value in each form of Kotlin`(declaration: String) {
+    fun `follows a value of a destructuring in each form of Kotlin, and of the subject of a when`(declaration: String) {
         val text =
             """
             class OrderSystemTest {

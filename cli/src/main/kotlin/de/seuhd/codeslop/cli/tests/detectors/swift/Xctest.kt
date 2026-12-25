@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.neverNull
+import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Severity
 
@@ -23,7 +24,7 @@ internal object Conditions {
         when {
             range.isEmpty() -> null
             tokens.isSymbol(range.first, "!") -> value(tokens, (range.first + 1)..range.last)?.not()
-            range.count() == 1 && tokens.isWord(range.first, "true", "false") -> tokens.isWord(range.first, "true")
+            range.size == 1 && tokens.isWord(range.first, "true", "false") -> tokens.isWord(range.first, "true")
             else -> comparison(tokens, range)
         }
 
@@ -68,7 +69,7 @@ class XctestSkipWithoutReason :
     ): Boolean {
         val tokens = file.tokens
         val condition = call.arguments.firstOrNull()
-        val first = condition?.takeIf { it.count() == 1 }?.let { tokens[it.first] }
+        val first = condition?.takeIf { it.size == 1 }?.let { tokens[it.first] }
         val value = condition?.let { Conditions.value(tokens, it) }
         return call.position == 0 &&
             when (call.simpleName) {
@@ -217,7 +218,7 @@ class XctestTrivialAssertion :
                 }
 
                 "XCTAssertNil" -> {
-                    first != null && first.count() == 1 && tokens.isWord(first.first, "nil")
+                    first != null && first.size == 1 && tokens.isWord(first.first, "nil")
                 }
 
                 "XCTAssertNotNil" -> {
