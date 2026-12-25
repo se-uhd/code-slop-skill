@@ -1,6 +1,7 @@
-# The rules for Markdown files, which check-markdown applies. Each rule ID is a term that a source uses for the format
-# (ADR 018). The options of a rule are keys of its table in [rules]. Vale checks the word limits of the Markdown files
-# with the rules of plugins/code-slop/vale, which have no rule ID.
+# The rules for Markdown files, which check-markdown applies. The judges of the skill review-documents apply the
+# variation with `detection = "judgment"` (ADR 032). Each rule ID is a term that a source uses for the format (ADR 018).
+# The options of a rule are keys of its table in [rules]. Vale checks the word limits of the Markdown files with the
+# rules of plugins/code-slop/vale, which have no rule ID.
 # The table of this rule set in docs/catalog/rules.md is generated from this file.
 # The field `default` holds `on` for a rule that applies in each repository unless `[rules]` turns it off with a
 # reason, and `off` for a convention that a repository turns on in `[rules]` (ADR 021).
@@ -61,3 +62,33 @@ rationale = "A reference names a record by its number. A duplicate makes the ref
 fix = "Renumber the new record."
 exemption = "None. A reference names a record by its number in each folder of records."
 references = ["coffee-kitty, doc/adr/016-structure-of-an-adr.md"]
+
+[[rule.variation]]
+title = "Answer the questions of the template in each section"
+detection = "judgment"
+principle = """
+Each section of an architecture decision record must answer the questions that the template asks in the HTML comments \
+below the same heading. The title and the metadata headings count as sections. An answer states the content that the \
+question asks for, such as the reason for the selected option. A sentence that only names the topic is no answer. The \
+sections must also agree with each other: The decision selects one of the considered options, and it answers the \
+question of the title.\
+"""
+rationale = """
+The template asks for what a reader needs before changing the decision, such as the options that were rejected and the \
+reason. A record with every heading but without an answer passes a check of the structure, and the reader has to ask \
+the people involved.\
+"""
+fix = """
+Add the missing answer from the code, the commit messages, or the people involved. When none of them has the answer, \
+ask the maintainer. Never invent an option or a reason.\
+"""
+exemption = """
+A sentence of the template that allows content, such as "The section can list the pros and cons", asks for nothing, \
+and neither does a comment on the names or the numbers of the files. An answer in another section of the record is no \
+finding when the section links to it or the reader finds it in the next section. What check-markdown decides, such as \
+a missing heading or an unknown status, is not part of this variation, and neither is a template without questions.\
+"""
+references = [
+  "nygard-adr",
+  "Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it",
+  "code-slop, docs/adr/032-a-judge-for-the-content-of-an-adr.md"]

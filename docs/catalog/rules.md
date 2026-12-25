@@ -10,6 +10,7 @@ Edit those files instead.
 | keep-a-changelog | Write the changelog in the format of Keep a Changelog | deterministic | `check-markdown` |
 | architecture-decision-record | Give each architecture decision record the structure of its template | deterministic | `check-markdown` |
 | architecture-decision-record | Variation of architecture-decision-record: Number the decision records without a gap | deterministic | `check-markdown` |
+| architecture-decision-record | Variation of architecture-decision-record: Answer the questions of the template in each section | judgment |  |
 
 ## review
 

@@ -109,6 +109,10 @@ The check skips each part that the template does not have. The rows of a record 
 no record, `unknown-status`, `malformed-date`, `missing-person`, and `wrong-number-of-options`. A folder whose numbers
 skip a number gets `skipped-adr-number`, and one in which several records share a number gets `duplicate-adr-number`.
 
+The check does not read whether a section says what the template asks for, such as the reason for the selected option.
+The skill `review-documents` starts subagents that check this against the comments of the template
+([ADR 032](../adr/032-a-judge-for-the-content-of-an-adr.md)).
+
 ## Rules that no key changes
 
 - A line indented by two spaces continues the bullet of a changelog above it, also after a blank line.

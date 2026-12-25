@@ -5,10 +5,16 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- The skill `review-documents` checks whether each section of an ADR answers the questions in the comments of the ADR
+  template, such as why an option was selected.
+
 ### Changed
 
 - The documents, the skills, and the messages use the terms of ai-slop, such as *finding* for a result of a check and
-  *rule set* for a file of rules. Commands, keys, kinds of a row, and file names are unchanged.
+  *rule set* for a file of rules.
+- The new terms change no command, key, kind of a row, or file name.
 - `GLOSSARY.md` has a section of terms that ai-slop-skill and code-slop share. The original of this section is in
   `GLOSSARY.md` of ai-slop-skill.
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.

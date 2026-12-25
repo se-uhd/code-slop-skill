@@ -31,7 +31,8 @@ comments in the repositories that use it.
   which apply the comment convention (below).
 - The skill `/code-slop:review-documents`, which starts judge subagents that find the history in the Markdown documents
   that Git tracks or does not ignore, and decide for each document that records past events, such as a file of review
-  findings or a finished plan, whether it stays or goes.
+  findings or a finished plan, whether it stays or goes. The subagents also check whether each section of an
+  architecture decision record answers the questions in the comments of the template.
 
 ## Install the plugin
 
