@@ -2,8 +2,6 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
-import de.seuhd.codeslop.cli.lang.lastBefore
-import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.typeArgumentsStart
 import de.seuhd.codeslop.cli.lang.word
 
@@ -142,21 +140,6 @@ internal object Kotlin {
         } else {
             range
         }
-
-    fun returned(
-        tokens: Tokens,
-        start: Int
-    ): Boolean {
-        val close =
-            tokens.lastBefore(
-                start - 1
-            ) { tokens.isSymbol(it, ")") || tokens.line(it) != tokens.line(start - 1) }
-        val open = close?.takeIf { tokens.isSymbol(it, ")") }?.let { tokens.pair(it)?.first }
-        val body =
-            tokens.isSymbol(start - 1, "=") && open != null &&
-                declaresFunction(tokens, open)
-        return tokens.isWord(start - 1, "return") || body
-    }
 
     /**
      * Whether the parameter list that opens at [open] belongs to a function head on its line: `fun`, then type

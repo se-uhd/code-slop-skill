@@ -374,11 +374,11 @@ class Junit5BroadException :
         val tokens = file.tokens
         val type = call.link.typeArguments ?: call.arguments.firstOrNull()?.let { Expressions.classLiteral(tokens, it) }
         val condition = call.arguments.firstOrNull()?.let { Kotlin.value(tokens, it) }
+        val chain = condition?.let { Chain.at(tokens, it.first) }
         val outcome = if (call.simpleName == "assertTrue") "isFailure" else "isSuccess"
         val caught =
-            call.simpleName in setOf("assertTrue", "assertFalse") && condition != null &&
-                tokens.isWord(condition.first, "runCatching") && tokens.isSymbol(condition.first + 1, "{") &&
-                tokens.partner(condition.first + 1) == condition.last - 2 && tokens.isWord(condition.last, outcome)
+            call.simpleName in setOf("assertTrue", "assertFalse") && chain?.name == "runCatching.$outcome" &&
+                chain.links.first().called && chain.end == condition.last
         return call.simpleName == "assertFails" || caught ||
             (
                 call.simpleName in setOf("assertThrows", "assertFailsWith") && type != null &&

@@ -259,7 +259,7 @@ class JvmRunCatching :
     PatternDetector(
         "neverfail-test",
         PROFILE,
-        """\brunCatching\s*\{""",
+        """(?U)\brunCatching\s*(?:\w+@\s*)?\{""",
         "runCatching can swallow the failure of the system under test.",
         Severity.WARNING
     )

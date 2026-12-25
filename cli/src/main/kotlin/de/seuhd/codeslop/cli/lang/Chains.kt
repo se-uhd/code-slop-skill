@@ -83,10 +83,10 @@ class Chain(
             if (typeArguments != null) index = typeArguments.last + 2
             val calls = mutableListOf<Int>()
             var lambda: Int? = null
-            var open = opening(tokens, index, syntax, lambda = true)
+            var open = opening(tokens, label(tokens, index), syntax, lambda = true)
             while (open != null) {
                 if (tokens.isSymbol(open, "(")) calls += open else lambda = open
-                open = opening(tokens, tokens.partner(open) + 1, syntax, lambda == null)
+                open = opening(tokens, label(tokens, tokens.partner(open) + 1), syntax, lambda == null)
             }
             val name = member ?: nameIndex
             return Link(tokens[name].text, name, typeArguments, calls, lambda)
@@ -108,7 +108,7 @@ class Chain(
             open: Int
         ): IntRange? {
             val close = if (tokens.isSymbol(open, "<")) closingAngle(tokens, open) else -1
-            val after = tokens.getOrNull(close + 1)
+            val after = tokens.getOrNull(label(tokens, close + 1))
             val follows =
                 close > open && after != null && (after.isSymbol("(") || after.isSymbol("{") || after.isSymbol("::"))
             return if (follows) (open + 1) until close else null
@@ -167,6 +167,14 @@ private fun named(
     val string = tokens.getOrNull(open + 1)
     val name = string?.takeIf { it.kind == Token.Kind.STRING && tokens.partner(open) == open + 2 }
     return if (name != null && IDENTIFIER.matches(name.text)) open + 1 else null
+}
+
+private fun label(
+    tokens: Tokens,
+    index: Int
+): Int {
+    val label = tokens.word(index) != null && tokens.isSymbol(index + 1, "@") && tokens.isSymbol(index + 2, "{")
+    return if (label && sameLine(tokens, index)) index + 2 else index
 }
 
 private fun opening(

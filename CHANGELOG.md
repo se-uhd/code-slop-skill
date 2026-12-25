@@ -9,6 +9,41 @@ in the README. Every release is also a Git tag.
 
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
 
+### Fixed
+
+- `scan-tests --warnings` no longer reports `isNotNull()` and `isNotEmpty()` before another link of the same chain, as
+  in `assertThat(items).isNotEmpty().allSatisfy { ... }`.
+- `scan-tests --warnings` reports `isNotEmpty()` only after a function such as `assertThat(x)` or after `then(x)` of
+  `BDDAssertions`, and no longer on a Kotlin collection, as in `filter { it.isNotEmpty() }`.
+- A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until it is
+  deleted.
+- `scan-tests` accepts an AssertJ assertion that the lambda of `also`, `let`, `run`, or `apply` uses in any way other
+  than `println(it)`, as in `let { a -> a.isEqualTo(b) }`. Another argument, such as `::verify`, counts as a use.
+- In `also` and `let`, the named parameter counts as a use, or each `it` in a lambda without one, also when it is
+  another value, as in `also { items.forEach { save(it) } }`.
+- In `run` and `apply`, each `this` and each name without a receiver that can be a member, such as the call in
+  `run { save(cart) }`, counts as a use.
+- In `run` and `apply`, each function reference counts as a use too, also one on another object, as in
+  `run { carts.forEach(Cart::pay) }`, and so does a type with type arguments, such as `Array<Cart>`.
+- `scan-tests` now fails on an AssertJ assertion whose lambda has no such use but another call, as in
+  `run { if (paid) { cart.pay() } }` or `also { a -> items.forEach { it.pay() } }`.
+- `scan-tests` accepts an AssertJ assertion that the test assigns to a variable with a declared type or to an existing
+  variable.
+- `scan-tests` accepts an AssertJ assertion that the test returns with a qualifier or a label, or passes to a call with
+  type arguments, as in `verify<Cart>(assertThat(cart))`.
+- `scan-tests` now fails on an AssertJ assertion in a `val` or `var` without a declared type if the variable occurs in
+  the rest of the file only in `println(x)`.
+- `scan-tests` now fails on an AssertJ assertion in an unused `val` or `var` also in a function on one line.
+- `scan-tests` now fails on an AssertJ assertion without a check on the line after a `return` without a value.
+- `scan-tests` reads a trailing lambda with a label, as in `also check@{ ... }`, as part of its call.
+- `scan-tests` now fails on `runCatching` with an argument in parentheses or with type arguments in
+  `assertTrue(... .isFailure)` and `assertFalse(... .isSuccess)`, as in `assertTrue(runCatching(::pay).isFailure)`.
+- `scan-tests` no longer fails on a constant when another check of the chain has a computed value or a lambda, as in
+  `assertThat(300).also { it.isEqualTo(cart.total()) }`.
+- `scan-tests` no longer fails on a result of `catchThrowable` that the test checks for null in a chain with a lambda
+  that uses the assertion, as in `isNotNull().also { log(it) }`.
+- The check of the AssertJ assertions takes time linear in the depth of nested scope functions such as `also`.
+
 ## [2026-12_rev7] - 2026-12-23
 
 ### Added

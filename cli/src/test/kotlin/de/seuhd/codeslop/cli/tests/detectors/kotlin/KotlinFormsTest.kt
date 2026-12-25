@@ -135,6 +135,9 @@ class KotlinFormsTest {
 
         assertThat(lines(JvmRunCatchingAssertion(), block)).isEmpty()
         assertThat(lines(JvmRunCatchingAssertion(), "runCatching { assertThat(total).isEqualTo(3) }")).isEmpty()
+        assertThat(
+            lines(JvmRunCatching(), "runCatching { save() }\nrunCatching größe@{ save() }")
+        ).containsExactly(1, 2)
         assertThat(lines(JvmRunCatchingAssertion(), "check(total) {\n$LAST_CHECK\n}\n")).isEmpty()
         assertThat(lines(JvmRunCatchingAssertion(), "fun check(ok: Boolean) { if (ok) {$LAST_CHECK } }\n")).isEmpty()
     }
@@ -158,10 +161,42 @@ class KotlinFormsTest {
             assertTrue(runCatching { order(1) }.isSuccess)
             assertTrue(runCatching { order(-1) }.getOrNull() == null)
             assertTrue(result.isFailure)
+            assertTrue(runCatching order@{ order(-1) }.isFailure)
+            assertTrue(runCatching(::order).isFailure)
+            assertTrue(runCatching<Order> { order(-1) }.isFailure)
+            assertTrue(runCatching { order(-1) }.isFailure == expected)
+            assertTrue(runCatching.isFailure)
             """.trimIndent()
 
         assertThat(lines(AssertjBroadException(), STAR + text).map { it - 1 }).containsExactly(1, 3, 5)
-        assertThat(lines(Junit5BroadException(), junit)).containsExactly(1, 2)
+        assertThat(lines(Junit5BroadException(), junit)).containsExactly(1, 2, 6, 7, 8)
+    }
+
+    @Test
+    fun `finds a check for a value at the end of a chain, and none before another link`() {
+        val text =
+            """
+            assertThat(cart.id).isNotNull()
+            assertThat(cart.items).isNotNull().isNotEmpty()
+            assertThat(cart).also { it.isNotNull() }
+            assertThat(cart.items).isNotEmpty().allSatisfy { assertThat(it.id).isEqualTo(cart.id) }
+            assertThat(cart.items)
+                .isNotEmpty()
+                .first()
+                .isNotNull()
+            assertThat(cart.items).isNotEmpty()?.hasSize(1)
+            assertThat(cart.items).isNotEmpty()!!.hasSize(1)
+            assertThat(cart.items).isNotEmpty()!!
+            assertThat(cart.items).isNotEmpty() ?: error("empty")
+            assertThat(cart.items)
+                .isNotEmpty()
+                ?.hasSize(1)
+            assertThat(cart.items)
+                .isNotEmpty()!!
+                .hasSize(1)
+            """.trimIndent()
+
+        assertThat(lines(AssertjWeakAssertion(), STAR + text).map { it - 1 }).containsExactly(1, 2, 3, 8, 11, 12)
     }
 
     @Test
@@ -214,10 +249,20 @@ class KotlinFormsTest {
             assertion.isEqualTo(other)
             val unused = assertThat(cart)
             assertThat(cart).toString()
+            assertThat(cart).apply { logger.info("checked") }
+            assertThat(cart).also { logger.info("checked") }
+            assertThat(cart).also { it.also { println("x") } }
+            assertThat(cart).also { cart.items.let { items -> it.isEqualTo(items) } }
+            assertThat(cart).also { if (paid) { it.isEqualTo(other) } }
+            assertThat(cart).also({ it.isEqualTo(other) })
+            assertThat(cart).apply { isEqualTo(other) }
+            (assertThat(cart))
+            val cart = assertThat(cart)
             """.trimIndent()
         val imports = STAR + "import org.assertj.core.api.BDDAssertions.then\n"
 
-        assertThat(lines(AssertjAssertionWithoutCheck(), imports + text).map { it - 2 }).containsExactly(1, 2, 9, 10)
+        assertThat(lines(AssertjAssertionWithoutCheck(), imports + text).map { it - 2 })
+            .containsExactly(1, 2, 9, 10, 11, 12, 18, 19)
     }
 
     @Test

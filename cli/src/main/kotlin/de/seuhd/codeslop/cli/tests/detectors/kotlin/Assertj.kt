@@ -6,11 +6,9 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosing
-import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
-import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
@@ -56,7 +54,6 @@ internal object Assertj {
             "inUnicode"
         )
 
-    private val SCOPES = setOf("also", "let", "run", "apply")
     private val NO_CHECKS = setOf("takeIf", "takeUnless", "toString", "hashCode")
     private val BDD = setOf("org.assertj.core.api.BDDAssertions.then", "BDDAssertions.then")
     private val KEEPS_SUBJECT =
@@ -124,33 +121,23 @@ internal object Assertj {
     /** Whether [entry] is `assertThat` or the BDD `then`, which take the value that the checks compare. */
     fun comparesValue(entry: Call): Boolean = entry.name.substringAfterLast('.') == "assertThat" || entry.name in BDD
 
-    fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
-
     /**
      * The links after [entry] that may check the value, without configuration calls such as `as` and without Kotlin
-     * calls that check nothing, such as `toString` or `also { println(it) }`. A scope function counts if its lambda
-     * calls a check.
+     * calls that check nothing, such as `toString`. A scope function such as `also` counts if its lambda uses the
+     * assertion ([ScopeFunctions.uses]).
      */
-    fun checks(entry: Call): List<Chain.Link> =
+    fun checks(
+        entry: Call,
+        scopes: ScopeFunctions
+    ): List<Chain.Link> =
         entry.rest.filter { link ->
-            val called = link.called || PROPERTY.matches(link.name)
-            val scope = link.name in SCOPES
-            called && link.name !in CONFIGURATION && link.name !in NO_CHECKS && (!scope || checksIn(entry.chain, link))
+            val called = link.called || property(link.name)
+            val used = link.name !in ScopeFunctions.NAMES || scopes.uses(link)
+            called && used && link.name !in CONFIGURATION && link.name !in NO_CHECKS
         }
 
-    private fun checksIn(
-        chain: Chain,
-        link: Chain.Link
-    ): Boolean {
-        val tokens = chain.tokens
-        val body = (link.lambda ?: link.calls.lastOrNull())?.let { tokens.inside(it) } ?: return false
-        val receiver = link.name == "run" || link.name == "apply"
-        return body.any { index ->
-            val word = tokens.word(index) != null && tokens.isSymbol(index + 1, "(")
-            val member = tokens.isSymbol(index - 1, ".")
-            word && if (receiver) !member else member && tokens.isWord(index - 2, "it")
-        }
-    }
+    /** Whether [name] is that of a check without parentheses, such as `isNotNull` in Kotlin. */
+    fun property(name: String): Boolean = PROPERTY.matches(name)
 
     /** The `isEqualTo` and `isSameAs` links of [entry] before which every link keeps the value as the subject. */
     fun comparisons(entry: Call): List<Chain.Link> =
@@ -162,9 +149,10 @@ internal object Assertj {
 }
 
 /**
- * `neverfail-test`: an assertion builder without a terminal call checks nothing, also when a Kotlin function
- * such as `also` passes it on unchecked. An assertion that the test returns, passes as an argument, or stores in a
- * variable that it uses later is not an issue.
+ * `neverfail-test`: an assertion builder without a terminal call checks nothing. An assertion that the lambda of a
+ * scope function such as `also` uses other than in `println(it)` is not an issue, because the lambda can check it or
+ * pass it on. Neither is one that the test returns, passes as an argument, or assigns, except to a `val` or `var`
+ * without a declared type if the variable occurs in the rest of the file at most in `println(x)`.
  */
 class AssertjAssertionWithoutCheck : Detector {
     override val rule = "neverfail-test"
@@ -173,30 +161,36 @@ class AssertjAssertionWithoutCheck : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<DetectorIssue> =
-        Assertj
+    ): List<DetectorIssue> {
+        val scopes = ScopeFunctions(file.tokens)
+        return Assertj
             .entries(file)
-            .filter { Assertj.check(it) == null && !(it.position == 0 && Kotlin.returned(file.tokens, it.chain.start)) }
-            .filter { !(it.position == 0 && passedOn(file, it)) }
+            .filter { Assertj.checks(it, scopes).isEmpty() && !passedOn(file.tokens, it.chain, scopes) }
             .map { DetectorIssue(it.line, "The assertion has no check, such as isEqualTo, and always passes.") }
+    }
 
     private fun passedOn(
-        file: SourceFile,
-        entry: Call
+        tokens: Tokens,
+        chain: Chain,
+        scopes: ScopeFunctions
     ): Boolean {
-        val tokens = file.tokens
-        val start = entry.chain.start
-        val argument = tokens.enclosing(start)?.let { tokens.isSymbol(it, "(") && tokens.word(it - 1) != null } == true
-        val variable =
-            tokens.word(start - 2)?.takeIf { tokens.isSymbol(start - 1, "=") && tokens.isWord(start - 3, "val", "var") }
-        val used = variable != null && (entry.chain.end + 1 until tokens.size).any { tokens.isWord(it, variable) }
-        return argument || used
+        val before = chain.start - 1
+        val block = tokens.enclosing(chain.start)
+        val called = block != null && (tokens.word(block - 1) != null || tokens.isSymbol(block - 1, ">"))
+        val variable = tokens.word(before - 1)?.takeIf { tokens.isWord(before - 2, "val", "var") }
+        val assigned =
+            tokens.isSymbol(before, "=") && (variable == null || scopes.names(variable, chain.end, tokens.size))
+        val returned =
+            tokens.isWord(if (tokens.isSymbol(before - 1, "@")) before - 2 else before, "return") &&
+                tokens.line(before) == tokens.line(chain.start)
+        return returned || assigned || tokens.isSymbol(before, "+=") || (called && tokens.isSymbol(block, "("))
     }
 }
 
 /**
  * `neverfail-test`: an assertion that compares a value with itself in a comparison that still checks that value,
- * or that compares a constant with constants, such as `assertThat(1 + 1).isEqualTo(2)`.
+ * or that compares a constant only with constants, such as `assertThat(1 + 1).isEqualTo(2)`. A constant is not an
+ * issue when a lambda of the chain can use the assertion, because the detector does not read the checks in it.
  */
 class AssertjTrivialAssertion : Detector {
     override val rule = "neverfail-test"
@@ -207,19 +201,21 @@ class AssertjTrivialAssertion : Detector {
         context: ScanContext
     ): List<DetectorIssue> {
         val tokens = file.tokens
+        val scopes = ScopeFunctions(tokens)
         return Assertj
             .entries(file)
             .filter { Assertj.comparesValue(it) }
             .filter { entry ->
                 val actual = entry.arguments.singleOrNull() ?: return@filter false
-                val check = Assertj.check(entry) ?: return@filter false
-                val expected = arguments(tokens, check)
+                val checks = Assertj.checks(entry, scopes)
+                val read = checks.isNotEmpty() && checks.none { it.name in ScopeFunctions.NAMES || it.lambda != null }
+                val values = checks.flatMap { arguments(tokens, it) } + listOf(actual)
                 val compared =
                     Assertj.comparisons(entry).any { comparison ->
                         arguments(tokens, comparison).singleOrNull()?.let { Expressions.pair(tokens, actual, it) } ==
                             true
                     }
-                compared || (Expressions.constant(tokens, actual) && expected.all { Expressions.constant(tokens, it) })
+                compared || (read && values.all { Expressions.constant(tokens, it) })
             }.map {
                 DetectorIssue(
                     it.line,
@@ -241,7 +237,8 @@ class AssertjTrivialAssertion : Detector {
 /**
  * `neverfail-test`: an expected exception so broad that the test passes for the wrong failure. The detector
  * reports a broad type in `isInstanceOf`, `isInstanceOfAny`, or `assertThatExceptionOfType`, a call of
- * `assertThatException()`, and a result of `catchThrowable` that the test only checks for null.
+ * `assertThatException()`, and a result of `catchThrowable` that the test only checks for null. The lambda of a scope
+ * function such as `also` that uses the assertion counts as another check, and the detector does not read a type in it.
  */
 class AssertjBroadException : Detector {
     override val profile = PROFILE
@@ -252,10 +249,11 @@ class AssertjBroadException : Detector {
         context: ScanContext
     ): List<DetectorIssue> {
         val tokens = file.tokens
+        val scopes = ScopeFunctions(tokens)
         return Assertj
             .entries(file)
             .filter { entry ->
-                val checks = Assertj.checks(entry)
+                val checks = Assertj.checks(entry, scopes)
                 val types =
                     checks
                         .filter { it.name in setOf("isInstanceOf", "isExactlyInstanceOf", "isInstanceOfAny") }
@@ -290,12 +288,41 @@ class AssertjBroadException : Detector {
     }
 }
 
-/** `neverfail-test`: a weak assertion where the exact value is known. */
-class AssertjWeakAssertion :
-    PatternDetector(
-        "neverfail-test",
-        PROFILE,
-        """\.(?:isNotNull|isNotEmpty)\(\s*\)""",
-        "A weak assertion. Assert the exact value if it is known.",
-        Severity.WARNING
-    )
+/**
+ * `neverfail-test`: a weak assertion where the exact value is known. A check before another link of its chain gives no
+ * issue. In `isNotEmpty().allSatisfy { ... }`, for example, the second check passes for an empty collection. Kotlin has
+ * `isNotEmpty()` too, so it counts only after a function such as `assertThat(x)` or after `then(x)` of `BDDAssertions`.
+ */
+class AssertjWeakAssertion : Detector {
+    override val rule = "neverfail-test"
+    override val profile = PROFILE
+    override val severity = Severity.WARNING
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<DetectorIssue> {
+        val tokens = file.tokens
+        val chained =
+            file.calls
+                .filter { it.simpleName == "isNotEmpty" && ASSERTION.containsMatchIn(it.name) }
+                .filter { call -> call.chain.links.none { it.name in ENTRIES && call.chain.arguments(it).isEmpty() } }
+                .mapTo(HashSet()) { it.link.index }
+        return tokens.indices
+            .filter { it in chained || (tokens.isWord(it, "isNotNull") && !Chain.starts(tokens, it)) }
+            .mapNotNull { Chain.at(tokens, it) }
+            .filter { weak(it) }
+            .map { DetectorIssue(tokens.line(it.start), "A weak assertion. Assert the exact value if it is known.") }
+    }
+
+    private fun weak(chain: Chain): Boolean {
+        val link = chain.links.singleOrNull() ?: return false
+        val declared = link.lambda != null || chain.tokens.getOrNull(chain.end + 1)?.text in setOf("=", ":")
+        return !declared && link.calls.isNotEmpty() && chain.arguments(link).isEmpty()
+    }
+
+    private companion object {
+        private val ENTRIES = setOf("assertThat", "then")
+        private val ASSERTION = Regex("""(?:^|\.)assertThat\w*\.|(?:^|BDDAssertions\.)then\.""")
+    }
+}

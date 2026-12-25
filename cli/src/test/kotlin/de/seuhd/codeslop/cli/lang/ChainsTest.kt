@@ -58,6 +58,17 @@ class ChainsTest {
     }
 
     @Test
+    fun `follows a chain over a trailing lambda with a label on the line of its call`() {
+        val calls = calls("kotlin", "xs.map each@{ it * 2 }.filter { it > 2 }\nval ys = zs\nother@{ run() }")
+
+        assertThat(calls).containsExactly("xs.map", "xs.map.filter", "run")
+        assertThat(calls("kotlin", "xs.fold(0) sum@{ a, b -> a + b }.coerceAtLeast(3)"))
+            .containsExactly("xs.fold", "xs.fold.coerceAtLeast")
+        assertThat(calls("kotlin", "if (open) pay() else run { close() }.also { log() }"))
+            .containsExactly("pay", "run", "run.also", "close", "log")
+    }
+
+    @Test
     fun `ends a chain after the type arguments of a class reference`() {
         val text = "val type = Box<Int>::class"
         val tokens = file("kotlin", text).tokens
