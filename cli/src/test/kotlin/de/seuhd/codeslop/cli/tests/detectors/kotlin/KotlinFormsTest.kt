@@ -1,11 +1,15 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.withCpuTime
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.Duration
 
 /** The forms from the second adversarial review that the Kotlin detectors find, each next to a form that passes. */
 class KotlinFormsTest {
@@ -376,7 +380,25 @@ class KotlinFormsTest {
         assertThat(lines(JvmBoundaryConstant(), text, production)).containsExactly(3, 4, 5, 6, 8, 12)
     }
 
+    @Test
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `reads nested arguments and nested variables in time linear in their depth`() {
+        val arguments = "check(\n".repeat(DEPTH) + "Thread.sleep(1)" + ")".repeat(DEPTH)
+        val variables = "val a = run {\n".repeat(DEPTH) + "File(\"src/main/App.kt\")" + "}".repeat(DEPTH)
+
+        val (sleeps, sleepWork) = withCpuTime { lines(JvmSleep(), arguments) }
+        val (reads, readWork) = withCpuTime { lines(JvmSourceText(), variables) }
+
+        assertThat(sleeps).containsExactly(DEPTH + 1)
+        assertThat(reads).containsExactly(DEPTH + 1)
+        assertThat(
+            listOf(sleepWork, readWork)
+        ).allSatisfy { assertThat(it).isLessThan(Duration.ofSeconds(LINEAR_SECONDS)) }
+    }
+
     private companion object {
+        const val LINEAR_SECONDS = 5L
+        const val DEPTH = 40_000
         const val STAR = "import org.assertj.core.api.Assertions.*\n"
         const val LAST_CHECK = "    runCatching { assertThat(total).isEqualTo(3) }"
     }

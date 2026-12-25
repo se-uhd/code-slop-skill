@@ -80,33 +80,14 @@ class Tokens(
 
     /**
      * The arguments between the parenthesis at [open] and its partner, as index ranges, split at the commas outside
-     * nested brackets. Empty arguments, such as after a trailing comma, are left out.
+     * nested brackets and type arguments. Empty arguments, such as after a trailing comma, are left out.
      */
     fun arguments(open: Int): List<IntRange> {
         val close = partner(open)
         if (close < 0) return emptyList()
-        val parts = mutableListOf<IntRange>()
-        var start = open + 1
-        var index = open + 1
-        while (index < close) {
-            when {
-                list[index].kind == Token.Kind.SYMBOL && list[index].text in OPENING -> {
-                    index = partner(index) + 1
-                }
-
-                list[index].isSymbol(",") -> {
-                    parts += start until index
-                    start = ++index
-                }
-
-                else -> {
-                    index++
-                }
-            }
-            if (index <= 0) break
-        }
-        parts += start until close
-        return parts.filter { !it.isEmpty() }
+        return (listOf(open) + commas(open, close) + close)
+            .zipWithNext { from, to -> from + 1 until to }
+            .filter { !it.isEmpty() }
     }
 
     private companion object {

@@ -42,6 +42,7 @@ class AssertjLambdasTest {
             assertThat(cart).run { try { cart.pay() } finally { cart.close() } }
             assertThat(cart).run { carts.forEach { it.pay() } }
             assertThat(cart).run { log.debug(Cart::class.simpleName) }
+            assertThat(body as Map<String, Any>)
             assertThat(cart).also { a -> println(carts.count { it.isPaid }) }
             assertThat(cart).also({ println(it) })
             assertThat(cart).also(block = { println(it) })
@@ -50,7 +51,7 @@ class AssertjLambdasTest {
             assertThat(cart).javaClass
             """.trimIndent()
 
-        assertThat(lines(AssertjAssertionWithoutCheck(), text)).isEqualTo((1..19).toList())
+        assertThat(lines(AssertjAssertionWithoutCheck(), text)).isEqualTo((1..20).toList())
     }
 
     @Test

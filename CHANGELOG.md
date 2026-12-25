@@ -43,6 +43,13 @@ in the README. Every release is also a Git tag.
 - `scan-tests` no longer fails on a result of `catchThrowable` that the test checks for null in a chain with a lambda
   that uses the assertion, as in `isNotNull().also { log(it) }`.
 - The check of the AssertJ assertions takes time linear in the depth of nested scope functions such as `also`.
+- `scan-tests` reads an argument with a comma in its type arguments as one argument, so it now fails on
+  `assertThat(body as Map<String, Any>)` without a check.
+- `scan-tests` no longer overlooks a call on the line after a member with the name of a keyword, as in
+  `val kind = cart.type`.
+- The checks of fixed waits and of tests that read source text take time linear in the depth of nested arguments and
+  variables.
+- `check-push` writes "1 changed line" for a push that changes one line.
 
 ## [2026-12_rev7] - 2026-12-23
 

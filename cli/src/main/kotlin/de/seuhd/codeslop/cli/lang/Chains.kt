@@ -226,6 +226,7 @@ class Call(
     companion object {
         private val TYPE_PARAMETER_ENDS = setOf("{", "}", "(", ")", ";", "=")
 
+        private val MEMBER_ACCESS = setOf(".", "?.", "::")
         private val DECLARATIONS =
             setOf(
                 "fun",
@@ -284,7 +285,9 @@ class Call(
             index: Int
         ): Boolean {
             val receiver = if (tokens.isSymbol(index - 1, ")")) tokens.partner(index - 1) else -1
-            return tokens.getOrNull(beforeTypeParameters(tokens, index - 1))?.text in DECLARATIONS ||
+            val before = beforeTypeParameters(tokens, index - 1)
+            val member = tokens.getOrNull(before - 1)?.text in MEMBER_ACCESS
+            return (tokens.getOrNull(before)?.text in DECLARATIONS && !member) ||
                 (receiver > 0 && tokens.isWord(receiver - 1, "func"))
         }
 

@@ -96,7 +96,7 @@ class PushReport(
             ref,
             null,
             "no review record covers the change to ${tip.take(SHORT)} (${trees.subject(tip)}). Run $kind of $lines " +
-                "changed lines: review-diff $from..$tip",
+                "changed ${if (lines == 1) "line" else "lines"}: review-diff $from..$tip",
             kind = UNCOVERED
         )
     }

@@ -22,6 +22,11 @@ import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 
 private const val PROFILE = "kotlin/jvm"
 
+private fun Tokens.renders(
+    range: IntRange,
+    texts: Set<String>
+): Boolean = range.last - range.first <= texts.maxOf { text -> text.count { it == ' ' } } && render(range) in texts
+
 /**
  * `fixed-wait`: a fixed sleep, including `LockSupport.parkNanos`, the reference `Thread::sleep`, `await` with a
  * timeout on a new `CountDownLatch` that nothing else can count down, and an Awaitility `pollDelay`. A coroutine
@@ -95,8 +100,9 @@ class JvmSleep : Detector {
         file: SourceFile,
         call: Call
     ): Boolean {
-        val dispatcher = call.arguments.firstOrNull()?.let { file.tokens.render(it) }
-        return call.simpleName in setOf("withContext", "launch", "async") && dispatcher in DISPATCHERS
+        val dispatcher = call.arguments.firstOrNull() ?: return false
+        return call.simpleName in setOf("withContext", "launch", "async") &&
+            file.tokens.renders(dispatcher, DISPATCHERS)
     }
 
     private companion object {
@@ -195,7 +201,7 @@ class JvmSourceText : Detector {
         return file.calls
             .filter { reads(it.name) }
             .mapNotNull { call ->
-                val arguments = call.arguments.dropWhile { tokens.render(it) == USER_DIR }
+                val arguments = call.arguments.dropWhile { tokens.renders(it, setOf(USER_DIR)) }
                 val strings = arguments.takeWhile { it in tokens.literals }
                 val path = strings.joinToString("/") { tokens.literals.text(it) }
                 val relative =
@@ -215,7 +221,7 @@ class JvmSourceText : Detector {
             .filter { tokens.isWord(it - 1, "val", "var") && tokens.isSymbol(it + 1, "=") }
             .filter { name ->
                 val value = Chain.at(tokens, name + 2) ?: return@filter false
-                tokens.render((name + 2)..value.end) in WORKING_DIRECTORY
+                tokens.renders((name + 2)..value.end, WORKING_DIRECTORY)
             }.map { tokens[it].text }
             .toSet()
     }

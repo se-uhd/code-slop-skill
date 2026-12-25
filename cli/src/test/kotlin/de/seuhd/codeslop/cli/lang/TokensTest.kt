@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.lang
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 class TokensTest {
     private fun file(
@@ -177,5 +179,31 @@ class TokensTest {
         val polling = listOf(" a", " b", " c", "\nd").map { name -> file.loops.polling(file.text.indexOf(name) + 1) }
 
         assertThat(polling).containsExactly(false, true, true, false)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        textBlock = """
+            body as Map<String, Any>                    | 1
+            mapOf<String, List<Int>>(), 2               | 2
+            body as? Map<String, (Int, Int) -> Unit>?   | 1
+            Pair<A, B>::class, C                        | 2
+            Map<A<B, C>, D<E, F>>(), G<H, I>()          | 2
+            a < b, c > d                                | 2
+            a < b, c > -d                               | 2
+            a < 3, b > (c)                              | 2
+            a < b, "x", c > (d)                         | 3
+            a < b, ".", c > (d)                         | 3
+            a > b, c < d, e                             | 3
+            g(a < b), c > (d)                           | 2"""
+    )
+    fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(
+        arguments: String,
+        count: Int
+    ) {
+        val tokens = file("kotlin", "f($arguments)").tokens
+
+        assertThat(tokens.arguments(1)).hasSize(count)
     }
 }

@@ -105,6 +105,9 @@ class ChainsTest {
 
         assertThat(kotlin).containsExactly("run")
         assertThat(go).contains("s.listen").doesNotContain("Start")
+        assertThat(
+            calls("kotlin", "val a = cart.type\nrun()\nval b = cart?.type\nstop()")
+        ).containsExactly("run", "stop")
     }
 
     @Test

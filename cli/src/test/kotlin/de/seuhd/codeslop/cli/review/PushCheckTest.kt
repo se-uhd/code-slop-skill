@@ -221,7 +221,10 @@ class PushCheckTest {
         val head = reviews.commit("src/app.sh", "echo two\n")
         reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
 
-        assertThat(push(first).issues.map { it.kind }).containsExactly("commit-without-review-record")
+        val refused = push(first).issues.single()
+
+        assertThat(refused.kind).isEqualTo("commit-without-review-record")
+        assertThat(refused.message).contains(" 1 changed line: ")
         assertThat(push(head).messages()).anyMatch { "I1" in it }
     }
 
