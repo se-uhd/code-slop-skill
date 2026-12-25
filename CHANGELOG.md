@@ -9,6 +9,9 @@ in the README. Every release is also a Git tag.
 
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
 - `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0.
+- The rule `workaround` accepts a limit of a tool as the reason for a workaround or a disabled inspection only when the
+  newest release of the tool still has the limit.
+- The reviewers of a change test each reason that it gives for a workaround.
 
 ### Fixed
 

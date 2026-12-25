@@ -74,9 +74,11 @@ None of these is an issue:
 You hold the rule category root-cause for the defects in your other rule categories, or in the test catalog. For each
 such defect, and for each place in your scope that handles one, such as a catch, a retry, a special case, or a skipped
 test, find the place where the cause starts. Code that hides the defect, weakens a check, or goes around a constraint
-instead of removing the cause is an issue of workaround. A fix that removes the cause at one place and leaves it at
-another, such as a sibling function, another implementation of an interface, or another copy of a text, is an issue
-of incomplete-fix. Give the evidence of the rule categories of the defect:
+instead of removing the cause is an issue of workaround. Test each reason that a comment, a commit message, or a
+document gives for such code, such as a limit of a tool: look for a change of the code and for a newer release of the
+tool that make the workaround unnecessary. A fix that removes the cause at one place and leaves it at another, such as
+a sibling function, another implementation of an interface, or another copy of a text, is an issue of incomplete-fix.
+Give the evidence of the rule categories of the defect:
 - functional correctness and robustness: a run in a clone that reproduces the defect past the workaround, such as
   with an input that a special case does not cover, or at the other place;
 - security: a second reproduction with a harmless marker, past the workaround or at the other place;
