@@ -32,12 +32,11 @@ class VersionTest {
             buildList {
                 add(version("plugins/code-slop/.claude-plugin/plugin.json", """"version": "([^"]+)"""").single())
                 add(version(".claude-plugin/marketplace.json", """"version": "([^"]+)"""").single())
-                addAll(skills)
                 add(version("README.md", """"http:code-slop-cli" = \{ version = "([^"]+)"""").single())
                 add(version("CHANGELOG.md", """(?m)^## \[(?!Unreleased])([^\]]+)] - """).first())
             }
 
-        assertThat(skills).isNotEmpty()
+        assertThat(skills).isNotEmpty().containsOnly(build)
         assertThat(versions).containsOnly(build)
     }
 }

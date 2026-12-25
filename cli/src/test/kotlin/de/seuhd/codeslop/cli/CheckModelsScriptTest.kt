@@ -49,8 +49,7 @@ class CheckModelsScriptTest {
         val description = checkNotNull(DESCRIPTION.find(task)).groupValues[1]
         val named = MODEL.findAll(description).map { it.value }.toList()
 
-        assertThat(models).isNotEmpty()
-        assertThat(named).containsExactlyInAnyOrderElementsOf(models)
+        assertThat(named).isNotEmpty().containsExactlyInAnyOrderElementsOf(models)
     }
 
     private companion object {

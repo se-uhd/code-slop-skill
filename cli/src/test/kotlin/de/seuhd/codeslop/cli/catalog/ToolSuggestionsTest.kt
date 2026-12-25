@@ -69,8 +69,9 @@ class ToolSuggestionsTest {
         val suggestions = ToolSuggestions(root, Config.EMPTY)
         val tool = suggestions.tools.single { it.name == "hadolint" }
 
-        assertThat(listOf(covers, rules)).allSatisfy { assertThat(it).isNotEmpty }
-        assertThat(Triple(tool.profile, tool.covers, tool.rules)).isEqualTo(Triple(profile.id, covers, rules))
+        assertThat(tool.profile).isEqualTo(profile.id)
+        assertThat(tool.covers).isNotEmpty().containsExactlyElementsOf(covers)
+        assertThat(tool.rules).isNotEmpty().containsExactlyElementsOf(rules)
         assertThat(suggestions.check().notes.single { it.startsWith("[tool] hadolint ") })
             .contains("(${profile.id})", *covers.toTypedArray(), *rules.toTypedArray())
     }
@@ -196,7 +197,9 @@ class ToolSuggestionsTest {
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(tools).isEmpty()
-        assertThat(err.toString()).startsWith("code-slop suggest-tools: [invalid-setting] [tools] declined ")
+        assertThat(OutputRows.kinds(err.toString())).containsExactly("invalid-setting")
+        assertThat(issues().map { (place, key) -> place to key })
+            .containsExactly("code-slop suggest-tools" to "[tools] declined")
     }
 
     @Test

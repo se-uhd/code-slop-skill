@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.catalog
 
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.support.MarkdownTable
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -40,7 +42,7 @@ class CatalogDocsTest {
     private fun row(
         document: String,
         id: String
-    ): String = document.lines().single { it.startsWith("| $id |") }
+    ): List<List<String>> = MarkdownTable.rows(document, id).single().map { it.split(", ") }
 
     private val rules =
         "[[category]]\nid = \"cannot-fail\"\ntitle = \"Cannot fail\"\n" +
@@ -60,9 +62,9 @@ class CatalogDocsTest {
         val documents = render()
 
         assertThat(documents.keys).containsExactly(CatalogDocs.PATH)
-        assertThat(documents.getValue(CatalogDocs.PATH))
-            .contains("## tests", "## commits", "| C1 | Third | unknown |  |")
-            .doesNotContain("The principle.", "cannot-fail")
+        val document = documents.getValue(CatalogDocs.PATH)
+        assertThat(document).contains("## tests", "## commits").doesNotContain("The principle.", "cannot-fail")
+        assertThat(MarkdownTable.rows(document, "C1")).containsExactly(listOf("C1", "Third", "unknown", ""))
     }
 
     @Test
@@ -80,12 +82,18 @@ class CatalogDocsTest {
                 Fake("production-logic-in-test", "*")
             ).getValue(CatalogDocs.PATH)
 
-        assertThat(row(document, "asserts-only-own-setup"))
-            .contains("heuristic, baseline", "go/testing, kotlin/junit5")
-            .doesNotContain("all languages")
-        assertThat(row(document, "production-logic-in-test"))
-            .contains("deterministic", "all languages, `check-comments`")
-            .doesNotContain("baseline")
+        assertThat(row(document, "asserts-only-own-setup")).containsExactly(
+            listOf("asserts-only-own-setup"),
+            listOf("First"),
+            listOf("heuristic", "baseline"),
+            listOf("go/testing", "kotlin/junit5")
+        )
+        assertThat(row(document, "production-logic-in-test")).containsExactly(
+            listOf("production-logic-in-test"),
+            listOf("Second"),
+            listOf("deterministic"),
+            listOf("all languages", "`check-comments`")
+        )
     }
 
     @Test
@@ -99,10 +107,9 @@ class CatalogDocsTest {
 
         val document = render(Fake("neverfail-test", "go/testing")).getValue(CatalogDocs.PATH)
 
-        assertThat(document.lines().filter { it.startsWith("| neverfail-test |") })
-            .containsExactly(
-                "| neverfail-test | Rule | judgment |  |",
-                "| neverfail-test | Variation of neverfail-test: Weak | deterministic |  |"
-            )
+        val rows = MarkdownTable.rows(document, "neverfail-test")
+        assertThat(rows.map { (_, title) -> valuesIn(title, "neverfail-test", "Rule", "Weak") })
+            .containsExactly(listOf("Rule"), listOf("neverfail-test", "Weak"))
+        assertThat(rows.map { it.drop(2) }).containsExactly(listOf("judgment", ""), listOf("deterministic", ""))
     }
 }

@@ -15,7 +15,7 @@ class TemplatesTest {
 
     private fun strings(file: SourceFile): List<String> = file.strings.map { file.text.substring(it.range) }
 
-    private fun rendered(file: SourceFile): String = file.tokens.render(file.tokens.indices)
+    private fun rendered(file: SourceFile): List<String> = file.tokens.indices.map { file.tokens.render(it..it) }
 
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("templates", "scriptTemplates", "formatStrings")
@@ -27,7 +27,7 @@ class TemplatesTest {
     ) {
         val file = file(language, text)
 
-        assertThat(rendered(file)).isEqualTo(tokens)
+        assertThat(file.tokens.render(file.tokens.indices)).isEqualTo(tokens)
         assertThat(strings(file)).isEqualTo(parts)
     }
 
@@ -45,21 +45,24 @@ class TemplatesTest {
         val file = file("kotlin", $$"f(\"a ${g(/* one */ 1)} // b\") // two\n")
 
         assertThat(file.comments.map { file.text.substring(it.range) }).containsExactly("/* one */", "// two")
-        assertThat(rendered(file)).isEqualTo("f ( \"a \" g ( 1 ) \" // b\" )")
+        assertThat(rendered(file)).containsExactly("f", "(", "\"a \"", "g", "(", "1", ")", "\" // b\"", ")")
     }
 
     @Test
     fun `a template that the text ends in keeps the code of its interpolation`() {
-        assertThat(rendered(file("kotlin", $$"f(\"a ${g(1"))).isEqualTo("f ( \"a \" g ( 1")
-        assertThat(rendered(file("kotlin", $$"f(\"a $bc"))).isEqualTo("f ( \"a \" bc")
-        assertThat(rendered(file("typescript", $$"f(`a ${g(1)}"))).isEqualTo("f ( \"a \" g ( 1 ) \"\"")
+        assertThat(rendered(file("kotlin", $$"f(\"a ${g(1"))).containsExactly("f", "(", "\"a \"", "g", "(", "1")
+        assertThat(rendered(file("kotlin", $$"f(\"a $bc"))).containsExactly("f", "(", "\"a \"", "bc")
+        assertThat(rendered(file("typescript", $$"f(`a ${g(1)}")))
+            .containsExactly("f", "(", "\"a \"", "g", "(", "1", ")", "\"\"")
     }
 
     @Test
     fun `a template in a JSX element that is no element is read once`() {
         val file = file("typescript", $$"const f = <T,>(v: T) => `a ${v}`;\nconst g = <div title={`b ${w}`}\n", "a.tsx")
 
-        assertThat(rendered(file)).contains("\"a \" v \"\"", "\"b \" w \"\"")
+        assertThat(rendered(file))
+            .containsSequence("\"a \"", "v", "\"\"")
+            .containsSequence("\"b \"", "w", "\"\"")
         assertThat(strings(file)).containsExactly("a ", "", "b ", "")
     }
 
@@ -109,16 +112,17 @@ class TemplatesTest {
         val file = file("python", "f\"\"\"a {\n    x  # the count\n} {n:#x} {d:%H:%M} b\"\"\"\n# done\n")
 
         assertThat(file.comments.map { file.text.substring(it.range) }).containsExactly("# the count", "# done")
-        assertThat(rendered(file)).isEqualTo("f \"a \" x \" \" n \" \" d \" b\"")
+        assertThat(rendered(file)).containsExactly("f", "\"a \"", "x", "\" \"", "n", "\" \"", "d", "\" b\"")
     }
 
     @Test
     fun `an f-string that the text or the line ends in keeps the code of its field`() {
-        assertThat(rendered(file("python", "f\"{x"))).isEqualTo("f \"\" x")
-        assertThat(rendered(file("python", "f'{x:>{w"))).isEqualTo("f \"\" x \"\" w")
-        assertThat(rendered(file("python", "f\"{x= "))).isEqualTo("f \"\" x =")
-        assertThat(rendered(file("python", "f'{x:>\nprint(y)"))).isEqualTo("f \"\" x \"\" print ( y )")
-        assertThat(rendered(file("python", "f'a {b}\nc'"))).isEqualTo("f \"a \" b \"\" c \"\"")
+        assertThat(rendered(file("python", "f\"{x"))).containsExactly("f", "\"\"", "x")
+        assertThat(rendered(file("python", "f'{x:>{w"))).containsExactly("f", "\"\"", "x", "\"\"", "w")
+        assertThat(rendered(file("python", "f\"{x= "))).containsExactly("f", "\"\"", "x", "=")
+        assertThat(rendered(file("python", "f'{x:>\nprint(y)")))
+            .containsExactly("f", "\"\"", "x", "\"\"", "print", "(", "y", ")")
+        assertThat(rendered(file("python", "f'a {b}\nc'"))).containsExactly("f", "\"a \"", "b", "\"\"", "c", "\"\"")
     }
 
     @Test

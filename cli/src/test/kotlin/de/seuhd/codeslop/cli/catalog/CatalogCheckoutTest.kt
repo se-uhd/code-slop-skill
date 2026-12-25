@@ -3,12 +3,15 @@ package de.seuhd.codeslop.cli.catalog
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
+import de.seuhd.codeslop.cli.support.MarkdownTable
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.tests.Detectors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readText
 
 /**
  * The catalog check of a checkout of code-slop-skill with the detectors and adapters of the jar, and the documents that
@@ -58,10 +61,12 @@ class CatalogCheckoutTest {
         val result = check(work, listOf("shop-app"))
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(result.issues.map { it.toString() }.filter { "shop-app" in it })
-            .containsExactly(
-                "rules/tests.toml: [name-of-a-language-or-tool] asserts-only-own-setup: the rationale names shop-app"
-            )
+        val named = result.issues.filter { "shop-app" in it.message }
+        assertThat(named.map { it.kind }).containsExactly("name-of-a-language-or-tool")
+        val expected = listOf("rules/tests.toml", "asserts-only-own-setup", "rationale", "shop-app")
+        assertThat(
+            named.map { listOf(it.path) + valuesIn(it.message, expected + "references") }
+        ).containsExactly(expected)
     }
 
     @Test
@@ -71,7 +76,8 @@ class CatalogCheckoutTest {
         main(arrayOf(work.toString()))
         val issues = check(work, emptyList()).issues
 
-        assertThat(work.resolve(CatalogDocs.PATH)).content().contains("| asserts-only-own-setup | One | judgment |")
+        assertThat(MarkdownTable.rows(work.resolve(CatalogDocs.PATH).readText(), "asserts-only-own-setup"))
+            .containsExactly(listOf("asserts-only-own-setup", "One", "judgment", ""))
         assertThat(issues).isNotEmpty().noneMatch { it.path.startsWith("docs/catalog/") }
     }
 

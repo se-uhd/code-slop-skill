@@ -155,13 +155,14 @@ class ReferenceFormsTest {
                         "pi-mail ADR-1 the mail",
                         "pi-mattermost the move",
                         "pi-mattermostADR-1 the move",
-                        "pi-mattermost ADR-x the move"
+                        "pi-mattermost ADR-x the move",
+                        "pi-mattermost ADR-12th the move"
                     )
             )
         val toml = "$PYTHON\nadr-directory = \"docs/adr\"\nadr-repositories = [\"pi-mattermost\", \"pi.mail\"]\n"
 
-        assertThat(lines(files, toml)).containsExactly(5, 7, 9, 11)
-        assertThat(lines(files, "$PYTHON\nadr-directory = \"docs/adr\"\n")).containsExactly(1, 3, 5, 7, 9, 11)
+        assertThat(lines(files, toml)).containsExactly(5, 7, 9, 11, 13)
+        assertThat(lines(files, "$PYTHON\nadr-directory = \"docs/adr\"\n")).containsExactly(1, 3, 5, 7, 9, 11, 13)
     }
 
     @Test

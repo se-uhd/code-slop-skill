@@ -46,7 +46,7 @@ class LexerCasesTest {
         val parts = lex("a /* x\ny */ b", kotlin)
 
         assertThat(parts.comments).containsExactly("/* x\ny */")
-        assertThat(parts.code).isEqualTo("a     \n     b")
+        assertThat(parts.code.lines()).containsExactly("a     ", "     b")
     }
 
     @Test

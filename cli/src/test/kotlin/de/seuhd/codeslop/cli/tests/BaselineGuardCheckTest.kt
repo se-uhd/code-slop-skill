@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -47,9 +48,11 @@ class BaselineGuardCheckTest {
         assertThat(result.issues.last().message).contains("fixed-wait", "src/a_test.go", "2 more", "HEAD")
         assertThat(OutputRows.kinds(result.notes.joinToString("\n")))
             .containsExactly("advice", "suppression-comment-example")
-        assertThat(result.notes.first())
-            .contains("git checkout 0123456789ab -- ${Baseline.DEFAULT_PATH}", "[tests] baseline")
-            .doesNotContain("0123456789abc")
+        assertThat(result.notes.first().words())
+            .containsSequence("git", "checkout", "0123456789ab", "--", Baseline.DEFAULT_PATH)
+            .containsSubsequence("[tests]", "baseline", Baseline.DEFAULT_PATH)
+            .noneMatch { "0123456789abc" in it }
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(result.notes.last()).contains("// code-slop: allow fixed-wait <reason>")
     }
 
@@ -64,6 +67,7 @@ class BaselineGuardCheckTest {
             assertThat(it.message).contains("neverfail-test", "deploy.bats", "1 more", "start")
         })
         assertThat(result.notes.first()).doesNotContain("git checkout", "[tests] baseline")
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(
             result.notes.drop(1)
         ).singleElement().asString().contains("# code-slop: allow neverfail-test <reason>")
@@ -192,7 +196,9 @@ class BaselineGuardCheckTest {
             "config/code-slop.toml" to "invalid-configuration"
         )
         assertThat(listOf(two, broken).map { it.exitCode }).containsOnly(CheckResult.EXIT_ISSUES)
-        assertThat(two.issues.single().message).contains("code-slop.toml and config/code-slop.toml")
+        assertThat(two.issues.map { it.message.words() }).satisfiesExactly(
+            { assertThat(it).containsSubsequence("2", "code-slop.toml", "config/code-slop.toml") }
+        )
         assertThat(broken.issues.single().message).contains("TOML")
         assertThat(two.notes + broken.notes).isEmpty()
     }

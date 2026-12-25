@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.MethodSource
 class CheckResultTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("results")
-    fun `a issue outranks a failure, and a note alone leaves the result clean`(
+    fun `an issue outranks a failure, and a note alone leaves the result clean`(
         name: String,
         result: CheckResult,
         exitCode: Int
@@ -33,7 +33,8 @@ class CheckResultTest {
     fun `an issue prints its line only when it has one, and its kind in brackets after the place`() {
         assertThat(Issue("a.md", 3, "x").toString()).isEqualTo("a.md:3: x")
         assertThat(Issue("commit 1234567", null, "x").toString()).isEqualTo("commit 1234567: x")
-        assertThat(Issue("a.md", 3, "x", kind = "long-file").toString()).isEqualTo("a.md:3: [long-file] x")
+        assertThat(Issue("a.md", 3, "x", kind = "long-file").toString().split(' '))
+            .containsExactly("a.md:3:", "[long-file]", "x")
         assertThat(Issue("", null, "x", kind = "advice").kind).isEqualTo("advice")
         assertThat(row("advice", "x")).isEqualTo("[advice] x")
     }

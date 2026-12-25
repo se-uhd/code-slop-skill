@@ -7,6 +7,8 @@ import de.seuhd.codeslop.cli.checks.MarkdownCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -104,17 +106,18 @@ class MarkdownCheckTest {
         val outside = check(toml = "${table}template = \"../template.md\"\n")
         val typed = check(toml = "${table}min-options = \"2\"\n")
 
-        assertThat(missing.failures)
-            .singleElement()
-            .asString()
-            .startsWith("[invalid-setting] ")
-            .contains("doc/adr/missing.md")
-        assertThat(outside.failures).singleElement().asString().startsWith("[unsafe-path] ")
-        assertThat(typed.failures)
-            .singleElement()
-            .asString()
-            .startsWith("[invalid-setting] [rules.architecture-decision-record] min-options ")
-        assertThat(listOf(missing, outside, typed).map { it.exitCode }).containsOnly(CheckResult.EXIT_FAILURE)
+        val results = listOf(missing, outside, typed)
+        val failures = results.map { it.failures.single() }
+        val key = "[rules.architecture-decision-record]"
+        assertThat(OutputRows.kinds(failures.joinToString("\n")))
+            .containsExactly("invalid-setting", "unsafe-path", "invalid-setting")
+        assertThat(failures.map { valuesIn(it, key, "template", "doc/adr/missing.md", "min-options", "\"2\"") })
+            .containsExactly(
+                listOf(key, "template", "doc/adr/missing.md"),
+                listOf(key, "template"),
+                listOf(key, "min-options", "\"2\"")
+            )
+        assertThat(results.map { it.exitCode }).containsOnly(CheckResult.EXIT_FAILURE)
     }
 
     @ParameterizedTest
@@ -175,9 +178,10 @@ class MarkdownCheckTest {
         val tooMany = check(toml = "${table}max-options = 0\n")
 
         assertThat(defaults.issues).isEmpty()
-        assertThat(rows(tooFew)).containsExactly("doc/adr/001-one.md wrong-number-of-options")
-        assertThat(tooFew.issues.single().message).contains("not at least 2")
-        assertThat(tooMany.issues.single().message).contains("not 0 to 0")
+        assertThat(listOf(tooFew, tooMany).map { rows(it) })
+            .containsOnly(listOf("doc/adr/001-one.md wrong-number-of-options"))
+        assertThat(valuesIn(tooFew.issues.single().message, "0", "1", "2")).containsExactly("1", "2")
+        assertThat(valuesIn(tooMany.issues.single().message, "0", "1", "2")).containsExactly("1", "0", "0")
     }
 
     @Test

@@ -42,8 +42,8 @@ class ReportIssuesTest {
         val report = report("short-code-slop-loop")
 
         assertThat(report.problems).isEmpty()
-        assertThat(report.issues.map { "${it.id} ${it.severity} ${it.state} ${it.places.size}" })
-            .containsExactly("I1 minor open 3", "I2 minor open 1")
+        assertThat(report.issues.map { listOf(it.id, it.severity, it.state, it.places.size) })
+            .containsExactly(listOf("I1", "minor", "open", 3), listOf("I2", "minor", "open", 1))
     }
 
     @Test
@@ -75,11 +75,16 @@ class ReportIssuesTest {
         val single = ReportIssues.ofReport(text.replace("\n- Status: closed\n", "\n"))
 
         assertThat(report.rows()).containsExactly("duplicate-issue-field@46")
-        assertThat(report.issues.map { "${it.id} ${it.severity} ${it.state} ${it.places.single()}" })
-            .containsExactly("I1 major open mac/install.sh:40", "I2 critical open mac/keys.sh:12-18")
+        assertThat(report.issues.map { listOf(it.id, it.severity, it.state, "${it.places.single()}") }).containsExactly(
+            listOf("I1", "major", "open", "mac/install.sh:40"),
+            listOf("I2", "critical", "open", "mac/keys.sh:12-18")
+        )
         assertThat(single.problems).isEmpty()
-        assertThat(single.issues.map { "${it.id} ${it.state} ${it.places.single()}" })
-            .containsExactly("I1 open mac/install.sh:40", "I2 open mac/keys.sh:12-18", "I3 open Makefile:12")
+        assertThat(single.issues.map { listOf(it.id, it.state, "${it.places.single()}") }).containsExactly(
+            listOf("I1", "open", "mac/install.sh:40"),
+            listOf("I2", "open", "mac/keys.sh:12-18"),
+            listOf("I3", "open", "Makefile:12")
+        )
     }
 
     @Test

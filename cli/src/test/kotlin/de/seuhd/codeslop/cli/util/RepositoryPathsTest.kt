@@ -11,9 +11,11 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -138,7 +140,7 @@ class RepositoryPathsTest {
         RepositoryPaths.write(file, "new")
 
         FileChannel.open(file, StandardOpenOption.WRITE).use { channel ->
-            assertThat(channel.tryLock()).isNotNull()
+            assertThat(channel.tryLock()?.isValid).isTrue()
         }
     }
 
@@ -167,16 +169,14 @@ class RepositoryPathsTest {
             texts.map { text -> Callable { repeat(WRITES / texts.size) { RepositoryPaths.write(file, text) } } }
         val pool = Executors.newFixedThreadPool(texts.size)
 
-        val failures =
+        val ended =
             try {
-                pool
-                    .invokeAll(writes, TIMEOUT, TimeUnit.SECONDS)
-                    .mapNotNull { runCatching { it.get() }.exceptionOrNull() }
+                pool.invokeAll(writes, TIMEOUT, TimeUnit.SECONDS)
             } finally {
                 pool.shutdownNow()
             }
 
-        assertThat(failures).isEmpty()
+        assertThat(ended).hasSize(texts.size).allSatisfy { assertThat(it).succeedsWithin(Duration.ZERO) }
         assertThat(file.readText()).isIn(texts)
         assertThat(names()).containsExactly("a.csv")
     }
@@ -202,9 +202,11 @@ class RepositoryPathsTest {
     }
 
     private fun locked(path: Path): Boolean =
-        runCatching {
+        try {
             FileChannel.open(path, StandardOpenOption.READ).use { it.tryLock(0, Long.MAX_VALUE, true) == null }
-        }.getOrDefault(false)
+        } catch (_: NoSuchFileException) {
+            false
+        }
 
     private fun killed(
         write: ProcessBuilder,

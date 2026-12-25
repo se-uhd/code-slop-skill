@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.config
 
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -71,13 +72,17 @@ class ConfigKeysTest {
                 "[vendor]\n[review]\nwitnessed = true\n[tests]\nexclude = ['a', { path = 'b', x = 1 }]\n"
             )
 
-        val problems = ConfigKeys.problems(values, "config/code-slop.toml")
+        val source = "config/code-slop.toml"
 
-        assertThat(problems.map { it.substringBefore(" has no setting") }).containsExactly(
-            "config/code-slop.toml",
-            "config/code-slop.toml: [review]",
-            "config/code-slop.toml: Entry 2 of [tests] exclude"
-        )
+        val problems = ConfigKeys.problems(values, source)
+
+        assertThat(problems).hasSize(3).allSatisfy { assertThat(it).startsWith(source) }
+        assertThat(problems.map { valuesIn(it, "vendor", "[review]", "witnessed", "2", "[tests]", "exclude", "x") })
+            .containsExactly(
+                listOf("vendor"),
+                listOf("[review]", "witnessed"),
+                listOf("2", "[tests]", "exclude", "x")
+            )
         assertThat(ConfigKeys.problems(values, table = "review").map { it.substringBefore(" has") })
             .containsExactly("[review]")
     }

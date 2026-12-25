@@ -10,17 +10,21 @@ class AssertStatementsTest {
     private fun conditions(
         path: String,
         text: String
-    ): List<String> {
+    ): List<List<String>> {
         val file = SourceFile(path, Languages.of(path) { text }!!, text)
-        return AssertStatements.conditions(file).map { file.tokens.render(it) }
+        return AssertStatements.conditions(file).map { range -> range.map { file.tokens.render(it..it) } }
     }
 
     @Test
     fun `reads each condition up to the comma of its message, not a comma in brackets`() {
         val text = "assert a == \"x\", \"m\"\nassert f(b, c)\nassert \"s\"\nx = \"y\"\nassert d\nassert"
 
-        assertThat(conditions("tests/test_a.py", text))
-            .containsExactly("a == \"x\"", "f ( b , c )", "\"s\"", "d")
+        assertThat(conditions("tests/test_a.py", text)).containsExactly(
+            listOf("a", "==", "\"x\""),
+            listOf("f", "(", "b", ",", "c", ")"),
+            listOf("\"s\""),
+            listOf("d")
+        )
     }
 
     @Test

@@ -121,7 +121,7 @@ class ShellTreeTest {
         assertThat(tree.functions.map { it.name }).containsExactly("f")
         assertThat(byName.getValue("grep").statement.condition).isTrue()
         assertThat(byName.getValue("sleep").statement.background).isTrue()
-        assertThat(byName.getValue("date").statement.substitution).isNotNull()
+        assertThat(byName.getValue("date").statement.substitution).isSameAs(tree.substitutions.single().first)
         assertThat(byName.getValue("e").statement.last).isTrue()
         assertThat(byName.getValue("d").statement.last).isFalse()
         assertThat(byName.getValue("g").statement.owner).isSameAs(tree.functions.single().declaration)
@@ -148,6 +148,6 @@ class ShellTreeTest {
 
         assertThat(marked.tests.map { it.name }).containsExactly("check")
         assertThat(script.tests.map { it.name }).containsExactly("t")
-        assertThat(bash.failure).isNotNull()
+        assertThat(bash.failure).contains("tests/t.sh:1:16:")
     }
 }

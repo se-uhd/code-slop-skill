@@ -64,7 +64,7 @@ class KotlinStructureTest {
             Triple("plain", "String", emptySet())
         )
         assertThat(classes[0].annotations).containsExactly("SpringBootTest")
-        assertThat(classes[0].body).isNotEmpty()
+        assertThat(file.tokens.render(classes[0].body)).isEqualTo("val x = 1")
         assertThat(classes[2].body).isEmpty()
         assertThat(KotlinClass.of(source("val type = String::class"))).isEmpty()
     }

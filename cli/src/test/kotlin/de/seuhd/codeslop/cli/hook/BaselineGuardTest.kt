@@ -4,7 +4,9 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.finish
+import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.tests.BaselineCommands
+import de.seuhd.codeslop.cli.tests.Loosening
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -130,10 +132,10 @@ class BaselineGuardTest {
         val result = edit("code-slop.toml")
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(result.issues.joinToString()).contains(
-            "code-slop.toml: [loosened-configuration]",
-            "turns off neverfail-test",
-            "[suppressions] after"
+        assertThat(result.issues.map { it.path to it.kind }).containsOnly("code-slop.toml" to Loosening.LOOSENED)
+        assertThat(result.issues.map { it.message.words() }).satisfiesExactly(
+            { assertThat(it).containsSequence("off", "neverfail-test") },
+            { assertThat(it).containsSequence("[suppressions]", "after") }
         )
         assertThat(result.notes.joinToString()).contains("stricter", "-- code-slop.toml")
     }
@@ -223,6 +225,7 @@ class BaselineGuardTest {
 
         val notes = ChangedFiles(repository.root).check(null).notes.joinToString()
 
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
         assertThat(notes).contains("// ADR-NNN code-slop: allow fixed-wait <reason>")
     }
 

@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.catalog
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.support.MarkdownTable
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -96,17 +98,21 @@ class CatalogCheckTest {
                 variation("symlink-traversal", "A link outside the root", "judgment", "default = \"never\"\n")
         )
 
-        val issues = issues().filter { "default" in it }
+        val issues = found().filter { "default" in it.message }
 
-        assertThat(found().filter { "default" in it.message }.map { it.kind })
-            .containsOnly("invalid-rule-field")
-            .hasSize(4)
-        assertThat(issues).satisfiesExactlyInAnyOrder(
-            { assertThat(it).startsWith("rules/review.toml: defect:").contains("maybe") },
-            { assertThat(it).startsWith("rules/review.toml: defect, variation \"A wrong value\":") },
-            { assertThat(it).startsWith("rules/review.toml: injection, variation \"A path outside the root\":") },
-            { assertThat(it).startsWith("rules/review.toml: injection, variation \"A link outside the root\":") }
-        )
+        assertThat(issues.map { it.kind }).containsOnly("invalid-rule-field")
+        val expected =
+            listOf(
+                listOf("rules/review.toml", "defect", "maybe"),
+                listOf("rules/review.toml", "defect", "A wrong value"),
+                listOf("rules/review.toml", "injection", "A path outside the root"),
+                listOf("rules/review.toml", "injection", "A link outside the root")
+            )
+        assertThat(
+            issues.map {
+                listOf(it.path) + valuesIn(it.message, expected.flatten())
+            }
+        ).containsExactlyInAnyOrderElementsOf(expected)
         val catalog = Catalog.load(Resources(plugin))
         assertThat(listOf("injection", "path-traversal", "defect").map(catalog::enabledByDefault))
             .containsExactly(true, true, true)
@@ -348,13 +354,16 @@ class CatalogCheckTest {
         write("rules/comments.toml", rule("comment-is-a-reference", "judgment", "fix = \"Run Jupiter.\"\n"))
 
         assertThat(found().map { it.kind }).containsOnly("name-of-a-language-or-tool")
-        assertThat(issues()).containsExactlyInAnyOrder(
-            "rules/tests.toml: $RULE_CATEGORY never-run names Kotest",
-            "rules/tests.toml: the evidence of $RULE_CATEGORY never-run names Cypress",
-            "rules/tests.toml: neverfail-test: the principle names Kotlin",
-            "rules/tests.toml: neverfail-test: the exemption names Go",
-            "rules/comments.toml: comment-is-a-reference: the fix names Jupiter"
-        )
+        val expected =
+            listOf(
+                listOf("rules/tests.toml", "never-run", "Kotest"),
+                listOf("rules/tests.toml", "evidence", "never-run", "Cypress"),
+                listOf("rules/tests.toml", "neverfail-test", "principle", "Kotlin"),
+                listOf("rules/tests.toml", "neverfail-test", "exemption", "Go"),
+                listOf("rules/comments.toml", "comment-is-a-reference", "fix", "Jupiter")
+            )
+        assertThat(found().map { listOf(it.path) + valuesIn(it.message, expected.flatten() + "title") })
+            .containsExactlyInAnyOrderElementsOf(expected)
     }
 
     @Test
@@ -369,11 +378,17 @@ class CatalogCheckTest {
         )
 
         assertThat(found().map { it.path to it.kind }).containsOnly("rules/tests.toml" to "name-of-a-language-or-tool")
-        assertThat(issues()).containsExactlyInAnyOrder(
-            "rules/tests.toml: neverfail-test: the principle names Bash",
-            "rules/tests.toml: neverfail-test: the exemption names JavaScript",
-            "rules/tests.toml: neverfail-test: the fix names Swift"
-        )
+        val expected =
+            listOf(
+                listOf("rules/tests.toml", "neverfail-test", "principle", "Bash"),
+                listOf("rules/tests.toml", "neverfail-test", "exemption", "JavaScript"),
+                listOf("rules/tests.toml", "neverfail-test", "fix", "Swift")
+            )
+        assertThat(
+            found().map {
+                listOf(it.path) + valuesIn(it.message, expected.flatten())
+            }
+        ).containsExactlyInAnyOrderElementsOf(expected)
     }
 
     @Test
@@ -407,9 +422,10 @@ class CatalogCheckTest {
 
         val documents = documents()
 
-        assertThat(documents[CatalogDocs.PATH])
-            .contains("## models", "| model-order-dependent-flows | A rule | judgment |  |")
-            .doesNotContain("Model the flow.")
+        val document = documents.getValue(CatalogDocs.PATH)
+        assertThat(document).contains("## models").doesNotContain("Model the flow.")
+        assertThat(MarkdownTable.rows(document, "model-order-dependent-flows"))
+            .containsExactly(listOf("model-order-dependent-flows", "A rule", "judgment", ""))
         val stale = issues(documents = documents + ("docs/catalog/comments.md" to "old"))
 
         assertThat(

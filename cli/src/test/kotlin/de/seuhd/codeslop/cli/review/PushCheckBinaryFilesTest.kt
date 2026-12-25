@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.support.PUSH_CHECK_SECONDS
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -35,7 +36,12 @@ class PushCheckBinaryFilesTest {
 
         assertThat(binary.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(mixed.issues.map { it.kind }).containsExactly("commit-without-review-record")
-        assertThat(mixed.issues.single().message).contains("short review of 2 changed lines")
+        assertThat(
+            mixed.issues
+                .single()
+                .message
+                .words()
+        ).containsSubsequence("short", "2")
     }
 
     private companion object {

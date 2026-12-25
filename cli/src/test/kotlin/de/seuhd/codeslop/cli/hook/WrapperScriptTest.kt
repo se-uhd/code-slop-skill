@@ -93,7 +93,8 @@ class WrapperScriptTest {
         val (code, output) = run("0".repeat(SHA256_LENGTH))
 
         assertThat(code).isEqualTo(2)
-        assertThat(output).startsWith("code-slop:").contains("mise uninstall http:code-slop-cli@2026-11")
+        assertThat(output).startsWith("code-slop:").contains("$jar").doesNotContain("-jar")
+        assertThat(output.trim().split(' ')).containsSequence("mise", "uninstall", "http:code-slop-cli@2026-11")
     }
 
     @Test

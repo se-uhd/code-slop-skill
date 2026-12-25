@@ -88,16 +88,17 @@ class VerificationMetadataTest {
     fun `does not read a text with a reference in the text of an element, and accepts one in an attribute`() {
         val trust = "      <trusted-artifacts><trust group=\"a>b &amp; c\"/></trusted-artifacts>\n"
 
-        val quoted =
-            file("      <trusted-artifacts><trust group='x'/></trusted-artifacts>\n", REV3)
+        val quoted = { component: String ->
+            file("      <trusted-artifacts><trust group='x'/></trusted-artifacts>\n", component)
                 .replace("<configuration>", "<configuration><!-- the file's trust --><?gradle a'b?><![CDATA[c'&d]]>")
+        }
+        val long = quoted(REV4).replace("<configuration>", "<configuration${" ".repeat(LONG)}>")
 
         assertThat(VerificationMetadata.parse(file("", REV3).replace(">false<", ">fals&#x65;<"))).isNull()
         assertThat(moves(file(trust, REV3), file(trust, REV4))).isTrue()
-        assertThat(VerificationMetadata.parse(quoted)).isNotNull()
-        assertThat(VerificationMetadata.parse(quoted.replace("<configuration>", "<configuration${" ".repeat(LONG)}>")))
-            .isNotNull()
-        assertThat(VerificationMetadata.parse(quoted.replace(">false<", ">fals&#x65;<"))).isNull()
+        assertThat(moves(quoted(REV3), quoted(REV4))).isTrue()
+        assertThat(moves(quoted(REV3), long)).isTrue()
+        assertThat(VerificationMetadata.parse(quoted(REV3).replace(">false<", ">fals&#x65;<"))).isNull()
     }
 
     @Test

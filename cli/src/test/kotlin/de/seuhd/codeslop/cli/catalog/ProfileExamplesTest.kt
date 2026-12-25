@@ -27,7 +27,12 @@ class ProfileExamplesTest {
         val bad = scan.lines(work.resolve("bad"), example, "bad")
         val good = scan.lines(work.resolve("good"), example, "good")
 
-        assertThat(bad).describedAs("issues in the bad example").isNotEmpty()
+        val header = example.profile.config.string("header")
+        val first = 1 + (header?.lines()?.size ?: 0)
+        val last = listOfNotNull(header, example.entry.string("bad")).sumOf { it.lines().size }
+        assertThat(bad).describedAs("lines of the issues in the bad example").isNotEmpty().allSatisfy {
+            assertThat(it).isBetween(first, last)
+        }
         assertThat(good).describedAs("issues in the good example").isEmpty()
     }
 
@@ -37,13 +42,12 @@ class ProfileExamplesTest {
         val scan = ExampleScan(PROFILES, Languages.all, CATALOG)
         val examples = EXAMPLES.filter { detector in it.detectors }
 
-        val found =
-            examples.withIndex().any { (index, example) ->
+        assertThat(examples.withIndex().toList())
+            .describedAs("entries of ${detector.rule} with an issue of ${detector.javaClass.simpleName}")
+            .isNotEmpty()
+            .anyMatch { (index, example) ->
                 scan.lines(work.resolve("bad-$index"), example, "bad", listOf(detector)).isNotEmpty()
             }
-
-        assertThat(examples).describedAs("entries of ${detector.rule}").isNotEmpty()
-        assertThat(found).describedAs("an issue of ${detector.javaClass.simpleName} in a bad example").isTrue()
     }
 
     @Test

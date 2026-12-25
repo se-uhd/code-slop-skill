@@ -9,9 +9,11 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.time.Duration
+import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
@@ -88,18 +90,19 @@ class InstallJarTest {
         val old = built("old.jar", "old jar")
         InstallJar.install(old, target, PREFIX)
         val large = sized("large.jar", LARGE_MIB, 1)
-        val sizes = ConcurrentHashMap.newKeySet<Long>()
         val installed = AtomicBoolean(false)
-        val reader =
-            Thread {
-                while (!installed.get()) sizes += runCatching { Files.size(target) }.getOrDefault(-1L)
-            }.also { it.start() }
+        val sizes =
+            CompletableFuture.supplyAsync {
+                buildSet { do add(Files.size(target)) while (!installed.get()) }
+            }
 
-        InstallJar.install(large, target, PREFIX)
-        installed.set(true)
-        reader.join()
+        try {
+            InstallJar.install(large, target, PREFIX)
+        } finally {
+            installed.set(true)
+        }
 
-        assertThat(sizes).isSubsetOf(Files.size(old), Files.size(large))
+        assertThat(sizes.join()).isNotEmpty().isSubsetOf(Files.size(old), Files.size(large))
     }
 
     @Test
@@ -132,21 +135,19 @@ class InstallJarTest {
     fun `two installs of one jar at the same time both succeed and leave the one jar`() {
         val jars = listOf(sized("a.jar", RACE_MIB, 1), sized("b.jar", RACE_MIB, 2))
         val target = libs.resolve("code-slop-cli-1.jar")
-        val failures = ConcurrentLinkedQueue<Throwable>()
         val barrier = CyclicBarrier(jars.size)
-        val threads =
+        val installs =
             jars.map { jar ->
-                Thread {
-                    repeat(ROUNDS) {
-                        barrier.await()
-                        runCatching { InstallJar.install(jar, target, PREFIX) }.onFailure(failures::add)
-                    }
-                }.also { it.start() }
+                Callable {
+                    barrier.await()
+                    InstallJar.install(jar, target, PREFIX)
+                }
             }
 
-        threads.forEach(Thread::join)
+        val ended =
+            Executors.newFixedThreadPool(jars.size).use { pool -> List(ROUNDS) { pool.invokeAll(installs) }.flatten() }
 
-        assertThat(failures).isEmpty()
+        assertThat(ended).hasSize(ROUNDS * jars.size).allSatisfy { assertThat(it).succeedsWithin(Duration.ZERO) }
         assertThat(names()).containsExactly("code-slop-cli-1.jar")
     }
 

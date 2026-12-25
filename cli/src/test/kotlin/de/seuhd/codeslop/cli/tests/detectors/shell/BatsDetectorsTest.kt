@@ -338,6 +338,19 @@ class BatsDetectorsTest {
     }
 
     @Test
+    fun `notes a stub script that shfmt cannot parse`() {
+        val files =
+            mapOf(
+                "tests/a.bats" to "@test \"t\" {\n    [ -f a ]\n}\n",
+                "tests/bin/curl" to "#!/bin/bash\nif true; then\n"
+            )
+
+        val notes = RepositoryScan(root).scan(files).notes
+
+        assertThat(notes).anyMatch { it.startsWith("tests/bin/curl: [unread-shell-file]") }
+    }
+
+    @Test
     fun `notes a shell file that shfmt cannot parse, whose detectors read nothing`() {
         val result = RepositoryScan(root).scan(mapOf("tests/a.bats" to "@test \"t\" {\n    echo \"open\n}\n"))
 

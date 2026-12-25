@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.tests.Weakening
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -44,16 +45,19 @@ class ThresholdFormatsTest {
         }
 
         val issues = Weakening(repository.root, Config.EMPTY, "HEAD").issues(before.keys.toList())
-        val messages = issues.map { it.message }
+        val lowered =
+            mapOf(
+                "pom.xml" to listOf("rules.rule.limit.minimum", "0.9", "0.8"),
+                "jest.config.js" to listOf("module.exports.coverageThreshold.global.branches", "80.0", "70.0"),
+                "codecov.yml" to listOf("coverage.status.project.default.target", "80.0", "70.0"),
+                ".nycrc" to listOf("lines", "90.0", "85.0"),
+                "stryker.config.json" to listOf("thresholds.break", "50.0", "40.0")
+            )
 
         assertThat(issues.map { it.kind }).containsOnly("lowered-threshold")
-        assertThat(issues.map { it.path }).containsExactlyInAnyOrderElementsOf(before.keys)
-        assertThat(messages.map { it.substringAfter(" lowers ") }).containsExactlyInAnyOrder(
-            "rules.rule.limit.minimum from 0.9 to 0.8.",
-            "module.exports.coverageThreshold.global.branches from 80.0 to 70.0.",
-            "coverage.status.project.default.target from 80.0 to 70.0.",
-            "lines from 90.0 to 85.0.",
-            "thresholds.break from 50.0 to 40.0."
-        )
+        assertThat(issues.map { it.path }).containsExactlyInAnyOrderElementsOf(lowered.keys)
+        assertThat(issues).allSatisfy {
+            assertThat(it.message.words()).containsSubsequence(lowered.getValue(it.path))
+        }
     }
 }

@@ -13,21 +13,20 @@ class DetectorPackagesTest {
         // packages
         Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors")
 
+    private fun foreign(file: Path): List<String> {
+        val path = detectors.relativize(file).invariantSeparatorsPathString
+        return Files
+            .readAllLines(file)
+            .mapNotNull { IMPORT.find(it)?.groupValues?.get(1) }
+            .filter { it != path.substringBefore('/') && it != "common" }
+            .map { "$path imports detectors.$it" }
+    }
+
     @Test
     fun `no detector imports the detectors of another language`() {
         val files = Files.walk(detectors).use { paths -> paths.filter { it.toString().endsWith(".kt") }.toList() }
-        val imports =
-            files.flatMap { file ->
-                val path = detectors.relativize(file).invariantSeparatorsPathString
-                Files
-                    .readAllLines(file)
-                    .mapNotNull { IMPORT.find(it)?.groupValues?.get(1) }
-                    .filter { it != path.substringBefore('/') && it != "common" }
-                    .map { "$path imports detectors.$it" }
-            }
 
-        assertThat(files).isNotEmpty()
-        assertThat(imports).isEmpty()
+        assertThat(files).isNotEmpty().allSatisfy { assertThat(foreign(it)).isEmpty() }
     }
 
     private companion object {

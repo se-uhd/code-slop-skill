@@ -31,9 +31,11 @@ class CommonDetectorsTest {
 
     private fun source(path: String) = mapOf(path to "let empty = \"the cart is empty and closed\"\n")
 
+    private val full = "The cart holds 3 items and no more."
+
     private val asserted =
         """
-        assertThat(message(3)).isEqualTo("The cart holds 3 items and no more.")
+        assertThat(message(3)).isEqualTo("$full")
         assertThat(message(3)).doesNotContain("The cart holds")
         val text = "The cart holds 3 items"
         assertThat(label).isEqualTo("two words")
@@ -167,7 +169,7 @@ class CommonDetectorsTest {
     fun `quotes the text that the production code spells out as well`() {
         val issues = Detection(root).issues(TextSpelledTwice(), path, asserted, production)
 
-        assertThat(issues.first().message).contains("The cart holds 3 items and no more.")
+        assertThat(issues.first().message).contains("\"$full\"")
     }
 
     @Test

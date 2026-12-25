@@ -17,6 +17,7 @@ class CommandTextTest {
     fun `removes the quotes of each word and keeps a quoted blank in its word`() {
         val words = words("echo a 'b c' \"d \\\"e\\\" \\x\" $'f\\'g\\n' $\"h\" i\\ j '' x#y \\")
 
+        // code-slop: allow fragile-test the test supplies the command
         assertThat(words).containsExactly(listOf("echo", "a", "b c", "d \"e\" \\x", "f'g\\n", "h", "i j", "", "x#y"))
     }
 

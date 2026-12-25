@@ -127,9 +127,16 @@ class ReviewCommandsTest {
         val closed = run("check-push", "$base..$head")
 
         assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "type: short")
-        assertThat(plan.second.lines().single { it.startsWith("categories: ") })
-            .contains("functional-correctness, security, robustness, maintainability", "root-cause")
-            .endsWith(", tests")
+        assertThat(categories(plan.second.lines())).containsExactly(
+            "functional-correctness",
+            "security",
+            "robustness",
+            "maintainability",
+            "architecture",
+            "documentation",
+            "root-cause",
+            "tests"
+        )
         assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(
             OutputRows.placesAndKinds(unchecked.third)

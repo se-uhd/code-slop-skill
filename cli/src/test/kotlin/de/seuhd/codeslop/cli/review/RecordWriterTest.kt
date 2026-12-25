@@ -60,8 +60,9 @@ class RecordWriterTest {
 
         val plan = Recorder(reviews.root).plan(base, head)
 
-        assertThat(plan.lines)
-            .contains("lines: 3", "categories: functional-correctness, robustness, root-cause, tests")
+        assertThat(plan.lines).contains("lines: 3")
+        assertThat(categories(plan.lines))
+            .containsExactly("functional-correctness", "robustness", "root-cause", "tests")
     }
 
     @Test
@@ -71,9 +72,14 @@ class RecordWriterTest {
 
         val plan = Recorder(reviews.root).plan(base, head)
 
-        assertThat(plan.lines).contains(
-            "categories: functional-correctness, robustness, maintainability, architecture, documentation, " +
-                "root-cause, tests"
+        assertThat(categories(plan.lines)).containsExactly(
+            "functional-correctness",
+            "robustness",
+            "maintainability",
+            "architecture",
+            "documentation",
+            "root-cause",
+            "tests"
         )
     }
 

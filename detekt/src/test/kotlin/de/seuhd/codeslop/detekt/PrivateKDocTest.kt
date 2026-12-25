@@ -42,8 +42,10 @@ class PrivateKDocTest {
 
         assertEquals(listOf("f"), strict.reportedNames(code))
         assertEquals(
-            listOf("The internal f has KDoc."),
-            strict.lintSource(code).map { it.message.substringBefore(" Delete") }
+            listOf(listOf("internal", "f")),
+            strict.lintSource(code).map { finding ->
+                finding.message.split(' ').filter { it in setOf("private", "internal", "f", "Visible") }
+            }
         )
         assertEquals(emptyList<String>(), rule.reportedNames(code))
     }

@@ -4,6 +4,8 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.valuesIn
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -21,6 +23,11 @@ class LooseningTest {
         base: String,
         current: String
     ): List<String> = Loosening(Config.parse(work, "code-slop.toml", base), config(current)).changes()
+
+    private fun values(
+        base: String,
+        current: String
+    ): List<List<String>> = changes(base, current).map { valuesIn(it, VALUES) }
 
     @Test
     fun `finds each loosening of the files that the scan reads`() {
@@ -56,13 +63,13 @@ class LooseningTest {
                 "[rules.untested-requirement]\nexclude = [\"c/**\"]\n[rules.flaky-test]\n" +
                 "enabled = false\n"
 
-        assertThat(changes(base, current))
+        assertThat(values(base, current))
             .containsExactly(
-                "turns off flaky-test",
-                "adds b/** to [rules.fragile-test] exclude",
-                "raises [rules.fragile-test] min-words from 3 to 4",
-                "drops MIN_ from [rules.neverfail-test] prefixes",
-                "drops LIMIT_ from [rules.neverfail-test] prefixes"
+                listOf("off", "flaky-test"),
+                listOf("adds", "b/**", "[rules.fragile-test] exclude"),
+                listOf("raises", "[rules.fragile-test] min-words", "3", "4"),
+                listOf("drops", "MIN_", "[rules.neverfail-test] prefixes"),
+                listOf("drops", "LIMIT_", "[rules.neverfail-test] prefixes")
             )
     }
 
@@ -75,7 +82,8 @@ class LooseningTest {
             "[rules.keep-a-changelog]\nenabled = false\nreason = \"the notes are on the page\"\n" +
                 "[rules.flaky-test]\nenabled = false\nreason = \"the fake server answers late\"\n"
 
-        assertThat(changes(base, current)).containsExactly("turns off flaky-test", "turns off keep-a-changelog")
+        assertThat(values(base, current))
+            .containsExactly(listOf("off", "flaky-test"), listOf("off", "keep-a-changelog"))
     }
 
     @Test
@@ -85,7 +93,7 @@ class LooseningTest {
 
         assertThat(changes(variation, "")).isEmpty()
         assertThat(changes("", variation)).isEmpty()
-        assertThat(changes(variation, rule)).containsExactly("turns off flaky-test")
+        assertThat(values(variation, rule)).containsExactly(listOf("off", "flaky-test"))
     }
 
     @Test
@@ -96,9 +104,7 @@ class LooseningTest {
 
         val other = "[rules.flaky-test]\nmin-words = 2\nprefixes = [\"A_\"]\n"
 
-        assertThat(
-            changes("", current)
-        ).containsExactly("raises [rules.fragile-test] min-words from 3 to 6")
+        assertThat(values("", current)).containsExactly(listOf("raises", "[rules.fragile-test] min-words", "3", "6"))
         assertThat(changes(other, "[rules.flaky-test]\nmin-words = 9\n")).isEmpty()
     }
 
@@ -153,8 +159,10 @@ class LooseningTest {
             "[tests.queries]\ncalls = [\"postsOf\", \"withText\"]\npresent = [\"seen\", \"toBeVisible\"]\n" +
                 "reason = \"the e2e helpers\"\n"
 
-        assertThat(changes(base, current))
-            .containsExactly("adds withText to [tests.queries] calls", "adds toBeVisible to [tests.queries] present")
+        assertThat(values(base, current)).containsExactly(
+            listOf("adds", "withText", "[tests.queries] calls"),
+            listOf("adds", "toBeVisible", "[tests.queries] present")
+        )
         assertThat(changes(current, base)).isEmpty()
     }
 
@@ -184,7 +192,7 @@ class LooseningTest {
     fun `reads a value of the wrong type in the base as absent, and refuses one in the working tree`() {
         val sleep = "[rules.flaky-test]\nenabled = "
 
-        assertThat(changes("$sleep\"false\"\n", "${sleep}false\n")).containsExactly("turns off flaky-test")
+        assertThat(values("$sleep\"false\"\n", "${sleep}false\n")).containsExactly(listOf("off", "flaky-test"))
         assertThat(changes("[hook]\ntests = \"false\"\n", "[hook]\ntests = false\n"))
             .singleElement()
             .asString()
@@ -205,7 +213,7 @@ class LooseningTest {
         val issues = Loosening.issues(repository.root, head, "HEAD")
 
         assertThat(issues.map { it.path to it.kind }).containsExactly("code-slop.toml" to Loosening.LOOSENED)
-        assertThat(issues.single().message).contains("turns off flaky-test")
+        assertThat(issues.single().message.words()).containsSubsequence("HEAD", "off", "flaky-test")
         assertThat(issues.single().line).isNull()
     }
 
@@ -249,5 +257,30 @@ class LooseningTest {
 
         assertThat(issues.map { it.path to it.kind }).containsExactly("config/code-slop.toml" to Loosening.LOOSENED)
         assertThat(issues.single().message).contains("spec/**")
+    }
+
+    private companion object {
+        val VALUES =
+            listOf(
+                "off",
+                "adds",
+                "raises",
+                "drops",
+                "flaky-test",
+                "keep-a-changelog",
+                "b/**",
+                "3",
+                "4",
+                "6",
+                "[rules.fragile-test] exclude",
+                "[rules.fragile-test] min-words",
+                "MIN_",
+                "LIMIT_",
+                "[rules.neverfail-test] prefixes",
+                "withText",
+                "toBeVisible",
+                "[tests.queries] calls",
+                "[tests.queries] present"
+            )
     }
 }

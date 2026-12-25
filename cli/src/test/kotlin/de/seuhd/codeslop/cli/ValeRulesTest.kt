@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -19,8 +20,13 @@ class ValeRulesTest {
     private val checkout: Path = Path.of(System.getProperty("user.dir")).parent
 
     private val vale: String by lazy {
-        runCatching { ProcessBuilder("mise", "which", "vale").directory(checkout.toFile()).finish(TIMEOUT_SECONDS) }
-            .getOrNull()
+        val which =
+            try {
+                ProcessBuilder("mise", "which", "vale").directory(checkout.toFile()).finish(TIMEOUT_SECONDS)
+            } catch (_: IOException) {
+                null
+            }
+        which
             ?.takeIf { it.code == 0 }
             ?.output
             ?.trim()

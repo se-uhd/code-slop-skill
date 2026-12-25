@@ -72,7 +72,7 @@ class StateFilesTest {
         StateFiles.replace(file, "new")
 
         val names = Files.list(dir).use { files -> files.map { it.fileName.toString() }.toList() }
-        assertThat(left).isNotEmpty()
+        assertThat(left).containsExactly("a.json.tmp")
         assertThat(names).containsExactly("a.json")
         assertThat(file.readText()).isEqualTo("new")
     }

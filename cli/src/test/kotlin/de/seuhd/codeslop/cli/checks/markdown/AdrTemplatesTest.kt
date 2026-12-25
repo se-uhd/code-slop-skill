@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
+import de.seuhd.codeslop.cli.check.Issue
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -10,15 +11,20 @@ import org.junit.jupiter.params.provider.ValueSource
  * of a consumer.
  */
 class AdrTemplatesTest {
+    private fun issues(
+        template: String,
+        records: Map<String, String>,
+        minOptions: Int = 0
+    ): List<Issue> {
+        val files = (records + ("adr/template.md" to template)).mapValues { it.value.trimIndent().lines() }
+        return MarkdownRules(null, AdrSettings("adr/template.md", minOptions)).check(files)
+    }
+
     private fun check(
         template: String,
         records: Map<String, String>,
         minOptions: Int = 0
-    ): List<String> {
-        val files = (records + ("adr/template.md" to template)).mapValues { it.value.trimIndent().lines() }
-        val rules = MarkdownRules(null, AdrSettings("adr/template.md", minOptions))
-        return rules.check(files).map { "${it.path}: ${it.message}" }
-    }
+    ): List<String> = issues(template, records, minOptions).map { "${it.path} ${it.kind}" }
 
     private fun nygard(
         status: String = "Accepted",
@@ -55,8 +61,12 @@ class AdrTemplatesTest {
                 "adr/0004-d.md" to nygard("Amended by [9](0009-missing.md)")
             )
 
-        assertThat(check(NYGARD, records).map { it.substringBefore(":") })
-            .containsExactly("adr/0001-a.md", "adr/0002-b.md", "adr/0003-c.md", "adr/0004-d.md")
+        assertThat(check(NYGARD, records)).containsExactly(
+            "adr/0001-a.md missing-status",
+            "adr/0002-b.md malformed-date",
+            "adr/0003-c.md malformed-date",
+            "adr/0004-d.md missing-status"
+        )
     }
 
     @Test
@@ -83,19 +93,13 @@ class AdrTemplatesTest {
                 "adr/0006-f.md" to madr(options = 1)
             )
 
-        val found = check(MADR, records, minOptions = 2)
-
-        assertThat(
-            found.map {
-                it.substringBefore(":")
-            }
-        ).containsExactly(
-            "adr/0001-a.md",
-            "adr/0002-b.md",
-            "adr/0003-c.md",
-            "adr/0004-d.md",
-            "adr/0005-e.md",
-            "adr/0006-f.md"
+        assertThat(check(MADR, records, minOptions = 2)).containsExactly(
+            "adr/0001-a.md unknown-status",
+            "adr/0002-b.md missing-status",
+            "adr/0003-c.md malformed-date",
+            "adr/0004-d.md missing-status",
+            "adr/0005-e.md malformed-date",
+            "adr/0006-f.md wrong-number-of-options"
         )
     }
 
@@ -113,8 +117,8 @@ class AdrTemplatesTest {
                 "adr/0006-f.md" to madr("date: 2026-11-29")
             )
 
-        assertThat(check(MADR_OPTIONAL, records).map { it.substringBefore(":") })
-            .containsExactly("adr/0004-d.md", "adr/0005-e.md")
+        assertThat(check(MADR_OPTIONAL, records))
+            .containsExactly("adr/0004-d.md section-out-of-order", "adr/0005-e.md section-out-of-order")
     }
 
     @Test
@@ -127,8 +131,8 @@ class AdrTemplatesTest {
                 "## Decision\n\nText."
 
         assertThat(check(template, mapOf("adr/0001-a.md" to record))).isEmpty()
-        assertThat(check(template, mapOf("adr/0001-a.md" to record.replace("2026-11-29", "{DATE}"))).single())
-            .startsWith("adr/0001-a.md: the date")
+        assertThat(check(template, mapOf("adr/0001-a.md" to record.replace("2026-11-29", "{DATE}"))))
+            .containsExactly("adr/0001-a.md malformed-date")
     }
 
     @Test
@@ -144,13 +148,13 @@ class AdrTemplatesTest {
     @ParameterizedTest
     @ValueSource(strings = ["adr/0001-use-markdown.md", "adr/001-use-markdown.md", "adr/12345-a.md"])
     fun `the default name of a record has a number of three or more digits and a name in kebab case`(path: String) {
-        assertThat(check(NYGARD, mapOf(path to nygard())).filter { "name" in it }).isEmpty()
+        assertThat(check(NYGARD, mapOf(path to nygard()))).doesNotContain("$path wrong-file-name")
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["adr/1-use-markdown.md", "adr/0001-Use-Markdown.md", "adr/0001_use.md"])
     fun `a record without a number of three digits or a name in kebab case fails`(path: String) {
-        assertThat(check(NYGARD, mapOf(path to nygard())).filter { "name" in it }).hasSize(1)
+        assertThat(check(NYGARD, mapOf(path to nygard()))).containsOnlyOnce("$path wrong-file-name")
     }
 
     @Test
@@ -163,17 +167,20 @@ class AdrTemplatesTest {
                 "adr/002-b.md" to record("Superseded by [ADR-001](001-a.md)")
             )
 
-        assertThat(check(template, records).map { it.substringBefore(":") }).containsExactly("adr/001-a.md")
+        assertThat(check(template, records)).containsExactly("adr/001-a.md unknown-status")
     }
 
     @Test
     fun `a template without a status, a date, people, or options checks only its sections`() {
         val template = "# Title\n\n## Context\n\n## Decision\n"
+        val complete = "# A\n\n## Context\n\nText.\n\n## Decision\n\nText."
+        val withoutContext = "# A\n\n## Decision\n\nText."
 
-        assertThat(
-            check(template, mapOf("adr/001-a.md" to "# A\n\n## Context\n\nText.\n\n## Decision\n\nText."))
-        ).isEmpty()
-        assertThat(check(template, mapOf("adr/001-a.md" to "# A\n\n## Decision\n\nText."))).hasSize(1)
+        val passed = check(template, mapOf("adr/001-a.md" to complete))
+        val failed = check(template, mapOf("adr/001-a.md" to withoutContext))
+
+        assertThat(passed).isEmpty()
+        assertThat(failed).containsExactly("adr/001-a.md section-out-of-order")
     }
 
     @Test
@@ -199,12 +206,13 @@ class AdrTemplatesTest {
     fun `the message of a wrong status names a successor and a bare ID only where the template has them`() {
         val template = { line: String -> "# Title\n\n## Status\n\n$line\n" }
         val record = mapOf("adr/001-a.md" to "# A\n\n## Status\n\nApproved\n")
-        val forms = { line: String -> check(template(line), record).single().split("ADR-NNN").size - 1 }
+        val message = { line: String -> issues(template(line), record).single().message }
+        val forms = { line: String -> message(line).split("ADR-NNN").size - 1 }
 
         assertThat(forms("Accepted/Rejected")).isEqualTo(1)
         assertThat(forms("Proposed/Accepted/Superseded")).isEqualTo(2)
         assertThat(forms("Proposed/Accepted/Superseded by ADR-001")).isEqualTo(3)
-        assertThat(check(template("Accepted/Rejected"), record).single()).doesNotContain("null")
+        assertThat(message("Accepted/Rejected")).doesNotContain("null")
     }
 
     @Test

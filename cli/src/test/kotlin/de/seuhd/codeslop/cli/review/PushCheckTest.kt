@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.PUSH_CHECK_SECONDS
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -139,7 +140,7 @@ class PushCheckTest {
 
         val result = push(head)
 
-        assertThat(second.id).isNotNull()
+        assertThat(second.id).isEqualTo("${full.id}-2")
         assertThat(result.messages())
             .anyMatch { "I1" in it && "review-rework ${full.id}" in it }
             .noneMatch { "$base.." in it }
@@ -175,7 +176,7 @@ class PushCheckTest {
 
         val result = push(back)
 
-        assertThat(again.id).isNotNull()
+        assertThat(again.id).isEqualTo("${full.id}-2")
         assertThat(result.messages()).anyMatch { "I1" in it && "review-rework ${again.id}" in it }
     }
 
@@ -191,7 +192,7 @@ class PushCheckTest {
         val reopened = reviews.report("again", "I1 major src/app.sh:1 open")
         val again = reviews.record(fix, back, ReviewRecord.FOLLOW_UP, reopened, pass.id)
 
-        assertThat(again.id).isNotNull()
+        assertThat(again.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(back)}")
         assertThat(push(fix).issues).isEmpty()
         assertThat(push(back).messages()).anyMatch { "I1" in it && "review-rework ${again.id}" in it }
     }
@@ -205,7 +206,12 @@ class PushCheckTest {
         val result = push()
 
         assertThat(result.issues.map { it.kind }).containsExactly("commit-without-review-record")
-        assertThat(result.messages().single()).contains("full review of 136 changed lines", "$base..${commits[4]}")
+        assertThat(
+            result.issues
+                .single()
+                .message
+                .words()
+        ).containsSubsequence("full", "136", "$base..${commits[4]}")
     }
 
     @Test
@@ -282,7 +288,12 @@ class PushCheckTest {
         val result = push()
 
         assertThat(result.issues.map { it.kind }).containsExactly("commit-without-review-record")
-        assertThat(result.messages().single()).contains("short review of 1 changed lines", "$upstream..")
+        assertThat(
+            result.issues
+                .single()
+                .message
+                .words()
+        ).containsSubsequence("short", "1", "$upstream..${reviews.head()}")
     }
 
     @Test
@@ -337,7 +348,12 @@ class PushCheckTest {
         val merged = push()
 
         assertThat(squashed.issues).isEmpty()
-        assertThat(merged.messages().single()).contains("short review of 2 changed lines", "$upstream..")
+        assertThat(
+            merged.issues
+                .single()
+                .message
+                .words()
+        ).containsSubsequence("short", "2", "$upstream..${reviews.head()}")
     }
 
     @Test

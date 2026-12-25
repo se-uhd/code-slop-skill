@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -37,6 +38,8 @@ class CliTest {
         val terminal = Terminal(PrintStream(out), PrintStream(err), dir, ByteArrayInputStream(input.toByteArray()))
         return Cli(terminal).run(args.toList())
     }
+
+    private fun errors(): List<String> = err.toString().lines().filter { it.isNotBlank() }
 
     @Test
     fun `prints the version`() {
@@ -241,18 +244,20 @@ class CliTest {
                 run("install-vendored-copy", "--root", root, "--config", "vendor.toml")
             )
 
+        val files = arrayOf("code-slop.toml", "config/old.toml", "vendor.toml")
+        val keys = arrayOf("exemptions", "[markdown]", "files", "vendor")
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(
-            err
-                .toString()
-                .lines()
-                .filter { it.isNotBlank() }
-                .map { it.substringBefore(" has no setting") }
-        ).containsExactly(
-            "code-slop scan-tests: [unknown-setting] code-slop.toml",
-            "code-slop check-comments: [unknown-setting] code-slop.toml",
-            "code-slop scan-tests: [unknown-setting] config/old.toml: [markdown]",
-            "code-slop install-vendored-copy: [unknown-setting] vendor.toml"
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop scan-tests" to "unknown-setting",
+            "code-slop check-comments" to "unknown-setting",
+            "code-slop scan-tests" to "unknown-setting",
+            "code-slop install-vendored-copy" to "unknown-setting"
+        )
+        assertThat(errors().map { valuesIn(it, *files, *keys) }).containsExactly(
+            listOf("code-slop.toml", "exemptions"),
+            listOf("code-slop.toml", "exemptions"),
+            listOf("config/old.toml", "[markdown]", "files"),
+            listOf("vendor.toml", "vendor")
         )
     }
 
@@ -265,16 +270,12 @@ class CliTest {
         val exclude = run("scan-tests", "--root", repository.root.toString())
 
         assertThat(listOf(rules, exclude)).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(
-            err
-                .toString()
-                .lines()
-                .filter { it.isNotBlank() }
-                .map { it.substringBefore(" is ") }
-        ).containsExactly(
-            "code-slop scan-tests: [invalid-setting] rules",
-            "code-slop scan-tests: [invalid-setting] [tests.exclude] path"
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop scan-tests" to "invalid-setting",
+            "code-slop scan-tests" to "invalid-setting"
         )
+        assertThat(errors().map { valuesIn(it, "rules", "\"off\"", "[tests.exclude]", "path", "3") })
+            .containsExactly(listOf("rules", "\"off\""), listOf("[tests.exclude]", "path", "3"))
     }
 
     @Test
@@ -330,10 +331,8 @@ class CliTest {
         val code = run("check-files", "a\u0000b.md")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString().trim().lines())
-            .singleElement()
-            .asString()
-            .startsWith("code-slop check-files: [internal-error] ")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("code-slop check-files" to "internal-error")
         assertThat(out.toString()).isEmpty()
     }
 

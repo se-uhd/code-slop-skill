@@ -6,6 +6,10 @@ import de.seuhd.codeslop.cli.support.isolatedGit
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** The rule categories in the [lines] of a review plan. */
+fun categories(lines: List<String>): List<String> =
+    lines.single { it.startsWith("categories: ") }.removePrefix("categories: ").split(", ")
+
 /**
  * A repository with `[review] required = true` for the review record tests, with reports and review records. The
  * reports and the remotes are outside the repository.

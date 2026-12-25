@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.config
 
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -121,9 +122,11 @@ class ConfigTest {
         Files.writeString(root.resolve("code-slop.toml"), "name = 'root'\n")
 
         assertThat(Config.files(root)).containsExactly("code-slop.toml", "config/code-slop.toml")
-        assertThatThrownBy { Config.load(root) }
-            .isInstanceOf(ConfigException::class.java)
-            .hasMessageContaining("code-slop.toml and config/code-slop.toml")
+        assertThatThrownBy { Config.load(root) }.isInstanceOfSatisfying(ConfigException::class.java) { refused ->
+            assertThat(refused.kind).isEqualTo("several-configuration-files")
+            assertThat(valuesIn(refused.message, "2", "code-slop.toml", ".code-slop.toml", "config/code-slop.toml"))
+                .containsExactly("2", "code-slop.toml", "config/code-slop.toml")
+        }
     }
 
     @Test
@@ -133,9 +136,10 @@ class ConfigTest {
             "[exemptions]\nafter = ['ADR-\\d{3} ']\n[tests.searches]\ncalls = [\"verify_output\"]\n"
         )
 
-        val refused = runCatching { Config.load(root) }.exceptionOrNull()
-
-        assertThat(refused).isInstanceOf(ConfigException::class.java)
-        assertThat(refused?.message).contains("code-slop.toml", "exemptions", "[tests]", "searches")
+        assertThatThrownBy { Config.load(root) }.isInstanceOfSatisfying(ConfigException::class.java) { refused ->
+            assertThat(refused.kind).isEqualTo("unknown-setting")
+            assertThat(valuesIn(refused.message, "code-slop.toml", "exemptions", "[tests]", "searches"))
+                .containsExactly("code-slop.toml", "exemptions", "code-slop.toml", "[tests]", "searches")
+        }
     }
 }

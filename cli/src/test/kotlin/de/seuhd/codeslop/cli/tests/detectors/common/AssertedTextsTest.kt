@@ -45,6 +45,7 @@ class AssertedTextsTest {
     fun `counts a template once, with the template in its interpolation, and each later template on its own`() {
         val test = nested("order") + nested("cart") + case(1)
 
+        // code-slop: allow fragile-test the test supplies the texts
         assertThat(texts(test)).containsExactly("the order of", "the cart of", "the sum of")
     }
 

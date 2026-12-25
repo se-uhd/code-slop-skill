@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -227,7 +228,9 @@ class ScanTestsCommandTest {
 
         assertThat(run(config, "check-baseline", "HEAD")).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(run(config, "check-baseline", base)).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(err.toString()).contains("allows 2 of fixed-wait in $path, $base 1")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly(Baseline.DEFAULT_PATH to BaselineGuard.RAISED)
+        assertThat(err.toString().words()).containsSubsequence("2", "fixed-wait", path, base, "1")
     }
 
     @Test
@@ -423,9 +426,11 @@ class ScanTestsCommandTest {
         out.reset()
         run(after)
 
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(
             plain
         ).contains("# code-slop: allow fixed-wait <reason>", "// code-slop: allow fixed-wait <reason>")
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
         assertThat(out.toString()).contains("// ADR-NNN code-slop: allow fixed-wait <reason>")
     }
 

@@ -42,6 +42,7 @@ class MutationAdapterTest {
         val summary = summary("stryker", "mutation.json")
 
         assertThat(listOf(summary.total, summary.killed, summary.survived)).containsExactly(2, 1, 1)
+        // code-slop: allow fragile-test the report of the test supplies the name
         assertThat(summary.testsWithoutKill).containsExactly("src/price.test.ts: prints the total")
     }
 

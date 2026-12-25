@@ -35,8 +35,9 @@ class DetectorDocsTest {
                             .distinct()
                 }.filterValues { it.isNotEmpty() }
 
-        assertThat(reported).isNotEmpty()
-        assertThat(reported.filter { (head, rules) -> rules != listOf(head.substringAfter(": ")) }).isEmpty()
+        assertThat(reported).isNotEmpty().allSatisfy { head, rules ->
+            assertThat(rules).containsExactly(head.substringAfter(": "))
+        }
     }
 
     private fun heads(text: String): List<Pair<String, String>> {

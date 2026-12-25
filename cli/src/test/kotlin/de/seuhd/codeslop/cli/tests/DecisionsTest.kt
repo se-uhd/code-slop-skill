@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.check.Reasons
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -84,7 +85,9 @@ class DecisionsTest {
 
         assertThat(decisions.issues.map { it.path to it.kind })
             .containsExactly("code-slop.toml" to "setting-without-reason")
-        assertThat(decisions.issues.single().message).contains("min-words of fragile-test to 4")
+        assertThat(decisions.issues.map { it.message.words() }).satisfiesExactly(
+            { assertThat(it).containsSubsequence("[rules.fragile-test]", "min-words", "fragile-test", "4") }
+        )
         assertThat(decisions.notes).isEmpty()
     }
 

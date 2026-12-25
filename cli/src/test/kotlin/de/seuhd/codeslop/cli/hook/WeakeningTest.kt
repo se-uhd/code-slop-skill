@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.support.InstallLayout
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
+import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.vendored.VendoredCopy
@@ -437,7 +438,10 @@ class WeakeningTest {
 
         assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("gradle.properties")))
             .singleElement()
-            .satisfies({ assertThat(it.message).contains("mutationThreshold from 90.0 to 85.0") })
+            .satisfies({
+                assertThat(it.path to it.kind).isEqualTo("gradle.properties" to "lowered-threshold")
+                assertThat(it.message.words()).containsSubsequence("mutationThreshold", "90.0", "85.0")
+            })
     }
 
     @Test
@@ -450,7 +454,10 @@ class WeakeningTest {
 
         assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("build.gradle.kts")))
             .singleElement()
-            .satisfies({ assertThat(it.message).contains("minimum (2) from 0.7 to 0.6") })
+            .satisfies({
+                assertThat(it.path to it.kind).isEqualTo("build.gradle.kts" to "lowered-threshold")
+                assertThat(it.message.words()).containsSubsequence("violationRules.rule.minimum", "(2)", "0.7", "0.6")
+            })
     }
 
     @Test

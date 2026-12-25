@@ -18,9 +18,10 @@ class ScriptsTest {
 
     @Test
     fun `counts the words of Cyrillic, Greek, and Japanese texts`() {
-        assertThat(
+        val counts =
             listOf("Файл не найден на диске", "Το αρχείο λείπει", "ファイルがない", "a b", "x9 7 ?").map(Phrases::words)
-        ).containsExactly(5, 3, 4, 2, 1)
+
+        assertThat(counts).containsExactly(5, 3, 4, 2, 1)
     }
 
     @Test

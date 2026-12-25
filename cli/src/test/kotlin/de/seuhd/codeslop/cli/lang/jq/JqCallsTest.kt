@@ -17,32 +17,30 @@ class JqCallsTest {
 
     @Test
     fun `reads the filter, the options, and the directories of the calls of seuhd-infra, also over several lines`() {
+        val services = $$"include \"mac-report\"; .services = $services | report | .services"
+        val command = $$"include \"mac-report\";\n        {verb: \"brew\"} + $detail | command"
+        val report = "include \"mac-report\"; report"
         val text =
             $$"""
-            @test "the VM keeps the section" {
-                [ "$(jq -cS -L "$SOURCE_DIR/lib" --argjson services "$SECTION" \
-                    'include "mac-report"; .services = $services | report | .services' \
-                    "$SOURCE_DIR/tests/fixtures/mac-report.json")" = "$(sorted "$SECTION")" ]
-                [ "$(jq -cnS -L "$SOURCE_DIR/lib" --argjson detail "$DETAIL" 'include "mac-report";
-                    {verb: "brew"} + $detail | command')" = "$(sorted "$DETAIL")" ]
-                [ "$(sorted "$(jq -c -L "$SOURCE_DIR/lib" 'include "mac-report"; report' <<<"$REPORT")")" = x ]
-            }
-            """.trimIndent()
+            |@test "the VM keeps the section" {
+            |    [ "$(jq -cS -L "$SOURCE_DIR/lib" --argjson services "$SECTION" \
+            |        '$$services' \
+            |        "$SOURCE_DIR/tests/fixtures/mac-report.json")" = "$(sorted "$SECTION")" ]
+            |    [ "$(jq -cnS -L "$SOURCE_DIR/lib" --argjson detail "$DETAIL" '$$command')" = "$(sorted "$DETAIL")" ]
+            |    [ "$(sorted "$(jq -c -L "$SOURCE_DIR/lib" '$$report' <<<"$REPORT")")" = x ]
+            |}
+            """.trimMargin()
         val file = file(text)
 
         val calls = JqCalls.of(file)
 
-        assertThat(calls.map { filter(it) }).containsExactly(
-            $$"include \"mac-report\"; .services = $services | report | .services",
-            $$"include \"mac-report\";\n        {verb: \"brew\"} + $detail | command",
-            "include \"mac-report\"; report"
-        )
+        assertThat(calls.map { filter(it) }).containsExactly(services, command, report)
         assertThat(calls.map { it.options })
             .containsExactly(setOf("c", "S", "argjson"), setOf("c", "n", "S", "argjson"), setOf("c"))
         assertThat(calls.flatMap { it.libraries }.map { text.substring(it.start, it.end) }.distinct())
             .containsExactly($$"\"$SOURCE_DIR/lib\"")
         val program = calls.first().program
-        assertThat(text.substring(program.offset)).startsWith("include \"mac-report\"; .services")
+        assertThat(text.substring(program.offset)).startsWith(services)
         assertThat(calls.map { file.lineOf(it.command.start) }).containsExactly(2, 5, 7)
     }
 

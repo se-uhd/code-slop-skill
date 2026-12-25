@@ -48,18 +48,21 @@ class CommitHooksTest {
             }.finish(TIMEOUT_SECONDS)
     }
 
+    private fun commands(ended: Ended): List<List<String>> =
+        ended.output
+            .lines()
+            .filter(String::isNotBlank)
+            .map { it.split(' ') }
+
     @Test
     fun `commit-msg runs git-sumi, then an appended line after a passed check, and stops at a failed check`() {
         val passed = run("commit-msg", 0, APPENDED)
         val failed = run("commit-msg", 1, APPENDED)
 
         assertThat(passed.code).isZero()
-        assertThat(passed.output.lines().filter(String::isNotBlank)).containsExactly(
-            "mise exec -- git-sumi --config config/sumi.toml --file message",
-            "appended"
-        )
+        assertThat(commands(passed)).containsExactly(GIT_SUMI, listOf("appended"))
         assertThat(failed.code).isNotZero()
-        assertThat(failed.output).doesNotContain("appended")
+        assertThat(commands(failed)).containsExactly(GIT_SUMI)
     }
 
     @Test
@@ -67,7 +70,7 @@ class CommitHooksTest {
         val withoutBullets = run("commit-msg", 0, APPENDED, "fix: a change\n")
 
         assertThat(withoutBullets.code).isNotZero()
-        assertThat(withoutBullets.output).startsWith("mise exec -- git-sumi").doesNotContain("appended")
+        assertThat(commands(withoutBullets)).startsWith(GIT_SUMI).doesNotContain(listOf("appended"))
     }
 
     @Test
@@ -75,16 +78,16 @@ class CommitHooksTest {
         val built = run("post-commit", 0)
         val broken = run("post-commit", 1)
 
-        assertThat(built.output.lines().filter(String::isNotBlank)).containsExactly(
-            "mise exec -- gradle -q :cli:shadowJar",
-            "wrapper scan-commit-tests HEAD"
-        )
-        assertThat(broken.output).doesNotContain("wrapper")
+        val build = listOf("mise", "exec", "--", "gradle", "-q", ":cli:shadowJar")
+        assertThat(commands(built)).containsExactly(build, listOf("wrapper", "scan-commit-tests", "HEAD"))
+        assertThat(commands(broken)).containsExactly(build)
     }
 
     private companion object {
         const val TIMEOUT_SECONDS = 60L
         const val APPENDED = "echo appended\n"
         const val MESSAGE = "fix: a change\n\n- Change a line.\n"
+        val GIT_SUMI =
+            listOf("mise", "exec", "--", "git-sumi", "--config", "config/sumi.toml", "--file", "message")
     }
 }

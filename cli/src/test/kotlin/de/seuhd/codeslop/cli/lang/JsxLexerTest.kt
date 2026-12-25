@@ -25,13 +25,20 @@ class JsxLexerTest {
         )
     }
 
+    private fun blanked(
+        text: String,
+        vararg parts: String
+    ): String = parts.fold(text) { rest, part -> rest.replace(part, " ".repeat(part.length)) }
+
     @Test
     fun `blanks the text of an element, so that neither an apostrophe opens a string nor a closing tag a regex`() {
-        val parts = lex("render(<p>it's</p>); f() // after\n")
+        val text = "render(<p>it's</p>); f() // after\n"
+
+        val parts = lex(text)
 
         assertThat(parts.comments).containsExactly("// after")
         assertThat(parts.strings).isEmpty()
-        assertThat(parts.code).isEqualTo("render(<p>    </p>); f()         \n")
+        assertThat(parts.code).isEqualTo(blanked(text, "it's", "// after"))
     }
 
     @Test
@@ -45,10 +52,12 @@ class JsxLexerTest {
 
     @Test
     fun `reads nested elements, fragments, and expressions in the children, where a comment marker is text`() {
-        val parts = lex("x = <><ul>{items.map((i) => <li key={i}>{i} // text</li>)}</ul>{/* note */}</> // after\n")
+        val text = "x = <><ul>{items.map((i) => <li key={i}>{i} // text</li>)}</ul>{/* note */}</> // after\n"
+
+        val parts = lex(text)
 
         assertThat(parts.comments).containsExactly("/* note */", "// after")
-        assertThat(parts.code).contains("<li key={i}>{i}        </li>").doesNotContain("text")
+        assertThat(parts.code).isEqualTo(blanked(text, "// text", "/* note */", "// after"))
     }
 
     @Test
@@ -86,7 +95,7 @@ class JsxLexerTest {
     fun `reads a less-than sign that does not start an element as a symbol`(text: String) {
         val parts = lex(text)
 
-        assertThat(parts.code).isEqualTo(text.replace("// c", "    "))
+        assertThat(parts.code).isEqualTo(blanked(text, "// c"))
         assertThat(parts.comments).containsExactly("// c")
     }
 

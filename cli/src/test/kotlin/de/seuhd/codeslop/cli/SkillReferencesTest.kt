@@ -26,8 +26,7 @@ class SkillReferencesTest {
     fun `a reference of more than 100 lines lists each of its sections above the first one`() {
         val long = references().filter { it.readLines().size > CONTENTS_LINES }
 
-        assertThat(long).isNotEmpty()
-        assertThat(long).allSatisfy { path ->
+        assertThat(long).isNotEmpty().allSatisfy { path ->
             val lines = path.readLines()
             val first = lines.indexOfFirst { it.startsWith("## ") }
             val top = lines.take(first).joinToString(" ").replace(WHITESPACE, " ")

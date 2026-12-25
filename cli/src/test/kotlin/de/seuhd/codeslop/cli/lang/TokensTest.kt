@@ -79,10 +79,14 @@ class TokensTest {
     fun `pairs the brackets and splits the arguments at the commas outside nested brackets`() {
         val tokens = file("kotlin", "f(a, g(b, c), [d, e])").tokens
 
-        val arguments = tokens.arguments(1).map { tokens.render(it) }
+        val arguments = tokens.arguments(1).map { range -> range.map { tokens[it].text } }
 
         assertThat(tokens.partner(1)).isEqualTo(tokens.size - 1)
-        assertThat(arguments).containsExactly("a", "g ( b , c )", "[ d , e ]")
+        assertThat(arguments).containsExactly(
+            listOf("a"),
+            listOf("g", "(", "b", ",", "c", ")"),
+            listOf("[", "d", ",", "e", "]")
+        )
     }
 
     @Test

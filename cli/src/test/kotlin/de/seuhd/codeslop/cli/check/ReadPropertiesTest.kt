@@ -52,7 +52,8 @@ class ReadPropertiesTest {
 
         assertThat(languages.map { it.exampleTestPath })
             .containsExactly("test_example.py", "src/test/kotlin/ExampleTest.kt", null)
-        assertThat(languages.map { it.names }).allSatisfy { assertThat(it).isNotEmpty() }
+        assertThat(languages.map { it.names })
+            .containsExactly(listOf("Python"), listOf("Kotlin"), listOf("applescript"))
         val plain =
             object : LanguageAdapter {
                 override val id = "plain"

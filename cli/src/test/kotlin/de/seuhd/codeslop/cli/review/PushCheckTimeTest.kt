@@ -51,7 +51,7 @@ class PushCheckTimeTest {
 
         assertThat(refused.issues.map { it.path to it.kind }).containsExactly(REF to "commit-without-review-record")
         assertThat(refused.issues.single().message).contains("$base..${commits.last()}")
-        assertThat(record.id).isNotNull()
+        assertThat(record.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(commits.last())}")
         assertThat(passed.issues).isEmpty()
         assertThat(places(passed.notes)).containsExactly(REF to "reviewed-push")
         assertThat(listOf(refusedProcesses, passedProcesses)).allSatisfy {

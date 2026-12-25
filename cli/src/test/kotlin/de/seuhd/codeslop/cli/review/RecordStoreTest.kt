@@ -60,7 +60,7 @@ class RecordStoreTest {
 
         assertThat(store.all().second).isEmpty()
         assertThat(pass.result.issues).isEmpty()
-        assertThat(pass.id).isNotNull()
+        assertThat(pass.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(fix)}")
     }
 
     @Test
@@ -79,8 +79,10 @@ class RecordStoreTest {
         val next = reviews.record(base, head)
 
         val names = Files.list(state).use { files -> files.map { "${it.fileName}" }.toList() }
-        assertThat(left).isNotEmpty()
-        assertThat(next.id).isNotNull()
+        val (records, invalid) = RecordStore(Trees(reviews.root)).all()
+        assertThat(left).hasSize(1)
+        assertThat(records.map { it.id }).endsWith(next.id)
+        assertThat(invalid).isEmpty()
         assertThat(names).noneMatch(temporary)
     }
 

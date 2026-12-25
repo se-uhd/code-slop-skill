@@ -30,8 +30,11 @@ class StatementScopeTest {
 
     @Test
     fun `ends at a bracket without a partner and at the end of the file`() {
-        assertThat(covered("a_test.go", comment + "if x {\n\tsleep()\n")).containsExactly(1, 2)
-        assertThat(covered("a_test.go", comment + "sleep() ||\n")).containsExactly(1, 2)
+        val open = comment + "if x {\n\tsleep()\n"
+        val last = comment + "sleep() ||\n"
+
+        assertThat(covered("a_test.go", open)).containsExactly(1, 2)
+        assertThat(covered("a_test.go", last)).containsExactly(1, 2)
     }
 
     @Test

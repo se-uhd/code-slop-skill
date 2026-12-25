@@ -28,11 +28,8 @@ class MutationPackagesTest {
                 paths.filter { it.toString().endsWith(".kt") }.toList()
             }
 
-        val adapters = imports(sources.resolve("Main.kt"), ADAPTER)
-        val commandLine = mutation.flatMap { imports(it, COMMAND_LINE) }
-
-        assertThat(mutation).isNotEmpty()
-        assertThat(adapters + commandLine).isEmpty()
+        assertThat(imports(sources.resolve("Main.kt"), ADAPTER)).isEmpty()
+        assertThat(mutation).isNotEmpty().allSatisfy { assertThat(imports(it, COMMAND_LINE)).isEmpty() }
     }
 
     private companion object {

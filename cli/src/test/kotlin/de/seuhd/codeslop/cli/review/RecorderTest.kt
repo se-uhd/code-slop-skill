@@ -67,7 +67,7 @@ class RecorderTest {
 
         val outcome = old.record(base, head)
 
-        assertThat(outcome.id).isNotNull()
+        assertThat(outcome.id).isEqualTo("${old.tree(base)}-${old.tree(head)}")
     }
 
     @Test
@@ -116,7 +116,7 @@ class RecorderTest {
         val untracked = reviews.record(worktree, ReviewRange.WORKTREE, ReviewRecord.SHORT)
 
         assertThat(small.result.issues).isEmpty()
-        assertThat(small.id).isNotNull()
+        assertThat(small.id).isEqualTo("${exempt.tree(base)}-${exempt.tree(head)}")
         assertThat(
             untracked.result.issues
                 .single()
@@ -187,7 +187,7 @@ class RecorderTest {
         val over = reviews.record(small, large, ReviewRecord.FOLLOW_UP, closed, follow.id)
         val again = reviews.record(small, large, ReviewRecord.FULL, closed, follow.id)
 
-        assertThat(follow.id).isNotNull()
+        assertThat(follow.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(small)}")
         assertThat(over.id).isNull()
         assertThat(over.result.issues.map { it.path to it.kind })
             .containsExactly("--type" to "follow-up-over-line-limit")
@@ -222,15 +222,12 @@ class RecorderTest {
         val commit = reviews.commit("src/app.sh", "echo two\n")
         val committed = reviews.record(ref, commit, ReviewRecord.FOLLOW_UP, closed, full.id)
 
-        assertThat(listOf(worktree, committed)).allSatisfy {
-            assertThat(it.result.issues).isEmpty()
-            assertThat(it.id).isNotNull()
-        }
-        assertThat(after.lines).contains(
-            "lines: 2",
-            "type: follow-up",
-            "categories: functional-correctness, robustness, root-cause, tests"
-        )
+        assertThat(listOf(worktree, committed).flatMap { it.result.issues }).isEmpty()
+        assertThat(listOf(worktree.id, committed.id))
+            .containsExactly("${full.id}-2", "${reviews.tree(base)}-${reviews.tree(commit)}")
+        assertThat(after.lines).contains("lines: 2", "type: follow-up")
+        assertThat(categories(after.lines))
+            .containsExactly("functional-correctness", "robustness", "root-cause", "tests")
         assertThat(plain.lines).contains("lines: 151", "type: full")
     }
 

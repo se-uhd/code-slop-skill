@@ -88,7 +88,11 @@ class CommentLineLengthTest {
             "#!/bin/sh\nx=1\n# Constraint: https://example.org/limits/of/the/api reason\n\ny=2\n" +
                 "# External: https://example.org/limits/of/the/api reason\n\nz=3\n"
 
-        assertThat(long(LIMITED + "external-prefix = \"Constraint: \"\n", "a.sh" to script)).containsExactly("a.sh:6")
+        val defaults = long(LIMITED, "a.sh" to script)
+        val constraint = long(LIMITED + "external-prefix = \"Constraint: \"\n", "a.sh" to script)
+
+        assertThat(defaults).containsExactly("a.sh:3")
+        assertThat(constraint).containsExactly("a.sh:6")
     }
 
     @Test
