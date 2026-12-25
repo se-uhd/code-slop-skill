@@ -71,9 +71,9 @@ The maintainer chose commonmark-java on 2026-12-23 and rejected the other two op
   heading `### I<n>. <title>` outside a list and a quote. The body of a finding ends at the next heading.
 * A field line is a line of a paragraph at any depth of the body, in a list item or a quote included. A second line of
   a field in one body is refused as `duplicate-issue-field`, and a field line outside a body as `field-outside-issue`.
-  A regular expression still decides the text of a field line, because CommonMark has no fields. The field name may
-  be plain, bold or italic with `*` or `_`, in a code span, or in an HTML tag such as `<b>`, with the colon inside or
-  outside the markup.
+  A regular expression finds the field name in the text of the line without its markup, because CommonMark has no
+  fields. The name may be plain, bold, italic, in a code span, or in an HTML tag, with the colon inside or outside the
+  markup.
 * A fenced or an indented code block holds no heading and no field line. A fenced block without a closing fence is
   refused as `unclosed-fence`, also where CommonMark ends it at the end of the document or of its list item.
 * A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or a

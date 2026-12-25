@@ -9,8 +9,8 @@ java-target = "25"
 kotlin = "2.5.0"
 junit = "6.1.3"
 assertj = "3.27.7"
-# The CommonMark parser with which write-review-record reads the headings, the lists, and the code blocks of a review
-# report (ADR 030).
+# The CommonMark parser with which write-review-record reads a review report (ADR 030), and with which check-markdown
+# and check-comments find the headings and the code blocks of a document (ADR 031).
 commonmark = "0.33.0"
 # The YAML parser of the tests that read the front matter of the skills and the detekt configuration of the Kotlin
 # comment profile. The build-logic of coffee-kitty and campus-coffee-consumption, which check-markdown replaces, used

@@ -5,7 +5,7 @@ import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.InlineParser
 import org.commonmark.parser.Parser
 
-/** The nodes of a Markdown text, as commonmark-java parses it, each with its lines and columns (ADR 030). */
+/** The nodes of a Markdown text, as commonmark-java parses it, each with its lines and columns (ADR 030, ADR 031). */
 object CommonMark {
     private val PARSER = Parser.builder().includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).build()
     private val BLOCK_PARSER =

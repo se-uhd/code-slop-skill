@@ -14,6 +14,8 @@ of the commands, the hooks, the vendored copy, and the review records.
   such as in the build and in CI. Vale checks the word limits that `check-markdown` checked
   ([Markdown files and comments](#markdown-files-and-comments)).
 
+- Set detekt to 2.0.0-alpha.8 in a build that loads `code-slop-detekt`, which is built with this version.
+
 ## Configuration file and keys
 
 - Move the configuration file `.claude/code-slop/code-slop.toml` to `code-slop.toml`, `.code-slop.toml`, or
@@ -173,6 +175,8 @@ of the commands, the hooks, the vendored copy, and the review records.
 - `CodeSlop.ListItemWords` applies to every release of the changelog. Put the line
   `<!-- vale CodeSlop.ListItemWords = NO -->` below the heading of the release that `last-unchecked-release` names, so
   that the older bullets keep their length.
+- Write the anchor of GitHub in a comment that refers to a heading with a link, an image, an emoji, or emphasis in `_`,
+  such as `docs/use.md#use-of-git` for `## Use of [git](git.md)`.
 - In `[comments] rules`, `comment-is-a-reference` and `short-reference` replace `comment-is-a-pointer` and
   `short-pointer`.
 - A comment `code-slop: follows <path>#<function> sha256:<hash>` is plain comment text, and `scan-tests` no longer

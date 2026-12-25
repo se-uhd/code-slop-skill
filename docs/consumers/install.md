@@ -51,11 +51,12 @@ dependencyResolutionManagement {
 ```
 
 A build task then runs `codeSlop.cli` with `JavaExec`, and detekt loads `codeSlop.detekt` with `detektPlugins`. The
-regular expression `pin` accepts both TOML quote styles and the keys in any order. It reads only an inline table in
+build needs the version of detekt that the changelog names for the release of `code-slop-detekt`. The regular
+expression `pin` accepts both TOML quote styles and the keys in any order. It reads only an inline table in
 `mise.toml`. The wrapper script also reads the other mise configuration files and a table
 `[tools."http:code-slop-cli"]`
-([Run a check from a script or a Git hook](agent-clients.md#run-a-check-from-a-script-or-a-git-hook)), so a
-repository that pins the version in such a place must adapt the expression.
+([Run a check from a script or a Git hook](agent-clients.md#run-a-check-from-a-script-or-a-git-hook)), so a repository
+that pins the version in such a place must adapt the expression.
 
 The pattern of the Ivy repository contains the classifier, so IntelliJ, when it looks for a sources jar, requests a file
 that the release does not have. Without the classifier, the request would return the jar under the name of the sources

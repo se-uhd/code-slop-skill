@@ -188,6 +188,39 @@ class StructureTest {
         assertThat(check(adr("Accepted", 2, context = "$context\n\n## Text"))).containsExactly("section-out-of-order")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = [" ## Context ", "## Context ##", "Context\n---"])
+    fun `finds a heading in each form of CommonMark`(heading: String) {
+        val lines = ADR.flatMap { if (it == "## Context") heading.lines() else listOf(it) }
+
+        assertThat(check(lines)).isEmpty()
+        assertThat(check(lines + listOf("", "Another title", "==="))).containsExactly(TITLE)
+        assertThat(AdrStructure(lines, settings).check("doc/adr/002-two.md", ADR, adrs)).isEmpty()
+    }
+
+    @Test
+    fun `reads the status below an underlined heading`() {
+        val underlined = AdrStructure("# Title\n\nStatus\n---\n\nAccepted/Rejected".lines(), settings)
+        val records = listOf("Accepted", "Approved").map { "# Title\n\nStatus\n---\n\n$it".lines() }
+
+        assertThat(records.map { lines -> underlined.check("doc/adr/002-two.md", lines, adrs).map { it.kind } })
+            .containsExactly(emptyList(), listOf("unknown-status"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "<details>\n<summary>Script</summary>\n```sh\n# Print the date\n## Text\n```\n</details>",
+            "<div>\n## Text\n</div>",
+            "    # Print the date\n    ## Text",
+            "#1 is the first issue."
+        ]
+    )
+    fun `takes no line of an HTML block, of indented code, or of a paragraph for a heading`(context: String) {
+        assertThat(check(adr("Accepted", 2, context = context))).isEmpty()
+        assertThat(check(adr("Accepted", 2, context = "$context\n\n## Text"))).containsExactly("section-out-of-order")
+    }
+
     @Test
     fun `without a maximum of options, the message names the minimum`() {
         val open = AdrStructure(template, AdrSettings("doc/adr/template.md", 2))

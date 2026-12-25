@@ -333,16 +333,46 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
+    @CsvSource("*, major", "`, incomplete-issue@3", "<b>, major")
+    fun `reads a line with a field name and 100,000 marks after it`(
+        markup: String,
+        expected: String
+    ) {
+        val severity = "Severity${markup.repeat(LONG)}: major"
+        val report = ReportIssues.ofReport("## 3. Issues\n\n### I1. A\n\n$severity\nFiles: a.kt:1\nStatus: open\n")
+
+        assertThat(report.issues.map { it.severity } + report.rows()).containsExactly(expected)
+    }
+
+    @ParameterizedTest
     @ValueSource(
-        strings = ["`%s:` %s", "`%s`: %s", "**`%s:`** %s", "* `%s`: %s", "<b>%s:</b> %s", "<b>%s</b>: %s"]
+        strings = [
+            "%s: %s",
+            "**%s:** %s",
+            "__%s__: %s",
+            "`%s:` %s",
+            "`%s`: %s",
+            "``%s:`` %s",
+            "**`%s:`** %s",
+            "* `%s`: %s",
+            "<b>%s:</b> %s",
+            "<b>%s</b>: %s",
+            "<B>%s:</B> %s",
+            "<b style=\"color:red\">%s:</b> %s",
+            "%s&#58; %s"
+        ]
     )
-    fun `reads a field with its name in a code span or an HTML tag`(form: String) {
+    fun `reads a field with markup around its name, in a finding and outside each finding`(form: String) {
         val fields = listOf("Severity" to "major", "Files" to "a.kt:1", "Status" to "open")
         val lines = fields.joinToString("\n") { [name, value] -> form.format(name, value) }
+        val finding = ReportIssues.ofReport("## 3. Issues\n\n### I1. Title\n\n$lines\n")
         val report = ReportIssues.ofReport("## 3. Issues\n\n### I1. Title\n\n$lines\n\n**I2. Title**\n\n$lines\n")
 
+        assertThat(finding.rows()).isEmpty()
+        assertThat(finding.issues)
+            .containsExactly(ReportIssue("I1", "Title", "major", listOf(Place("a.kt", 1)), ReportIssues.OPEN))
         assertThat(report.issues).isEmpty()
-        assertThat(report.rows()).contains("$REPEATED@11", "$REPEATED@12", "$REPEATED@13")
+        assertThat(report.rows()).containsExactly("$REPEATED@11", "$REPEATED@12", "$REPEATED@13")
     }
 
     @ParameterizedTest
@@ -363,7 +393,7 @@ class ReportIssuesTest {
 
     @Test
     fun `refuses a field in an HTML block`() {
-        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n<b>Status:</b> open\n</div>\n")
+        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n<b class=\"x\">Status:</b> open\n</div>\n")
 
         assertThat(report.rows()).containsExactly("$FIELD@4")
     }
@@ -372,5 +402,6 @@ class ReportIssuesTest {
         const val REPEATED = "duplicate-issue-field"
         const val FIELD = "field-outside-issue"
         const val HEADING = "unrecognized-issue-heading"
+        const val LONG = 100_000
     }
 }

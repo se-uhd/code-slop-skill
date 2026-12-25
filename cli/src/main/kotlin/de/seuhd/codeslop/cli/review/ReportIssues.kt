@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.util.CommonMark
 import de.seuhd.codeslop.cli.util.CommonMark.children
 import de.seuhd.codeslop.cli.util.CommonMark.descendants
+import org.commonmark.node.Code
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.Heading
 import org.commonmark.node.HtmlBlock
@@ -11,6 +12,7 @@ import org.commonmark.node.ListItem
 import org.commonmark.node.Node
 import org.commonmark.node.Paragraph
 import org.commonmark.node.SourceSpan
+import org.commonmark.node.Text
 
 /**
  * A place that a finding names: a file, and its first and last line, or no lines for the whole file. A review record
@@ -187,11 +189,8 @@ class ReportIssues private constructor(
             private fun fields(node: Node): List<Field> =
                 when (node) {
                     is Paragraph -> {
-                        joined(node).mapNotNull { [line, text] ->
-                            field(text)?.let {
-                                val value = it.groupValues[2].trim().ifEmpty { below(node, line) }
-                                Field(it.groupValues[1], value, line)
-                            }
+                        joined(node).map { field ->
+                            Field(field.name, field.value.trim().ifEmpty { below(node, field.line) }, field.line)
                         }
                     }
 
@@ -221,18 +220,21 @@ class ReportIssues private constructor(
                 return spans.filter { it.lineIndex >= line }.joinToString(" ") { source(it).trim() }
             }
 
-            private fun joined(paragraph: Paragraph): List<Pair<Int, String>> {
-                val joined = mutableListOf<Pair<Int, String>>()
+            private fun joined(paragraph: Paragraph): List<Field> {
+                val leaves = descendants(paragraph).filter { it is Text || it is Code }
+                val texts = leaves.groupBy({ it.sourceSpans.firstOrNull()?.lineIndex }, ::text)
+                val joined = mutableListOf<Field?>()
                 paragraph.sourceSpans.forEach { span ->
                     val text = source(span)
-                    val field = field(text) != null
-                    if (joined.isNotEmpty() && !field && CONTINUATION.containsMatchIn(lines[span.lineIndex])) {
-                        joined[joined.lastIndex] = joined.last().let { it.first to "${it.second} ${text.trim()}" }
+                    val field = field(texts[span.lineIndex].orEmpty().joinToString(""), text, span.lineIndex + 1)
+                    if (field == null && joined.isNotEmpty() && CONTINUATION.containsMatchIn(lines[span.lineIndex])) {
+                        val last = joined.removeLast()
+                        joined += last?.let { Field(it.name, "${it.value} ${text.trim()}", it.line) }
                     } else {
-                        joined += span.lineIndex + 1 to text
+                        joined += field
                     }
                 }
-                return joined
+                return joined.filterNotNull()
             }
 
             private fun read(
@@ -300,7 +302,17 @@ class ReportIssues private constructor(
             }
         }
 
-        private fun field(line: String): MatchResult? = FIELD.matchEntire(line) ?: SPAN_FIELD.matchEntire(line)
+        private fun text(leaf: Node): String = if (leaf is Code) "`${leaf.literal}`" else (leaf as Text).literal
+
+        private fun field(
+            text: String,
+            source: String,
+            line: Int
+        ): Field? {
+            val match = FIELD.matchEntire(text) ?: SPAN_FIELD.matchEntire(text) ?: return null
+            val value = VALUE.find(source)?.groupValues?.get(1) ?: match.groupValues[2]
+            return Field(match.groupValues[1], value, line)
+        }
 
         private fun value(field: Field): String = field.value.lowercase().trimEnd('.')
 
@@ -313,14 +325,14 @@ class ReportIssues private constructor(
             line: Int,
             text: String
         ): Issue? {
-            val field = field(text)
+            val field = field(text.replace(TAG, ""), text, line)
             return when {
                 HEADING_LINE.containsMatchIn(text) -> {
                     problem(STRAY_HEADING, line, "the heading line \"${text.trim()}\" of an HTML block is no finding")
                 }
 
                 field != null -> {
-                    outside(line, field.groupValues[1])
+                    outside(line, field.name)
                 }
 
                 else -> {
@@ -348,10 +360,12 @@ class ReportIssues private constructor(
         private val ISSUE = Regex("""(I\d+)\.[ \t]+(.+)""")
         private val HEADING_LINE = Regex("""^ {0,3}#{1,6}(?:[ \t]|$)""")
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
-        private const val START = """[\s>*+-]*"""
+        private const val START = """[\s>*_+-]*"""
         private const val NAME = "(Severity|Files|Status)"
-        private const val MARKUP = """(?:[*_]|</?[a-z]+>){0,3}"""
-        private val FIELD = Regex("""$START$MARKUP$NAME$MARKUP:$MARKUP\s*(.*)""")
-        private val SPAN_FIELD = Regex("""$START$MARKUP`$NAME(?:`$MARKUP:|:`)$MARKUP+(?![,;.)])\s*(.*)""")
+        private const val MARKUP = "(?:[*_`]|<[^<>]*>)*+"
+        private val TAG = Regex("<[^<>]*>")
+        private val FIELD = Regex("""$START$NAME[*_]*:\s*(.*)""")
+        private val SPAN_FIELD = Regex("""$START`$NAME(?:`[*_]*:|:`)(?![,;.)])\s*(.*)""")
+        private val VALUE = Regex("""(?:Severity|Files|Status)$MARKUP:(?:$MARKUP(?=\s|$))?\s*(.*)""")
     }
 }

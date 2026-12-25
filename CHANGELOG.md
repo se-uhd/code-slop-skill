@@ -18,8 +18,8 @@ in the README. Every release is also a Git tag.
 - `GLOSSARY.md` has a section of terms that ai-slop-skill and code-slop share. The original of this section is in
   `GLOSSARY.md` of ai-slop-skill.
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
-- `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0. A build that uses
-  `code-slop-detekt` needs this version of detekt.
+- Breaking: `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0. A build that
+  uses `code-slop-detekt` needs this version of detekt.
 - The rule `workaround` accepts a limit of a tool as the reason for a workaround or a disabled inspection only when the
   newest release of the tool still has the limit.
 - The reviewers of a change test each reason that it gives for a workaround.
@@ -28,8 +28,12 @@ in the README. Every release is also a Git tag.
 
 - `check-markdown` finds the code blocks as CommonMark does, such as a block whose fence is longer than a fence in it.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
-- `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
+- `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one, and no longer reads a
+  line in an HTML block or in indented code as a heading.
+- Breaking: `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
   `use-of-git` for `## Use of [git](git.md)`.
+- Breaking: `check-comments` leaves the text of an image out of the anchor of a heading, and keeps the hyphen next to an
+  emoji, as in `-installation`.
 - `write-review-record` reads a field of a finding whose name is in a code span or an HTML tag, such as
   `` `Severity:` major ``.
 - `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and

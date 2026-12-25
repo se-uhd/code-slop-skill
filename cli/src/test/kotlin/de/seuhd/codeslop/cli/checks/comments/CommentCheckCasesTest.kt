@@ -142,10 +142,19 @@ class CommentCheckCasesTest {
             |Two
             |lines
             |---
+            |## 📦 Installation
+            |## Build [![status](https://ci/b.svg)](https://ci)
             """.trimMargin()
 
         assertThat(CommentRules.slugs(markdown))
-            .containsExactly("mail-paste", "mail-paste-1", "code_a-and-emph-of-a-link", "two-lines")
+            .containsExactly(
+                "mail-paste",
+                "mail-paste-1",
+                "code_a-and-emph-of-a-link",
+                "two-lines",
+                "-installation",
+                "build-"
+            )
     }
 
     @Test

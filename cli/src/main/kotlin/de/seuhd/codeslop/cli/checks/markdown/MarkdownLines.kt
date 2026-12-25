@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.util.CommonMark
 import org.commonmark.node.Code
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.Heading
+import org.commonmark.node.Image
 import org.commonmark.node.Node
 import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.Text
@@ -15,33 +16,50 @@ class MarkdownLines(
     private val frontMatterEnd =
         if (lines.firstOrNull() == "---") lines.drop(1).indexOf("---").let { if (it < 0) 0 else it + 2 } else 0
     private val markdown = (List(frontMatterEnd) { "" } + lines.drop(frontMatterEnd)).joinToString("\n")
+    private val blocks = CommonMark.blocks(markdown)
     private val code =
         CommonMark
-            .descendants(CommonMark.blocks(markdown))
+            .descendants(blocks)
             .filterIsInstance<FencedCodeBlock>()
-            .flatMap { it.sourceSpans }
-            .map { it.lineIndex }
+            .flatMap(::linesOf)
             .toSet()
+    private val titles = CommonMark.children(blocks).filterIsInstance<Heading>().associateBy { linesOf(it).first }
+    private val underlines = titles.values.flatMap { linesOf(it).drop(1) }.toSet()
 
     /** Returns the index and the text of each line outside the front matter, code blocks, tables, and link targets. */
     fun prose(): List<Pair<Int, String>> =
         text().filter { [_, line] -> !line.trimStart().startsWith("|") && !LINK_TARGET.matches(line) }
 
-    /** Returns the index and text of each line outside the front matter and the fenced code blocks, tables included. */
+    /**
+     * Returns the index and text of each line outside the front matter and code blocks, tables included. Each heading
+     * has the form `## Title`, and a `\` stands before each other line that starts with `#`.
+     */
     fun text(): List<Pair<Int, String>> =
         lines
             .withIndex()
             .drop(frontMatterEnd)
-            .filter { it.index !in code }
-            .map { it.index to it.value }
+            .filter { it.index !in code && it.index !in underlines }
+            .map { [index, line] -> index to (titles[index]?.let { title(it, line) } ?: escaped(line)) }
 
     /** Returns the text of each heading without its markup, such as `Use of git` for `## Use of [git](a.md)`. */
     fun headings(): List<String> =
         CommonMark
             .descendants(CommonMark.parse(markdown))
             .filterIsInstance<Heading>()
-            .map { heading -> CommonMark.descendants(heading).joinToString("", transform = ::plain) }
-            .toList()
+            .map { heading ->
+                val nodes = CommonMark.descendants(heading).toList()
+                val alternatives = nodes.filterIsInstance<Image>().flatMap(CommonMark::descendants).toSet()
+                nodes.filterNot { it in alternatives }.joinToString("", transform = ::plain)
+            }.toList()
+
+    private fun linesOf(block: Node): IntRange = block.sourceSpans.first().lineIndex..block.sourceSpans.last().lineIndex
+
+    private fun title(
+        heading: Heading,
+        line: String
+    ): String = "#".repeat(heading.level) + " " + line.replace(MARKS, "").trim()
+
+    private fun escaped(line: String): String = if (line.trimStart().startsWith("#")) "\\$line" else line
 
     private fun plain(node: Node): String =
         when (node) {
@@ -53,6 +71,7 @@ class MarkdownLines(
 
     companion object {
         val LINK_TARGET = Regex("""^\[[^]]+]: \S+$""")
+        private val MARKS = Regex("""^\s*#+(?=\s|$)|(?<=\s)#+\s*$""")
 
         /** Splits [text] into lines as `File.readLines` of Kotlin does, which the Gradle tasks used. */
         fun split(text: String): List<String> = text.lines().let { if (it.last().isEmpty()) it.dropLast(1) else it }

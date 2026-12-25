@@ -228,7 +228,6 @@ class CommentRules(
                         heading
                             .lowercase()
                             .replace(NOT_SLUG, "")
-                            .trim()
                             .replace(SPACE, "-")
                     val count = seen.getOrDefault(base, 0)
                     seen[base] = count + 1

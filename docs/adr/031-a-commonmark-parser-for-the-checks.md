@@ -43,12 +43,18 @@ jar already holds the parser.
 
 * `MarkdownLines` leaves out the lines of each fenced code block of the parser. It parses only the blocks of the file,
   because the nodes of a line with 2,000,000 brackets need more memory than the JVM of the tests has.
-* `CommentRules.slugs` takes each heading and its text without the markup from the parser.
+* `AdrStructure` gets each heading of the parser in the form `## Title`, also one that is indented by up to 3 spaces,
+  closed with `#`, or underlined with `=` or `-`. A line in an HTML block or in indented code is no heading.
+* `ChangelogStructure` compares each line with the one form that the check accepts for it, such as
+  `## [1.0.0] - 2026-12-25`, so it needs no parser.
+* `CommentRules.slugs` takes each heading and its text from the parser, without the markup and without the text of an
+  image.
 * `CommonMark` holds the parser for these two readers and for `ReportIssues`.
 
 ## Consequences
 
 * A repository can get a finding of `check-markdown` that a misread code block hid before.
 * A reference of a comment to a heading with a link or with emphasis in `_` now needs the anchor of GitHub.
-* `AdrStructure` still finds the headings, the bullets, and the HTML comments of an ADR by the start of a line, so it
-  does not read a heading that is underlined with `=` or `-`.
+* CommonMark reads a line of text directly above `---` as a heading, so an ADR with such a line can get the finding
+  `section-out-of-order`.
+* `AdrStructure` finds the bullets and the HTML comments of an ADR by the start of a line.
