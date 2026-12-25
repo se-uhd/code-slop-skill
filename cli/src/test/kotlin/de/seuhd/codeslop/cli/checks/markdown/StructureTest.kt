@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
@@ -126,13 +127,16 @@ class StructureTest {
     }
 
     @Test
-    fun `an underlined version heading fails, except in an unchecked release`() {
+    fun `a version heading in another form fails, except an underlined or an indented one in an unchecked release`() {
         val underlined = arrayOf("[1.0.0] - 2026-01-01", "---")
 
         assertThat(changelog(*underlined)).containsExactly("CHANGELOG.md:3 malformed-version-heading")
         assertThat(changelog("[1.0.0] - 2026-01-01", "The first", "---"))
             .containsExactly("CHANGELOG.md:3 malformed-version-heading")
         assertThat(changelog("## [1.1.0] - 2026-02-01", "", *underlined, lastUncheckedRelease = "1.1.0")).isEmpty()
+        assertThat(changelog(*underlined, "Text", " ## 0.9.0", "Text", lastUncheckedRelease = "1.0.0")).isEmpty()
+        assertThat(changelog(" ## [1.0.0] - 2026-01-01", "Text", "## 0.9.0", "Text", lastUncheckedRelease = "1.0.0"))
+            .containsExactly("CHANGELOG.md:5 malformed-version-heading")
     }
 
     @Test
@@ -142,6 +146,25 @@ class StructureTest {
 
         assertThat(changelog("<!--", *template, "-->", *release)).isEmpty()
         assertThat(changelog("```markdown", *template, "```", *release)).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["<!-- The format", "```markdown", "<details>", "<br>"])
+    fun `reads the versions after a block that no line closes`(line: String) {
+        assertThat(changelog(line, "## 1.0.0", "### Added"))
+            .containsExactly("CHANGELOG.md:4 malformed-version-heading", "CHANGELOG.md:6 empty-section")
+    }
+
+    @ParameterizedTest
+    @CsvSource("<!--, -->", "```, ```")
+    fun `a quoted version heading does not date the last unchecked release`(
+        open: String,
+        close: String
+    ) {
+        val releases = arrayOf("## [1.0-b] - 2026-02-01", "Text", "", "## [1.0-a] - 2026-01-01", "")
+
+        assertThat(changelog(*releases, open, "## [1.0-a] - 2026-12-01", close, lastUncheckedRelease = "1.0-a"))
+            .containsExactly("CHANGELOG.md:4 line-outside-bullet")
     }
 
     @Test

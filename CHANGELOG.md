@@ -30,7 +30,8 @@ in the README. Every release is also a Git tag.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
 - Breaking: `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one. A line of text
   above `---` therefore needs a blank line between them.
-- `check-markdown` no longer reads a line in an HTML block or in a code block as a heading of an ADR or a changelog.
+- `check-markdown` no longer reads a line in an HTML block or in a code block as a heading of an ADR.
+- `check-markdown` no longer reads a line in a closed comment or a closed code block as a heading of a changelog.
 - Breaking: `check-markdown` reports each version heading of a changelog that is not written as
   `## [<version>] - YYYY-MM-DD`, such as an underlined or an indented one or a line of text above `---`.
 - Breaking: `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as

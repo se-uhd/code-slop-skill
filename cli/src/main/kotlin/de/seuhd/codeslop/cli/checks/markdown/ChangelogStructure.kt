@@ -19,9 +19,14 @@ class ChangelogStructure(
         path: String,
         lines: List<String>
     ): List<Issue> {
-        dates = lines.mapNotNull { HEADING.matchEntire(it) }.associate { it.groupValues[1] to it.groupValues[2] }
         val markdown = MarkdownLines(lines)
-        val scan = Scan(path, markdown.text().toMap())
+        val text = markdown.text().toMap()
+        val titles =
+            (lines.indices - markdown.quoted)
+                .associateWith { if (lines[it].startsWith("## ")) lines[it] else text[it].orEmpty() }
+                .filterValues { it.startsWith("## ") }
+        dates = titles.values.mapNotNull(HEADING::matchEntire).associate { it.groupValues[1] to it.groupValues[2] }
+        val scan = Scan(path, titles, markdown.quoted)
         if (lines.firstOrNull() != "# Changelog") {
             scan.fail(0, WRONG_TITLE, "the file starts with the heading '# Changelog'.")
         }
@@ -43,7 +48,8 @@ class ChangelogStructure(
 
     private inner class Scan(
         private val path: String,
-        private val text: Map<Int, String>
+        private val titles: Map<Int, String>,
+        private val quoted: Set<Int>
     ) {
         val issues = mutableListOf<Issue>()
         private var inVersion = false
@@ -70,12 +76,11 @@ class ChangelogStructure(
             index: Int,
             line: String
         ) {
-            val version = text[index].orEmpty().startsWith("## ")
+            val title = titles[index]
             when {
-                version && line.startsWith("## ") -> readVersion(index, line)
+                title != null -> readVersion(index, title, title == line)
                 inVersion && unchecked() -> return
-                version -> readVersion(index, line)
-                line.startsWith("### ") && text[index].orEmpty().startsWith("### ") -> readSection(index, line)
+                line.startsWith("### ") && index !in quoted -> readSection(index, line)
                 inVersion -> readEntry(index, line)
             }
         }
@@ -85,11 +90,14 @@ class ChangelogStructure(
 
         private fun readVersion(
             index: Int,
-            line: String
+            title: String,
+            asWritten: Boolean
         ) {
             endSection(index)
-            val heading = HEADING.matchEntire(line)
-            if (heading == null || !valid(heading.groupValues[1], heading.groupValues[2])) {
+            val current = HEADING.matchEntire(title)?.let { Release(it.groupValues[1], it.groupValues[2]) }
+            if (current != null || !unchecked()) release = current
+            val valid = current != null && valid(current.name, current.date)
+            if (if (asWritten) !valid else !unchecked()) {
                 fail(
                     index,
                     MALFORMED_VERSION_HEADING,
@@ -97,8 +105,7 @@ class ChangelogStructure(
                         "'${ChangelogSettings.VERSION_PATTERN}'."
                 )
             }
-            release = heading?.let { Release(it.groupValues[1], it.groupValues[2]) }
-            release?.let { current ->
+            if (current != null) {
                 if (last?.let { newer(it, current) } == false) {
                     fail(
                         index,

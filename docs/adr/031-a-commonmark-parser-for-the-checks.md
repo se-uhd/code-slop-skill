@@ -45,10 +45,11 @@ jar already holds the parser.
   of the file, because the nodes of a line with 2,000,000 brackets need more memory than the JVM of the tests has.
 * `AdrStructure` gets each heading of the parser outside a list and a quote in the form `## Title`, also one that is
   indented by up to 3 spaces, closed with `#`, or underlined with `=` or `-`. A line in an HTML block is no heading.
-* `ChangelogStructure` takes the headings of the second level from the parser and accepts only the form
-  `## [1.0.0] - 2026-12-25`, so an underlined version heading gives a finding. In the releases up to
-  `last-unchecked-release`, only a malformed heading of the form `## <text>` gives one, because their entries stay as
-  they are.
+* `ChangelogStructure` takes the headings of the second level from the parser, and each other line `## <text>` outside a
+  closed comment and a closed code block, because a comment that no line closes would otherwise hide the releases. It
+  accepts only the form `## [1.0.0] - 2026-12-25`, so an underlined version heading gives a finding. In the releases up
+  to `last-unchecked-release`, only a malformed line `## <text>` and a version in the wrong order give one, because the
+  entries stay as they are.
 * `CommentRules.slugs` takes each heading and its text from the parser, without the markup and without the text of an
   image.
 * `CommonMark` holds the parser for `MarkdownLines` and for `ReportIssues`.

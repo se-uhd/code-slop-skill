@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.util.CommonMark
 import org.commonmark.node.Code
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.Heading
+import org.commonmark.node.HtmlBlock
 import org.commonmark.node.Image
 import org.commonmark.node.IndentedCodeBlock
 import org.commonmark.node.Node
@@ -25,6 +26,15 @@ class MarkdownLines(
             .flatMap(::linesOf)
             .toSet()
     private val titles = CommonMark.children(blocks).filterIsInstance<Heading>().associateBy { linesOf(it).first }
+
+    /** The indices of the lines of each fenced code block and each comment that a line closes. */
+    val quoted: Set<Int> =
+        CommonMark
+            .descendants(blocks)
+            .filter {
+                (it as? FencedCodeBlock)?.closingFenceLength != null || (it is HtmlBlock && COMMENT.matches(it.literal))
+            }.flatMap(::linesOf)
+            .toSet()
 
     /** The indices of the lines of each heading outside lists and quotes after its first line. */
     val underlines: Set<Int> = titles.values.flatMap { linesOf(it).drop(1) }.toSet()
@@ -71,6 +81,7 @@ class MarkdownLines(
         }
 
     companion object {
+        private val COMMENT = Regex("""\s*<!--.*-->.*""", RegexOption.DOT_MATCHES_ALL)
         val LINK_TARGET = Regex("""^\[[^]]+]: \S+$""")
 
         /** Splits [text] into lines as `File.readLines` of Kotlin does, which the Gradle tasks used. */
