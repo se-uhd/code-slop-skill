@@ -144,6 +144,7 @@ class CommentCheckCasesTest {
             |---
             |## 📦 Installation
             |## Build [![status](https://ci/b.svg)](https://ci)
+            |## ❤️ Sponsors
             """.trimMargin()
 
         assertThat(CommentRules.slugs(markdown))
@@ -153,7 +154,8 @@ class CommentCheckCasesTest {
                 "code_a-and-emph-of-a-link",
                 "two-lines",
                 "-installation",
-                "build-"
+                "build-",
+                "\uFE0F-sponsors"
             )
     }
 

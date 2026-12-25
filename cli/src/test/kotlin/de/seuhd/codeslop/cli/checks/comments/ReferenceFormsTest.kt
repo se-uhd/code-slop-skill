@@ -51,7 +51,7 @@ class ReferenceFormsTest {
     fun `a reference to a document names any Markdown file of the repository that exists, with its anchor`() {
         val files =
             mapOf(
-                "doc/design.md" to "# Design\n\n## Cache\n",
+                "doc/design.md" to "# Design\n\n## Cache\n\n## \u2764\uFE0F Größe\n",
                 "ARCHITECTURE.md" to "# Architecture\n\n## Cache\n",
                 "a.py" to
                     code(
@@ -60,7 +60,9 @@ class ReferenceFormsTest {
                         "ARCHITECTURE.md the overview",
                         "doc/design.md#missing the reason",
                         "doc/missing.md the reason",
-                        "../outside.md the reason"
+                        "../outside.md the reason",
+                        "doc/design.md#\uFE0F-größe the reason",
+                        "doc/design.md#-größe the reason"
                     )
             )
 
@@ -69,7 +71,8 @@ class ReferenceFormsTest {
         assertThat(rows(files, toml)).containsExactly(
             7 to "reference-to-missing-heading",
             9 to "reference-to-missing-document",
-            11 to "reference-to-missing-document"
+            11 to "reference-to-missing-document",
+            15 to "reference-to-missing-heading"
         )
     }
 
