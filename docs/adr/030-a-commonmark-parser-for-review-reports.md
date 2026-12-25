@@ -71,14 +71,13 @@ The maintainer chose commonmark-java on 2026-12-23 and rejected the other two op
 * A field line is a line of a paragraph at any depth of the body, in a list item or a quote included. A second line of
   a field in one body is refused as `duplicate-issue-field`, and a field line outside a body as `field-outside-issue`.
   A regular expression reads the field from the source of the line, because CommonMark has no fields and reads the
-  underscores of a path such as `src/__init__.py` as emphasis. The name may be plain, bold, italic, in a code span, or
-  in an HTML tag, with the colon inside or outside the markup.
+  underscores of a path such as `src/__init__.py` as emphasis. It reads each line on its own, so that a comment, a tag,
+  or a code span from an earlier line hides no field. Where the source shows none, it reads the text without the markup.
 * A fenced or an indented code block holds no heading and no field line. A fenced block without a closing fence is
   refused as `unclosed-fence`, also where CommonMark ends it at the end of the document or of its list item.
 * A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or holds
   a field name before a colon is refused. A comment that no line closes would otherwise hide every later finding. In a
-  report without a section 3, the same lines of each HTML block are refused too, since a comment may hide the heading
-  `## 3.`.
+  report without a section 3, these lines are refused too, since a comment may hide the heading `## 3.`.
 
 Shadow moves the packages of commonmark-java to `de.seuhd.codeslop.shaded.commonmark`, as it moved SnakeYAML while the
 CLI used it, keeps its license as `META-INF/LICENSE-commonmark-java.txt`, and leaves out its `module-info.class`.
@@ -99,8 +98,8 @@ CLI used it, keeps its license as `META-INF/LICENSE-commonmark-java.txt`, and le
   because no block of CommonMark sets such a line apart from prose. Under `report-template.md`, each finding must have
   its heading and its field lines, and none of the 58 stored reports holds a list or a table before its first finding.
 * A code span with a name and a value starts no field line, because two stored reports of 2026-12-23 start a line of
-  prose so, as in `` `Status: 200 on each request.` ``. A name in a link starts none either. A finding with such fields
-  below a bold line in place of its heading gives no finding and no refusal.
+  prose so, as in `` `Status: 200 on each request.` ``. A finding with such fields below a bold line in place of its
+  heading gives no finding and no refusal.
 * In a quoted diff, a fence on a context line with no info string and at most 2 spaces of indentation in its file closes
   a fence of the same character around the diff, unless that fence is longer, as a fence line in any other quote does.
   The record agrees with the rendered report. Under `report-template.md`, a fence around a quote must be longer

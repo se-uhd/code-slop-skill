@@ -368,7 +368,20 @@ class ReportIssuesTest {
             "**%s:**\u00a0%s",
             "`%s:`%s",
             "<b>%s:</b>%s",
-            "<b>%s</b>:<br>%s"
+            "<b>%s</b>:<br>%s",
+            "- **%s** : %s",
+            "<b title=\"a>b\">%s:</b> %s",
+            "%s<!-- a > b -->: %s",
+            "` %s: ` %s",
+            "[%s](#v): %s",
+            "%s&#058; %s",
+            "\\- %s: %s",
+            "\\*\\*%s:\\*\\* %s",
+            "**`%s`**: %s",
+            "%s&#x3a; %s",
+            "%s&colon; %s",
+            "- [X] %s: %s",
+            "%s: %s."
         ]
     )
     fun `reads a field with markup around its name, in a finding and outside each finding`(form: String) {
@@ -417,20 +430,12 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
-    @CsvSource(
-        "[Status](#v): open | incomplete-issue@3",
-        "Status<!-- a > b -->: open | incomplete-issue@3",
-        "Status&#58; open | unknown-status@7",
-        "Status: open | unknown-status@7",
-        delimiter = '|'
-    )
-    fun `refuses a finding with two statuses in one line`(
-        status: String,
-        expected: String
-    ) {
+    @ValueSource(strings = ["[Status](#v): open", "Status<!-- a > b -->: open", "Status&#58; open", "Status: open"])
+    fun `refuses a finding with two statuses in one line`(status: String) {
         val fields = "Severity: major\nFiles: a.kt:1\n$status, not Status: closed"
 
-        assertThat(ReportIssues.ofReport("## 3. Issues\n\n### I1. A\n\n$fields\n").rows()).containsExactly(expected)
+        assertThat(ReportIssues.ofReport("## 3. Issues\n\n### I1. A\n\n$fields\n").rows())
+            .containsExactly("unknown-status@7")
     }
 
     @ParameterizedTest
@@ -451,6 +456,13 @@ class ReportIssuesTest {
         assertThat(report.rows()).containsExactly("$FIELD@4", "$FIELD@5", "$FIELD@6")
     }
 
+    @Test
+    fun `refuses a field after a tag that starts on the line before it`() {
+        val report = ReportIssues.ofReport("## 3. Issues\n\n**I2. A** <b\nclass=\"x\">Status:</b> open\n")
+
+        assertThat(report.rows()).containsExactly("$FIELD@4")
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -459,7 +471,9 @@ class ReportIssuesTest {
             "class=\"x\">Status: open",
             "``Status:`` open",
             "__Status:__ open",
-            "Status&#58; open"
+            "Status&#058; open",
+            "The finding I2 is still open. Status: open",
+            "Status : open"
         ]
     )
     fun `refuses a field in an HTML block`(line: String) {
@@ -468,9 +482,10 @@ class ReportIssuesTest {
         assertThat(report.rows()).containsExactly("$FIELD@4")
     }
 
-    @Test
-    fun `reads a line of an HTML block without a colon after the field name as prose`() {
-        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n<p>Files that the run wrote: 3</p>\n</div>\n")
+    @ParameterizedTest
+    @ValueSource(strings = ["<p>Files that the run wrote: 3</p>", "<p>LogFiles: 3</p>"])
+    fun `reads a line of an HTML block without a colon after the field name as prose`(line: String) {
+        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$line\n</div>\n")
 
         assertThat(report.rows()).isEmpty()
     }

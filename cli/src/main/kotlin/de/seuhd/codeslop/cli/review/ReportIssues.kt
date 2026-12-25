@@ -222,8 +222,11 @@ class ReportIssues private constructor(
 
             private fun joined(paragraph: Paragraph): List<Pair<Int, String>> {
                 val joined = mutableListOf<Pair<Int, String>>()
+                val shown = CommonMark.lines(paragraph)
                 paragraph.sourceSpans.forEach { span ->
-                    val text = source(span)
+                    val source = source(span)
+                    val plain = shown[span.lineIndex].orEmpty()
+                    val text = if (field(source) == null && field(plain) != null) plain else source
                     val continued = field(text) == null && CONTINUATION.containsMatchIn(lines[span.lineIndex])
                     if (joined.isNotEmpty() && continued) {
                         joined[joined.lastIndex] = joined.last().let { it.first to "${it.second} ${text.trim()}" }
@@ -350,11 +353,11 @@ class ReportIssues private constructor(
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
         private const val START = """(?:[\s\p{Z}>*_+-]|\[[ xX]]|<[^<>]*>)*+"""
         private const val NAME = "(Severity|Files|Status)"
-        private const val MARKUP = "(?:[*_]|<[^<>]*>)*+"
-        private const val COLON = """(?:\\?:|&(?i:#58|#x3a|colon);)"""
+        private const val MARKUP = """(?:[*_]|<[^<>]*>)*+\s*+"""
+        private const val COLON = """(?::|&(?i:#0*58|#x0*3a|colon);)"""
         private const val CLOSING = """(?:\*|_++(?![\p{L}\p{N}])|<[^<>]*>)*+"""
-        private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
-        private val SPAN_FIELD = Regex("""$START(`++)$NAME(?:\1$MARKUP$COLON|$COLON\1)$CLOSING(?![,;.)])(.*)""")
+        private val FIELD = Regex("$START$NAME$MARKUP:$CLOSING(.*)")
+        private val SPAN_FIELD = Regex("""$START(`++)$NAME(?:\1$MARKUP:|:\1)$CLOSING(?![,;.)])(.*)""")
         private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME(?:[*_`]|<[^<>]*>)*+\s*$COLON""")
     }
 }

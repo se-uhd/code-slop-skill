@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.util
 
+import org.commonmark.node.Code
 import org.commonmark.node.Heading
 import org.commonmark.node.Node
 import org.commonmark.node.Text
@@ -29,6 +30,14 @@ object CommonMark {
 
     /** The nodes directly below [node], in their order. */
     fun children(node: Node): List<Node> = generateSequence(node.firstChild) { it.next }.toList()
+
+    /** The text of [paragraph] without its markup by the index of the line, with each code span in backticks. */
+    fun lines(paragraph: Node): Map<Int, String> =
+        descendants(paragraph)
+            .filter { it is Text || it is Code }
+            .groupBy({ it.sourceSpans.first().lineIndex }) {
+                if (it is Code) "`${it.literal}`" else (it as Text).literal
+            }.mapValues { it.value.joinToString("") }
 
     /** The nodes at any depth below [root], each before the nodes below it. */
     fun descendants(root: Node): Sequence<Node> =

@@ -80,15 +80,15 @@ lines of each block. Section 3 starts at the first heading `## 3.` and ends only
 the other lines of a finding, such as `Categories:`, and the other sections of the report hold no findings.
 
 A field line may stand in a paragraph, in a list item at any depth, or in a quote, and may continue on an indented line
-without a field name. Its field name may be bold or italic with `*` or `_`, in a code span, or in an HTML tag such as
-`<b>`, with the colon inside or outside the markup. A code span that also holds the value is prose, and so is a name in
-a link. A line `Files:` without a value takes its places from the list items below it. A code block holds no heading and
-no field line, so a quoted line `## Summary` does not change a finding. A fenced block ends only where CommonMark ends
-it: at a closing fence with at most 3 spaces of indentation, or at the end of its list item or quote. A context line of
-a quoted diff starts with one space, so a fence on it with no info string and fewer than 3 spaces of indentation in its
-file closes a fence of the same character around the diff, unless that fence is longer. In the line `Files:`, a word in
-a code span is a path, such as `Makefile:12`, and a word outside a code span is a path only when it has a line number, a
-dot, or a slash.
+without a field name. Its field name may be in any markup, such as `**Status:**`, `` `Status:` ``, or `<b>Status</b>:`,
+and its value in `*` or `_`. A code span that starts on the line and also holds the value is prose. A comment, a tag, or
+a code span from an earlier line hides no field line. A line `Files:` without a value takes its places from the list
+items below it. A code block holds no heading and no field line, so a quoted line `## Summary` does not change a
+finding. A fenced block ends only where CommonMark ends it: at a closing fence with at most 3 spaces of indentation, or
+at the end of its list item or quote. A context line of a quoted diff starts with one space, so a fence on it with no
+info string and fewer than 3 spaces of indentation in its file closes a fence of the same character around the diff,
+unless that fence is longer. In the line `Files:`, a word in a code span is a path, such as `Makefile:12`, and a word
+outside a code span is a path only when it has a line number, a dot, or a slash.
 
 `ReportIssues` refuses a report without a section 3 (`report-without-issues`), and a finding that lacks a field line or
 names no file (`incomplete-issue`), that has an unknown value, or whose ID appears twice. It also refuses each line that
