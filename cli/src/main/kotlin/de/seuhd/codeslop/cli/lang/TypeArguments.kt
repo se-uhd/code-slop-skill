@@ -58,14 +58,17 @@ internal fun Tokens.pairAngles(): IntArray {
 
 private fun Tokens.opensTypes(index: Int): Boolean =
     file.language.typeArguments && index > 0 && isSymbol(index, "<") && !isSymbol(index + 1, "<") &&
-        (startsType(index) || (this[index - 1].kind == Token.Kind.WORD && adjacent(index - 1)))
+        (startsType(index) || (endsCallee(index - 1) && adjacent(index - 1)))
 
-private fun Tokens.startsType(index: Int): Boolean =
-    file.language.id == "typescript" &&
-        (
-            isWord(index - 1, "async", "function", "as", "satisfies", "new") ||
-                (this[index - 1].kind == Token.Kind.SYMBOL && this[index - 1].text !in BEFORE_OPERATOR)
-        )
+private fun Tokens.endsCallee(index: Int): Boolean =
+    this[index].kind == Token.Kind.WORD || (file.language.typeArgumentWords != null && this[index].text in ENDS_CALLEE)
+
+private fun Tokens.startsType(index: Int): Boolean {
+    val words = file.language.typeArgumentWords ?: return false
+    val before = this[index - 1]
+    return (before.kind == Token.Kind.SYMBOL && before.text !in BEFORE_OPERATOR) ||
+        (before.kind == Token.Kind.WORD && before.text in words && Chain.starts(this, index - 1))
+}
 
 private fun Tokens.closesTypes(
     open: Int,
@@ -80,6 +83,7 @@ private fun Tokens.adjacent(index: Int): Boolean = this[index].end == this[index
 
 private val OPENING = setOf("(", "[", "{")
 private val CLOSING = setOf(")", "]", "}")
-private val BEFORE_OPERATOR = CLOSING + setOf("!", "++", "--", "<", ">")
+private val BEFORE_OPERATOR = CLOSING + setOf("!", "++", "--", "<")
+private val ENDS_CALLEE = setOf("!", ")", "]")
 private val ENDS = CLOSING + setOf(";", "&&", "||")
 private const val BARRIER = -2

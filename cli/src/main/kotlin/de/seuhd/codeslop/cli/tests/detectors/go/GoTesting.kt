@@ -345,7 +345,9 @@ class GoSleep : Detector {
                     ).takeWhile { it < tokens.partner(body) }
                     .count { tokens.isWord(it, "case", "default") }
             }
-        return tokens.isSymbol(start - 1, "<-") && (!tokens.isWord(start - 2, "case") || cases == 1)
+        val arrow = start - 2
+        return tokens.isSymbol(arrow, "<") && tokens.isSymbol(arrow + 1, "-") &&
+            (!tokens.isWord(arrow - 1, "case") || cases == 1)
     }
 
     private fun sleepers(tokens: Tokens): Set<String> =

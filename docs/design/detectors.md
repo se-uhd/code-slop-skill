@@ -30,10 +30,10 @@ must therefore check the name of a call before it reads the arguments, and it mu
 `IntRange.size` (`Ranges.kt`), because `count()` visits each token. Otherwise, the scan takes time quadratic in the
 depth of nested calls.
 
-The commas of type arguments do not separate the arguments of a call. In Kotlin, Swift, and TypeScript,
-`Tokens.pairAngles` takes a `<` directly after a name as the start of type arguments, as in `Map<String, Int>`, and
-a `<` after a blank as a comparison, because the formatters write them so. In TypeScript, a `<` also starts type
-arguments where no value can stand before it, such as after `(`, `,`, `?.`, or `async`.
+The commas of type arguments do not separate the arguments of a call (`Tokens.pairAngles`). As formatters write
+them, a `<` directly after a name starts type arguments, as in `Map<String, Int>`, and a `<` after a blank is a
+comparison. In TypeScript, a `<` also starts them directly after `!`, `)`, or `]`, after a symbol that cannot end a
+value, such as `(`, and after a word of `typeArgumentWords`, such as `async`. `<<` is a shift.
 
 ### Test functions
 

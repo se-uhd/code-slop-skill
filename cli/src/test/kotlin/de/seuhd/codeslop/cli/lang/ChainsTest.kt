@@ -93,7 +93,7 @@ class ChainsTest {
 
     @ParameterizedTest
     @ValueSource(
-        strings = ["string | null", "string[]", "'a' | 'b'", "{ id: number }", "(a: string) => void", "Map<K, V>"]
+        strings = ["string | null", "-1 | 1", "string[]", "'a'", "{ id: number }", "(a: string) => void", "Map<K, V>"]
     )
     fun `reads each type between the type arguments of a call`(type: String) {
         val call = file("typescript", "expect<$type>(s).toBe(s)").calls.last()
@@ -183,10 +183,14 @@ class ChainsTest {
     fun `reads a comparison as no type arguments, also at the end of a file`() {
         val comparison = calls("kotlin", "if (retries < max && elapsed > (timeout * 2)) fail()")
         val unformatted = calls("kotlin", "if (retries<max && elapsed>(timeout * 2)) fail()")
+        val either = calls("kotlin", "if (retries<max || elapsed>(timeout * 2)) fail()")
+        val statements = calls("kotlin", "val few = retries<max; val late = elapsed>(timeout * 2)")
         val last = calls("kotlin", "val ok = count < limit")
 
         assertThat(comparison).containsExactly("fail")
         assertThat(unformatted).containsExactly("fail")
+        assertThat(either).containsExactly("fail")
+        assertThat(statements).isEmpty()
         assertThat(last).isEmpty()
     }
 }

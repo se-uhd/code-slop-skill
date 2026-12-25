@@ -82,8 +82,8 @@ in the README. Every release is also a Git tag.
 - The check of the AssertJ assertions takes time linear in the depth of nested scope functions such as `also`.
 - `scan-tests` reads an argument with a comma in its type arguments as one argument, so it now fails on
   `assertThat(body as Map<String, Any>)` without a check.
-- `scan-tests` reads a call with any type in its type arguments, so it now fails on
-  `expect<string | null>(name).toBe(name)`.
+- `scan-tests` reads a call with a union, an array, an object, or a function type in its type arguments, so it now fails
+  on `expect<string | null>(name).toBe(name)`.
 - `scan-tests` no longer overlooks a call on the line after a variable or a member with the name of a keyword, as in
   `val kind = cart.type`.
 - The checks of fixed waits, of tests that read source text, of broad expected exceptions, and of skips take time linear
