@@ -79,7 +79,7 @@ in the README. Every release is also a Git tag.
 - `scan-tests` no longer overlooks a call on the line after a variable or a member with the name of a keyword, as in
   `val kind = cart.type`.
 - The checks of fixed waits, of tests that read source text, of broad expected exceptions, and of skips take time linear
-  in the depth of nested arguments and variables.
+  in the depth of the calls and variables around them.
 - `check-push` writes "1 changed line" for a push that changes one line.
 
 ## [2026-12_rev7] - 2026-12-23

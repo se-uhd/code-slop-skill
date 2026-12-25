@@ -70,12 +70,12 @@ class XctestSkipWithoutReason :
         val tokens = file.tokens
         val condition = call.arguments.firstOrNull()
         val first = condition?.takeIf { it.size == 1 }?.let { tokens[it.first] }
-        val value = condition?.let { Conditions.value(tokens, it) }
+        val value = { condition?.let { Conditions.value(tokens, it) } }
         return call.position == 0 &&
             when (call.simpleName) {
                 "XCTSkip" -> call.arguments.isEmpty() || (first?.kind == Token.Kind.STRING && first.text.isBlank())
-                "XCTSkipIf" -> value == true
-                "XCTSkipUnless" -> value == false
+                "XCTSkipIf" -> value() == true
+                "XCTSkipUnless" -> value() == false
                 else -> false
             }
     }

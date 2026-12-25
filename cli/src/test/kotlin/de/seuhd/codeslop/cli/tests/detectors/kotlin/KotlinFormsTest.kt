@@ -392,7 +392,8 @@ class KotlinFormsTest {
                 JvmSourceText() to nested("File(\n", "File(\"src/main/App.kt\")"),
                 JvmSourceText() to variables,
                 Junit5BroadException() to JUNIT + nested("check(\n", "assertFails { }"),
-                Junit5DisabledWithoutReason() to JUNIT + nested("check(\n", "Assumptions.assumeTrue(false)")
+                Junit5DisabledWithoutReason() to JUNIT + nested("check(\n", "Assumptions.assumeTrue(false)"),
+                Junit5DisabledWithoutReason() to JUNIT + nested("check(1,\n", "Assumptions.assumeTrue(false)")
             ).map { [detector, text] -> withCpuTime { lines(detector, text) } }
 
         assertThat(runs).allSatisfy { [found, work] ->

@@ -297,6 +297,7 @@ class Junit5DisabledWithoutReason : Detector {
         file: SourceFile,
         call: Call
     ): Boolean {
+        if (call.simpleName !in SKIPS) return false
         val tokens = file.tokens
         val arguments = call.arguments
         val reason = arguments.drop(if (call.simpleName == "abort" || call.simpleName == ABORTED) 0 else 1)
@@ -308,9 +309,8 @@ class Junit5DisabledWithoutReason : Detector {
             when (call.simpleName) {
                 "assumeTrue" -> constant == "false"
                 "assumeFalse" -> constant == "true"
-                "abort" -> true
                 ABORTED -> tokens.isWord(call.chain.start - 1, "throw")
-                else -> false
+                else -> true
             }
     }
 
@@ -321,6 +321,7 @@ class Junit5DisabledWithoutReason : Detector {
 
     private companion object {
         const val ABORTED = "TestAbortedException"
+        private val SKIPS = setOf("assumeTrue", "assumeFalse", "abort", ABORTED)
         const val MESSAGE =
             "A disabled test without a reason. Name the reason and the issue of the issue tracker in " +
                 "@Disabled(\"...\"), or delete the test."

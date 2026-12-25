@@ -25,6 +25,15 @@ that also read a stub (`SupportDetector`). The detectors of a sleep and of the c
 (`Detector.standIn`), because a stub sleeps or reads the clock to stand in for a slow command. The detectors read a
 call as a chain of names (`Call.of`), such as `assertThat(x).isEqualTo(y)`, and the imports resolve its first name.
 
+A detector tests each call of a file, and the arguments of a call hold the tokens of every call inside them. A detector
+must therefore check the name of a call before it reads the arguments, and it must take the length of a range from
+`IntRange.size` (`Ranges.kt`), because `count()` visits each token. Otherwise, the scan takes time quadratic in the
+depth of nested calls.
+
+The commas of type arguments do not separate the arguments of a call (`Tokens.commas`). In Kotlin, Swift, and
+TypeScript, the white space tells the brackets of type arguments from comparisons, as the formatters of these languages
+write them: `Map<String, Int>` holds type arguments, and `a < b` compares two values.
+
 ### Test functions
 
 A test function is a named function that a test file or a file that it loads declares (`TestFunctions`). A call of a

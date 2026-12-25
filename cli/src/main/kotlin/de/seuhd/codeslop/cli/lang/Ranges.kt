@@ -1,3 +1,4 @@
 package de.seuhd.codeslop.cli.lang
 
-internal val IntRange.size: Int get() = last - first + 1
+/** The number of the indices in the range from its bounds, while `count()` takes a step for each index. */
+val IntRange.size: Int get() = last - first + 1
