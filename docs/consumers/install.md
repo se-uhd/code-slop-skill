@@ -51,8 +51,8 @@ dependencyResolutionManagement {
 ```
 
 A build task then runs `codeSlop.cli` with `JavaExec`, and detekt loads `codeSlop.detekt` with `detektPlugins`. The
-build needs the version of detekt that the changelog names for the release of `code-slop-detekt`. The regular
-expression `pin` accepts both TOML quote styles and the keys in any order. It reads only an inline table in
+build needs the version of detekt that `gradle/libs.versions.toml` of code-slop names at the tag of the release. The
+regular expression `pin` accepts both TOML quote styles and the keys in any order. It reads only an inline table in
 `mise.toml`. The wrapper script also reads the other mise configuration files and a table
 `[tools."http:code-slop-cli"]`
 ([Run a check from a script or a Git hook](agent-clients.md#run-a-check-from-a-script-or-a-git-hook)), so a repository

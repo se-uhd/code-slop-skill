@@ -106,6 +106,6 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
 * An update of Gradle, Java, detekt, or the Qodana action changes each place that a script compares, such as
   `detekt` and `detekt-kotlin` in the version catalog.
 * An inspection of Qodana can report code that does not use the syntax of a new version of Kotlin, which fails the CI
-  job. Such an update therefore needs releases of ktlint and detekt that read this syntax.
+  job. The code can use this syntax only after the releases of ktlint and detekt that read it.
 * Qodana does not run in `gradle build`, so a finding of Qodana fails only CI unless `scripts/run-qodana.sh` ran before
   the push.
