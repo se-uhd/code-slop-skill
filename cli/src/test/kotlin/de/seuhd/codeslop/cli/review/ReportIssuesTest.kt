@@ -338,7 +338,7 @@ class ReportIssuesTest {
     )
     fun `reads a field with its name in a code span or an HTML tag`(form: String) {
         val fields = listOf("Severity" to "major", "Files" to "a.kt:1", "Status" to "open")
-        val lines = fields.joinToString("\n") { (name, value) -> form.format(name, value) }
+        val lines = fields.joinToString("\n") { [name, value] -> form.format(name, value) }
         val report = ReportIssues.ofReport("## 3. Issues\n\n### I1. Title\n\n$lines\n\n**I2. Title**\n\n$lines\n")
 
         assertThat(report.issues).isEmpty()
