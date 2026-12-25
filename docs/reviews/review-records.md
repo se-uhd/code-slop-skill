@@ -81,8 +81,8 @@ the other lines of a finding, such as `Categories:`, and the other sections of t
 
 A field line may stand in a paragraph, in a list item at any depth, or in a quote, and may continue on an indented line
 without a field name. Its field name may be in any markup, such as `**Status** :`, `` `Status:` ``, or `<b>Status</b>:`,
-and its value in `*` or `_`. A code span that starts on the line and also holds the value is prose. A comment, a tag, or
-a code span from an earlier line hides no field line. A line `Files:` without a value takes its places from the list
+and its value in `*` or `_`. An image or a code span with the value starts no field line. A comment, a tag, or a code
+span from an earlier line hides no field line. A line `Files:` without a value takes its places from the list
 items below it. A code block holds no heading and no field line, so a quoted line `## Summary` does not change a
 finding. A fenced block ends only where CommonMark ends it: at a closing fence with at most 3 spaces of indentation, or
 at the end of its list item or quote. A context line of a quoted diff starts with one space, so a fence on it with no

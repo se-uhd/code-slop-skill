@@ -333,7 +333,7 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
-    @CsvSource("*, major", "`, major", "<b>, major", "<!--, unknown-severity@5")
+    @CsvSource("*, major", "`, major", "<b>, major", "<!--, incomplete-issue@3")
     fun `reads a line with a field name and 100,000 marks after it`(
         markup: String,
         expected: String
@@ -384,7 +384,13 @@ class ReportIssuesTest {
             "%s&#x3a; %s",
             "%s&colon; %s",
             "- [X] %s: %s",
-            "%s: %s."
+            "%s: %s.",
+            "- **%s**\u00a0: %s",
+            "<b title='a>b'>%s:</b> %s",
+            "&#160;%s: %s",
+            "%s:<b title=\"b.kt>c.kt\"></b> %s",
+            "[%s](https://a.b/c_(d) \"e)\"): %s",
+            "[%s](<#a(b>): %s"
         ]
     )
     fun `reads a field with markup around its name, in a finding and outside each finding`(form: String) {
@@ -409,7 +415,9 @@ class ReportIssuesTest {
             "`Severity:`, `Files:`, and `Status:`, in this order.",
             "`Files`:; `Status`:.",
             "![Status](https://ci/b.svg): the build passes.",
-            "The build is green -> Status: closed",
+            "The build is green --> Status: closed",
+            "[Status: 200] is the first line of the answer.",
+            "The type is\nFiles<String\nand more.",
             "Text with a ` mark\n200` Status: 200 on each request."
         ]
     )
@@ -424,7 +432,7 @@ class ReportIssuesTest {
         val report =
             ReportIssues.ofReport(
                 "## 3. Issues\n\n### I1. A\n\n__Severity:__minor\nFiles:__init__.py:3\nStatus: *open*\nMore text.\n\n" +
-                    "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/__init__.py:3\n  - b.kt\n" +
+                    "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/\\_\\_init__.py:3\n  - b.kt\n" +
                     "- **Status:** closed\n\n### I3. C\n\nSeverity: major\nFiles\\: src/\\_\\_init__.py:1,\n" +
                     "  src/__main__.py:2, `a\\_b.kt`\n  [Status](#v): open\n"
             )
@@ -475,7 +483,10 @@ class ReportIssuesTest {
     @ValueSource(
         strings = [
             "**I2. A** <b\nclass=\"x\">Status:</b> open",
-            "**I2. A** <!--\nb -->Status: open",
+            "**I2. A** <b\nhidden>Status:</b> open",
+            "**I2. A** <b title=\"a\nb > c\">Status:</b> open",
+            "**I2. A** <!--\na > b -->Status: open",
+            "**I2. A**\nStatus<!-- a > b\n-->: open",
             "**I2. A**\nStatus<b\nclass=\"x\"></b>: open"
         ]
     )
@@ -501,7 +512,7 @@ class ReportIssuesTest {
             "Status\\: open",
             "Status<!-- a > b -->: open",
             "The finding I2 is still open. Status: open",
-            "Status : open"
+            "Status\u00a0: open"
         ]
     )
     fun `refuses a field in an HTML block`(line: String) {
@@ -511,7 +522,7 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["<p>Files that the run wrote: 3</p>", "<p>LogFiles: 3</p>"])
+    @ValueSource(strings = ["<p>Files that the run wrote: 3</p>", "<p>LogFiles: 3</p>", "<p>Files <a\nid>a</a></p>"])
     fun `reads a line of an HTML block without a colon after the field name as prose`(line: String) {
         val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$line\n</div>\n")
 

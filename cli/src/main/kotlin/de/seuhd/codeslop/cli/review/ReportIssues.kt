@@ -113,8 +113,7 @@ class ReportIssues private constructor(
                 val hidden =
                     descendants(document)
                         .filterIsInstance<HtmlBlock>()
-                        .flatMap { it.sourceSpans }
-                        .mapNotNull { html(it.lineIndex + 1, lines[it.lineIndex]) }
+                        .flatMap { html(lines, it) }
                         .toList()
                 val rows = (fences + hidden).sortedBy { it.line }
                 return ReportIssues(emptyList(), listOf(problem(WITHOUT_ISSUES, null, NO_SECTION)) + rows)
@@ -200,7 +199,7 @@ class ReportIssues private constructor(
                     }
 
                     is HtmlBlock -> {
-                        node.sourceSpans.forEach { problems += listOfNotNull(html(it.lineIndex + 1, source(it))) }
+                        problems += html(lines, node)
                         emptyList()
                     }
 
@@ -209,28 +208,23 @@ class ReportIssues private constructor(
                     }
                 }
 
-            private fun source(span: SourceSpan): String =
-                lines[span.lineIndex]
-                    .substring(span.columnIndex, span.columnIndex + span.length)
-                    .replace(ESCAPE, "$1$2")
-
             private fun below(
                 paragraph: Paragraph,
                 line: Int
             ): String {
                 val spans = (paragraph.parent as? ListItem)?.sourceSpans.orEmpty()
-                return spans.filter { it.lineIndex >= line }.joinToString(" ") { source(it).trim() }
+                return spans.filter { it.lineIndex >= line }.joinToString(" ") { source(lines, it).trim() }
             }
 
             private fun joined(paragraph: Paragraph): List<Pair<Int, String>> {
                 val joined = mutableListOf<Pair<Int, String>>()
-                paragraph.sourceSpans.forEach { span ->
-                    val text = source(span)
-                    val continued = field(text) == null && CONTINUATION.containsMatchIn(lines[span.lineIndex])
-                    if (joined.isNotEmpty() && continued) {
+                texts(lines, paragraph).forEach { [line, texts] ->
+                    val named = texts.firstOrNull { field(it) != null }
+                    val text = named ?: texts.first()
+                    if (joined.isNotEmpty() && named == null && CONTINUATION.containsMatchIn(lines[line - 1])) {
                         joined[joined.lastIndex] = joined.last().let { it.first to "${it.second} ${text.trim()}" }
                     } else {
-                        joined += span.lineIndex + 1 to text
+                        joined += line to text
                     }
                 }
                 return joined
@@ -301,6 +295,35 @@ class ReportIssues private constructor(
             }
         }
 
+        private fun source(
+            lines: List<String>,
+            span: SourceSpan
+        ): String =
+            lines[span.lineIndex]
+                .substring(span.columnIndex, span.columnIndex + span.length)
+                .replace(ESCAPE, "$1$2")
+
+        private fun texts(
+            lines: List<String>,
+            block: Node
+        ): List<Pair<Int, List<String>>> {
+            val sources = block.sourceSpans.map { source(lines, it) }
+            val text = sources.joinToString("\n")
+            val bare =
+                Regex(TAG).replace(text) { tag ->
+                    val breaks = tag.value.filter { it == '\n' }
+                    val rest = if (breaks.isEmpty()) null else REST.matchAt(text, tag.range.last + 1)
+                    if (breaks.isEmpty()) tag.value else rest?.value.orEmpty() + breaks
+                }
+            return block.sourceSpans.map { it.lineIndex + 1 }.zip(bare.lines().zip(sources, ::listOf))
+        }
+
+        private fun html(
+            lines: List<String>,
+            block: HtmlBlock
+        ): List<Issue> =
+            texts(lines, block).mapNotNull { [line, texts] -> texts.firstNotNullOfOrNull { html(line, it) } }
+
         private fun field(line: String): List<String>? =
             (FIELD.matchEntire(line) ?: SPAN_FIELD.matchEntire(line))?.groupValues?.takeLast(2)
 
@@ -351,15 +374,17 @@ class ReportIssues private constructor(
         private val HEADING_LINE = Regex("""^ {0,3}#{1,6}(?:[ \t]|$)""")
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
         private val ESCAPE = Regex("""(`[^`]*`)|\\(\p{Punct})""")
-        private const val TAG = """<(?:!--(?:(?!<!--|-->).)*+-->|(?:"[^"]*"|'[^']*'|[^<>"'])*+>|[^<>]*>)"""
-        private const val START = """(?:[^<>`]*(?:["']|--)>)??(?:\[[ xX]]|[\s\p{Z}>*_~+\[-]|$TAG|&#?\w+;)*+"""
+        private const val TAG = """<(?:!--(?:(?!<!--|-->)(?s:.))*+-->|/?[a-zA-Z](?:"[^"]*"|'[^']*'|[^<>"'])*+>)"""
+        private const val TARGET = """](?:\((?:<[^<>]*>|"[^"]*"|\([^()]*\)|[^()"])*+\)|\[[^\[\]]*])"""
+        private const val START = """(?:\[(?:[ xX]]|(?=[^\[\]]*+$TARGET))|[\s\p{Z}>*_~+-]|$TAG|&#?\w+;)*+"""
         private const val NAME = "(Severity|Files|Status)"
-        private const val MARKUP = """(?:[\s\p{Z}*_~`]|](?:\([^()]*\)|\[[^\[\]]*])?+|$TAG)*+"""
-        private const val COLON = """(?::|&(?i:#0*58|#x0*3a|colon);|<!--.*$|</?[a-zA-Z][^<>]*$)"""
+        private const val MARKUP = """(?:[\s\p{Z}*_~`]|$TARGET|$TAG)*+"""
+        private const val COLON = """(?::|&(?i:#0*58|#x0*3a|colon);)"""
         private const val CLOSING = """(?:\*|_++(?![\p{L}\p{N}])|$TAG)*+"""
         private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
         private val SPAN_FIELD =
             Regex("""$START(`++)\s*+$NAME\s*+(?:\1$MARKUP$COLON|$COLON\s*+\1)$CLOSING(?![,;.)])(.*)""")
+        private val REST = Regex("""(?=$MARKUP$COLON)[^\n]*""")
         private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME$MARKUP$COLON""")
     }
 }
