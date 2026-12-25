@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
  */
 class TypeScriptLanguage : LanguageAdapter {
     override val id = "typescript"
+    override val typeArguments = true
     override val names = listOf("TypeScript", "JavaScript", "TS", "JS", "ECMAScript")
     override val extensions = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
     override val exampleTestPath = "example.test.ts"

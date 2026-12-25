@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /** Swift: tests under a `Tests` directory or in a file named like a test case. */
 class SwiftLanguage : LanguageAdapter {
     override val id = "swift"
+    override val typeArguments = true
     override val names = listOf("Swift")
     override val extensions = setOf("swift")
     override val generated = listOf(".build/**")

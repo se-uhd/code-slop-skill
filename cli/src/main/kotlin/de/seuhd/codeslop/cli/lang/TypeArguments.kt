@@ -22,56 +22,33 @@ internal fun Tokens.commas(
     val commas = mutableListOf<Int>()
     val angles = ArrayDeque<Int>()
     var index = open + 1
-    while (index in open + 1 until close) {
-        val token = this[index]
-        val last = lastAngle(index)
-        val length = last - index + 1
+    while (index in open until close) {
         when {
-            token.isSymbol(",") -> {
-                commas += index
-            }
-
-            token.isSymbol("<") && length == 1 -> {
-                angles += commas.size
-            }
-
-            token.isSymbol(">") && length <= angles.size -> {
-                val size = angles[angles.size - length]
-                repeat(length) { angles.removeLast() }
-                if (!operand(last + 1)) commas.cut(size)
-            }
-
-            token.kind != Token.Kind.WORD && !typeSymbol(token) && !literalType(index) -> {
-                angles.clear()
-            }
+            isSymbol(index, ",") -> commas += index
+            opensTypes(index) -> angles += commas.size
+            closesTypes(index, close) -> angles.removeLastOrNull()?.let { commas.subList(it, commas.size).clear() }
         }
-        index = if (token.kind == Token.Kind.SYMBOL && token.text in OPENING) partner(index) + 1 else last + 1
+        index =
+            if (this[index].kind == Token.Kind.SYMBOL && this[index].text in OPENING) partner(index) + 1 else index + 1
     }
     return commas
 }
 
-private fun Tokens.lastAngle(index: Int): Int {
-    val text = this[index].text
-    var last = index
-    if (!isSymbol(index, "<") && !isSymbol(index, ">")) return last
-    while (isSymbol(last + 1, text) && this[last].end == this[last + 1].start) last++
-    return last
+private fun Tokens.opensTypes(index: Int): Boolean {
+    val name = this[index - 1].kind == Token.Kind.WORD && adjacent(index - 1)
+    return file.language.typeArguments && isSymbol(index, "<") && !isSymbol(index + 1, "<") &&
+        (name || isSymbol(index - 1, "(") || isSymbol(index - 1, ","))
 }
 
-private fun Tokens.literalType(index: Int): Boolean =
-    file.language.id == "typescript" && this[index].kind == Token.Kind.STRING &&
-        this[index - 1].text in setOf("<", ",", "|") && this[index + 1].text in setOf(">", ",", "|")
-
-private fun MutableList<Int>.cut(size: Int) = subList(size, this.size).clear()
-
-private fun Tokens.operand(index: Int): Boolean {
-    val token = this[index]
-    val implicitMember = token.text == "." && this[index - 1].end < token.start
-    return token.kind != Token.Kind.SYMBOL || token.text in OPERAND_STARTS || implicitMember
+private fun Tokens.closesTypes(
+    index: Int,
+    close: Int
+): Boolean {
+    val operand = this[index + 1].kind != Token.Kind.SYMBOL
+    val spaced = !adjacent(index - 1) && !adjacent(index) && index + 1 != close
+    return isSymbol(index, ">") && !spaced && !(adjacent(index) && operand)
 }
 
-private fun typeSymbol(token: Token): Boolean = token.kind == Token.Kind.SYMBOL && token.text in TYPE_SYMBOLS
+private fun Tokens.adjacent(index: Int): Boolean = this[index].end == this[index + 1].start
 
 private val OPENING = setOf("(", "[", "{")
-private val TYPE_SYMBOLS = OPENING + setOf(".", "?", "*", ":", "->", "=>", "&", "|")
-private val OPERAND_STARTS = setOf("-", "+", "!", "&", "*", "~")

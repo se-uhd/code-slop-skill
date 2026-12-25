@@ -59,6 +59,9 @@ interface LanguageAdapter {
      */
     val reserved: Set<String> get() = emptySet()
 
+    /** Whether the language writes type arguments in angle brackets, as in `Map<String, Int>`. */
+    val typeArguments: Boolean get() = false
+
     /**
      * The pattern of the head of a named function, such as `fun total` in Kotlin, with the name in the group `name`.
      * Null when no rule reads the functions of the language, and for the shell, whose functions [Functions] reads from
