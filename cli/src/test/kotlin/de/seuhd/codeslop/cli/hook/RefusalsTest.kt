@@ -204,7 +204,7 @@ class RefusalsTest {
         ]
     )
     fun `refuses a push after many repetitions of a part, with the push as the part, in linear time`(repeated: String) {
-        val line = repeated.repeat(OPEN) + (if (repeated.endsWith("\n")) "" else "; ") + PUSH
+        val line = repeated.repeat(LENGTH / repeated.length) + (if (repeated.endsWith("\n")) "" else "; ") + PUSH
 
         val (refusals, time) = withCpuTime { guard().command(line).map { it.kind to it.part } }
 
@@ -215,7 +215,8 @@ class RefusalsTest {
     @ParameterizedTest
     @ValueSource(strings = ["$((", "$(", "$($PUSH "])
     fun `refuses a push inside a deep nesting of command substitutions or arithmetic in linear time`(opener: String) {
-        val line = "echo " + opener.repeat(OPEN) + "$($PUSH)" + ")".repeat(OPEN)
+        val depth = LENGTH / "$opener)".length
+        val line = "echo " + opener.repeat(depth) + "$($PUSH)" + ")".repeat(depth)
 
         val (refusals, time) = withCpuTime { guard().command(line).map { it.kind } }
 
@@ -225,7 +226,8 @@ class RefusalsTest {
 
     @Test
     fun `refuses a push on a line of the body of many heredocs in linear time`() {
-        val line = "cat" + " <<EOF".repeat(OPEN) + "\n" + "$(echo)\nEOF\n".repeat(OPEN - 1) + "$($PUSH)\nEOF"
+        val count = LENGTH / " <<EOF$(echo)\nEOF\n".length
+        val line = "cat" + " <<EOF".repeat(count) + "\n" + "$(echo)\nEOF\n".repeat(count - 1) + "$($PUSH)\nEOF"
 
         val (refusals, time) = withCpuTime { guard().command(line).map { it.kind to it.part } }
 
@@ -235,7 +237,8 @@ class RefusalsTest {
 
     @Test
     fun `refuses a write into the folder through a path with many names and parent folders in linear time`() {
-        val path = ".git/" + "x/".repeat(OPEN) + "../".repeat(OPEN) + "code-slop"
+        val count = LENGTH / "x/../".length
+        val path = ".git/" + "x/".repeat(count) + "../".repeat(count) + "code-slop"
 
         val (refusals, time) = withCpuTime { guard().command("rm -rf $path").map { it.kind to it.part } }
 
@@ -265,7 +268,7 @@ class RefusalsTest {
         private const val REQUIRED = "[review]\nrequired = true\n"
         private const val HOOKS = ".githooks"
         private const val LINEAR_SECONDS = 5L
-        private const val OPEN = 200_000
+        private const val LENGTH = 1_000_000
         private const val PUSH = "git push origin feat --no-verify"
 
         private val SAMPLE =

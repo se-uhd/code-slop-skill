@@ -23,12 +23,6 @@ checksum and to run `mise install`. With a new version, the URL in `mise.toml` n
 that this repository does not hold, so `mise install` fails with `404 Not Found`, and no document describes how to
 make the copy.
 
-## Checks in CI
-
-The tests of `RefusalsTest` that check linear time allow 5 seconds of CPU time for 200,000 repetitions. The case of
-`git config --get core.hooksPath` takes 1.3 seconds on the Mac of the maintainer, and it failed in two of the three
-attempts of the release workflow of 2026-12_rev7.
-
 ## Consumers
 
 No consumer moves to 2026-12_rev7 before the work below is done. Each upgrade follows
