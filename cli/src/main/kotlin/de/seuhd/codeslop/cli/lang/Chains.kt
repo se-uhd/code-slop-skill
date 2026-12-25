@@ -107,7 +107,7 @@ class Chain(
             tokens: Tokens,
             open: Int
         ): IntRange? {
-            val close = tokens.angles.getOrElse(open) { -1 }
+            val close = tokens.angles.getOrElse(open) { 0 }
             val after = tokens.getOrNull(label(tokens, close + 1))
             val follows =
                 close > open && after != null && (after.isSymbol("(") || after.isSymbol("{") || after.isSymbol("::"))

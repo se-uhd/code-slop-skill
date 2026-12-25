@@ -30,7 +30,7 @@ internal fun Tokens.commas(
 }
 
 internal fun Tokens.pairAngles(): IntArray {
-    val ends = IntArray(size) { -1 }
+    val ends = IntArray(size)
     val open = ArrayDeque<Int>()
     for (index in indices.filter { this[it].kind == Token.Kind.SYMBOL }) {
         val last = open.lastOrNull()?.takeIf { it != BARRIER }

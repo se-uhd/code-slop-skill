@@ -103,6 +103,15 @@ class ChainsTest {
     }
 
     @Test
+    fun `reads a file that starts or ends with type arguments`() {
+        val start = calls("typescript", "<string>name.trim()")
+        val end = calls("kotlin", "val names = read()\ntypealias Names = List<String>")
+
+        assertThat(start).containsExactly("name.trim")
+        assertThat(end).containsExactly("read")
+    }
+
+    @Test
     fun `ends a chain at a line break before a bracket`() {
         val tokens = file("kotlin", "assertThat(x)\n(w)").tokens
 
