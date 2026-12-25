@@ -297,6 +297,7 @@ class KotlinFormsTest {
             await().pollDelay(Duration.ZERO).until { ready() }
             await().pollDelay(0, TimeUnit.SECONDS).until { ready() }
             other.pollDelay(2, TimeUnit.SECONDS)
+            await().atMost(2, TimeUnit.SECONDS).until { ready() }
             """.trimIndent()
         val imports = "import org.awaitility.Awaitility.await\n"
 
