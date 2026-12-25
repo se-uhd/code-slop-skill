@@ -85,8 +85,8 @@ ask the maintainer. Never invent an option or a reason.\
 exemption = """
 A sentence of the template that allows content, such as "The section can list the pros and cons", asks for nothing, \
 and neither does a comment on the names or the numbers of the files. An answer in another section of the record is no \
-finding when the section links to it or the reader finds it in the next section. What check-markdown decides, such as \
-a missing heading or an unknown status, is not part of this variation, and neither is a template without questions.\
+finding. What check-markdown decides, such as a missing heading or an unknown status, is not part of this variation, \
+and neither is a template without questions.\
 """
 references = [
   "nygard-adr",

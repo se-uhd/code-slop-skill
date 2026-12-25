@@ -54,17 +54,16 @@ reviewer of `review-repo` reads an ADR to compare it with the code, not section 
 
 ## Consequences
 
-* On 2026-12-25, a judge read the 24 ADRs of seuhd-infra at 7606387 and reported seven findings. Three ADRs have a date
-  before their last change, two have the status `Accepted` although a later ADR replaced the decision or a part of it,
-  and two do not state the reason for a decision. The commits and the text confirm them, but the context of one of the
-  last two implies the reason.
+* On 2026-12-25, a judge read the 24 ADRs of seuhd-infra at 7606387 and reported six findings, which the commits and the
+  text confirm. Three ADRs have a date before their last change, two have the status `Accepted` although a later ADR
+  replaced the decision or a part of it, and one does not state the reason for a part of its decision.
 * A second judge read a copy without commits, with eight planted defects: a title that names only a topic, a title with
   another question, a context without the problem, options without content, a decision without a reason, a decision for
   an option that is not in the list, consequences without content, and people without names. It reported all eight, the
-  dates and the statuses above, and one wrong date, which it took from the changelog in place of the commits. It did not
-  report the two missing reasons above. It rightly reported no finding for a ninth change, which removed a reason that
-  the list of the options also gives.
-* A judge with the brief before this change reported 48 passages of history in the same ADRs, and the first judge
-  reported 46 of them and 2 others.
+  three dates, and one of the two statuses above, but not the other status and not the missing reason. It rightly
+  reported no finding for a ninth change, which removed a reason that the list of the options also gives.
+* A judge with the brief before this change reported 48 passages of history in the same ADRs. The first judge reported
+  41 of them and 2 others. In a run with an earlier version of the new brief and the same part on history, a judge
+  reported 46 of them and 2 others. One run therefore does not find every passage.
 * A run costs more tokens for each ADR, because a judge lists the answer to each question.
 * No check fails a build on an ADR without a reason.
