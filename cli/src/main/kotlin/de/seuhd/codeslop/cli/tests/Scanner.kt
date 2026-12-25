@@ -103,10 +103,10 @@ class Scanner(
             failures +=
                 row(INVALID_SETTING, "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\".")
         }
-        val (all, candidates) = issues.partition { it.severity == Severity.ERROR }
-        val (reported, errors) = all.partition { reportsOnly(it.rule) }
+        val [all, candidates] = issues.partition { it.severity == Severity.ERROR }
+        val [reported, errors] = all.partition { reportsOnly(it.rule) }
         val groups = errors.groupBy { Baseline.Key(it.rule, it.path) }
-        val (over, within) = groups.entries.partition { it.value.size > baseline.allowed(it.key) }
+        val [over, within] = groups.entries.partition { it.value.size > baseline.allowed(it.key) }
         val stale = if (paths == null) stale(baseline, groups) else emptyList()
         val order = compareBy<ScanIssue>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
@@ -136,8 +136,8 @@ class Scanner(
         groups: Map<Baseline.Key, List<ScanIssue>>
     ): List<Issue> =
         baseline.counts
-            .filter { (key, allowed) -> !reportsOnly(key.rule) && (groups[key]?.size ?: 0) < allowed }
-            .map { (key, allowed) ->
+            .filter { [key, allowed] -> !reportsOnly(key.rule) && (groups[key]?.size ?: 0) < allowed }
+            .map { [key, allowed] ->
                 val found = groups[key]?.size ?: 0
                 val message =
                     "allows $allowed of ${key.rule} in ${key.path}, which has $found. Run code-slop update-baseline."

@@ -50,7 +50,7 @@ object PushCheckCommands {
         val here = byPin[null]?.let { terminal.report(check.check(it, url)) } ?: CheckResult.EXIT_CLEAN
         val arguments = listOf(ROOT, root.toString()) + args
         val delegated =
-            byPin.mapNotNull { (pin, group) ->
+            byPin.mapNotNull { [pin, group] ->
                 pin?.let { pinnedCheck(it, group, pinned, arguments, terminal) }
             }
         val codes = delegated + here

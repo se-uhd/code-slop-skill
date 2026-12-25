@@ -79,7 +79,7 @@ class WrapperScriptTest {
     fun `runs the command with the pinned Java and jar from the data directory and passes its exit code on`() {
         java(exitCode = 2)
 
-        val (code, output) = run(sha256(jar))
+        val [code, output] = run(sha256(jar))
 
         assertThat(code).isEqualTo(2)
         assertThat(output).contains("-jar $jar scan-commit-tests HEAD")
@@ -90,7 +90,7 @@ class WrapperScriptTest {
         java(exitCode = 2)
         jar
 
-        val (code, output) = run("0".repeat(SHA256_LENGTH))
+        val [code, output] = run("0".repeat(SHA256_LENGTH))
 
         assertThat(code).isEqualTo(2)
         assertThat(output).startsWith("code-slop:").contains("$jar").doesNotContain("-jar")
@@ -114,7 +114,7 @@ class WrapperScriptTest {
     fun `a missing jar gets a note and exit code 2, also outside of CI`() {
         java(exitCode = 0)
 
-        val (code, output) = run("0".repeat(SHA256_LENGTH))
+        val [code, output] = run("0".repeat(SHA256_LENGTH))
 
         assertThat(code).isEqualTo(2)
         assertThat(output).startsWith("code-slop:").contains("2026-11").doesNotContain("-jar")
@@ -132,7 +132,7 @@ class WrapperScriptTest {
         if (exists) Files.createDirectories(folder)
         if (checkout) Repository(work.resolve("repo")).write("plugins/code-slop/hooks/run-code-slop.sh", "#!/bin/sh\n")
 
-        val (code, output) = run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
+        val [code, output] = run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
 
         assertThat(code).isEqualTo(2)
         assertThat(output)
@@ -146,7 +146,7 @@ class WrapperScriptTest {
         java(exitCode = 0)
         val file = work.resolve("missing.jar")
 
-        val (code, output) = run(sha256(jar), mapOf("CODE_SLOP_JAR" to file.toString()))
+        val [code, output] = run(sha256(jar), mapOf("CODE_SLOP_JAR" to file.toString()))
 
         assertThat(code).isEqualTo(2)
         assertThat(output)
@@ -164,7 +164,7 @@ class WrapperScriptTest {
         val live = ".code-slop-run-${ProcessHandle.current().pid()}.jar"
         Files.writeString(folder.resolve(live), "jar of a live run")
 
-        val (code, output) = run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
+        val [code, output] = run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
 
         assertThat(code).isEqualTo(0)
         assertThat(output).contains("-jar $folder/.code-slop-run-").doesNotContain("code-slop-cli-2026-12.jar")
@@ -182,7 +182,7 @@ class WrapperScriptTest {
         Files.writeString(folder.resolve("code-slop-cli.jar"), "plain")
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
 
-        val (code, output) =
+        val [code, output] =
             try {
                 run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()))
             } finally {
@@ -205,7 +205,7 @@ class WrapperScriptTest {
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
         val environment = mapOf("CODE_SLOP_JAR" to folder.toString())
 
-        val (code, output) =
+        val [code, output] =
             try {
                 run(sha256(jar), environment, path = "${ln.parent}:/usr/bin:/bin")
             } finally {
@@ -227,7 +227,7 @@ class WrapperScriptTest {
         Files.writeString(ln, $$"#!/bin/sh\n[ -f '$$failed' ] && exec /bin/ln \"$@\"\n: > '$$failed'\nexit 1\n")
         Files.setPosixFilePermissions(ln, PosixFilePermissions.fromString("rwxr-xr-x"))
 
-        val (code, output) =
+        val [code, output] =
             run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()), path = "${ln.parent}:/usr/bin:/bin")
 
         assertThat(code).isZero()
@@ -244,7 +244,7 @@ class WrapperScriptTest {
         Files.writeString(ln, $$"#!/bin/sh\necho \"$*\" >> '$$calls'\nexit 1\n")
         Files.setPosixFilePermissions(ln, PosixFilePermissions.fromString("rwxr-xr-x"))
 
-        val (code, output) =
+        val [code, output] =
             run(sha256(jar), mapOf("CODE_SLOP_JAR" to folder.toString()), path = "${ln.parent}:/usr/bin:/bin")
 
         assertThat(code).isZero()
@@ -265,7 +265,7 @@ class WrapperScriptTest {
         val temporary = Files.createDirectories(work.resolve("tmp"))
         val environment = mapOf("CODE_SLOP_JAR" to folder.toString(), "TMPDIR" to temporary.toString())
 
-        val (code, _) = run(sha256(jar), environment, shell = DASH, signal = signal)
+        val [code, _] = run(sha256(jar), environment, shell = DASH, signal = signal)
 
         assertThat(code).isEqualTo(status)
         assertThat(Files.list(folder).use { files -> files.map { it.fileName.toString() }.toList() })
@@ -283,7 +283,7 @@ class WrapperScriptTest {
                 "url = \"https://example.org/{{ version }}.jar\"\nchecksum = \"sha256:$checksum\"\n"
         val config = if (spelling == "table") "mise.toml" to table else spelling to pin(checksum)
 
-        val (code, output) = run(checksum, config = config)
+        val [code, output] = run(checksum, config = config)
 
         assertThat(code).isZero()
         assertThat(output).contains("-jar $jar scan-commit-tests")
@@ -294,7 +294,7 @@ class WrapperScriptTest {
         java(exitCode = 0, release = "21.0.8")
         val home = java(exitCode = 2, home = work.resolve("jdk-25"), release = "25.0.1")
 
-        val (code, output) = run(sha256(jar), mapOf("JAVA_HOME" to home.toString()))
+        val [code, output] = run(sha256(jar), mapOf("JAVA_HOME" to home.toString()))
 
         assertThat(code).isEqualTo(2)
         assertThat(output).contains("java of $home").contains("-jar $jar")
@@ -307,7 +307,7 @@ class WrapperScriptTest {
 
         val path = tools(WRAPPER_SCRIPT_TOOLS + CHECKSUM_TOOLS)
 
-        val (code, output) = run(sha256(jar), mapOf("JAVA_HOME" to old.toString()), path)
+        val [code, output] = run(sha256(jar), mapOf("JAVA_HOME" to old.toString()), path)
 
         assertThat(code).isEqualTo(2)
         assertThat(output).startsWith("code-slop:").contains("Java 25", "Java 8", "$old/bin/java (Java 21)")

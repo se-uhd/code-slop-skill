@@ -35,9 +35,9 @@ class Worktrees(
     fun group(files: List<Path>): Map<Path, List<Path>> =
         files
             .groupBy { it.parent }
-            .mapNotNull { (dir, paths) -> dir?.let(::of)?.let { it to paths } }
+            .mapNotNull { [dir, paths] -> dir?.let(::of)?.let { it to paths } }
             .groupBy({ it.first }, { it.second })
-            .mapValues { (_, paths) -> paths.flatten() }
+            .mapValues { [_, paths] -> paths.flatten() }
 
     /** The existing regular [files], relative to the worktree [root], without the files that Git ignores. */
     fun relative(
@@ -84,7 +84,7 @@ internal fun CheckResult.blocking(): CheckResult =
 // the failure of a file once. Each check writes its failures in one of these forms
 private fun failureIssue(failure: String): Issue {
     val row = FAILURE_ROW.matchEntire(failure) ?: error("The failure is no row with a kind: $failure")
-    val (path, kind, message) = row.destructured
+    val [path, kind, message] = row.destructured
     return Issue(path, null, message, kind = kind)
 }
 
@@ -102,8 +102,8 @@ internal fun textChecks(
     return listOf(
         Triple("markdown", Checks.markdown, markdown),
         Triple("comments", Checks.comments, code)
-    ).filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
-        .fold(CheckResult()) { sum, (_, check, paths) ->
+    ).filter { [key, _, paths] -> paths.isNotEmpty() && config.hookEnabled(key) }
+        .fold(CheckResult()) { sum, [_, check, paths] ->
             sum + check.runSafely(root, config, CheckTarget.Files(paths.map { Path.of(it) }))
         }
 }

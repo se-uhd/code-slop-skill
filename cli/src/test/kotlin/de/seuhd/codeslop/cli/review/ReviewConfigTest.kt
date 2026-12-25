@@ -87,7 +87,7 @@ class ReviewConfigTest {
             "[review]\nshort-lines = -1\n" to "short-lines",
             "[review]\nexempt = [{ lines = \"x\" }]\n" to "exempt",
             "[review]\nexempt = [{ path = \"a\", lines = \"(\" }]\n" to "regular expression"
-        ).forEach { (toml, key) ->
+        ).forEach { [toml, key] ->
             assertThatThrownBy { review(toml) }.isInstanceOf(ConfigException::class.java).hasMessageContaining(key)
         }
     }

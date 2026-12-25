@@ -113,12 +113,12 @@ class CommentCheck : Check {
             suppressions: CommentSuppressions
         ): List<Issue> =
             if (CONTRACT in policy.rules) {
-                Contracts(syntax).undocumented(file, groups).filterNot { (line, _) ->
+                Contracts(syntax).undocumented(file, groups).filterNot { [line, _] ->
                     suppressions.covers(CONTRACT, line)
                 }
             } else {
                 emptyList()
-            }.map { (line, declaration) ->
+            }.map { [line, declaration] ->
                 Issue(
                     file.path,
                     line,

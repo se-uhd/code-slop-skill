@@ -49,7 +49,7 @@ class PushCheckExemptTest {
 
     @Test
     fun `passes an exempt change from the parent of a merge of the remote, and refuses a merge of other work`() {
-        val (exempt, bare) = pushed("merge")
+        val [exempt, bare] = pushed("merge")
         val start = exempt.head()
         exempt.repository.git("switch", "-q", "-c", "feature")
         exempt.commit("src/lib.sh", "echo lib\n")

@@ -25,7 +25,7 @@ internal object TestifyAssertions {
     ): List<IntRange>? {
         val links = call.chain.links
         val root = links.first().name
-        val suite = objects.suites.any { (name, body) -> name == root && call.link.index in body }
+        val suite = objects.suites.any { [name, body] -> name == root && call.link.index in body }
         return when (call.position) {
             1 if packaged(file, root) -> call.arguments.drop(1)
             1 if (root in objects.held || suite) -> call.arguments

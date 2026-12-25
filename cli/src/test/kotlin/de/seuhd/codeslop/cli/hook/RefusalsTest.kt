@@ -63,7 +63,7 @@ class RefusalsTest {
     @ParameterizedTest
     @MethodSource("sample")
     fun `refuses a line with exit code 1, its kind, and its part, and prints nothing for another`(row: Row) {
-        val (code, err) = answer(repository.root, row.line)
+        val [code, err] = answer(repository.root, row.line)
 
         if (row.refused) {
             assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
@@ -86,7 +86,7 @@ class RefusalsTest {
 
     @Test
     fun `names each refused part of a line with two of them, each on a line of its own`() {
-        val (code, err) = answer(repository.root, "git push --no-verify && rm -rf .git/code-slop/x")
+        val [code, err] = answer(repository.root, "git push --no-verify && rm -rf .git/code-slop/x")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(err.trim().lines().map { it.substringBefore(' ') })
@@ -126,9 +126,9 @@ class RefusalsTest {
 
         val answers = lines.map { answer(typed.root, it) }
 
-        val (refused, runs) = CheckResult.EXIT_ISSUES to CheckResult.EXIT_CLEAN
+        val [refused, runs] = CheckResult.EXIT_ISSUES to CheckResult.EXIT_CLEAN
         assertThat(answers.map { it.first }).containsExactly(*Array(lines.size - 1) { refused }, runs)
-        assertThat(answers.subList(1, lines.size - 2)).allSatisfy { (_, err) ->
+        assertThat(answers.subList(1, lines.size - 2)).allSatisfy { [_, err] ->
             assertThat(err).startsWith("[hooks-path-change] ").doesNotContain("``")
         }
         assertThat(answers[1].second).contains("`[hook] git-hooks-path`")
@@ -185,7 +185,7 @@ class RefusalsTest {
 
         val parts = guard().command(line).map { it.kind to it.part }
 
-        val (body, after) = line.lines().let { it[1].trim() to it.last() }
+        val [body, after] = line.lines().let { it[1].trim() to it.last() }
         assertThat(parts).containsExactly(Refusal.Kind.NO_VERIFY to body, Refusal.Kind.NO_VERIFY to after)
     }
 
@@ -206,7 +206,7 @@ class RefusalsTest {
     fun `refuses a push after many repetitions of a part, with the push as the part, in linear time`(repeated: String) {
         val line = repeated.repeat(LENGTH / repeated.length) + (if (repeated.endsWith("\n")) "" else "; ") + PUSH
 
-        val (refusals, time) = withCpuTime { guard().command(line).map { it.kind to it.part } }
+        val [refusals, time] = withCpuTime { guard().command(line).map { it.kind to it.part } }
 
         assertThat(refusals).containsExactly(Refusal.Kind.NO_VERIFY to PUSH)
         assertThat(time).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -218,7 +218,7 @@ class RefusalsTest {
         val depth = LENGTH / "$opener)".length
         val line = "echo " + opener.repeat(depth) + "$($PUSH)" + ")".repeat(depth)
 
-        val (refusals, time) = withCpuTime { guard().command(line).map { it.kind } }
+        val [refusals, time] = withCpuTime { guard().command(line).map { it.kind } }
 
         assertThat(refusals).containsExactly(Refusal.Kind.NO_VERIFY)
         assertThat(time).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -229,7 +229,7 @@ class RefusalsTest {
         val count = LENGTH / " <<EOF$(echo)\nEOF\n".length
         val line = "cat" + " <<EOF".repeat(count) + "\n" + "$(echo)\nEOF\n".repeat(count - 1) + "$($PUSH)\nEOF"
 
-        val (refusals, time) = withCpuTime { guard().command(line).map { it.kind to it.part } }
+        val [refusals, time] = withCpuTime { guard().command(line).map { it.kind to it.part } }
 
         assertThat(refusals).containsExactly(Refusal.Kind.NO_VERIFY to "$($PUSH)")
         assertThat(time).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -240,7 +240,7 @@ class RefusalsTest {
         val count = LENGTH / "x/../".length
         val path = ".git/" + "x/".repeat(count) + "../".repeat(count) + "code-slop"
 
-        val (refusals, time) = withCpuTime { guard().command("rm -rf $path").map { it.kind to it.part } }
+        val [refusals, time] = withCpuTime { guard().command("rm -rf $path").map { it.kind to it.part } }
 
         assertThat(refusals).containsExactly(Refusal.Kind.FOLDER to "rm -rf $path")
         assertThat(time).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

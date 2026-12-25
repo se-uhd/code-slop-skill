@@ -148,13 +148,12 @@ object RepositoryPaths {
         return Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING)
     }
 
-    private fun removeUnheld(left: Path) {
+    private fun removeUnheld(left: Path): Boolean =
         runCatching {
             FileChannel.open(left, StandardOpenOption.READ).use { channel ->
-                if (channel.tryLock(0, Long.MAX_VALUE, true) != null) Files.deleteIfExists(left)
+                channel.tryLock(0, Long.MAX_VALUE, true) != null && Files.deleteIfExists(left)
             }
-        }
-    }
+        }.getOrDefault(false)
 
     private const val NEW_FILE_PERMISSIONS = "rw-r--r--"
     private const val TEMPORARY_PREFIX = ".code-slop-write-"

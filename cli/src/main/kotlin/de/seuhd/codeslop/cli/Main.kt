@@ -184,7 +184,7 @@ class Command(
         const val SUMMARY_COLUMN = 58
 
         /** The options of the commands that read a repository and its configuration file. */
-        val OPTIONS =
+        const val OPTIONS =
             """
             Options of the commands that read the configuration file:
               --root <dir>     the repository root (default: the top level of the worktree that contains the

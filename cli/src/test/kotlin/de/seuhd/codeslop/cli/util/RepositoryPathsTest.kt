@@ -124,7 +124,7 @@ class RepositoryPathsTest {
                     .whileRunning(root, TIMEOUT, { it != "a.csv" && locked(root.resolve(it)) }) {
                         RepositoryPaths.write(file, "new")
                         names()
-                    }?.takeIf { (kept, _) -> kept.size == 2 }
+                    }?.takeIf { [kept, _] -> kept.size == 2 }
             }
 
         assertThat(run?.second).isZero()

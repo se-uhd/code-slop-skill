@@ -34,7 +34,7 @@ class CommentLineLengthTest {
         vararg files: Pair<String, String>
     ): CheckResult {
         val repository = GitRepository.init(dir.resolve("repo"))
-        files.forEach { (path, text) -> repository.write(path, text) }
+        files.forEach { [path, text] -> repository.write(path, text) }
         return CommentCheck().check(
             CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
         )

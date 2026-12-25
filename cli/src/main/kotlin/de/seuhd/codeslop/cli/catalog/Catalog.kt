@@ -94,17 +94,17 @@ class Catalog(
     companion object {
         fun load(resources: Resources): Catalog {
             val sources =
-                resources.list("rules").filterKeys { it.endsWith(".toml") }.map { (name, text) ->
+                resources.list("rules").filterKeys { it.endsWith(".toml") }.map { [name, text] ->
                     name.removeSuffix(".toml") to Config(Toml.parse(text))
                 }
             val rules =
-                sources.flatMap { (name, config) ->
+                sources.flatMap { [name, config] ->
                     config.tables("rule").map {
                         rule(name, it, it.string("id").orEmpty(), it.string(CATEGORY)).copy(default = default(it))
                     }
                 }
             val variations =
-                sources.flatMap { (name, config) ->
+                sources.flatMap { [name, config] ->
                     config.tables("rule").flatMap { rule ->
                         val id = rule.string("id").orEmpty()
                         rule.tables("variation").map {
@@ -115,7 +115,7 @@ class Catalog(
                 }
             return Catalog(
                 rules,
-                sources.flatMap { (name, config) ->
+                sources.flatMap { [name, config] ->
                     config.tables(CATEGORY).map { category ->
                         CatalogCategory(
                             name,

@@ -125,7 +125,7 @@ class TestFiles(
         fun outsideSourceSet(path: String): List<String> {
             val directories = path.split('/').dropLast(1)
             val sourceSet =
-                directories.zipWithNext().indexOfFirst { (parent, name) ->
+                directories.zipWithNext().indexOfFirst { [parent, name] ->
                     parent == SOURCES && SOURCE_SET.matches(name)
                 }
             return if (sourceSet < 0) directories else directories.take(sourceSet + 2)

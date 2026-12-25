@@ -55,14 +55,14 @@ internal object AssertedTexts {
         spelled: Boolean
     ): List<Pair<Span, String>> {
         val productionMinWords = context.ruleConfig(PRODUCTION_TEXT).int("min-words") ?: PRODUCTION_TEXT_MIN_WORDS
-        val literals = literals(file, context).filter { (_, parts) -> parts.any { Phrases.words(it.text) >= minWords } }
+        val literals = literals(file, context).filter { [_, parts] -> parts.any { Phrases.words(it.text) >= minWords } }
         if (literals.isEmpty()) return emptyList()
         val production = context.phraseIndex(file.language.id, productionMinWords)
         val asserted =
             literals
-                .map { (span, parts) -> span to parts.flatMap { it.compared(production) } }
-                .filter { (_, texts) -> texts.any { Phrases.words(it) >= minWords } }
-        return asserted.mapNotNull { (span, texts) ->
+                .map { [span, parts] -> span to parts.flatMap { it.compared(production) } }
+                .filter { [_, texts] -> texts.any { Phrases.words(it) >= minWords } }
+        return asserted.mapNotNull { [span, texts] ->
             val matched = texts.firstOrNull { Phrases.words(it) >= productionMinWords && production.matches(it) }
             val long = texts.firstOrNull { Phrases.words(it) >= minWords && !OPTION_OR_NAME.containsMatchIn(it) }
             val text = if (spelled) matched else long.takeIf { matched == null }
@@ -101,7 +101,7 @@ internal object AssertedTexts {
                     addAll(absent)
                     addAll(locals.map { it.range })
                     addAll(Inputs.doubles(file, context.doubles(file)))
-                    for ((call, condition) in AbsentTexts.failures(file)) {
+                    for ([call, condition] in AbsentTexts.failures(file)) {
                         addAll(listOfNotNull(call, condition).map(file.tokens::offsets))
                     }
                 }
@@ -111,7 +111,7 @@ internal object AssertedTexts {
         return file.strings
             .filter { span -> span.start in ranges && span.start !in excluded && span.start !in arguments }
             .groupBy(templates::around)
-            .flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
+            .flatMap { [template, spans] -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
             .map { spans ->
                 spans.first() to
                     spans.flatMap { span ->
@@ -146,12 +146,12 @@ internal object AssertedTexts {
             }
         val values =
             buildList {
-                addAll(assertions.flatMap { (_, values) -> values })
+                addAll(assertions.flatMap { [_, values] -> values })
                 addAll(compared)
                 addAll(AssertStatements.conditions(file))
             }
         val checks =
-            assertions.map { (call, _) -> call.chain.start..call.chain.end } + AssertStatements.statements(file)
+            assertions.map { [call, _] -> call.chain.start..call.chain.end } + AssertStatements.statements(file)
         val arguments = CallInputs.of(file, assertions, values, library)
         val inputs = arguments.filter { it in tokens.literals }
         return Compared(
@@ -274,8 +274,8 @@ internal object AssertedTexts {
                     }
                 }
             }
-        val values = compared.flatMap { (values, _) -> values }
-        val reads = CallInputs.expansions(file, compared.flatMap { (_, operands) -> operands })
+        val values = compared.flatMap { [values, _] -> values }
+        val reads = CallInputs.expansions(file, compared.flatMap { [_, operands] -> operands })
         val checks =
             all
                 .filter { it.name.startsWith(ASSERT) || it.name.startsWith(REFUTE) || check(it, present = false) }

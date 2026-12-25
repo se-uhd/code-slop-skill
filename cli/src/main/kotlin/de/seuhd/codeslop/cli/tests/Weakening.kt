@@ -82,7 +82,7 @@ class Weakening(
         val skip = union(syntax.flatMap { it.skips })
         val assertionsBefore = assertions(assertion, before, baseFunctions)
         val assertionsAfter = assertions(assertion, after, context.functions)
-        val (skipsBefore, skipsAfter) = count(skip, before) to count(skip, after)
+        val [skipsBefore, skipsAfter] = count(skip, before) to count(skip, after)
         return listOfNotNull(
             Issue(
                 path,
@@ -152,9 +152,9 @@ class Weakening(
     private fun numbers(text: String): Map<String, Double> =
         KeyPaths
             .numbers(text)
-            .filter { (path, _) -> THRESHOLD.containsMatchIn(path) || thresholds.any { it.matches(path) } }
+            .filter { [path, _] -> THRESHOLD.containsMatchIn(path) || thresholds.any { it.matches(path) } }
             .groupBy({ it.first }, { it.second })
-            .flatMap { (path, values) ->
+            .flatMap { [path, values] ->
                 values.mapIndexed { index, value -> (if (values.size == 1) path else "$path (${index + 1})") to value }
             }.toMap()
 

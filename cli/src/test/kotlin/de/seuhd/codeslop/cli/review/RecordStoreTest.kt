@@ -79,7 +79,7 @@ class RecordStoreTest {
         val next = reviews.record(base, head)
 
         val names = Files.list(state).use { files -> files.map { "${it.fileName}" }.toList() }
-        val (records, invalid) = RecordStore(Trees(reviews.root)).all()
+        val [records, invalid] = RecordStore(Trees(reviews.root)).all()
         assertThat(left).hasSize(1)
         assertThat(records.map { it.id }).endsWith(next.id)
         assertThat(invalid).isEmpty()

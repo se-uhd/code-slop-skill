@@ -100,7 +100,7 @@ internal object AssertionSignatures {
             "WithinRange" to "value value value",
             "YAMLEq" to "value value",
             "Zero" to "value"
-        ).let { bases -> bases + bases.mapKeys { (name, _) -> name + FORMAT } }
+        ).let { bases -> bases + bases.mapKeys { [name, _] -> name + FORMAT } }
 
     private val KOTLIN =
         signatures(
@@ -242,5 +242,5 @@ internal object AssertionSignatures {
     ): AssertionSignature = (if (testify) TESTIFY[name] else LANGUAGES[language]?.get(name)) ?: HELPER
 
     private fun signatures(vararg entries: Pair<String, String>): Map<String, AssertionSignature> =
-        entries.associate { (name, parameters) -> name to AssertionSignature(parameters) }
+        entries.associate { [name, parameters] -> name to AssertionSignature(parameters) }
 }

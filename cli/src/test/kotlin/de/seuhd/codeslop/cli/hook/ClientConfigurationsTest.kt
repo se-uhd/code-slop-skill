@@ -82,7 +82,7 @@ class ClientConfigurationsTest {
     ): List<Int> {
         val first = lines.map { line -> run(line, event, CheckResult.EXIT_CLEAN, dir).first to handed() }
         val codes = first.mapNotNull { it.second }.distinct().associateWith { command ?: command(it) }
-        return lines.zip(first).map { (line, run) ->
+        return lines.zip(first).map { [line, run] ->
             val code = run.second?.let(codes::getValue) ?: CheckResult.EXIT_CLEAN
             if (code == CheckResult.EXIT_CLEAN) run.first else run(line, event, code, dir).first
         }
@@ -180,7 +180,7 @@ class ClientConfigurationsTest {
                 event("Write", mapOf("content" to "x")) to RUNS
             )
 
-        val codes = edits.map { (event, _) -> exitCode(line, event) }
+        val codes = edits.map { [event, _] -> exitCode(line, event) }
 
         assertThat(codes).isEqualTo(edits.map { it.second })
     }
@@ -201,7 +201,7 @@ class ClientConfigurationsTest {
             )
 
         val codes =
-            patches.map { (patch, _) ->
+            patches.map { [patch, _] ->
                 exitCode(line, event("apply_patch", mapOf("command" to "*** Begin Patch\n$patch\n*** End Patch\n")))
             }
 
@@ -245,7 +245,7 @@ class ClientConfigurationsTest {
         val calls = lines.map { line -> run(line, event, CheckResult.EXIT_CLEAN).first to handed() }
 
         assertThat(lines).hasSize(CODEX_LINES)
-        assertThat(calls).allSatisfy { (code, call) ->
+        assertThat(calls).allSatisfy { [code, call] ->
             val args = checkNotNull(call).args
             assertThat(code).isEqualTo(RUNS)
             assertThat(call.dir).isEqualTo(repository.root.toRealPath())
@@ -262,7 +262,7 @@ class ClientConfigurationsTest {
         val runs = lines.map { line -> run(line, event, CheckResult.EXIT_ISSUES, path = bin) to handed() }
 
         assertThat(lines).hasSize(JQ_LINES)
-        assertThat(runs).allSatisfy { (run, call) ->
+        assertThat(runs).allSatisfy { [run, call] ->
             assertThat(run.first).isEqualTo(RUNS)
             assertThat(run.second).contains("jq")
             assertThat(call).isNull()

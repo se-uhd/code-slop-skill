@@ -17,7 +17,7 @@ object Json {
         read(reader)
         var line = 1
         var at = 0
-        return reader.strings.map { (offset, value) ->
+        return reader.strings.map { [offset, value] ->
             line += text.substring(at, offset).count { it == '\n' }
             at = offset
             line to value
@@ -46,7 +46,7 @@ object Json {
         when (value) {
             is Map<*, *> if value.isNotEmpty() -> {
                 out.append("{\n")
-                value.entries.forEachIndexed { index, (key, item) ->
+                value.entries.forEachIndexed { index, [key, item] ->
                     out.append(inner)
                     appendString(out, key.toString())
                     out.append(": ")
@@ -96,8 +96,8 @@ object Json {
 
             is Map<*, *> -> {
                 out.append('{')
-                for ((index, entry) in value.entries.withIndex()) {
-                    val (key, item) = entry
+                for ([index, entry] in value.entries.withIndex()) {
+                    val [key, item] = entry
                     if (index > 0) out.append(',')
                     appendString(out, key.toString())
                     out.append(':')
@@ -108,7 +108,7 @@ object Json {
 
             is Iterable<*> -> {
                 out.append('[')
-                for ((index, item) in value.withIndex()) {
+                for ([index, item] in value.withIndex()) {
                     if (index > 0) out.append(',')
                     append(out, item)
                 }

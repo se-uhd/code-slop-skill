@@ -45,7 +45,7 @@ class RegistryTest {
     @ParameterizedTest
     @ValueSource(strings = ["detector", "language", "mutation"])
     fun `registers every implementation as a service`(kind: String) {
-        val (type, registered) =
+        val [type, registered] =
             when (kind) {
                 "detector" -> Detector::class.java to Detectors.all
                 "language" -> LanguageAdapter::class.java to Languages.all

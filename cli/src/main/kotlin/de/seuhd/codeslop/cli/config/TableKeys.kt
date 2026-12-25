@@ -45,7 +45,7 @@ class TableKeys private constructor(
             }
 
             is List<*> -> {
-                value.withIndex().flatMap { (index, entry) ->
+                value.withIndex().flatMap { [index, entry] ->
                     (entry as? Map<*, *>)?.let { unknown(it, path + index) }.orEmpty()
                 }
             }

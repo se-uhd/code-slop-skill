@@ -108,7 +108,7 @@ class CatalogDocsTest {
         val document = render(Fake("neverfail-test", "go/testing")).getValue(CatalogDocs.PATH)
 
         val rows = MarkdownTable.rows(document, "neverfail-test")
-        assertThat(rows.map { (_, title) -> valuesIn(title, "neverfail-test", "Rule", "Weak") })
+        assertThat(rows.map { [_, title] -> valuesIn(title, "neverfail-test", "Rule", "Weak") })
             .containsExactly(listOf("Rule"), listOf("neverfail-test", "Weak"))
         assertThat(rows.map { it.drop(2) }).containsExactly(listOf("judgment", ""), listOf("deterministic", ""))
     }

@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-25
 
 ### Involved
 
@@ -89,7 +89,8 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
   version of `mise.toml`.
 * `check-java-versions.sh`: `gradle/libs.versions.toml`, `mise.toml`, and `gradle/gradle-daemon-jvm.properties` name
   one Java major version.
-* `check-detekt-kotlin-version.sh`: `detekt-kotlin` is the compiler in the Gradle module metadata of detekt-core.
+* `check-detekt-kotlin-version.sh`: `detekt-kotlin` is the version of the Kotlin Analysis API in the Gradle module
+  metadata of detekt-core.
 * `check-qodana-linter-version.sh`: the tag of the linter in `qodana.yaml` is that of the release of qodana-action
   that the workflow pins. The line also holds the checksum of the image, because JetBrains can replace the image of a
   tag. Docker takes the image from the checksum, and `report-outdated-version-pins.yml` opens an issue when the tag has
@@ -104,5 +105,7 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
   it.
 * An update of Gradle, Java, detekt, or the Qodana action changes each place that a script compares, such as
   `detekt` and `detekt-kotlin` in the version catalog.
+* An inspection of Qodana can ask for syntax that a new version of Kotlin adds, so such an update needs releases of
+  ktlint and detekt that read this syntax.
 * Qodana does not run in `gradle build`, so an issue of Qodana fails only CI unless `scripts/run-qodana.sh` ran before
   the push.

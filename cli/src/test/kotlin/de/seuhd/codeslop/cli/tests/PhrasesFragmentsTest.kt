@@ -54,7 +54,7 @@ class PhrasesFragmentsTest {
     fun `counts the words after a run of 2,000,000 digits in linear time`() {
         val text = "1".repeat(LONG) + " limit"
 
-        val (words, work) = withCpuTime { Phrases.words(text) }
+        val [words, work] = withCpuTime { Phrases.words(text) }
 
         assertThat(words).isEqualTo(1)
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -65,7 +65,7 @@ class PhrasesFragmentsTest {
     fun `splits a value at a placeholder after 2,000,000 characters of interpolations that never close`() {
         val value = $$"${".repeat(LONG / 2) + " the limit %d is near"
 
-        val (phrases, work) = withCpuTime { Phrases.ofValue(value) }
+        val [phrases, work] = withCpuTime { Phrases.ofValue(value) }
 
         assertThat(phrases.map { it.text.takeLast(TAIL) }).containsExactly("{ the limit", "is near")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

@@ -43,8 +43,8 @@ class Baseline(
         val old = base.renamed(renames)
         return renamed(renames)
             .counts
-            .filter { (key, count) -> count > old.allowed(key) }
-            .map { (key, count) -> Raise(key, count, old.allowed(key)) }
+            .filter { [key, count] -> count > old.allowed(key) }
+            .map { [key, count] -> Raise(key, count, old.allowed(key)) }
             .sortedWith(compareBy({ it.key.path }, { it.key.rule }))
     }
 

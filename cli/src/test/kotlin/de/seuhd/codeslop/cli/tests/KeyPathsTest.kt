@@ -55,7 +55,7 @@ class KeyPathsTest {
     fun `reads a key after a line of 2,000,000 word characters in linear time`() {
         val text = "a".repeat(LONG) + " limit: 5\n"
 
-        val (numbers, work) = withCpuTime { KeyPaths.numbers(text) }
+        val [numbers, work] = withCpuTime { KeyPaths.numbers(text) }
 
         assertThat(numbers).containsExactly("limit" to 5.0)
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

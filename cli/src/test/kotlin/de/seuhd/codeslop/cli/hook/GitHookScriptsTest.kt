@@ -37,7 +37,7 @@ class GitHookScriptsTest {
         val main = push(repository.root, "main")
         val topic = push(worktree("topic"), "topic")
 
-        assertThat(listOf(main, topic)).allSatisfy { (code, output) ->
+        assertThat(listOf(main, topic)).allSatisfy { [code, output] ->
             assertThat(code).isZero()
             assertThat(output).contains("code-slop:", "mise.toml").doesNotContain("java ")
         }
@@ -48,7 +48,7 @@ class GitHookScriptsTest {
         own(remote = OLDER)
         java(exitCode = 2)
 
-        val (code, output) = push(repository.root, "main")
+        val [code, output] = push(repository.root, "main")
 
         assertThat(code).isNotZero()
         assertThat(output).contains("-jar ${installed(OLDER)} check-push origin $remote")
@@ -59,7 +59,7 @@ class GitHookScriptsTest {
         own(remote = PINNED)
         java(exitCode = 2)
 
-        val (refused, output) = push(repository.root, "main")
+        val [refused, output] = push(repository.root, "main")
         java(exitCode = 0)
         val passed = push(repository.root, "main")
 
@@ -78,7 +78,7 @@ class GitHookScriptsTest {
         Files.writeString(jar(PINNED), "a jar that stayed after the pin moved")
         val stale = push(repository.root, "main")
 
-        assertThat(listOf(noJava, missing, stale)).allSatisfy { (code, output) ->
+        assertThat(listOf(noJava, missing, stale)).allSatisfy { [code, output] ->
             assertThat(code).isNotZero()
             assertThat(output).contains("code-slop:").doesNotContain("java ", "is not checked")
         }
@@ -94,7 +94,7 @@ class GitHookScriptsTest {
         val wrapper = repository.root.resolve("plugins/code-slop/hooks/run-code-slop.sh")
         Files.writeString(wrapper, Files.readString(wrapper) + "# a change that no commit holds\n")
 
-        val (changed, output) = push(repository.root, "main")
+        val [changed, output] = push(repository.root, "main")
         repository.commit()
         val committed = push(repository.root, "main")
 
@@ -132,7 +132,7 @@ class GitHookScriptsTest {
 
         val older = push(repository.root, "main")
         repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
-        val (code, output) = push(repository.root, "main")
+        val [code, output] = push(repository.root, "main")
 
         assertThat(older.first).isNotZero()
         assertThat(older.second).contains("-jar ${installed(OLDER)} check-push origin $remote")
@@ -154,7 +154,7 @@ class GitHookScriptsTest {
         val lacking = Repository(other).git("rev-parse", "HEAD")
         repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
 
-        val (code, output) = push(repository.root, "main:feature")
+        val [code, output] = push(repository.root, "main:feature")
 
         assertThat(code).isNotZero()
         assertThat(output).contains("code-slop:", lacking).doesNotContain("java ")
@@ -174,7 +174,7 @@ class GitHookScriptsTest {
 
         val unpinned = push(repository.root, "main")
         repository.write("mise.toml", pin(PINNED))
-        val (code, output) = git(repository.root, "push", "-q", "other", "main")
+        val [code, output] = git(repository.root, "push", "-q", "other", "main")
 
         assertThat(unpinned.first).isZero()
         assertThat(unpinned.second).contains("code-slop:", "mise.toml").doesNotContain("java ")
@@ -204,7 +204,7 @@ class GitHookScriptsTest {
         vendored("pre-push" to PRE_PUSH)
         java(exitCode = 2)
 
-        val (code, output) = push(repository.root, "main")
+        val [code, output] = push(repository.root, "main")
 
         assertThat(code).isNotZero()
         assertThat(output).contains(vendoredCheck(), "refs/heads/main ")
@@ -215,7 +215,7 @@ class GitHookScriptsTest {
         own(remote = PINNED)
         java(exitCode = 0)
 
-        val (code, output) = push(worktree("topic"), "topic")
+        val [code, output] = push(worktree("topic"), "topic")
 
         assertThat(code).isZero()
         assertThat(output).contains(ownCheck(), "refs/heads/topic ")
@@ -230,7 +230,7 @@ class GitHookScriptsTest {
         val main = push(repository.root, "main", mapOf("CODE_SLOP_JAR" to other.toString()))
         val topic = push(worktree("topic"), "topic")
 
-        assertThat(listOf(main, topic)).allSatisfy { (code, output) ->
+        assertThat(listOf(main, topic)).allSatisfy { [code, output] ->
             assertThat(code).isZero()
             assertThat(output).contains(vendoredCheck())
         }
@@ -244,7 +244,7 @@ class GitHookScriptsTest {
         val topic = worktree("topic")
         Files.writeString(topic.resolve("change.txt"), "a change in the linked worktree\n")
 
-        val (code, output) = git(topic, "commit", "-q", "-a", "-m", "docs: change a file in a linked worktree")
+        val [code, output] = git(topic, "commit", "-q", "-a", "-m", "docs: change a file in a linked worktree")
 
         assertThat(code).isZero()
         assertThat(output).contains("-jar ${installed(PINNED)} scan-commit-tests HEAD")

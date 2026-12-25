@@ -30,7 +30,7 @@ class FileChecks(
         paths: List<Path>,
         sessionId: String?
     ): CheckResult =
-        worktrees.group(paths).entries.fold(CheckResult()) { sum, (worktree, files) ->
+        worktrees.group(paths).entries.fold(CheckResult()) { sum, [worktree, files] ->
             val config = ReviewRequirement.config(worktree)
             val relative = worktrees.relative(worktree, files)
             val found = checks(worktree, config, relative, worktrees.named(worktree, files))

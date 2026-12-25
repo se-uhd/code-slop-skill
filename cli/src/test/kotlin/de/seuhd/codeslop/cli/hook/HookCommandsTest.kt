@@ -58,7 +58,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write(test, sleepy(10))
 
-        val (code, err) = run("check-files", test)
+        val [code, err] = run("check-files", test)
         repository.write(test, sleepy())
         val clean = run("check-files", test)
 
@@ -73,7 +73,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write("code-slop.toml", "[hook]\nstop = true\n")
 
-        val (code, err) = run("check-files", "code-slop.toml")
+        val [code, err] = run("check-files", "code-slop.toml")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(OutputRows.placesAndKinds(err))
@@ -86,7 +86,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write("code-slop.toml", "[hook]\nstop = true\n")
 
-        val (code, err) = run("check-changed-files")
+        val [code, err] = run("check-changed-files")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(OutputRows.placesAndKinds(err)).containsExactly(
@@ -103,7 +103,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write(test, sleepy(10, 20))
 
-        val (code, err) = run("check-files", test)
+        val [code, err] = run("check-files", test)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(err).contains("$test:10: [fixed-wait]").doesNotContain("$test:6:")
@@ -120,7 +120,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write(test, sleepy(10, 20))
 
-        val (code, err) = run("check-files", test)
+        val [code, err] = run("check-files", test)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(err).contains("$test:10: [fixed-wait]").doesNotContain("$test:6:")
@@ -133,7 +133,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write(file, sleepy(10, 20))
 
-        val (code, err) = run("check-files", file)
+        val [code, err] = run("check-files", file)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(err).contains("$file:10: [fixed-wait]").doesNotContain("$file:6:")
@@ -152,7 +152,7 @@ class HookCommandsTest {
         repository.write("docs/adr/002-two.md", "Two\n")
         val notes = run("check-files", "--session", "s-1", "docs/adr/002-two.md")
 
-        assertThat(listOf(first, other) + plain).allSatisfy { (code, err) ->
+        assertThat(listOf(first, other) + plain).allSatisfy { [code, err] ->
             assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
             assertThat(err).startsWith("docs/adr/001-one.md: [wrong-title] ")
         }
@@ -233,7 +233,7 @@ class HookCommandsTest {
     fun `check-shell-command refuses a push without the hook with exit code 1 where review records are required`() {
         required()
 
-        val (code, err) = run("check-shell-command", input = "git status && git push --no-verify origin main\n")
+        val [code, err] = run("check-shell-command", input = "git status && git push --no-verify origin main\n")
         val allowed = run("check-shell-command", input = "git push origin main\n")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
@@ -255,7 +255,7 @@ class HookCommandsTest {
     fun `check-shell-command fails with exit code 2 for an argument, since it reads the command from stdin`() {
         required()
 
-        val (code, err) = run("check-shell-command", "git push --no-verify")
+        val [code, err] = run("check-shell-command", "git push --no-verify")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err).contains("check-shell-command")
@@ -266,7 +266,7 @@ class HookCommandsTest {
         required()
         val record = ".git/code-slop/reviews/r/record.json"
 
-        val (code, err) = run("check-git-directory-paths", record)
+        val [code, err] = run("check-git-directory-paths", record)
         val elsewhere = run("check-git-directory-paths", "docs/notes.md")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
@@ -279,7 +279,7 @@ class HookCommandsTest {
     fun `check-git-directory-paths fails with exit code 2 for an empty or a blank path`(path: String) {
         required()
 
-        val (code, err) = run("check-git-directory-paths", "README.md", path)
+        val [code, err] = run("check-git-directory-paths", "README.md", path)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.placesAndKinds(err))
@@ -300,7 +300,7 @@ class HookCommandsTest {
         val fewer = call()
         val unchanged = call()
 
-        val (block, end) = CheckResult.EXIT_ISSUES to CheckResult.EXIT_CLEAN
+        val [block, end] = CheckResult.EXIT_ISSUES to CheckResult.EXIT_CLEAN
         val codes = listOf(first, same, next, fewer, unchanged).map { it.first }
         assertThat(codes).containsExactly(block, end, block, block, end)
         assertThat(first.second).contains("[fixed-wait]").doesNotContain(HookCommands.NOT_A_SUBSET)
@@ -331,7 +331,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write(test, sleepy(10))
 
-        val (code, err) = run("check-changed-files")
+        val [code, err] = run("check-changed-files")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(err).contains("$test:6: [fixed-wait]").doesNotContain("core.hooksPath")
@@ -345,7 +345,7 @@ class HookCommandsTest {
 
         val results = (1..2).map { run("check-changed-files") }
 
-        assertThat(results).allSatisfy { (code, err) ->
+        assertThat(results).allSatisfy { [code, err] ->
             assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
             assertThat(err).startsWith("code-slop: [blocking-issues] ").contains("$test:6: [fixed-wait]")
         }
@@ -357,7 +357,7 @@ class HookCommandsTest {
         repository.commit()
         repository.write("NOTES.md", "# Notes\n")
 
-        val (code, err) = run("check-changed-files", "--session", "s-1")
+        val [code, err] = run("check-changed-files", "--session", "s-1")
         val again = run("check-changed-files", "--session", "s-1")
         val plain = run("check-changed-files")
 
@@ -377,7 +377,7 @@ class HookCommandsTest {
         repository.write("README.md", "y\n")
         repository.commit()
 
-        val (code, err) = run("scan-commit-tests", sleeping)
+        val [code, err] = run("scan-commit-tests", sleeping)
         val clean = run("scan-commit-tests", "HEAD")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)

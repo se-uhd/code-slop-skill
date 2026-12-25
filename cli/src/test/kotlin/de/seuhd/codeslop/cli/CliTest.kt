@@ -148,8 +148,8 @@ class CliTest {
             }
 
         assertThat(commands).hasSize(COMMANDS).containsAll(Checks.all.map { it.name })
-        assertThat(pages).allMatch { (code, page) -> code == CheckResult.EXIT_CLEAN && page.startsWith("Usage:") }
-        assertThat(pages).allMatch { (_, page) -> SUMMARY.containsMatchIn(page) }
+        assertThat(pages).allMatch { [code, page] -> code == CheckResult.EXIT_CLEAN && page.startsWith("Usage:") }
+        assertThat(pages).allMatch { [_, page] -> SUMMARY.containsMatchIn(page) }
     }
 
     @Test

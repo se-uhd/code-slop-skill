@@ -74,7 +74,7 @@ class SkillCommandsTest {
         val answers = blocks.map { block -> block to guard.command(block) }
 
         assertThat(blocks).hasSizeGreaterThan(MIN_BLOCKS)
-        assertThat(answers).allSatisfy { (_, refusals) -> assertThat(refusals).isEmpty() }
+        assertThat(answers).allSatisfy { [_, refusals] -> assertThat(refusals).isEmpty() }
     }
 
     private companion object {

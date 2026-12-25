@@ -28,7 +28,7 @@ class ConfiguredRowsTest {
     }
 
     private fun write(files: Map<String, String>) {
-        files.forEach { (path, text) ->
+        files.forEach { [path, text] ->
             Files.createDirectories(root.resolve(path).parent)
             Files.writeString(root.resolve(path), text)
         }

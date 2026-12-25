@@ -371,8 +371,8 @@ class JvmBoundaryConstant : Detector {
                 }
         val starts = reads.map { it.first }
         return reads
-            .filter { (start, end) -> BoundaryValues.boundary(file, start, end, starts, expectedFirst = true) }
-            .map { (_, end, name) -> DetectorIssue(tokens.line(end), message(name)) }
+            .filter { [start, end] -> BoundaryValues.boundary(file, start, end, starts, expectedFirst = true) }
+            .map { [_, end, name] -> DetectorIssue(tokens.line(end), message(name)) }
             .distinct()
     }
 

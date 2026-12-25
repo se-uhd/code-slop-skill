@@ -174,7 +174,7 @@ internal class Origins(
                 type.functions.firstOrNull { it.name == link.name }?.let { type.file to it }
             }
         val owned = helper ?: scopes.topLevel(file, link.name)?.let { file to it }
-        return owned?.let { (owner, function) -> of(owner, function, mode) }
+        return owned?.let { [owner, function] -> of(owner, function, mode) }
     }
 
     private fun of(

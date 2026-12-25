@@ -36,7 +36,7 @@ class Suppressions(
     val invalid = mutableListOf<Problem>()
 
     init {
-        for ((line, _, found) in suppressionComment.directives(file)) {
+        for ([line, _, found] in suppressionComment.directives(file)) {
             if (found is SuppressionComment.Invalid) invalid += Problem(line, found.kind, found.message)
             if (found is SuppressionComment.Allow) {
                 val lines = if (found.file) 1..file.lines.size else covered(line)

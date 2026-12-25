@@ -83,7 +83,7 @@ class ReviewCommandsTest {
         assertThat(ids + followUps.map { it.second.removePrefix("[record-id] ") })
             .doesNotHaveDuplicates()
             .hasSize(4 * TRIALS)
-        assertThat(RecordStore(Trees(reviews.root)).all().let { (valid, invalid) -> valid.size to invalid.size })
+        assertThat(RecordStore(Trees(reviews.root)).all().let { [valid, invalid] -> valid.size to invalid.size })
             .isEqualTo(4 * TRIALS to 0)
     }
 
@@ -95,7 +95,7 @@ class ReviewCommandsTest {
 
         val unchecked = run("check-push", "$base..$head")
         val plan = run("show-review-plan", "--base", base, "--head", head)
-        val (code, printed, _) =
+        val [code, printed, _] =
             run(
                 "write-review-record",
                 "--report",
@@ -168,7 +168,7 @@ class ReviewCommandsTest {
     fun `a follow-up and a full review with --previous close an issue beside a change of another file`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val (_, full) = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
+        val [_, full] = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
         reviews.repository.write("src/app.sh", "echo fixed\n")
         val fix = reviews.commit("src/other.sh", "echo other\n")
         val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
@@ -195,7 +195,7 @@ class ReviewCommandsTest {
     fun `a full review with --previous needs the status of each issue and must start at the head of the record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val (_, full) = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
+        val [_, full] = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
         val fix = reviews.commit("src/app.sh", "echo fixed\n")
         val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
 
@@ -215,7 +215,7 @@ class ReviewCommandsTest {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = reviews.report("full", "I1 minor src/app.sh:1 open")
-        val (_, full) = record(report, base, head, "full")
+        val [_, full] = record(report, base, head, "full")
         val fix = reviews.commit("src/app.sh", "echo three\n")
 
         val short = record(report, head, fix, "short", full)

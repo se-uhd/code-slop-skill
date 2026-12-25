@@ -25,7 +25,7 @@ class Contracts(
             ?.findAll(file.code)
             .orEmpty()
             .map { file.lineOf(it.range.last) to it.value.trim() }
-            .filter { (line, _) -> line !in skipped }
+            .filter { [line, _] -> line !in skipped }
             .toList()
     }
 

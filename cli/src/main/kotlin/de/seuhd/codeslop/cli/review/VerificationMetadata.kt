@@ -37,7 +37,7 @@ class VerificationMetadata private constructor(
             next != null &&
             rest.isEqualNode(new.rest) &&
             declaration == new.declaration &&
-            old.all { (key, component) ->
+            old.all { [key, component] ->
                 next[key]?.element?.isEqualNode(component.element) ?: new.hasLater(component)
             } &&
             next.filterKeys { it !in old }.values.all { precedes(it) && written(it.element) }

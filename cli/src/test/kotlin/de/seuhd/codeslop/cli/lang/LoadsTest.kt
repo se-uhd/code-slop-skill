@@ -330,7 +330,7 @@ class LoadsTest {
         val long = "lib/${"a".repeat(LONG_NAME)}.bash"
         val dashed = "lib/${"a-".repeat(LONG_NAME)}b.bash"
 
-        val (found, work) =
+        val [found, work] =
             withCpuTime {
                 loaded("tests/a.bats", $$"source \"$ROOT/lib/$${adjacent}.sh\"\n", listOf(long)) +
                     loaded("tests/a.bats", $$"source \"$ROOT/lib/$${separated}.sh\"\n", listOf(dashed))
@@ -345,7 +345,7 @@ class LoadsTest {
     fun `does not give a pattern for a long line after a substitution that does not close, in linear time`() {
         val words = "a ".repeat(UNCLOSED_WORDS)
 
-        val (found, work) = withCpuTime { loaded("tests/a.bats", $$"source $(dirname $$words\n", listOf("tests/a.sh")) }
+        val [found, work] = withCpuTime { loaded("tests/a.bats", $$"source $(dirname $$words\n", listOf("tests/a.sh")) }
 
         assertThat(found).isEmpty()
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

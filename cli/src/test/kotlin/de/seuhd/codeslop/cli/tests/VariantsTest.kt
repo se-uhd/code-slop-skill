@@ -72,7 +72,7 @@ class VariantsTest {
     private fun errors(fixture: String): List<Error> {
         val root = work.resolve(fixture)
         val files = files(fixture)
-        for ((path, file) in files) {
+        for ([path, file] in files) {
             root.resolve(path).also { it.parent.createDirectories() }.writeText(file.readText())
         }
         val paths = files.map { it.first }
@@ -108,10 +108,10 @@ class VariantsTest {
             }
 
         fun markers(fixture: String): List<Marker> =
-            files(fixture).flatMap { (path, file) ->
-                file.readLines().withIndex().mapNotNull { (index, line) ->
+            files(fixture).flatMap { [path, file] ->
+                file.readLines().withIndex().mapNotNull { [index, line] ->
                     MARKER.find(line)?.let {
-                        val (id, miss, rules) = it.destructured
+                        val [id, miss, rules] = it.destructured
                         Marker(path, index + 1, id, rules.split(',').toSet(), miss.isNotEmpty())
                     }
                 }

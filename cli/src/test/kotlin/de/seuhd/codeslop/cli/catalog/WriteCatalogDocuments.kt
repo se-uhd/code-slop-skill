@@ -8,7 +8,7 @@ import java.nio.file.Path
 fun main(args: Array<String>) {
     val root = Path.of(args.single())
     val resources = Resources.repository(root)
-    CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all).render().forEach { (path, text) ->
+    CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all).render().forEach { [path, text] ->
         Files.createDirectories(root.resolve(path).parent)
         Files.writeString(root.resolve(path), text)
     }

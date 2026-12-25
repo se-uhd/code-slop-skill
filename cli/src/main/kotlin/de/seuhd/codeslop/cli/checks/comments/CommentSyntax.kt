@@ -68,7 +68,7 @@ data class CommentSyntax(
                 trailingDocExcept = profile.string("trailing-doc-except")?.let(::Regex),
                 directives = profile.strings("directives").orEmpty().map(::Regex),
                 bodyDelimiters =
-                    profile.strings("body-delimiters")?.let { (open, close) -> open.single() to close.single() },
+                    profile.strings("body-delimiters")?.let { [open, close] -> open.single() to close.single() },
                 contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) },
                 bodyBrackets = profile.strings("body-brackets")?.mapTo(HashSet()) { it.single() } ?: setOf('{'),
                 prolog = profile.string("prolog")?.let(::Regex),

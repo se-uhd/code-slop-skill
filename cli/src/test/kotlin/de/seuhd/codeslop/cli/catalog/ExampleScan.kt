@@ -67,7 +67,7 @@ class ExampleScan(
                 path to listOfNotNull(header, example.entry.string(kind)).joinToString("\n"),
                 example.entry.string("production-path")?.let { it to example.entry.string("production")!! }
             )
-        files.forEach { (file, text) ->
+        files.forEach { [file, text] ->
             Files.createDirectories(dir.resolve(file).parent)
             Files.writeString(dir.resolve(file), text)
         }

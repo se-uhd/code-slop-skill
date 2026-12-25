@@ -24,7 +24,7 @@ class ReferenceFormsTest {
         toml: String
     ): CheckResult {
         val repository = GitRepository.init(dir.resolve("repo${repositories++}"))
-        files.forEach { (path, text) -> repository.write(path, text) }
+        files.forEach { [path, text] -> repository.write(path, text) }
         val request = CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
         return CommentCheck().check(request)
     }
@@ -45,7 +45,7 @@ class ReferenceFormsTest {
     ): List<Pair<Int?, String>> = issues(files, toml).filter { it.path == "a.py" }.map { it.line to it.kind }
 
     private fun code(vararg comments: String): String =
-        comments.withIndex().joinToString("") { (index, comment) -> "# $comment\nx$index = 1\n" }
+        comments.withIndex().joinToString("") { [index, comment] -> "# $comment\nx$index = 1\n" }
 
     @Test
     fun `a reference to a document names any Markdown file of the repository that exists, with its anchor`() {
@@ -135,12 +135,12 @@ class ReferenceFormsTest {
             return QUOTED.findAll(message).map { it.groupValues[1] }.toList() to (" or '" in message)
         }
 
-        assertThat(forms("\"adr\"")).matches { (found, joined) -> found.single().startsWith("ADR-") && !joined }
-        assertThat(forms("\"doc\"")).matches { (found, joined) -> ".md#" in found.single() && !joined }
+        assertThat(forms("\"adr\"")).matches { [found, joined] -> found.single().startsWith("ADR-") && !joined }
+        assertThat(forms("\"doc\"")).matches { [found, joined] -> ".md#" in found.single() && !joined }
         assertThat(forms("\"external\""))
-            .matches { (found, joined) -> found.single().startsWith("External: ") && !joined }
-        assertThat(forms("\"adr\", \"doc\"")).matches { (found, joined) -> found.size == 2 && joined }
-        assertThat(forms("\"adr\", \"doc\", \"external\"")).matches { (found, joined) -> found.size == 3 && joined }
+            .matches { [found, joined] -> found.single().startsWith("External: ") && !joined }
+        assertThat(forms("\"adr\", \"doc\"")).matches { [found, joined] -> found.size == 2 && joined }
+        assertThat(forms("\"adr\", \"doc\", \"external\"")).matches { [found, joined] -> found.size == 3 && joined }
     }
 
     @Test

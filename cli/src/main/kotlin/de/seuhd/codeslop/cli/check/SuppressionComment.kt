@@ -134,7 +134,7 @@ class SuppressionComment(
         line: String,
         more: List<String>
     ): Directive? {
-        val (prefix, kind, rest) = split(line) ?: return null
+        val [prefix, kind, rest] = split(line) ?: return null
         return if (placed(prefix)) {
             allow(prefix, kind == "allow-file", rest, more)
         } else {
@@ -217,7 +217,7 @@ class SuppressionComment(
         private fun example(pattern: String): String? {
             val example = StringBuilder()
             for (token in TOKEN.findAll(pattern)) {
-                val (atom, count, quantifier) = token.destructured
+                val [atom, count, quantifier] = token.destructured
                 val text =
                     when {
                         atom == "\\S" && quantifier == "+" -> "<link>"

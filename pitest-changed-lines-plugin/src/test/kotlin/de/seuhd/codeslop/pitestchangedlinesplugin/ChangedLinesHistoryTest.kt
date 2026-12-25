@@ -109,7 +109,7 @@ class ChangedLinesHistoryTest {
     }
 
     private fun causes(records: List<Pair<Level, List<Any?>>>): List<Any?> =
-        records.filter { (level, parameters) -> level == Level.WARNING && parameters.size == 2 }.map { it.second[1] }
+        records.filter { [level, parameters] -> level == Level.WARNING && parameters.size == 2 }.map { it.second[1] }
 
     private fun writer(text: StringWriter): WriterFactory =
         object : WriterFactory {
@@ -286,7 +286,7 @@ class ChangedLinesHistoryTest {
     @Test
     fun `reads the classes of the class folders of the class path of the run`() {
         val folder = Files.createDirectories(work.resolve("classes"))
-        code.forEach { (name, bytes) ->
+        code.forEach { [name, bytes] ->
             Files.createDirectories(folder.resolve(name).parent)
             Files.write(folder.resolve("$name.class"), bytes)
         }

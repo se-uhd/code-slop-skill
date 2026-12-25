@@ -30,7 +30,7 @@ class Detection(
         text: String,
         production: Map<String, String> = emptyMap()
     ): List<DetectorIssue> {
-        (production + (path to text)).forEach { (file, content) ->
+        (production + (path to text)).forEach { [file, content] ->
             val target = root.resolve(file)
             Files.createDirectories(target.parent)
             Files.writeString(target, content)

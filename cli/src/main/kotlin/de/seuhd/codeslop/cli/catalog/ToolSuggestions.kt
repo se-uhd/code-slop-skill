@@ -68,7 +68,7 @@ class ToolSuggestions(
         val declined = declined()
         val named = profiles.flatMap { profile -> profile.config.tables(NATIVE).mapNotNull { it.string("tool") } }
         val issues =
-            declined.flatMap { (tool, reason) ->
+            declined.flatMap { [tool, reason] ->
                 listOfNotNull(
                     Issue(source, null, "$ENTRY reason of $tool is missing or holds no letter.", kind = WITHOUT_REASON)
                         .takeIf { !Reasons.given(reason) },
@@ -87,7 +87,7 @@ class ToolSuggestions(
                 .filter { !it.runs && it.name !in decided && (it.oneOf == null || it.oneOf !in satisfied) }
                 .groupBy { it.name }
         val notes =
-            missing.map { (name, entries) ->
+            missing.map { [name, entries] ->
                 val decides = entries.flatMap { it.covers }.distinct()
                 val rules = entries.flatMap { it.rules }.distinct().joinToString("; ")
                 val what = if (decides.isEmpty()) "" else " decides parts of ${decides.joinToString(", ")} and"

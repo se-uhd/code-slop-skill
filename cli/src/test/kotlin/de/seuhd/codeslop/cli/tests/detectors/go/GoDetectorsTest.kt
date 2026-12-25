@@ -237,7 +237,7 @@ class GoDetectorsTest {
     fun `finds a fake logger before 2,000,000 characters of receivers that never close in linear time`() {
         val text = "func (f *fake) Log(msg string, _ ...any) {}\n" + "func (".repeat(LONG / "func (".length) + "\n"
 
-        val (found, work) = withCpuTime { lines(GoLossyFakeLogger(), text) }
+        val [found, work] = withCpuTime { lines(GoLossyFakeLogger(), text) }
 
         assertThat(found).containsExactly(1)
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

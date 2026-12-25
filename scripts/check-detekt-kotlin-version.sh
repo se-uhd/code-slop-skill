@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fails when detekt does not run on the Kotlin compiler that it was built with (ADR 002): `detekt-kotlin` in
-# gradle/libs.versions.toml must equal the compiler in the Gradle module metadata of detekt-core. If the metadata
-# cannot be fetched in 4 attempts, the check is skipped locally and fails in CI. It prints GitHub Actions error
-# annotations.
+# gradle/libs.versions.toml must equal the version of the Kotlin Analysis API in the Gradle module metadata of
+# detekt-core. If the metadata cannot be fetched in 4 attempts, the check is skipped locally and fails in CI. It prints
+# GitHub Actions error annotations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,7 +33,7 @@ fi
 if [ -z "$module" ]; then
     unreachable "the module metadata of detekt $detekt"
 else
-    built=$(printf '%s' "$module" | jq -r '[.variants[]?.dependencies[]? | select(.group == "org.jetbrains.kotlin" and .module == "kotlin-compiler") | .version.requires] | first // "none"')
+    built=$(printf '%s' "$module" | jq -r '[.variants[]?.dependencies[]? | select(.group == "org.jetbrains.kotlin" and .module == "kotlin-analysis-api-implementation") | .version.requires] | first // "none"')
     [ "$built" = "$detekt_kotlin" ] || fail "detekt $detekt was built with Kotlin $built, but detekt-kotlin is $detekt_kotlin"
     echo "detekt $detekt runs on Kotlin $detekt_kotlin."
 fi

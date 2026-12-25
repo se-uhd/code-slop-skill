@@ -18,7 +18,7 @@ class CommentSuppressions(
 
     init {
         val directives = suppressionComment.directives(file)
-        for ((line, last, found) in directives) {
+        for ([line, last, found] in directives) {
             if (found is SuppressionComment.Allow) {
                 allowed += found.rules to if (found.file) 1..file.lines.size else covered(line, last)
             }
@@ -29,7 +29,7 @@ class CommentSuppressions(
     fun covers(
         rule: String,
         line: Int
-    ): Boolean = allowed.any { (rules, lines) -> rule in rules && line in lines }
+    ): Boolean = allowed.any { [rules, lines] -> rule in rules && line in lines }
 
     private fun covered(
         line: Int,

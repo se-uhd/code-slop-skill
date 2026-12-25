@@ -65,11 +65,8 @@ data class CommentPolicy(
         directives.map { pattern -> invalid(pattern)?.let { throw ConfigException(it) } ?: Regex(pattern) }
 
     private fun invalid(pattern: String): String? =
-        try {
-            Regex(pattern)
-            null
-        } catch (e: PatternSyntaxException) {
-            "[comments] directives holds \"$pattern\", which is not a valid regular expression: ${e.description}."
+        (runCatching { Regex(pattern) }.exceptionOrNull() as? PatternSyntaxException)?.let {
+            "[comments] directives holds \"$pattern\", which is not a valid regular expression: ${it.description}."
         }
 
     companion object {

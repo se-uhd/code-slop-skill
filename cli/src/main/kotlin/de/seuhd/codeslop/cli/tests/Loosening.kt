@@ -77,7 +77,7 @@ class Loosening(
         val dropped = before.strings(PREFIXES).orEmpty().filter { id == BOUNDARY_CONSTANT && it !in prefixes }
         val default = Decisions.MIN_WORDS[id]
         val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
-        val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }
+        val raised = default != null && words.let { [old, new] -> old != null && new != null && new > old }
         return buildList {
             addAll(listOfNotNull("turns off $id".takeIf { !enabled }))
             addAll(
@@ -124,7 +124,7 @@ class Loosening(
         val after = current.string(BASH)
         val change = if (after == null) "removes [tests.bats] bash" else "sets [tests.bats] bash to $after"
         val files =
-            base.table(BASH_FILES).values.mapNotNull { (glob, version) ->
+            base.table(BASH_FILES).values.mapNotNull { [glob, version] ->
                 val kept = current.table(BASH_FILES).values[glob] as? String
                 val entry = "[tests.bats.bash-files] \"$glob\""
                 val text = if (kept == null) "removes $entry" else "sets $entry to $kept"

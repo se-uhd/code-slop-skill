@@ -294,7 +294,7 @@ class LevelEdgesTest {
 
         val text = system(setups + levels + last, "x$DEPTH()")
 
-        val (found, work) = withCpuTime { checks(PATH, text) }
+        val [found, work] = withCpuTime { checks(PATH, text) }
 
         assertThat(found).containsExactly(LAST_CHECK)
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -313,7 +313,7 @@ class LevelEdgesTest {
                 system(levels + last + "private fun y$DEPTH() = orders.all().size", "assertThat(x1()).isEqualTo(1)")
             }
 
-        val (found, work) = withCpuTime { texts.map { checks(PATH, it) } }
+        val [found, work] = withCpuTime { texts.map { checks(PATH, it) } }
 
         assertThat(found).containsExactly(*texts.map { listOf(line(it, "assertThat(x1())")) }.toTypedArray())
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

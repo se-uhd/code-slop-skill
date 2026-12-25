@@ -188,7 +188,7 @@ class CommentExtractor(
         file: SourceFile,
         line: Int
     ): Boolean =
-        file.lines.take(line - 1).withIndex().all { (index, text) ->
+        file.lines.take(line - 1).withIndex().all { [index, text] ->
             text.isBlank() || (index == 0 && text.startsWith("#!")) || syntax.prolog?.containsMatchIn(text) == true
         }
 

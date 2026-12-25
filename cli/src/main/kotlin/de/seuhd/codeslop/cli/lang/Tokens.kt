@@ -170,7 +170,7 @@ private class Tokenizer(
     /** For the index of each template part, the tokens and the text of its template. */
     fun templates(): Map<Int, Pair<IntRange, Span>> =
         members.entries
-            .flatMap { (template, indices) ->
+            .flatMap { [template, indices] ->
                 val range = indices.first()..indices.last()
                 indices.map { it to (range to template) }
             }.toMap()

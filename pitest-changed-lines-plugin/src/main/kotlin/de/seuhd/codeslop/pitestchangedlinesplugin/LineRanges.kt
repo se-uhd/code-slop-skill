@@ -33,7 +33,7 @@ class LineRanges private constructor(
                     .filter { it.isNotBlank() }
                     .map { entry(it.trim()) }
                     .groupBy({ it.first }, { it.second })
-                    .mapValues { (_, ranges) -> ranges.flatten() }
+                    .mapValues { [_, ranges] -> ranges.flatten() }
             )
 
         private fun entry(text: String): Pair<String, List<IntRange>> {

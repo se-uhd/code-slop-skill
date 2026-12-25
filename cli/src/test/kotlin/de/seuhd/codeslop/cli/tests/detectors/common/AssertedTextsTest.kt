@@ -55,7 +55,7 @@ class AssertedTextsTest {
         val rows = (0 until TEMPLATES).joinToString("") { $$"    `the sum of ${$$it} and two`,\n" }
         val test = "test('rows', () => {\n  assert.deepEqual(rows(), [\n$rows  ])\n})\n"
 
-        val (texts, work) = withCpuTime { texts(test) }
+        val [texts, work] = withCpuTime { texts(test) }
 
         assertThat(texts).hasSize(TEMPLATES).containsOnly("the sum of")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

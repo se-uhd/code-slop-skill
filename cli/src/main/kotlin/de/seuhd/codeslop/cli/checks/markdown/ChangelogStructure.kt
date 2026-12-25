@@ -27,9 +27,9 @@ class ChangelogStructure(
         lines
             .withIndex()
             .drop(1)
-            .filterNot { (_, line) ->
+            .filterNot { [_, line] ->
                 line.isBlank() || MarkdownLines.LINK_TARGET.matches(line)
-            }.forEach { (index, line) -> scan.read(index, line) }
+            }.forEach { [index, line] -> scan.read(index, line) }
         scan.endSection(lines.size)
         return scan.issues
     }

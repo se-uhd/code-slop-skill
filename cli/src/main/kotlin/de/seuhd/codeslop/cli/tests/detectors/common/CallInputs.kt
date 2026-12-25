@@ -70,7 +70,7 @@ internal object CallInputs {
         val calls = file.calls.filter { it.link.index in within }
         val searches = calls.filter { AbsentTexts.searches(it, library) }
         val expected =
-            assertions.flatMap { (call, values) ->
+            assertions.flatMap { [call, values] ->
                 when {
                     call.simpleName in EXPECTATIONS -> values
                     AssertionSignatures.entry(call) -> values - call.arguments.toSet()

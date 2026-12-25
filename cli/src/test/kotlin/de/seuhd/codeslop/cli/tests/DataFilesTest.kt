@@ -69,7 +69,7 @@ class DataFilesTest {
                 Triple("tools/root.py", "path = \"/opt/infra/products.tsv\"", "products.tsv")
             )
 
-        for ((reader, line, data) in reads) {
+        for ([reader, line, data] in reads) {
             assertThat(named(reader, "$line\n")).describedAs("$reader: $line").contains(data)
         }
     }

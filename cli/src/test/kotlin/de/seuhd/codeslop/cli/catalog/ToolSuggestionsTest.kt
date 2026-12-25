@@ -51,7 +51,7 @@ class ToolSuggestionsTest {
         write("Dockerfile", "FROM debian:12\n")
         write("README.md", "# Readme\n")
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(tools).containsExactlyInAnyOrder("hadolint", "markdownlint-cli2", "PyMarkdown", "Vale")
@@ -82,7 +82,7 @@ class ToolSuggestionsTest {
         write("README.md", "# Readme\n")
         write(".markdownlint-cli2.yaml", "config: {}\n")
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(tools).containsExactly("hadolint", "Vale")
@@ -107,7 +107,7 @@ class ToolSuggestionsTest {
         write(".vale.ini", "StylesPath = styles\n")
         write("code-slop.toml", "[tools]\ndeclined = [{ tool = \"hadolint\", reason = \"no Docker in CI\" }]\n")
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(tools).isEmpty()
@@ -119,7 +119,7 @@ class ToolSuggestionsTest {
         write(".markdownlint-cli2.yaml", "config: {}\n")
         write("tools/checks.toml", "[tools]\ndeclined = [{ tool = \"hadolint\", reason = \"no Docker in CI\" }]\n")
 
-        val (code, tools) = tools("--config", "tools/checks.toml")
+        val [code, tools] = tools("--config", "tools/checks.toml")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(tools).isEmpty()
@@ -144,7 +144,7 @@ class ToolSuggestionsTest {
             "[tools]\ndeclined = [{ tool = \"hadolint\" }, { tool = \"hadolynt\", reason = \"a typo\" }]\n"
         )
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(tools).containsExactly("hadolint")
@@ -152,11 +152,11 @@ class ToolSuggestionsTest {
             OutputRows.kinds(err.toString())
         ).containsExactly("declined-tool-without-reason", "unknown-declined-tool")
         assertThat(issues()).satisfiesExactly(
-            { (place, key, message) ->
+            { [place, key, message] ->
                 assertThat(place to key).isEqualTo("code-slop.toml" to "[tools.declined] reason")
                 assertThat(message).contains("hadolint")
             },
-            { (place, key, message) ->
+            { [place, key, message] ->
                 assertThat(place to key).isEqualTo("code-slop.toml" to "[tools.declined] tool")
                 assertThat(message).contains("hadolynt")
             }
@@ -165,7 +165,7 @@ class ToolSuggestionsTest {
 
     private fun issues(): List<Triple<String, String, String>> =
         err.toString().lines().filter { it.isNotBlank() }.map { line ->
-            val (place, row) = line.split(": ", limit = 2)
+            val [place, row] = line.split(": ", limit = 2)
             val message = row.substringAfter("] ")
             Triple(place, message.split(' ').take(2).joinToString(" "), message)
         }
@@ -175,7 +175,7 @@ class ToolSuggestionsTest {
         write("Dockerfile", "FROM debian:12\n")
         write("code-slop.toml", "[tools]\ndeclined = [{ tool = \"hadolint\", reason = \"-\" }]\n")
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(tools).containsExactly("hadolint")
@@ -193,12 +193,12 @@ class ToolSuggestionsTest {
         write("Dockerfile", "FROM debian:12\n")
         write("code-slop.toml", toml)
 
-        val (code, tools) = tools()
+        val [code, tools] = tools()
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(tools).isEmpty()
         assertThat(OutputRows.kinds(err.toString())).containsExactly("invalid-setting")
-        assertThat(issues().map { (place, key) -> place to key })
+        assertThat(issues().map { [place, key] -> place to key })
             .containsExactly("code-slop suggest-tools" to "[tools] declined")
     }
 

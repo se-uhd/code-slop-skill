@@ -21,7 +21,7 @@ class TextSpelledTwice : Detector {
         context: ScanContext
     ): List<DetectorIssue> =
         asserted(file, context, rule, spelled = true)
-            .map { (span, text) -> DetectorIssue(file.lineOf(span.start), message(text)) }
+            .map { [span, text] -> DetectorIssue(file.lineOf(span.start), message(text)) }
             .distinct()
 
     private fun message(text: String) =
@@ -43,7 +43,7 @@ class ProseInAssertion : Detector {
         context: ScanContext
     ): List<DetectorIssue> =
         asserted(file, context, rule, spelled = false)
-            .map { (span, _) ->
+            .map { [span, _] ->
                 DetectorIssue(file.lineOf(span.start), "The test compares prose. Is the text a contract?")
             }.distinct()
 }

@@ -112,7 +112,7 @@ class RecordStore(
          * head tree, and the number of a further record of the same trees, such as `1047cdd31a35-6a6863545c03-2`.
          */
         fun short(id: String): String =
-            ID.matchEntire(id)?.destructured?.let { (base, head, number) ->
+            ID.matchEntire(id)?.destructured?.let { [base, head, number] ->
                 "${base.take(SHORT)}-${head.take(SHORT)}$number"
             } ?: id
 

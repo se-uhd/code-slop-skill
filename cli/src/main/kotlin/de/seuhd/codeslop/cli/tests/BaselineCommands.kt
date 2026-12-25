@@ -84,10 +84,10 @@ class BaselineCommands(
         val old = scanner.baseline(baselineFile)
         val scan = scanner.counts()
         scan.failures.forEach(err::println)
-        val raised = scan.errors.filter { (key, count) -> count > old.allowed(key) }
+        val raised = scan.errors.filter { [key, count] -> count > old.allowed(key) }
         return when {
             raised.isNotEmpty() -> {
-                raised.forEach { (key, count) ->
+                raised.forEach { [key, count] ->
                     val message = "$count errors of ${key.rule}, and the baseline allows ${old.allowed(key)}."
                     err.println(row(BaselineGuard.RAISED, message, key.path))
                 }
@@ -100,7 +100,7 @@ class BaselineCommands(
             }
 
             else -> {
-                Baseline(old.counts.mapValues { (key, _) -> scan.errors[key] ?: 0 }).write(baselineFile)
+                Baseline(old.counts.mapValues { [key, _] -> scan.errors[key] ?: 0 }).write(baselineFile)
                 out.println(row(UPDATED, "holds the lowered error counts of the scan.", scanner.baselinePath))
                 CheckResult.EXIT_CLEAN
             }
@@ -124,7 +124,7 @@ class BaselineCommands(
         working.problems(scanner.baselinePath).forEach(err::println)
         // ADR-008 code-slop checked nothing before the commit that sets it up, so that commit may add any baseline
         val adopted = text != null || BaselineGuard.setUp(root, commit)
-        state(adopted, text, path)?.let { (kind, message) -> out.println(row(kind, message, revision)) }
+        state(adopted, text, path)?.let { [kind, message] -> out.println(row(kind, message, revision)) }
         val before = Baseline.parse(text.orEmpty())
         val raised = if (adopted) working.raisesOver(before, Renames.since(root, commit)) else emptyList()
         raised.forEach { raise ->

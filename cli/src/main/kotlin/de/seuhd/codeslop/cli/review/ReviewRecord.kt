@@ -124,7 +124,7 @@ data class ReviewRecord(
                         (fields["untracked"] as? Map<*, *>)
                             .orEmpty()
                             .entries
-                            .mapNotNull { (path, blob) -> (blob as? String)?.let { path.toString() to it } }
+                            .mapNotNull { [path, blob] -> (blob as? String)?.let { path.toString() to it } }
                             .toMap(),
                     issues = (fields[ISSUES] as? List<*>).orEmpty().mapNotNull(RecordIssue::of),
                     report = (fields["report"] as? String).orEmpty()

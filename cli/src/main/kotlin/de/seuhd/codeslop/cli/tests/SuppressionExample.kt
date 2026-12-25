@@ -25,7 +25,7 @@ class SuppressionExample(
         root: Path,
         errors: List<ScanIssue>
     ): List<String> =
-        errors.groupBy { marker(root, it.path) }.flatMap { (marker, issues) ->
+        errors.groupBy { marker(root, it.path) }.flatMap { [marker, issues] ->
             val rule = issues.firstOrNull { it.rule != Scanner.SUPPRESSION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {

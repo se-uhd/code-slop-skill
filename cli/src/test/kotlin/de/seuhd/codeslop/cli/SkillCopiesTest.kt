@@ -216,8 +216,8 @@ class SkillCopiesTest {
 
         assertThat(references.map { it.first }.distinct())
             .containsExactlyInAnyOrder("review-tests", "review-tests-diff")
-        assertThat(references).allSatisfy { (_, reference) ->
-            val (title, body) = steps.getValue(reference[1])
+        assertThat(references).allSatisfy { [_, reference] ->
+            val [title, body] = steps.getValue(reference[1])
             assertThat(title).isEqualTo(reference[2])
             assertThat(body).contains("git clone", "ls-files -z")
         }

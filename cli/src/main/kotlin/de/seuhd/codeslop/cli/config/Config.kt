@@ -164,7 +164,7 @@ class Config(
             git: (List<String>) -> Git.Output? = { Git.exec(root, it) }
         ): Config {
             val files = committedTexts(root, revision, git, count = 1) ?: return UNREADABLE
-            return files.firstOrNull()?.let { (name, text) -> parse(root, name, text) } ?: EMPTY
+            return files.firstOrNull()?.let { [name, text] -> parse(root, name, text) } ?: EMPTY
         }
 
         /**
@@ -174,7 +174,7 @@ class Config(
         fun committedFiles(
             root: Path,
             revision: String
-        ): List<Config> = committedTexts(root, revision).orEmpty().map { (name, text) -> parse(root, name, text) }
+        ): List<Config> = committedTexts(root, revision).orEmpty().map { [name, text] -> parse(root, name, text) }
 
         /**
          * The name and the text of the first [count] of [FILE_NAMES] in [revision] of [root],
@@ -251,7 +251,7 @@ class Config(
             entry: String,
             git: (List<String>) -> String?
         ): Pair<String, String?>? {
-            val (mode, _, objectName) = entry.split(' ')
+            val [mode, _, objectName] = entry.split(' ')
             val text = git(listOf("cat-file", "-p", objectName))
             val target =
                 text?.takeIf { mode == LINK }?.let { linked(name, it) }?.let {

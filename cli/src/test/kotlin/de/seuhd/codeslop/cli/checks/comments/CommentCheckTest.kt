@@ -23,7 +23,7 @@ class CommentCheckTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("docs/adr/001-a-decision.md", "# A decision\n\n## Context\n")
         repository.write("doc/adr/001-a-decision.md", "# A decision\n")
-        files.forEach { (path, text) -> repository.write(path, text) }
+        files.forEach { [path, text] -> repository.write(path, text) }
         return CommentCheck().check(
             CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
         )

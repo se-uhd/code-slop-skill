@@ -31,11 +31,11 @@ class Diffs(
     ): Map<String, Int?>? {
         val raw = Git.paths(root, "diff", *PLAIN, "--no-renames", "--raw", "--no-abbrev", "-z", from, to)
         val numstat = Git.paths(root, "diff", *PLAIN, "--no-renames", "--numstat", "-z", from, to)
-        val blobs = raw.orEmpty().windowed(2, 2).associate { (header, path) -> path to blobs(header) }
+        val blobs = raw.orEmpty().windowed(2, 2).associate { [header, path] -> path to blobs(header) }
         val binary = raw?.let { GitBlobs.binary(root, blobs.values.flatten()) }
         if (numstat == null || binary == null) return null
         return numstat.associate { record ->
-            val (added, removed, path) = record.split('\t', limit = NUMSTAT_FIELDS)
+            val [added, removed, path] = record.split('\t', limit = NUMSTAT_FIELDS)
             path to
                 when {
                     blobs[path].orEmpty().any { it in binary } -> null
@@ -48,9 +48,9 @@ class Diffs(
     // External: https://git-scm.com/docs/git-diff#_raw_output_format the fields of a line of --raw, where the mode
     // 000000 marks the side without a file and 160000 a submodule, whose commit is no blob of the repository
     private fun blobs(header: String): List<String> {
-        val (oldMode, newMode, oldId, newId) = header.removePrefix(":").split(' ')
+        val [oldMode, newMode, oldId, newId] = header.removePrefix(":").split(' ')
         return listOf(oldMode to oldId, newMode to newId)
-            .filter { (mode, _) -> mode != NO_FILE && mode != GITLINK }
+            .filter { [mode, _] -> mode != NO_FILE && mode != GITLINK }
             .map { it.second }
     }
 

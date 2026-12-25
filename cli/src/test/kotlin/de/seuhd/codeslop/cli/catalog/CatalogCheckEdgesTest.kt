@@ -49,7 +49,7 @@ class CatalogCheckEdgesTest {
     ): List<String> {
         val resources = Resources(plugin)
         val rendered = CatalogDocs(Catalog.load(resources), Profile.load(resources), detectors).render()
-        val documents = rendered.mapValues { (path, text) -> if (path == stale) "$text\nold" else text }
+        val documents = rendered.mapValues { [path, text] -> if (path == stale) "$text\nold" else text }
         val check = CatalogCheck(resources, detectors, tools, Languages.all)
         return check.check(documents).issues.map { it.copy(kind = "").toString() }
     }

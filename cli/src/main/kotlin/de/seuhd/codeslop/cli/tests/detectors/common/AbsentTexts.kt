@@ -83,7 +83,7 @@ internal object AbsentTexts {
             addAll(file.calls.flatMap { expected(file, it, testify, library) })
             addAll(statements)
             addAll(failures(file).mapNotNull { it.second }.distinct().map { it to false })
-        }.flatMap { (range, value) -> conditions.absent(range, value) }
+        }.flatMap { [range, value] -> conditions.absent(range, value) }
             .map { tokens[it.first].start until tokens[it.last].end }
     }
 
@@ -154,7 +154,7 @@ internal object AbsentTexts {
                 name in EQUALITY -> equality(tokens, arguments.take(2))
                 else -> emptyList()
             }
-        return values.mapNotNull { (range, value) -> value?.let { range to it } }
+        return values.mapNotNull { [range, value] -> value?.let { range to it } }
     }
 
     private fun matcher(
@@ -275,7 +275,7 @@ internal object AbsentTexts {
             return if (tokens.isSymbol(range.first, "(") && tokens.partner(range.first) == range.last) {
                 absent(tokens.inside(range.first), expected)
             } else {
-                check(range)?.takeIf { (_, present) -> present != expected }?.first.orEmpty()
+                check(range)?.takeIf { [_, present] -> present != expected }?.first.orEmpty()
             }
         }
 

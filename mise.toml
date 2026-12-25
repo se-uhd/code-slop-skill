@@ -3,7 +3,7 @@
 # (scripts/check-tool-version-pins.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle version for
 # IntelliJ and Qodana, which do not read mise.toml.
 java = 'temurin-25.0.5.1+2.0.LTS'
-gradle = '9.9.3'
+gradle = '9.9.4'
 # jq reads the hook events in the client configurations of this repository, which call the commands of code-slop.
 jq = '1.8.2'
 # Node runs markdownlint-cli2 in gradle build (scripts/lint-markdown-files.sh), with the packages that

@@ -143,7 +143,7 @@ internal class KotlinClass(
             while (tokens.isSymbol(index, "@") || tokens.word(index) in CONSTRUCTOR) index = skip(tokens, index)
             val parameters = if (tokens.isSymbol(index, "(")) parameters(file, index) else emptyList()
             if (tokens.isSymbol(index, "(")) index = tokens.partner(index) + 1
-            val (superclass, end) = if (tokens.isSymbol(index, ":")) supertypes(tokens, index + 1) else null to index
+            val [superclass, end] = if (tokens.isSymbol(index, ":")) supertypes(tokens, index + 1) else null to index
             val open = end.takeIf { tokens.isSymbol(it, "{") && tokens.partner(it) > it }
             return KotlinClass(file, tokens[keyword + 1].text, keyword, open, superclass, parameters)
         }

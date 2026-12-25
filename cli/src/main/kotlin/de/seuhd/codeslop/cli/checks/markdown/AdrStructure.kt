@@ -33,7 +33,7 @@ class AdrStructure(
             addAll(headingIssues(path, prose))
             addAll(metadataIssues(prose, record, allAdrPaths))
             addAll(optionIssues(prose))
-        }.map { (kind, message) -> Issue(path, null, message, kind = kind) }
+        }.map { [kind, message] -> Issue(path, null, message, kind = kind) }
     }
 
     private fun headingIssues(
@@ -145,7 +145,7 @@ class AdrStructure(
          * may have any count of digits, such as a timestamp.
          */
         fun checkNumbering(adrPaths: Collection<String>): List<Issue> =
-            adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().flatMap { (folder, paths) ->
+            adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().flatMap { [folder, paths] ->
                 numbering(folder, paths.mapNotNull { NUMBER.find(it)?.groupValues?.get(1) })
             }
 

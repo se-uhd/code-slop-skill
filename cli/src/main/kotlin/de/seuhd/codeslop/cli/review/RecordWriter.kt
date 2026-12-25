@@ -56,7 +56,7 @@ class RecordWriter(
         if (untracked.isEmpty()) return base
         val entries = trees.entries(target)
         val files =
-            untracked.map { (path, blob) ->
+            untracked.map { [path, blob] ->
                 Snapshots.File(path, entries[path]?.substringBefore(' ') ?: REGULAR_FILE, blob)
             }
         return trees.snapshots.withFiles(base, files) ?: base
@@ -104,7 +104,7 @@ class RecordWriter(
         val lines = scope(base.tree, checkNotNull(range.target), previous).lines
         val start = previous?.base ?: base
         val id = store.newId(start.tree, head.tree)
-        val (recorded, missing) = issues(id, report.issues, previous)
+        val [recorded, missing] = issues(id, report.issues, previous)
         val issues =
             buildList {
                 addAll(report.problems.map { it.copy(path = review.report, message = "${it.message}.") })
@@ -148,7 +148,7 @@ class RecordWriter(
         kind: String,
         lines: Int
     ): Issue? {
-        val (name, row) =
+        val [name, row] =
             when (kind) {
                 ReviewRecord.SHORT -> "a short review" to SHORT_OVER_LIMIT
                 ReviewRecord.FOLLOW_UP -> "a follow-up" to FOLLOW_UP_OVER_LIMIT

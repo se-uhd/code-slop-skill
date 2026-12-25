@@ -112,7 +112,7 @@ class SuppressionCommentTest {
             SuppressionComment(patterns.map(::Regex), known).directive().removeSuffix(DIRECTIVE)
         }
 
-        val examples = forms.mapValues { (pattern, _) -> shown(listOf(pattern)) }
+        val examples = forms.mapValues { [pattern, _] -> shown(listOf(pattern)) }
 
         assertThat(examples).isEqualTo(forms)
         assertThat(examples).allSatisfy { pattern, example ->

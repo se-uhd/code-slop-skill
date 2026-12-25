@@ -93,7 +93,7 @@ class PushCheck(
         val configs = commits.map { Config.committed(root, it, git) }
         val review =
             runCatching {
-                commits.zip(configs).map { (commit, config) -> review(commit, config) }
+                commits.zip(configs).map { [commit, config] -> review(commit, config) }
             }.getOrElse { e ->
                 if (e !is ConfigException) throw e
                 return CheckResult(failures = listOf(row(e.kind, e.message)))
@@ -112,7 +112,7 @@ class PushCheck(
         configs: List<Config>,
         review: ReviewConfig
     ): CheckResult {
-        val (records, invalid) = store.all()
+        val [records, invalid] = store.all()
         val remote = listOfNotNull(update.remote.takeUnless(::zero)?.takeIf(trees::exists))
         val boundary = (remote + revList(update.local, excluded, boundary = true)).distinct()
         trees.load(pushed + boundary)

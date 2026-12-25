@@ -47,7 +47,7 @@ class LongFileTest {
         Files.writeString(file, form.text())
         val scanner = Scanner(root, Config.EMPTY, files = listOf(form.path))
 
-        val (result, work) = withCpuTime { scanner.scan(listOf(form.path), Baseline(emptyMap())) }
+        val [result, work] = withCpuTime { scanner.scan(listOf(form.path), Baseline(emptyMap())) }
 
         assertThat(result.failures).isEmpty()
         assertThat(work).isLessThan(Duration.ofSeconds(MAX_SECONDS))

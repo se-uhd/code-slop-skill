@@ -24,7 +24,7 @@ class DirectivesTest {
         toml: String
     ): CheckResult {
         val repository = GitRepository.init(dir.resolve("repo"))
-        files.forEach { (path, text) -> repository.write(path, text) }
+        files.forEach { [path, text] -> repository.write(path, text) }
         return CommentCheck().check(
             CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
         )

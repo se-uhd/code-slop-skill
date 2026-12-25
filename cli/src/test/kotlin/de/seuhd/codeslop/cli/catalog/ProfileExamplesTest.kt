@@ -45,7 +45,7 @@ class ProfileExamplesTest {
         assertThat(examples.withIndex().toList())
             .describedAs("entries of ${detector.rule} with an issue of ${detector.javaClass.simpleName}")
             .isNotEmpty()
-            .anyMatch { (index, example) ->
+            .anyMatch { [index, example] ->
                 scan.lines(work.resolve("bad-$index"), example, "bad", listOf(detector)).isNotEmpty()
             }
     }

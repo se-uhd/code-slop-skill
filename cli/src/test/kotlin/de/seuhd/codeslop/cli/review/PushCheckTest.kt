@@ -501,7 +501,7 @@ class PushCheckTest {
 
     @Test
     fun `leaves out the commits of a remote of review remotes, such as the upstream of a fork`() {
-        val (fork, bare) = pushed("fork", "[review]\nrequired = true\nremotes = [\"upstream\"]\n")
+        val [fork, bare] = pushed("fork", "[review]\nrequired = true\nremotes = [\"upstream\"]\n")
         val old = fork.head()
         val upstream = Files.createDirectories(work.resolve("upstream.git"))
         Repository.bare(upstream)
@@ -516,7 +516,7 @@ class PushCheckTest {
 
     @Test
     fun `fails when the commit of the remote has a review table with an invalid limit`() {
-        val (broken, bare) = pushed("broken", "[review]\nrequired = true\nshort-lines = -1\n")
+        val [broken, bare] = pushed("broken", "[review]\nrequired = true\nshort-lines = -1\n")
         val old = broken.head()
         val head = broken.commit("src/app.sh", "echo two\n")
 
@@ -529,7 +529,7 @@ class PushCheckTest {
 
     @Test
     fun `fails when the configuration of the commit of the remote is not TOML, and names the commit`() {
-        val (broken, bare) = pushed("broken", "[review\nrequired = true\n")
+        val [broken, bare] = pushed("broken", "[review\nrequired = true\n")
         val old = broken.head()
         val head = broken.commit("src/app.sh", "echo two\n")
 

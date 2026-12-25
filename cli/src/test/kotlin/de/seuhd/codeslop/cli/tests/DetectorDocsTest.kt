@@ -22,11 +22,11 @@ class DetectorDocsTest {
                 .use { paths -> paths.filter { it.toString().endsWith(".kt") }.toList() }
                 .flatMap {
                     heads(Files.readString(it))
-                }.filter { (_, id) -> id in ids }
+                }.filter { [_, id] -> id in ids }
 
         val reported =
             named
-                .associate { (name, id) ->
+                .associate { [name, id] ->
                     val type = Class.forName(name)
                     "$name: $id" to
                         Detectors.all

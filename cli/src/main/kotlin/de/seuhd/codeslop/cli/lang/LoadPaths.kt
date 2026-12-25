@@ -30,7 +30,7 @@ object LoadPaths {
         segments: List<String>
     ): Regex? {
         val parts = ArrayDeque(folders(directory).map(Regex::escape))
-        for ((index, name) in segments.withIndex()) {
+        for ([index, name] in segments.withIndex()) {
             if (name == "..") {
                 parts.removeLastOrNull() ?: return null
             } else if (name !in EMPTY) {

@@ -24,7 +24,7 @@ class RepositoryScan(
         files: Map<String, String>,
         paths: List<String> = files.keys.toList()
     ): ScanResult {
-        files.forEach { (path, text) ->
+        files.forEach { [path, text] ->
             val target = root.resolve(path)
             Files.createDirectories(target.parent)
             Files.writeString(target, text)

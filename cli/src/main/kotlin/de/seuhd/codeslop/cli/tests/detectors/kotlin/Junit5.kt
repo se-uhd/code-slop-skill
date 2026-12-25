@@ -40,7 +40,7 @@ class Junit5RejectedTest : Detector {
         val functions =
             TestFunctions
                 .of(file, annotations)
-                .mapNotNull { (annotation, function) ->
+                .mapNotNull { [annotation, function] ->
                     when {
                         TestReturns.of(file, function) == TestReturns.Kind.VALUE -> {
                             DetectorIssue(tokens.line(function), MESSAGE)
@@ -105,8 +105,8 @@ class Junit5UnknownReturn : Detector {
     ): List<DetectorIssue> =
         TestFunctions
             .of(file, Kotlin.annotations(file))
-            .filter { (_, function) -> TestReturns.of(file, function) == TestReturns.Kind.UNKNOWN }
-            .map { (_, function) -> DetectorIssue(file.tokens.line(function), MESSAGE) }
+            .filter { [_, function] -> TestReturns.of(file, function) == TestReturns.Kind.UNKNOWN }
+            .map { [_, function] -> DetectorIssue(file.tokens.line(function), MESSAGE) }
 
     private companion object {
         const val MESSAGE =

@@ -188,7 +188,7 @@ class TestFunctions(
         private val resolved by lazy {
             files.associate { source ->
                 source.path to
-                    calls.getValue(source.path).mapNotNull { (name, offset) ->
+                    calls.getValue(source.path).mapNotNull { [name, offset] ->
                         resolve(source, name, offset)
                             ?.takeIf { it.source.path != source.path || offset !in it.function.body }
                             ?.let { Call(offset, it) }

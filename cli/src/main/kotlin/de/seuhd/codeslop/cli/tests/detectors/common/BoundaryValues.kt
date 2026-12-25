@@ -59,7 +59,7 @@ internal object BoundaryValues {
         expectedFirst: Boolean
     ): Boolean {
         val tokens = file.tokens
-        val (call, around) =
+        val [call, around] =
             tokens.enclosings(open).firstNotNullOfOrNull { around ->
                 callAt(file, around)?.takeIf(::check)?.let { it to around }
             } ?: return false

@@ -73,14 +73,14 @@ class ClassGraph private constructor(
             services: Map<String, List<String>>
         ): ClassGraph {
             val digest = MessageDigest.getInstance("SHA-256")
-            val hashes = classes.mapValues { (_, bytes) -> HexFormat.of().formatHex(digest.digest(bytes)) }
+            val hashes = classes.mapValues { [_, bytes] -> HexFormat.of().formatHex(digest.digest(bytes)) }
             val implementations =
                 services.values
                     .flatten()
                     .filter { it in classes }
                     .toSet()
             val references =
-                classes.mapValues { (name, bytes) ->
+                classes.mapValues { [name, bytes] ->
                     val named = names(bytes)
                     val loaded =
                         if (SERVICE_LOADER !in named) {

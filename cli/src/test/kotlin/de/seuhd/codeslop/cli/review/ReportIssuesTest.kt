@@ -162,7 +162,7 @@ class ReportIssuesTest {
             )
 
         val kinds =
-            forms.mapValues { (form, _) ->
+            forms.mapValues { [form, _] ->
                 ReportIssues.ofReport("## 3. Issues\n\n$form$issue## 4. Checks\n").problems.map { it.kind }
             }
 

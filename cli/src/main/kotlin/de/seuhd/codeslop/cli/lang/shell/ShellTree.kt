@@ -107,7 +107,7 @@ class ShellNode internal constructor(
             map.entries
                 .asSequence()
                 .filter { it.key != "Comments" }
-                .flatMap { (_, value) -> value as? List<*> ?: listOf(value) }
+                .flatMap { [_, value] -> value as? List<*> ?: listOf(value) }
                 .filterIsInstance<Map<*, *>>()
                 .filter { "Offset" !in it }
                 .map { ShellNode(it, offsets) }

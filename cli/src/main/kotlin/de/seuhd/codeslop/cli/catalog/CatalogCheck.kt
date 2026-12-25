@@ -124,7 +124,7 @@ class CatalogCheck(
                             .takeIf { tool.isNullOrBlank() }
                     )
                 unnamed +
-                    decided(profile, native).map { (id, title) ->
+                    decided(profile, native).map { [id, title] ->
                         Issue(
                             path,
                             null,
@@ -216,7 +216,7 @@ class CatalogCheck(
 
     private fun documents(documents: Map<String, String>): List<Issue> {
         val rendered = CatalogDocs(catalog, profiles, detectors).render()
-        return rendered.mapNotNull { (path, text) ->
+        return rendered.mapNotNull { [path, text] ->
             Issue(path, null, "is out of date. Run gradle :cli:writeCatalogDocuments.", kind = OUTDATED).takeIf {
                 documents[path] != text
             }

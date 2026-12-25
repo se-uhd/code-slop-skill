@@ -45,9 +45,9 @@ class PushCheckTimeTest {
         git.git("push", "-q", "origin", "main")
         val commits = reviews.commits("src/app.sh", (1..MANY).map(::appended))
 
-        val (refused, refusedProcesses) = push(commits.last(), base, url)
+        val [refused, refusedProcesses] = push(commits.last(), base, url)
         val record = reviews.record(base, commits.last())
-        val (passed, passedProcesses) = push(commits.last(), base, url)
+        val [passed, passedProcesses] = push(commits.last(), base, url)
 
         assertThat(refused.issues.map { it.path to it.kind }).containsExactly(REF to "commit-without-review-record")
         assertThat(refused.issues.single().message).contains("$base..${commits.last()}")
@@ -71,8 +71,8 @@ class PushCheckTimeTest {
         val next = reviews.record(defect, commits.last(), ReviewRecord.FULL, closed, full.id)
         val range = "$base..${commits.last()}"
 
-        val (checked, rangeProcesses) = withProcessStarts { PushCheck(reviews.root).range(range) }
-        val (pushed, pushedProcesses) = push(commits.last(), base, url)
+        val [checked, rangeProcesses] = withProcessStarts { PushCheck(reviews.root).range(range) }
+        val [pushed, pushedProcesses] = push(commits.last(), base, url)
 
         assertThat(checked.issues).isEmpty()
         assertThat(places(checked.notes)).containsExactly(range to "reviewed-push")
@@ -92,7 +92,7 @@ class PushCheckTimeTest {
         commits.takeLast(RECORDS).forEach { reviews.record(base, it) }
         val unreviewed = reviews.commit("src/other.sh", "echo other\n")
 
-        val (result, processes) = push(unreviewed, base, url)
+        val [result, processes] = push(unreviewed, base, url)
 
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(REF to "commit-without-review-record")
         assertThat(result.issues.single().message).contains("$base..$unreviewed")

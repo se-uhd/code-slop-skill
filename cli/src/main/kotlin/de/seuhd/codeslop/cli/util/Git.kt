@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.util
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -71,7 +72,10 @@ object Git {
                         .also { it.environment().putAll(env) }
                         .start()
                 }.getOrNull()
-            runCatching { process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } } }
+            try {
+                process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } }
+            } catch (_: IOException) {
+            }
             process?.let { Output(it.waitFor(), Files.readAllBytes(output)) }
         } finally {
             Files.deleteIfExists(output)

@@ -53,8 +53,8 @@ internal class CatalogTexts(
                 source.tables("category").flatMap { category ->
                     category.values
                         .filterKeys { it != "id" }
-                        .flatMap { (field, value) -> texts(value).map { field to it } }
-                        .flatMap { (field, text) ->
+                        .flatMap { [field, value] -> texts(value).map { field to it } }
+                        .flatMap { [field, text] ->
                             val place = if (field == "title") "" else "the $field of "
                             vocabulary.find(text).map {
                                 Issue(
@@ -71,8 +71,8 @@ internal class CatalogTexts(
             catalog.all.flatMap { rule ->
                 rule.config.values
                     .filterKeys { it !in UNCHECKED_FIELDS }
-                    .flatMap { (field, value) -> texts(value).map { field to it } }
-                    .flatMap { (field, text) ->
+                    .flatMap { [field, value] -> texts(value).map { field to it } }
+                    .flatMap { [field, text] ->
                         vocabulary.find(text).map {
                             Issue("rules/${rule.catalog}.toml", null, "${rule.id}: the $field names $it", kind = NAME)
                         }

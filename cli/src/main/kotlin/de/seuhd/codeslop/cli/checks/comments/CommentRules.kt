@@ -44,7 +44,7 @@ class CommentRules(
                 group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
                 else -> reference(lines, externalReferenceStart(group) != null)
             }
-        return found?.let { (kind, message) -> Issue("", group.line, message, kind = kind) }
+        return found?.let { [kind, message] -> Issue("", group.line, message, kind = kind) }
     }
 
     /**

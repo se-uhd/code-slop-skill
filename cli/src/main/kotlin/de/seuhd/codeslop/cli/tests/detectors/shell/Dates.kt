@@ -27,7 +27,7 @@ internal object Dates {
     }
 
     private fun date(words: List<String>): String? =
-        words.withIndex().firstNotNullOfOrNull { (index, word) ->
+        words.withIndex().firstNotNullOfOrNull { [index, word] ->
             when {
                 word == "-d" || word == "--date" -> words.getOrNull(index + 1)
                 word.startsWith("--date=") -> word.removePrefix("--date=")

@@ -192,7 +192,7 @@ class AssertjLambdasTest {
     fun `reads nested scope functions in time linear in their depth`(level: String) {
         val levels = (1..DEPTH).joinToString("") { level.replace("#", "$it") + "\n" }
 
-        val (found, work) = withCpuTime { lines(AssertjAssertionWithoutCheck(), levels + "}".repeat(DEPTH)) }
+        val [found, work] = withCpuTime { lines(AssertjAssertionWithoutCheck(), levels + "}".repeat(DEPTH)) }
 
         assertThat(found).isEqualTo((1..DEPTH).toList())
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

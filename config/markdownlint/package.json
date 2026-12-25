@@ -4,6 +4,6 @@
   "description": "markdownlint-cli2 for the Markdown files of code-slop, run with the Node that mise.toml pins.",
   "license": "MIT",
   "dependencies": {
-    "markdownlint-cli2": "0.24.2"
+    "markdownlint-cli2": "0.25.0"
   }
 }

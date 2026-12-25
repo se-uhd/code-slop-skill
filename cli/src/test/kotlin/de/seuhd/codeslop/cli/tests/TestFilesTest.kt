@@ -134,7 +134,7 @@ class TestFilesTest {
                 listOf(mapOf("path" to "a/**", "reason" to 1)) to "[tests.exclude] reason"
             )
 
-        assertThat(values).allSatisfy { (value, key) ->
+        assertThat(values).allSatisfy { [value, key] ->
             assertThatThrownBy { TestFiles.exclusions(Config(mapOf("tests" to mapOf("exclude" to value)))) }
                 .isInstanceOf(ConfigException::class.java)
                 .hasMessageStartingWith("$key ")

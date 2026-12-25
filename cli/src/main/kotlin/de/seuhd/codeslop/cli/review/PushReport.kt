@@ -85,9 +85,9 @@ class PushReport(
         tree: String,
         bases: Map<String, String>
     ): Issue {
-        val (base, lines) =
+        val [base, lines] =
             bases
-                .map { (base, from) ->
+                .map { [base, from] ->
                     base to exempt.reviewed(from, tree).values.sum()
                 }.minBy { it.second }
         val kind = if (lines < review.shortLines) "a short review" else "a full review"

@@ -37,7 +37,7 @@ class ValeRulesTest {
         val styles = checkout.resolve("plugins/code-slop/vale").toString()
         val config = Files.readString(checkout.resolve(".vale.ini")).replace(STYLES_PATH, "StylesPath = $styles")
         Files.writeString(work.resolve(".vale.ini"), config)
-        files.forEach { (path, text) ->
+        files.forEach { [path, text] ->
             Files.createDirectories(work.resolve(path).parent)
             Files.writeString(work.resolve(path), text)
         }
@@ -47,7 +47,7 @@ class ValeRulesTest {
                 .finish(TIMEOUT_SECONDS)
         assertThat(ended.code).describedAs(ended.error).isIn(0, 1)
         return ended.output.lines().filter(String::isNotBlank).map { line ->
-            val (path, number, _, rule) = line.split(':', limit = 5)
+            val [path, number, _, rule] = line.split(':', limit = 5)
             "$path:$number $rule"
         }
     }

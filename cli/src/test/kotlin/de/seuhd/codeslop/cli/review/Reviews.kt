@@ -79,8 +79,8 @@ class Reviews(
     ): String {
         val body =
             issues.joinToString("\n") { line ->
-                val (id, severity, rest) = line.split(' ', limit = 3)
-                val (place, stated) = rest.split(' ', limit = 2)
+                val [id, severity, rest] = line.split(' ', limit = 3)
+                val [place, stated] = rest.split(' ', limit = 2)
                 val state = stated.substringBefore(" @")
                 val category = stated.substringAfter(" @", "robustness-${id.removePrefix("I")}")
                 "### $id. A defect at $place\n\n- Severity: $severity\n- Files: `$place`\n- Status: $state\n" +

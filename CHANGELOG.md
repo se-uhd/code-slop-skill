@@ -8,6 +8,7 @@ in the README. Every release is also a Git tag.
 ### Changed
 
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
+- `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0.
 
 ### Fixed
 

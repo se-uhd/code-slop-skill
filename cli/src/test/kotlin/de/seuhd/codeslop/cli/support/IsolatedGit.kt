@@ -15,7 +15,7 @@ internal fun isolatedGit(
         environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
         environment()["GIT_CONFIG_NOSYSTEM"] = "1"
         environment()["GIT_CONFIG_COUNT"] = CONFIG.size.toString()
-        CONFIG.forEachIndexed { index, (key, value) ->
+        CONFIG.forEachIndexed { index, [key, value] ->
             environment()["GIT_CONFIG_KEY_$index"] = key
             environment()["GIT_CONFIG_VALUE_$index"] = value
         }

@@ -382,7 +382,7 @@ class ScannerTest {
         repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")
         repository.write(path, "fun a() {\n" + "    Thread.sleep(1)\n".repeat(LINES) + "}\n")
 
-        val (result, work) =
+        val [result, work] =
             withCpuTime { Scanner(repository.root, Config.EMPTY).scan(listOf("tests/long.bats", path)) }
 
         assertThat(result.errors).hasSize(2 * LINES)
@@ -618,7 +618,7 @@ class ScannerTest {
 
         Scanner(repository.root, Config.EMPTY, detectors = listOf(recorder)).scan(null)
 
-        val (test, context) = scanned.getValue("tests/a.bats")
+        val [test, context] = scanned.getValue("tests/a.bats")
         assertThat(context.functions.loaders("tests/helper.bash", test.language).single()).isSameAs(test)
         assertThat(context.sources.of("tests/a.bats", test.language, "")).isSameAs(test)
         assertThat(scanned.getValue("tests/helper.bash").first)

@@ -50,7 +50,7 @@ class SkillPathsTest {
         val readers = skills.filter { CATALOG.containsMatchIn(text(plugin.resolve("skills/$it"))) }
 
         assertThat(readers).contains("review-tests", "review-comments", "review-comments-diff", "review-repo")
-        DIRS.flatMap { dir -> readers.map { dir to it } }.forEach { (dir, skill) ->
+        DIRS.flatMap { dir -> readers.map { dir to it } }.forEach { [dir, skill] ->
             assertThat(catalog(root.resolve("$dir/$skill")))
                 .describedAs("the catalog of %s in %s of a consumer", skill, dir)
                 .isEqualTo(root.resolve(InstallLayout.PLUGIN_DIR))
@@ -109,7 +109,7 @@ class SkillPathsTest {
         (
             users.map { plugin.resolve("skills/$it") to plugin.resolve("hooks/run-code-slop.sh") } +
                 copies.map { it to root.resolve(InstallLayout.WRAPPER_SCRIPT) }
-        ).forEach { (dir, wrapperScript) ->
+        ).forEach { [dir, wrapperScript] ->
             val named = SKILL_WRAPPER_SCRIPT.findAll(text(dir)).map { dir.resolve(it.groupValues[1]).normalize() }
             assertThat(named.toSet())
                 .describedAs("the wrapper script of %s", dir)

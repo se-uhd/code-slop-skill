@@ -27,7 +27,7 @@ class Decisions(
     val issues = mutableListOf<Issue>()
 
     init {
-        for ((excluded, reason) in TestFiles.exclusions(config)) {
+        for ([excluded, reason] in TestFiles.exclusions(config)) {
             val path = excluded.ifEmpty { "<glob>" }
             if (reason == null) {
                 val message =
@@ -50,7 +50,7 @@ class Decisions(
             issues += Issue(source, null, message, kind = DATA_GLOB_WITHOUT_MATCH)
         }
         issues += QuerySettings.problems(config).map { it.copy(path = source) }
-        QuerySettings.decision(config)?.let { (decision, reason) ->
+        QuerySettings.decision(config)?.let { [decision, reason] ->
             notes += row(QUERY_SETTING, "$decision: $reason", source)
         }
         for (id in switches.rules.filter { it in rules }.sorted()) {

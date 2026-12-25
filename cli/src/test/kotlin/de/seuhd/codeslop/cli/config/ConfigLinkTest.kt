@@ -97,7 +97,7 @@ class ConfigLinkTest {
         Files.createSymbolicLink(root.resolve("code-slop.toml"), Path.of("config/missing.toml"))
         repository.commit()
 
-        assertThat(linked?.map { (name, text) -> Config.parse(root, name, text.orEmpty()).int("hook.stop-blocks") })
+        assertThat(linked?.map { [name, text] -> Config.parse(root, name, text.orEmpty()).int("hook.stop-blocks") })
             .containsExactly(7, 2)
         assertThat(listOf(blobs, trees)).containsOnlyNulls()
         assertThat(Config.committedTexts(root, "HEAD", git, count = 1)).containsExactly("code-slop.toml" to null)

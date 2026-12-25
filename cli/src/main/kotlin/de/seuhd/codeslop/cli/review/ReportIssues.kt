@@ -166,7 +166,7 @@ class ReportIssues private constructor(
             fun issues(blocks: List<Node>): ReportIssues {
                 val groups = mutableListOf<Pair<Heading?, MutableList<Node>>>(null to mutableListOf())
                 blocks.forEach { if (it is Heading) groups += it to mutableListOf() else groups.last().second += it }
-                groups.forEach { (heading, body) ->
+                groups.forEach { [heading, body] ->
                     val fields = body.flatMap(::fields)
                     val match = heading?.takeIf { it.level == ISSUE_LEVEL }?.let { ISSUE.matchEntire(text(it)) }
                     if (heading != null && match != null) {
@@ -191,7 +191,7 @@ class ReportIssues private constructor(
             private fun fields(node: Node): List<Field> =
                 when (node) {
                     is Paragraph -> {
-                        joined(node).mapNotNull { (line, text) ->
+                        joined(node).mapNotNull { [line, text] ->
                             FIELD.matchEntire(text)?.let {
                                 val value = it.groupValues[2].trim().ifEmpty { below(node, line) }
                                 Field(it.groupValues[1], value, line)

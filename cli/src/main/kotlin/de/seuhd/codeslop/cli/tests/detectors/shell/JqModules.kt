@@ -58,8 +58,8 @@ object JqModules {
             }
         return program.calls.mapNotNull { used ->
             loaded
-                .firstOrNull { (load, path) -> load.alias == used.alias && used.name in modules.getValue(path) }
-                ?.let { (_, path) -> ModuleCall(path, used.name, used.offset) }
+                .firstOrNull { [load, path] -> load.alias == used.alias && used.name in modules.getValue(path) }
+                ?.let { [_, path] -> ModuleCall(path, used.name, used.offset) }
         }
     }
 

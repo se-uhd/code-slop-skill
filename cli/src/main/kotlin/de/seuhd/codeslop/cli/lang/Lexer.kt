@@ -108,9 +108,9 @@ private abstract class BaseLexer(
         val template = Span(contentStart, contentEnd)
         val opens = listOf(open to contentStart) + interpolations.map { it.codeEnd to it.end }
         val closes = interpolations.map { it.codeStart to it.start } + (tokenEnd to contentEnd)
-        for ((index, opening) in opens.withIndex()) {
-            val (tokenStart, start) = opening
-            val (end, content) = closes[index]
+        for ([index, opening] in opens.withIndex()) {
+            val [tokenStart, start] = opening
+            val [end, content] = closes[index]
             string(start, content, literal)
             parts += TemplatePart(Span(tokenStart, end), Span(start, content), template)
         }
@@ -302,7 +302,7 @@ private class CLexer(
     }
 
     private fun blockComment(delimiters: Pair<String, String>) {
-        val (open, close) = delimiters
+        val [open, close] = delimiters
         val start = pos
         var depth = 0
         while (pos < text.length) {
@@ -427,7 +427,7 @@ private class FormatFields(
         interpolation: Pair<String, String>,
         codes: MutableList<Span>
     ) {
-        val (open, close) = interpolation
+        val [open, close] = interpolation
         lexer.pos += open.length
         val codeStart = lexer.pos
         code(close)

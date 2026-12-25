@@ -47,8 +47,8 @@ class SupportFiles(
                 named.mapNotNull { path -> Languages.of(context.root, path)?.let { path to it } }
         return candidates
             .distinctBy { it.first }
-            .filter { (path, _) -> !context.link(path) && !testFiles.isExcluded(path) }
-            .mapNotNull { (path, language) ->
+            .filter { [path, _] -> !context.link(path) && !testFiles.isExcluded(path) }
+            .mapNotNull { [path, language] ->
                 val loaders = context.functions.loaders(path, language)
                 val file = if (loaders.isEmpty()) null else context.sources.of(path, language)
                 file?.let { Loaded(it, loaders) }

@@ -152,7 +152,7 @@ class BatsCheckBeforeAnd : Detector {
             ?: config.string(BASH)
 
     private fun beforeFourOne(version: String): Boolean {
-        val (major, minor) = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
+        val [major, minor] = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
         return major < FOUR || (major == FOUR && minor < 1)
     }
 
@@ -379,9 +379,9 @@ class BatsClock : Detector {
         context: ScanContext
     ): List<DetectorIssue> =
         file.shellTree.substitutions
-            .mapNotNull { (substitution, first) -> first?.takeIf { it.runs("date") }?.let { substitution to it } }
-            .filter { (substitution, date) -> Dates.uncontrolled(date) && !Deadlines.limits(file, substitution.start) }
-            .map { (_, date) -> DetectorIssue(file.lineOf(date.start), MESSAGE) }
+            .mapNotNull { [substitution, first] -> first?.takeIf { it.runs("date") }?.let { substitution to it } }
+            .filter { [substitution, date] -> Dates.uncontrolled(date) && !Deadlines.limits(file, substitution.start) }
+            .map { [_, date] -> DetectorIssue(file.lineOf(date.start), MESSAGE) }
             .distinct()
 
     private companion object {

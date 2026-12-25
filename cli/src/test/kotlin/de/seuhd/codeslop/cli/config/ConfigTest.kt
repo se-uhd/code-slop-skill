@@ -26,7 +26,7 @@ class ConfigTest {
             Path.of("code-slop.toml")
         )
 
-    private fun refused(read: () -> Any?) = assertThatThrownBy { read() }.isInstanceOf(ConfigException::class.java)
+    private fun refused(read: () -> Unit) = assertThatThrownBy { read() }.isInstanceOf(ConfigException::class.java)
 
     @Test
     fun `reads a value by its dotted path`() {

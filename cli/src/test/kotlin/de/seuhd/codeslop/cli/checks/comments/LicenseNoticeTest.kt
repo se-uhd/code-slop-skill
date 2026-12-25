@@ -26,7 +26,7 @@ class LicenseNoticeTest {
         toml: String
     ): List<String> {
         val repository = GitRepository.init(dir.resolve("repo"))
-        files.forEach { (path, text) -> repository.write(path, text) }
+        files.forEach { [path, text] -> repository.write(path, text) }
         val request = CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
         return CommentCheck().check(request).issues.map {
             "${it.path}:${it.line} ${it.kind}"

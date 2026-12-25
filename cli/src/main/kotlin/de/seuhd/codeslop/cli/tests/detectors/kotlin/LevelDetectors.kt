@@ -50,7 +50,7 @@ class JvmSystemCheckThroughBackDoor : SystemTestDetector() {
         val setups by lazy { Tests.setups(file, levels.index.functions(file)) }
         return Tests
             .checks(file)
-            .filter { (call, ranges) ->
+            .filter { [call, ranges] ->
                 val function = origins.scopes.function(file, call.link.index)
                 function != null && function !in setups &&
                     !GrayBox.declared(file, function, classes) && back(ranges.flatMap { origins.value(file, it) })
@@ -107,7 +107,7 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
                 .starts(file, body)
                 .filter { opens(tokens, it) }
                 .mapNotNull { start -> Chain.at(tokens, start)?.let { start to listOf(start..it.end) } }
-                .filter { (start, ranges) -> extents.none { it.first <= ranges.first().last && start <= it.last } }
+                .filter { [start, ranges] -> extents.none { it.first <= ranges.first().last && start <= it.last } }
         val blocks = own.filter { Tests.block(it.first) }.map { it.first.chain.start to it.second }
         val last = own.maxOfOrNull { it.first.chain.start } ?: body.last
         val action =
@@ -155,9 +155,9 @@ class JvmIntegrationTestMocksSubject : Detector {
                 val subject = SUFFIX.replace(type.name, "")
                 Mocks
                     .of(type)
-                    .map { (mocked, line) -> mocked.substringAfterLast('.') to line }
-                    .filter { (mocked, _) -> subject.isNotEmpty() && (mocked == subject || mocked == subject + "Impl") }
-                    .map { (mocked, line) ->
+                    .map { [mocked, line] -> mocked.substringAfterLast('.') to line }
+                    .filter { [mocked, _] -> subject.isNotEmpty() && (mocked == subject || mocked == subject + "Impl") }
+                    .map { [mocked, line] ->
                         DetectorIssue(
                             line,
                             "The integration test mocks $mocked, the class that it integrates according to " +

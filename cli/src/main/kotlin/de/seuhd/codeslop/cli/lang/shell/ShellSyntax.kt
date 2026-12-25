@@ -400,7 +400,7 @@ internal object Words {
             }
 
             else -> {
-                val (open, close) = NAMES.getValue(node.type.orEmpty())
+                val [open, close] = NAMES.getValue(node.type.orEmpty())
                 buildList {
                     add(ShellWord.token(node.start, open))
                     addAll(flatten(node.node("X"), text))

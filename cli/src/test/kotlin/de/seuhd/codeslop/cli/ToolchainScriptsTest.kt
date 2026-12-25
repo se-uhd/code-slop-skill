@@ -214,31 +214,32 @@ class ToolchainScriptsTest {
     }
 
     private fun detekt(kotlin: String?): Map<String, String> {
-        write("gradle/libs.versions.toml", "[versions]\ndetekt = \"2.0.0-alpha.7\"\ndetekt-kotlin = \"2.4.10\"\n")
+        write("gradle/libs.versions.toml", "[versions]\ndetekt = \"2.0.0-alpha.8\"\ndetekt-kotlin = \"2.5.0\"\n")
         stub(
             "curl",
             $$"while [ $# -gt 0 ]; do\n  case \"$1\" in --output) out=$2; shift ;; *) url=$1 ;; esac\n  shift\ndone\n" +
                 $$"printf '%s\\n' \"$url\" >> \"$WORK/urls\"\n[ -n \"${KOTLIN:-}\" ] || exit 22\n" +
                 "printf '{\"variants\":[{\"dependencies\":[{\"group\":\"org.jetbrains.kotlin\"," +
-                $$"\"module\":\"kotlin-compiler\",\"version\":{\"requires\":\"%s\"}}]}]}' \"$KOTLIN\" > \"$out\"\n"
+                "\"module\":\"kotlin-analysis-api-implementation\",\"version\":{\"requires\":\"%s\"}}]}]}' " +
+                $$"\"$KOTLIN\" > \"$out\"\n"
         )
         return listOfNotNull("WORK" to work.toString(), kotlin?.let { "KOTLIN" to it }).toMap()
     }
 
     @Test
     fun `check-detekt-kotlin-version fails on detekt built with another Kotlin, or in CI without its metadata`() {
-        val same = run("check-detekt-kotlin-version.sh", detekt("2.4.10"))
+        val same = run("check-detekt-kotlin-version.sh", detekt("2.5.0"))
         val other = run("check-detekt-kotlin-version.sh", detekt("2.4.0"))
         val local = run("check-detekt-kotlin-version.sh", detekt(null))
         val ci = run("check-detekt-kotlin-version.sh", detekt(null) + ("CI" to "true"))
 
         assertThat(listOf(same, local).map { it.exit }).describedAs(same.output).containsExactly(0, 0)
         assertThat(listOf(other, ci).map { it.exit }).containsExactly(1, 1)
-        assertThat(other.errors.single()).contains("2.4.0", "2.4.10")
-        assertThat(ci.errors.single()).contains("detekt 2.0.0-alpha.7")
+        assertThat(other.errors.single()).contains("2.4.0", "2.5.0")
+        assertThat(ci.errors.single()).contains("detekt 2.0.0-alpha.8")
         assertThat(Files.readAllLines(work.resolve("urls")))
             .hasSize(4)
-            .allMatch { it.endsWith("/dev/detekt/detekt-core/2.0.0-alpha.7/detekt-core-2.0.0-alpha.7.module") }
+            .allMatch { it.endsWith("/dev/detekt/detekt-core/2.0.0-alpha.8/detekt-core-2.0.0-alpha.8.module") }
     }
 
     private fun qodana(linter: String) {

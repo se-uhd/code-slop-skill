@@ -52,7 +52,7 @@ class CommentRulesCommandTest {
         rule: String,
         row: String
     ) {
-        val (code, rows) = run(TOML + "rules = [\"$rule\"]\n")
+        val [code, rows] = run(TOML + "rules = [\"$rule\"]\n")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(rows).containsExactly(row)
@@ -60,7 +60,7 @@ class CommentRulesCommandTest {
 
     @Test
     fun `check-comments reports the rows of every rule`() {
-        val (code, rows) = run(TOML)
+        val [code, rows] = run(TOML)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(rows).containsExactlyInAnyOrder(
@@ -75,7 +75,7 @@ class CommentRulesCommandTest {
     private companion object {
         val ROW = Regex("""^(\S+:\d+): \[([a-z-]+)] """)
         const val TOML = "[comments]\nlanguages = [\"shell\"]\nmax-doc-lines = 2\nmax-line-length = 60\n"
-        val SCRIPT =
+        const val SCRIPT =
             $$"""
             #!/bin/sh
             # Line one of the doc.

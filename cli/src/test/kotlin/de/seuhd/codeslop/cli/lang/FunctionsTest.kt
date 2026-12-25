@@ -225,7 +225,7 @@ class FunctionsTest {
     fun `finds a function of Kotlin after a line of 2,000,000 characters of fun in linear time`() {
         val text = "fun ".repeat(LONG / "fun ".length) + "\nfun check() {}\n"
 
-        val (found, work) = withCpuTime { bodies("src/test/kotlin/CartTest.kt", text) }
+        val [found, work] = withCpuTime { bodies("src/test/kotlin/CartTest.kt", text) }
 
         assertThat(found).containsExactly("check" to "{}")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -236,7 +236,7 @@ class FunctionsTest {
     fun `finds a function of Go after a line of 2,000,000 characters of func and a parenthesis in linear time`() {
         val text = "func (".repeat(LONG / "func (".length) + "\nfunc check() {}\n"
 
-        val (found, work) = withCpuTime { bodies("check_test.go", text) }
+        val [found, work] = withCpuTime { bodies("check_test.go", text) }
 
         assertThat(found).containsExactly("check" to "{}")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
@@ -247,7 +247,7 @@ class FunctionsTest {
     fun `finds a function of TypeScript after a line of 2,000,000 characters of declarations in linear time`() {
         val text = "const a: ".repeat(LONG / "const a: ".length) + "\nfunction check() {}\n"
 
-        val (found, work) = withCpuTime { bodies("check.test.ts", text) }
+        val [found, work] = withCpuTime { bodies("check.test.ts", text) }
 
         assertThat(found).containsExactly("check" to "{}")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

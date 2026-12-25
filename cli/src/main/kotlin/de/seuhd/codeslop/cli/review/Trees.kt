@@ -50,7 +50,7 @@ class Trees(
                 ?.text
                 ?.split('\n')
                 .orEmpty()
-        for ((header, line) in lines.zipWithNext().filter { it.first.startsWith(COMMIT) }) {
+        for ([header, line] in lines.zipWithNext().filter { it.first.startsWith(COMMIT) }) {
             val commit = header.removePrefix(COMMIT)
             val ids = line.substringBefore(NUL).split(' ').filter { it.isNotEmpty() }
             treeCache[commit] = ids.first()
@@ -70,7 +70,7 @@ class Trees(
     ): Boolean {
         val reviewed = entries(tree)
         val pushed = entries(other)
-        if (reviewed.any { (path, entry) -> pushed[path] != entry }) return false
+        if (reviewed.any { [path, entry] -> pushed[path] != entry }) return false
         return (pushed.keys - reviewed.keys).all { path -> pushed[path]?.substringAfterLast(' ') == untracked[path] }
     }
 

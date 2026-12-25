@@ -25,7 +25,7 @@ class KotlinStructureTest {
     ): SourceFile = SourceFile(path, Languages.of(path) { text }!!, text)
 
     private fun index(files: Map<String, String>): KotlinIndex {
-        files.forEach { (path, text) ->
+        files.forEach { [path, text] ->
             Files.createDirectories(root.resolve(path).parent)
             Files.writeString(root.resolve(path), text)
         }

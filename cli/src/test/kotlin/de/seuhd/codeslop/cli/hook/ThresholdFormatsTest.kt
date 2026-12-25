@@ -30,7 +30,7 @@ class ThresholdFormatsTest {
 
     @Test
     fun `finds a lowered threshold in an element, a nested key, and an indented key`() {
-        before.forEach { (path, text) -> repository.write(path, text) }
+        before.forEach { [path, text] -> repository.write(path, text) }
         repository.commit()
         val after =
             mapOf(
@@ -40,7 +40,7 @@ class ThresholdFormatsTest {
                 ".nycrc" to "90,\n  \"version\": 3" to "85,\n  \"version\": 2",
                 "stryker.config.json" to "50" to "40"
             )
-        after.forEach { (change, new) ->
+        after.forEach { [change, new] ->
             repository.write(change.first, before.getValue(change.first).replace(change.second, new))
         }
 

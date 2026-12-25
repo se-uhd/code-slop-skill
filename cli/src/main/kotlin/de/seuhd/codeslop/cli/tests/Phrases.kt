@@ -35,7 +35,7 @@ object Phrases {
                 .groupBy { it.template }
                 .values
                 .flatMap { template -> template.sortedBy { it.content.start }.zipWithNext() }
-                .associate { (part, next) -> part.content to next.content }
+                .associate { [part, next] -> part.content to next.content }
         val pieces = { span: Span ->
             file.text
                 .substring(span.range)

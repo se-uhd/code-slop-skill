@@ -151,7 +151,7 @@ class TestifyTrivialAssertion :
         val first = arguments.firstOrNull()
         val literal = first != null && Expressions.literal(tokens, first)
         return when (call.simpleName) {
-            in COMPARISONS -> Testify.compared(arguments)?.let { (a, b) -> Expressions.pair(tokens, a, b) } == true
+            in COMPARISONS -> Testify.compared(arguments)?.let { [a, b] -> Expressions.pair(tokens, a, b) } == true
             "True", "False" -> first != null && trivial(file, first)
             "Nil" -> literal && tokens.isWord(first.first, "nil")
             "NotNil" -> first != null && tokens.neverNull(first)

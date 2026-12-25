@@ -257,8 +257,8 @@ class NodeSleep : Detector {
     ): List<DetectorIssue> =
         Timers
             .of(file)
-            .filter { (_, sleep) -> sleep }
-            .map { (call, _) -> DetectorIssue(call.line, MESSAGE) }
+            .filter { [_, sleep] -> sleep }
+            .map { [call, _] -> DetectorIssue(call.line, MESSAGE) }
             .distinct()
 
     private companion object {
@@ -283,8 +283,8 @@ class NodeTimer : Detector {
     ): List<DetectorIssue> =
         Timers
             .of(file)
-            .filter { (_, sleep) -> !sleep }
-            .map { (call, _) -> DetectorIssue(call.line, MESSAGE) }
+            .filter { [_, sleep] -> !sleep }
+            .map { [call, _] -> DetectorIssue(call.line, MESSAGE) }
             .distinct()
 
     private companion object {

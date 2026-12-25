@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       # The run installs the tools from scratch, as the PIT jobs do.
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: false
 
@@ -76,7 +76,7 @@ jobs:
           persist-credentials: false
 
       # The run installs the tools from scratch, so that no cache that another run wrote can change what PIT tests.
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: false
 

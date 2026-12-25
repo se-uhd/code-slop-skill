@@ -91,7 +91,7 @@ private class NodeTestCalls(
     private fun scope(hook: Int): Set<Int> {
         val outer = tokens.enclosings(hook).firstOrNull { kinds[it] == Kind.TEST || kinds[it] == Kind.GROUP }
         return kinds
-            .filter { (open, kind) -> kind == Kind.TEST && (outer == null || outer in tokens.enclosings(open)) }
+            .filter { [open, kind] -> kind == Kind.TEST && (outer == null || outer in tokens.enclosings(open)) }
             .keys
     }
 

@@ -235,7 +235,7 @@ object Toml {
         }
 
         private fun keyValue(table: MutableMap<String, Any?>) {
-            val (target, key) = member(table)
+            val [target, key] = member(table)
             target[key] = value()
         }
 

@@ -386,8 +386,8 @@ class KotlinFormsTest {
         val arguments = "check(\n".repeat(DEPTH) + "Thread.sleep(1)" + ")".repeat(DEPTH)
         val variables = "val a = run {\n".repeat(DEPTH) + "File(\"src/main/App.kt\")" + "}".repeat(DEPTH)
 
-        val (sleeps, sleepWork) = withCpuTime { lines(JvmSleep(), arguments) }
-        val (reads, readWork) = withCpuTime { lines(JvmSourceText(), variables) }
+        val [sleeps, sleepWork] = withCpuTime { lines(JvmSleep(), arguments) }
+        val [reads, readWork] = withCpuTime { lines(JvmSourceText(), variables) }
 
         assertThat(sleeps).containsExactly(DEPTH + 1)
         assertThat(reads).containsExactly(DEPTH + 1)

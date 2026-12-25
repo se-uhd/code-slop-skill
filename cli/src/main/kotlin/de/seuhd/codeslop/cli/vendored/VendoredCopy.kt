@@ -57,7 +57,7 @@ class VendoredCopy(
     val problems: List<String> by lazy {
         val paths = listOfNotNull(pluginDir?.let { "plugin-dir" to it }) + skillsDirs.map { "skills-dir" to it }
         val unsafe =
-            paths.mapNotNull { (key, path) ->
+            paths.mapNotNull { [key, path] ->
                 RepositoryPaths.problem(path)?.let { row(UNSAFE_PATH, "[install] $key = \"$path\" $it.") }
             }
         val settings =
@@ -93,12 +93,12 @@ class VendoredCopy(
      */
     fun files(): Map<String, String> =
         buildMap {
-            for (part in PARTS) plugin.list(part).forEach { (path, text) -> put("$pluginDir/$part/$path", text) }
+            for (part in PARTS) plugin.list(part).forEach { [path, text] -> put("$pluginDir/$part/$path", text) }
             put(attributes, ATTRIBUTES)
             for (dir in folders) {
                 for (skill in skills) {
                     val up = Path.of("$dir/$skill").relativize(Path.of("$pluginDir")).invariantSeparatorsPathString
-                    plugin.list("skills/$skill").forEach { (path, text) ->
+                    plugin.list("skills/$skill").forEach { [path, text] ->
                         put("$dir/$skill/$path", text.replace(PLUGIN_ROOT, "$SKILL_DIR$up/"))
                     }
                 }
@@ -113,9 +113,9 @@ class VendoredCopy(
         refusals().takeIf { it.isNotEmpty() }?.let { return CheckResult(failures = it) }
         val files = files()
         val deleted = list(directories).filter { it !in files }.associateWith(::file)
-        val written = files.filter { (path, text) -> difference(path, text) != null }
+        val written = files.filter { [path, text] -> difference(path, text) != null }
         deleted.values.forEach(::delete)
-        written.forEach { (path, text) ->
+        written.forEach { [path, text] ->
             RepositoryPaths.write(file(path), text, EXECUTABLE.takeIf { isScript(path) })
         }
         return CheckResult(
@@ -136,7 +136,7 @@ class VendoredCopy(
         refusals().takeIf { it.isNotEmpty() }?.let { return CheckResult(failures = it) }
         val files = files()
         val differing =
-            files.mapNotNull { (path, text) ->
+            files.mapNotNull { [path, text] ->
                 difference(path, text)?.let { Issue(path, null, "$it $RUN", kind = DIFFERING_COPY) }
             }
         val extra = list(directories).filter { it !in files }
@@ -207,7 +207,7 @@ class VendoredCopy(
             .ignoreRules(root, paths)
             .entries
             .groupBy({ it.value }, { it.key })
-            .map { (rule, files) ->
+            .map { [rule, files] ->
                 val more =
                     when (val others = files.size - 1) {
                         0 -> ""

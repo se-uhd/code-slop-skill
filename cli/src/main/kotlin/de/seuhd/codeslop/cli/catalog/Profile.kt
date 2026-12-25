@@ -151,7 +151,7 @@ data class Profile(
 
     companion object {
         fun load(resources: Resources): List<Profile> =
-            resources.list("profiles").filterKeys { it.endsWith("/profile.toml") }.map { (name, text) ->
+            resources.list("profiles").filterKeys { it.endsWith("/profile.toml") }.map { [name, text] ->
                 val config = Config(Toml.parse(text))
                 val id = name.removeSuffix("/profile.toml")
                 Profile(

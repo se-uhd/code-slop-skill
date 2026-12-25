@@ -313,7 +313,7 @@ class StructureTest {
     fun `reads a status line of 2,000,000 openers of a link that never closes in linear time`() {
         val statuses = listOf("[", "[a](").map { "Accepted, amended by " + it.repeat(LONG / it.length) }
 
-        val (found, work) = withCpuTime { statuses.map { check(adr(it, 2)).single() } }
+        val [found, work] = withCpuTime { statuses.map { check(adr(it, 2)).single() } }
 
         assertThat(found).containsOnly("unknown-status")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))

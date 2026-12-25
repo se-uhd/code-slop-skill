@@ -31,12 +31,12 @@ class BatsBoundaryConstant : Detector {
         val reads =
             commands
                 .flatMap { command -> command.parameters.filter { it.name in constants }.map { command to it } }
-                .filterNot { (command, read) -> set(commands, command, read) }
+                .filterNot { [command, read] -> set(commands, command, read) }
         val boundaries = ShellBoundaries(file, commands, reads.map { it.second.offset })
         return reads
-            .filter { (command, read) -> boundaries.boundary(command, read) }
+            .filter { [command, read] -> boundaries.boundary(command, read) }
             .groupBy({ file.lineOf(it.second.offset) }, { it.second.name })
-            .map { (line, names) -> DetectorIssue(line, message(names.distinct(), constants)) }
+            .map { [line, names] -> DetectorIssue(line, message(names.distinct(), constants)) }
     }
 
     private fun constants(
@@ -47,7 +47,7 @@ class BatsBoundaryConstant : Detector {
         return SourcedScripts
             .of(file, context)
             .flatMap { path -> ScriptConstants.of(context)[path].orEmpty().map { it to path } }
-            .filter { (name, _) -> Limits.limit(name, prefixes) }
+            .filter { [name, _] -> Limits.limit(name, prefixes) }
             .toMap()
     }
 
@@ -105,7 +105,7 @@ internal object ScriptConstants {
     private fun names(file: SourceFile): Set<String> =
         file.lines
             .zip(file.codeLines)
-            .mapNotNull { (line, code) ->
+            .mapNotNull { [line, code] ->
                 ASSIGNMENT
                     .matchEntire(line)
                     ?.groupValues

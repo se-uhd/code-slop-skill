@@ -78,7 +78,7 @@ class EditRefusalsTest {
         val refused = files.map(::edit)
         val other = edit(".git/worktrees/linked/HEAD")
 
-        assertThat(files.zip(refused)).allSatisfy { (file, result) ->
+        assertThat(files.zip(refused)).allSatisfy { [file, result] ->
             assertThat(result.first).isEqualTo(CheckResult.EXIT_ISSUES)
             assertThat(result.second.trim().lines())
                 .singleElement()

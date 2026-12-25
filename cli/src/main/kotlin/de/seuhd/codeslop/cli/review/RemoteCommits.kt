@@ -81,7 +81,7 @@ class RemoteCommits(
                 .run(trees.root, "ls-remote", remote)
                 ?.lines()
                 ?.mapNotNull { line -> line.split('\t').takeIf { it.size == 2 }?.let { it[1] to it[0] } }
-                ?.filterNot { (ref, _) -> ref.endsWith("^{}") }
+                ?.filterNot { [ref, _] -> ref.endsWith("^{}") }
                 ?.toMap()
         }
     }
@@ -125,7 +125,7 @@ class RemoteCommits(
             return local(root, listOf("for-each-ref", "--format=%(refname)%09%(objectname)", prefix))
                 ?.lines()
                 ?.mapNotNull { line -> line.split('\t').takeIf { it.size == 2 } }
-                ?.associate { (name, commit) ->
+                ?.associate { [name, commit] ->
                     name.removePrefix(prefix).let { if (it == HEAD) it else "refs/heads/$it" } to commit
                 }.orEmpty()
         }

@@ -67,7 +67,7 @@ internal class Keys(
     }
 
     private fun numbers(): List<Issue> =
-        keysWithPaths().flatMap { (path, key) ->
+        keysWithPaths().flatMap { [path, key] ->
             key.split('-').filter { it in NUMBERS }.map {
                 Issue(path, null, "$key: the word $it of the key is a number", kind = MALFORMED)
             }

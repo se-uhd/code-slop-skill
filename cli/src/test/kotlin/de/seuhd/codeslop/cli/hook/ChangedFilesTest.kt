@@ -185,9 +185,9 @@ class ChangedFilesTest {
     ): Pair<List<Issue>, Boolean> {
         val other = Repository(work.resolve(name))
         other.write("code-slop.toml", config)
-        committed.forEach { (path, text) -> other.write(path, text) }
+        committed.forEach { [path, text] -> other.write(path, text) }
         other.commit()
-        changed.forEach { (path, text) -> other.write(path, text) }
+        changed.forEach { [path, text] -> other.write(path, text) }
         val outcome = ChangedFiles(other.root).check(null)
         val directive = SuppressionExample(Config.committed(other.root)).directive()
         return outcome.issues to outcome.notes.any { "`$directive`" in it }
@@ -213,7 +213,7 @@ class ChangedFilesTest {
                 advice("reference", texts, emptyMap(), mapOf("scripts/a.sh" to narrative))
             )
 
-        assertThat(cases.take(3).map { (issues, _) -> issues.map { it.path to it.kind } })
+        assertThat(cases.take(3).map { [issues, _] -> issues.map { it.path to it.kind } })
             .containsExactly(
                 listOf(test to "fewer-assertions"),
                 listOf(test to "unused-suppression-comment"),
@@ -228,7 +228,7 @@ class ChangedFilesTest {
         val config = "[comments]\nlanguages = [\"shell\"]\nmax-line-length = 40\n[hook]\nstop-texts = true\n"
         val script = "#!/bin/sh\n# External: https://example.org/a the reason of this line goes on\ntrue\n"
 
-        val (issues, advised) = advice("long", config, emptyMap(), mapOf("scripts/a.sh" to script))
+        val [issues, advised] = advice("long", config, emptyMap(), mapOf("scripts/a.sh" to script))
 
         assertThat(issues.map { it.path to it.line }).containsExactly("scripts/a.sh" to 2)
         assertThat(advised).isTrue()

@@ -36,7 +36,7 @@ object Versions {
         } else {
             val x = a.split('.')
             val y = b.split('.')
-            x.zip(y).map { (p, q) -> identifier(p, q) }.firstOrNull { it != 0 } ?: x.size.compareTo(y.size)
+            x.zip(y).map { [p, q] -> identifier(p, q) }.firstOrNull { it != 0 } ?: x.size.compareTo(y.size)
         }
 
     private fun identifier(
@@ -58,7 +58,7 @@ object Versions {
     ): Int? {
         val x = PART.findAll(a).map { key(it.value) }.toList()
         val y = PART.findAll(b).map { key(it.value) }.toList()
-        val (p, q) = x.zip(y).firstOrNull { (p, q) -> p != q } ?: return x.size.compareTo(y.size)
+        val [p, q] = x.zip(y).firstOrNull { [p, q] -> p != q } ?: return x.size.compareTo(y.size)
         return if (p is BigInteger && q is BigInteger) p.compareTo(q) else null
     }
 

@@ -25,7 +25,7 @@ class ExemptChanges(
     vendoredFiles: () -> Map<String, String>? = {
         copies(trees, configs)
             ?.map { it.files() }
-            ?.reduce { kept, other -> kept.filter { (path, text) -> other[path] == text } }
+            ?.reduce { kept, other -> kept.filter { [path, text] -> other[path] == text } }
     }
 ) {
     private val files by lazy(vendoredFiles)
@@ -46,14 +46,14 @@ class ExemptChanges(
         trees.diffs
             .changes(from, to)
             .orEmpty()
-            .filter { (path, lines) -> !exempt(from, to, path, lines == null) }
-            .mapValues { (_, lines) -> lines ?: 0 }
+            .filter { [path, lines] -> !exempt(from, to, path, lines == null) }
+            .mapValues { [_, lines] -> lines ?: 0 }
 
     /** Whether each change from the commit [from] to the commit [to] is exempt, and false when Git fails. */
     fun exempt(
         from: String,
         to: String
-    ): Boolean = trees.diffs.changes(from, to)?.all { (path, lines) -> exempt(from, to, path, lines == null) } == true
+    ): Boolean = trees.diffs.changes(from, to)?.all { [path, lines] -> exempt(from, to, path, lines == null) } == true
 
     private fun exempt(
         from: String,

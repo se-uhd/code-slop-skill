@@ -88,7 +88,7 @@ class ConfigKeysTest {
     }
 
     private companion object {
-        val EVERY_KEY =
+        const val EVERY_KEY =
             """
             [tests]
             include = ["t/*.kt"]
