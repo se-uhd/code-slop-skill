@@ -351,10 +351,10 @@ class ReportIssues private constructor(
         private const val START = """(?:[\s\p{Z}>*_+-]|\[[ xX]]|<[^<>]*>)*+"""
         private const val NAME = "(Severity|Files|Status)"
         private const val MARKUP = "(?:[*_]|<[^<>]*>)*+"
-        private const val COLON = "(?::|&(?i:#58|#x3a|colon);)"
+        private const val COLON = """(?:\\?:|&(?i:#58|#x3a|colon);)"""
         private const val CLOSING = """(?:\*|_++(?![\p{L}\p{N}])|<[^<>]*>)*+"""
         private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
         private val SPAN_FIELD = Regex("""$START(`++)$NAME(?:\1$MARKUP$COLON|$COLON\1)$CLOSING(?![,;.)])(.*)""")
-        private val HTML_FIELD = Regex("""\b$NAME(?:[*_`]|<[^<>]*>)*+\s*$COLON""")
+        private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME(?:[*_`]|<[^<>]*>)*+\s*$COLON""")
     }
 }

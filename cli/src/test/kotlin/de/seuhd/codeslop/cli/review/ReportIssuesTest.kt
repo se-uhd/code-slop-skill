@@ -363,6 +363,7 @@ class ReportIssuesTest {
             "<B>%s:</B> %s",
             "<b style=\"color:red\">%s:</b> %s",
             "%s&#58; %s",
+            "%s\\: %s",
             "**%s:**%s",
             "**%s:**\u00a0%s",
             "`%s:`%s",
@@ -457,6 +458,7 @@ class ReportIssuesTest {
             "<b title=\"a>b\">Status</b>: open",
             "class=\"x\">Status: open",
             "``Status:`` open",
+            "__Status:__ open",
             "Status&#58; open"
         ]
     )
