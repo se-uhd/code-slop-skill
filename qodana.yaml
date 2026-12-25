@@ -3,8 +3,10 @@
 version: "1.0"
 
 # The linter of the release of qodana-action that .github/workflows/run-qodana.yml pins.
-# scripts/check-qodana-linter-version.sh fails when the two differ.
-linter: jetbrains/qodana-jvm-community:2026.3
+# scripts/check-qodana-linter-version.sh fails when the tag is that of another release. Docker takes the image from the
+# checksum, so update both together. JetBrains can replace the image of a tag, and report-outdated-version-pins.yml
+# opens an issue when the tag has another checksum.
+linter: jetbrains/qodana-jvm-community:2026.3@sha256:68b958e80146950bbd4b45972ac319a74f564a29cb9d46ce016d81e6613ef663
 
 # The profile `recommended` has the inspections of the default profile of IntelliJ IDEA. The negated test scope
 # includes the tests, which the profile leaves out.

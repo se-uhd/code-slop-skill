@@ -64,9 +64,12 @@ pins keep the inputs of a build from changing without a commit.
 These checks run beside `gradle build`:
 
 * Qodana runs in CI with the profile `qodana.recommended` on the code and the tests, without a baseline, and fails at
-  the first problem. `scripts/run-qodana.sh` runs it locally with Docker. Its inspection `DestructuringDeclaration` is
-  off, because it reports a block that reads the sixth property of a data class, while detekt allows 5 entries in a
+  the first problem. `scripts/run-qodana.sh` runs it locally with Docker. `publish-release.yml` scans the commit of a
+  version tag in the same way and publishes no release when the scan fails. The inspection `DestructuringDeclaration`
+  is off, because it reports a block that reads the sixth property of a data class, while detekt allows 5 entries in a
   destructuring declaration, its default (ADR 023).
+* A ruleset of the GitHub repository requires the checks `Qodana` and `Build and check` on `main`. Administrators can
+  bypass it, because the maintainer commits a release directly to `main`, before a check has run on the commit.
 * git-sumi checks the subject and the line lengths of each commit message with `config/sumi.toml`, in CI for the
   commits of a push or a pull request and in `.githooks/commit-msg` for a new commit.
 * The copy of the commit format check of ai-slop in `.ai-slop/` checks the bullets and the summary of each commit
@@ -87,8 +90,10 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
 * `check-java-versions.sh`: `gradle/libs.versions.toml`, `mise.toml`, and `gradle/gradle-daemon-jvm.properties` name
   one Java major version.
 * `check-detekt-kotlin-version.sh`: `detekt-kotlin` is the compiler in the Gradle module metadata of detekt-core.
-* `check-qodana-linter-version.sh`: the linter in `qodana.yaml` is that of the release of qodana-action that the
-  workflow pins.
+* `check-qodana-linter-version.sh`: the tag of the linter in `qodana.yaml` is that of the release of qodana-action
+  that the workflow pins. The line also holds the checksum of the image, because JetBrains can replace the image of a
+  tag. Docker takes the image from the checksum, and `report-outdated-version-pins.yml` opens an issue when the tag has
+  another one.
 * `check-dependency-verification.sh`: Gradle verifies the signatures and checksums of the dependencies against
   `gradle/verification-metadata.xml`, strictly in every Gradle call of a workflow and with a warning in a local build.
 

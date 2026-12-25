@@ -25,15 +25,9 @@ make the copy.
 
 ## Checks in CI
 
-- Qodana fails on `main` with 105 problems, since `qodana.yaml` sets `failThreshold: 0` and the repository has no
-  baseline.
-- Neither the steps of [release.md](release.md) nor `.github/workflows/publish-release.yml` wait for Qodana, so
-  2026-12_rev7 was published after the runs of `run-qodana.yml` on 7072270a and 56ffe055 had failed.
-- Of these problems, 22 have a high severity, such as 10 duplicate arguments in `setOf` and `mapOf` and 8 unused
-  symbols, and 83 a moderate one, such as string templates and collection builders.
-- The tests of `RefusalsTest` that check linear time allow 5 seconds of CPU time for 200,000 repetitions. The case
-  of `git config --get core.hooksPath` takes 1.3 seconds on the Mac of the maintainer, and it failed in two of the
-  three attempts of the release workflow of 2026-12_rev7.
+The tests of `RefusalsTest` that check linear time allow 5 seconds of CPU time for 200,000 repetitions. The case of
+`git config --get core.hooksPath` takes 1.3 seconds on the Mac of the maintainer, and it failed in two of the three
+attempts of the release workflow of 2026-12_rev7.
 
 ## Consumers
 

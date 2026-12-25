@@ -11,8 +11,9 @@ re-publish a release. When a release has a wrong asset, publish a successor with
 
 ## Steps
 
-1. On an up-to-date `main` with a clean working tree, run `gradle build`, which has to pass. The newest weekly run of
-   `run-pitest.yml` on `main` has to have passed, and each pull request since then has passed
+1. On an up-to-date `main` with a clean working tree, run `gradle build`, which has to pass. The run of
+   `run-qodana.yml` on the head of `main` has to have passed too ([ADR 002](adr/002-checks-of-the-build.md)). The newest
+   weekly run of `run-pitest.yml` on `main` has to have passed, and each pull request since then has passed
    `scripts/check-mutation-score.sh` or listed with its table the equivalent mutants that keep it below 90%
    ([ADR 012](adr/012-mutants-on-the-changed-lines.md)).
 2. Choose the version: `YYYY-0M` for the first release of a month, then `YYYY-0M_rev1`, `YYYY-0M_rev2`, and so
@@ -39,9 +40,9 @@ re-publish a release. When a release has a wrong asset, publish a successor with
    ```
 
    The workflow `.github/workflows/publish-release.yml` checks that the tag equals the version in `gradle.properties`
-   and runs `gradle build` with strict dependency verification. It then attests the build provenance of the two jars
-   and creates the release with the jars, their `.sha256` files, and the section of the version in `CHANGELOG.md` as the
-   release notes. It fails when the version already has a release.
+   and runs `gradle build` with strict dependency verification and the Qodana scan of the tagged commit. When both pass,
+   it attests the build provenance of the two jars and creates the release with the jars, their `.sha256` files, and the
+   section of the version in `CHANGELOG.md` as the release notes. It fails when the version already has a release.
 7. Compare the `.sha256` files of the release with the checksums of step 5, and check the provenance of each jar with
    `gh attestation verify <jar> --repo se-uhd/code-slop-skill`. The archives are reproducible (fixed order and
    timestamps of the entries), so a build of the release commit with the tool versions of `mise.toml` gives the same

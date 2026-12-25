@@ -4,14 +4,16 @@ import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.yaml.snakeyaml.Yaml
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The six toolchain scripts, such as `scripts/check-java-versions.sh`, in `/bin/bash` on a copy of the script in a
- * fixture tree, with stubs of `git` and `curl` on the `PATH` in place of the network. Each script passes on a tree
- * that meets its rule and fails with exit code 1 and a GitHub Actions error annotation that names the file or the
- * action that breaks it.
+ * The six toolchain scripts, such as `scripts/check-java-versions.sh`, and the last step of the workflow
+ * `report-outdated-version-pins` in `/bin/bash` on a copy in a fixture tree, with stubs on the `PATH` in place of the
+ * network and the tools. Each script passes on a tree that meets its rule and fails with exit code 1 and a GitHub
+ * Actions error annotation that names the file or the action that breaks it. The step exits with 0 and names an
+ * outdated pin in a row of its issue.
  */
 class ToolchainScriptsTest {
     @TempDir
@@ -48,15 +50,17 @@ class ToolchainScriptsTest {
 
     private fun run(
         script: String,
-        variables: Map<String, String> = emptyMap()
+        variables: Map<String, String> = emptyMap(),
+        text: String = Files.readString(checkout.resolve("scripts/$script"))
     ): Run {
         val copy = tree.resolve("scripts/$script")
         Files.createDirectories(copy.parent)
-        Files.copy(checkout.resolve("scripts/$script"), copy)
+        Files.writeString(copy, text)
         Files.createDirectories(work.resolve("bin"))
         val ended =
             ProcessBuilder("/bin/bash", copy.toString())
                 .redirectErrorStream(true)
+                .directory(tree.toFile())
                 .apply {
                     environment().clear()
                     environment()["PATH"] = "${work.resolve("bin")}:/usr/bin:/bin:${System.getenv("PATH")}"
@@ -248,7 +252,7 @@ class ToolchainScriptsTest {
 
     @Test
     fun `check-qodana-linter-version fails when the linter is not the release of qodana-action`() {
-        qodana("2026.3")
+        qodana("2026.3@sha256:0a")
         val same = run("check-qodana-linter-version.sh")
         qodana("2026.2")
         val other = run("check-qodana-linter-version.sh")
@@ -258,8 +262,44 @@ class ToolchainScriptsTest {
         assertThat(other.errors.single()).contains("qodana.yaml", "2026.3.1")
     }
 
+    private fun step(workflow: String): String {
+        val text = Files.readString(checkout.resolve(".github/workflows/$workflow.yml"))
+        val jobs = Yaml().load<Map<String, Map<String, Map<String, List<Map<String, String>>>>>>(text).getValue("jobs")
+        return jobs
+            .getValue(workflow)
+            .getValue("steps")
+            .last()
+            .getValue("run")
+    }
+
+    @Test
+    fun `report-outdated-version-pins names the Qodana image only when its tag has another checksum`() {
+        write("mise.toml", Files.readString(checkout.resolve("mise.toml")))
+        qodana("2026.3@sha256:0a")
+        stub("mise", "echo '{}'\n")
+        stub(
+            "gh",
+            $$"case \"$1 $2\" in 'release view') echo 0 ;; 'issue create') echo \"$*\" > $$work/issue ;; esac\n"
+        )
+        val issues =
+            listOf("sha256:0a", "sha256:0b").map { checksum ->
+                stub("docker", $$"case \" $* \" in *' $$IMAGE '*) echo $$checksum ;; *) exit 1 ;; esac\n")
+                val report = run("report.sh", text = step("report-outdated-version-pins"))
+                assertThat(report.exit).describedAs(report.output).isZero()
+                work
+                    .resolve("issue")
+                    .takeIf(Files::exists)
+                    ?.let(Files::readAllLines)
+                    .orEmpty()
+            }
+
+        assertThat(issues.first()).isEmpty()
+        assertThat(issues.last().single { IMAGE in it }).containsSubsequence(IMAGE, "sha256:0a", "sha256:0b")
+    }
+
     private companion object {
         const val TIMEOUT_SECONDS = 60L
+        const val IMAGE = "jetbrains/qodana-jvm-community:2026.3"
         const val SHA256_LENGTH = 64
         const val SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
         const val OTHER_SHA = "aa698739cd4b8204ad53291bea7e16cd75da3c9f"

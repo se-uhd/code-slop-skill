@@ -5,6 +5,10 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
+
 ## [2026-12_rev7] - 2026-12-23
 
 ### Added

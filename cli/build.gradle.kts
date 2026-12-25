@@ -78,6 +78,7 @@ tasks.test {
                 ".claude/settings.json",
                 ".codex/hooks.json",
                 ".gitattributes",
+                ".github/workflows/report-outdated-version-pins.yml",
                 ".vale.ini",
                 "CHANGELOG.md",
                 "README.md",
