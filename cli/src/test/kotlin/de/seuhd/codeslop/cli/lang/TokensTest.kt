@@ -195,6 +195,7 @@ class TokensTest {
             "kotlin: Pair<A, B>::class; C",
             "kotlin: Map<A<B, C>, D<E, F>>(); G<H, I>()",
             "kotlin: x as Outer<A, B>.Inner; y",
+            "kotlin: Map<A, B>(); c; d > (e)",
             "kotlin: a < b; c > d",
             "kotlin: a < b; c > -d",
             "kotlin: a < b; c > +d",
@@ -207,6 +208,7 @@ class TokensTest {
             "kotlin: a[1, b",
             "kotlin: g(a < b); c > (d)",
             "go: a << b; c >> d",
+            "go: a << b; c > (d)",
             "go: t; 1<<bits; value>>bits",
             "go: a < b; c > &d",
             "go: a < b; c > *d",
@@ -220,6 +222,7 @@ class TokensTest {
             "typescript: x as Record<string, unknown>",
             "typescript: x as Map<string, () => void>; y",
             "typescript: x as Pick<User, 'id' | 'name'>; y",
+            "typescript: x as Pick<'id', User>; y",
             "typescript: x as Map<A | B, C>; y",
             "typescript: x as Box<T extends U ? V : W, Y>; z"
         ]

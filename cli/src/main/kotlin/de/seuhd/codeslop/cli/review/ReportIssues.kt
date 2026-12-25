@@ -310,8 +310,7 @@ class ReportIssues private constructor(
             line: Int
         ): Field? {
             val match = FIELD.matchEntire(text) ?: SPAN_FIELD.matchEntire(text) ?: return null
-            val value = VALUE.find(source)?.groupValues?.get(1) ?: match.groupValues[2]
-            return Field(match.groupValues[1], value, line)
+            return Field(match.groupValues[1], (VALUE.find(source) ?: match).groupValues.last(), line)
         }
 
         private fun value(field: Field): String = field.value.lowercase().trimEnd('.')
