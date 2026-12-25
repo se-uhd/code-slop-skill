@@ -212,8 +212,8 @@ class CommentRules(
         private val ADR_OR_DRAFT = Regex("""^ADR(?:[- ](\d+)|-([a-z][a-z0-9-]*-\d{2}))\b""")
         private val ADR_FILE = Regex("""^(\d+)-.*\.md$""")
         private val DRAFT_FILE = Regex("""^([a-z][a-z0-9-]*-\d{2})-[a-z0-9-]+\.md$""")
-        private val DOC = Regex("""^([\w./-]+\.md)(?:#([\p{L}\p{N}\p{M}_-]+))?(?:\s|$)""")
-        private val NOT_SLUG = Regex("""[^\p{L}\p{N}\p{M}\s_-]""")
+        private val DOC = Regex("""^([\w./-]+\.md)(?:#([\p{IsAlphabetic}\p{M}\p{Nd}\p{Pc}-]+))?(?:\s|$)""")
+        private val NOT_SLUG = Regex("""[^\p{IsAlphabetic}\p{M}\p{Nd}\p{Pc}\s-]""")
         private val SPACE = Regex("""\s""")
 
         private fun key(id: String): String = if (id.all(Char::isDigit)) id.trimStart('0').ifEmpty { "0" } else id
