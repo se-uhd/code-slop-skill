@@ -25,7 +25,7 @@ private const val PROFILE = "kotlin/jvm"
 private fun Tokens.renders(
     range: IntRange,
     texts: Set<String>
-): Boolean = range.last - range.first <= texts.maxOf { text -> text.count { it == ' ' } } && render(range) in texts
+): Boolean = range.last - range.first < texts.maxOf { it.length } && render(range) in texts
 
 /**
  * `fixed-wait`: a fixed sleep, including `LockSupport.parkNanos`, the reference `Thread::sleep`, `await` with a

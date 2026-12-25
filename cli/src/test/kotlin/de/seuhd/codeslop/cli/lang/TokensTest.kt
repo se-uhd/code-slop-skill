@@ -196,6 +196,7 @@ class TokensTest {
             a < b, "x", c > (d)                         | 3
             a < b, ".", c > (d)                         | 3
             a > b, c < d, e                             | 3
+            a[1, b                                      | 1
             g(a < b), c > (d)                           | 2"""
     )
     fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(

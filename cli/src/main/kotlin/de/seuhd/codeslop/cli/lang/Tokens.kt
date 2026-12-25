@@ -85,8 +85,9 @@ class Tokens(
     fun arguments(open: Int): List<IntRange> {
         val close = partner(open)
         if (close < 0) return emptyList()
-        return (listOf(open) + commas(open, close) + close)
-            .zipWithNext { from, to -> from + 1 until to }
+        val ends = commas(open, close) + close
+        return ends
+            .zip(listOf(open) + ends) { end, before -> before + 1 until end }
             .filter { !it.isEmpty() }
     }
 

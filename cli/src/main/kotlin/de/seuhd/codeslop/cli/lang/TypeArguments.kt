@@ -22,7 +22,7 @@ internal fun Tokens.commas(
     val commas = mutableListOf<Int>()
     val angles = ArrayDeque<Int>()
     var index = open + 1
-    while (index in 1 until close) {
+    while (index in open + 1 until close) {
         val token = this[index]
         when {
             token.isSymbol(",") -> commas += index
