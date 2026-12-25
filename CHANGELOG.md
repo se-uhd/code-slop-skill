@@ -41,7 +41,7 @@ in the README. Every release is also a Git tag.
   heading, and leaves out a superscript such as `²`.
 - `check-comments` accepts an anchor with letters outside ASCII, such as `docs/use.md#größe`.
 - `write-review-record` reads a field of a finding whose name is in any markup, such as `` `Severity:` major ``,
-  `<b>Severity:</b> major`, `Severity\: major`, or `Severity&#58; major`.
+  `<b>Severity:</b> major`, `**Severity** : major`, `Severity\: major`, or `Severity&#58; major`.
 - `write-review-record` reads a severity and a status in `*` or `_`, such as `Status: *open*`.
 - `write-review-record` reads a field in an item of a task list, such as `- [ ] Status: open`.
 - `write-review-record` refuses each line of an HTML block with a field name before a colon, also after other text.

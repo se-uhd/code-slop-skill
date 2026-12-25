@@ -72,7 +72,7 @@ The maintainer chose commonmark-java on 2026-12-23 and rejected the other two op
   a field in one body is refused as `duplicate-issue-field`, and a field line outside a body as `field-outside-issue`.
   A regular expression reads the field from the source of the line, because CommonMark has no fields and reads the
   underscores of a path such as `src/__init__.py` as emphasis. It reads each line on its own, so that a comment, a tag,
-  or a code span from an earlier line hides no field. Where the source shows none, it reads the text without the markup.
+  or a code span from an earlier line hides no field. The name and the colon may stand in any markup.
 * A fenced or an indented code block holds no heading and no field line. A fenced block without a closing fence is
   refused as `unclosed-fence`, also where CommonMark ends it at the end of the document or of its list item.
 * A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or holds

@@ -333,7 +333,7 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
-    @CsvSource("*, major", "`, incomplete-issue@3", "<b>, major")
+    @CsvSource("*, major", "`, major", "<b>, major", "<!--, unknown-severity@5")
     fun `reads a line with a field name and 100,000 marks after it`(
         markup: String,
         expected: String
@@ -374,6 +374,9 @@ class ReportIssuesTest {
             "%s<!-- a > b -->: %s",
             "` %s: ` %s",
             "[%s](#v): %s",
+            "[%s][v]: %s",
+            "&nbsp;%s: %s",
+            "~~%s~~: %s",
             "%s&#058; %s",
             "\\- %s: %s",
             "\\*\\*%s:\\*\\* %s",
@@ -404,10 +407,13 @@ class ReportIssuesTest {
             "`Status:200` too.",
             "`*Severity:* major` is a field.",
             "`Severity:`, `Files:`, and `Status:`, in this order.",
-            "`Files`:; `Status`:."
+            "`Files`:; `Status`:.",
+            "![Status](https://ci/b.svg): the build passes.",
+            "The build is green -> Status: closed",
+            "Text with a ` mark\n200` Status: 200 on each request."
         ]
     )
-    fun `reads a code span with a value or before a punctuation mark as prose`(line: String) {
+    fun `reads an image, a name after text, and a code span with a value or before a mark as prose`(line: String) {
         val report = ReportIssues.ofReport("## 3. Issues\n\n$line\n")
 
         assertThat(report.rows()).isEmpty()
@@ -419,13 +425,21 @@ class ReportIssuesTest {
             ReportIssues.ofReport(
                 "## 3. Issues\n\n### I1. A\n\n__Severity:__minor\nFiles:__init__.py:3\nStatus: *open*\nMore text.\n\n" +
                     "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/__init__.py:3\n  - b.kt\n" +
-                    "- **Status:** closed\n"
+                    "- **Status:** closed\n\n### I3. C\n\nSeverity: major\nFiles\\: src/\\_\\_init__.py:1,\n" +
+                    "  src/__main__.py:2, `a\\_b.kt`\n  [Status](#v): open\n"
             )
 
         assertThat(report.rows()).isEmpty()
         assertThat(report.issues).containsExactly(
             ReportIssue("I1", "A", "minor", listOf(Place("__init__.py", 3)), ReportIssues.OPEN),
-            ReportIssue("I2", "B", "major", listOf(Place("src/__init__.py", 3), Place("b.kt")), "closed")
+            ReportIssue("I2", "B", "major", listOf(Place("src/__init__.py", 3), Place("b.kt")), "closed"),
+            ReportIssue(
+                "I3",
+                "C",
+                "major",
+                listOf(Place("a"), Place("_b.kt"), Place("src/__init__.py", 1), Place("src/__main__.py", 2)),
+                "open"
+            )
         )
     }
 
@@ -444,23 +458,33 @@ class ReportIssuesTest {
         "**I2. A ` b** | `c`",
         "**I2. A** <b title=\"a | \">c</b>",
         "**I2. A** [b](c \"a | \")",
+        "**I2. A** `a | b`",
         delimiter = '|'
     )
     fun `refuses the fields that markup from an earlier line covers`(
         before: String,
         after: String
     ) {
-        val report =
-            ReportIssues.ofReport("## 3. Issues\n\n$before\nSeverity: major\nFiles: a.kt:1\nStatus: open\n$after\n")
+        val fields = "Severity\\: major\n[Files](#v): a.kt:1\nStatus: open"
+        val report = ReportIssues.ofReport("## 3. Issues\n\n$before\n$fields\n$after\n")
 
         assertThat(report.rows()).containsExactly("$FIELD@4", "$FIELD@5", "$FIELD@6")
     }
 
-    @Test
-    fun `refuses a field after a tag that starts on the line before it`() {
-        val report = ReportIssues.ofReport("## 3. Issues\n\n**I2. A** <b\nclass=\"x\">Status:</b> open\n")
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "**I2. A** <b\nclass=\"x\">Status:</b> open",
+            "**I2. A** <!--\nb -->Status: open",
+            "**I2. A**\nStatus<b\nclass=\"x\"></b>: open"
+        ]
+    )
+    fun `refuses a field with a tag that starts on one line and ends on the next`(lines: String) {
+        val paragraph = ReportIssues.ofReport("## 3. Issues\n\n$lines\n")
+        val block = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$lines\n</div>\n")
 
-        assertThat(report.rows()).containsExactly("$FIELD@4")
+        assertThat(paragraph.rows()).containsExactly("$FIELD@4")
+        assertThat(block.rows()).containsExactly("$FIELD@5")
     }
 
     @ParameterizedTest
@@ -472,6 +496,10 @@ class ReportIssuesTest {
             "``Status:`` open",
             "__Status:__ open",
             "Status&#058; open",
+            "Status&#x3a; open",
+            "Status&colon; open",
+            "Status\\: open",
+            "Status<!-- a > b -->: open",
             "The finding I2 is still open. Status: open",
             "Status : open"
         ]
