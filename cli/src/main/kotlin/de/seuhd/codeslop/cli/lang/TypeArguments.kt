@@ -67,7 +67,7 @@ private fun Tokens.startsType(index: Int): Boolean {
     val words = file.language.typeArgumentWords ?: return false
     val before = this[index - 1]
     return (before.kind == Token.Kind.SYMBOL && before.text !in BEFORE_OPERATOR) ||
-        (before.kind == Token.Kind.WORD && before.text in words && Chain.starts(this, index - 1))
+        (before.kind == Token.Kind.WORD && before.text in words && (adjacent(index) || line(index) != line(index + 1)))
 }
 
 private fun Tokens.closesTypes(
@@ -83,7 +83,7 @@ private fun Tokens.adjacent(index: Int): Boolean = this[index].end == this[index
 
 private val OPENING = setOf("(", "[", "{")
 private val CLOSING = setOf(")", "]", "}")
-private val BEFORE_OPERATOR = CLOSING + setOf("!", "++", "--", "<")
+private val BEFORE_OPERATOR = CLOSING + setOf("!", "++", "--", "<", ">")
 private val ENDS_CALLEE = setOf("!", ")", "]")
 private val ENDS = CLOSING + setOf(";", "&&", "||")
 private const val BARRIER = -2

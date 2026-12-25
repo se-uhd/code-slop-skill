@@ -30,10 +30,10 @@ must therefore check the name of a call before it reads the arguments, and it mu
 `IntRange.size` (`Ranges.kt`), because `count()` visits each token. Otherwise, the scan takes time quadratic in the
 depth of nested calls.
 
-The commas of type arguments do not separate the arguments of a call (`Tokens.pairAngles`). As formatters write
-them, a `<` directly after a name starts type arguments, as in `Map<String, Int>`, and a `<` after a blank is a
+The commas of type arguments do not separate the arguments of a call (`Tokens.pairAngles`). In formatted
+code, a `<` directly after a name starts type arguments, as in `Map<String, Int>`, and a `<` after a blank is a
 comparison. In TypeScript, a `<` also starts them directly after `!`, `)`, or `]`, after a symbol that cannot end a
-value, such as `(`, and after a word of `typeArgumentWords`, such as `async`. `<<` is a shift.
+value, such as `(`, and after a word of `typeArgumentWords`, as in `async <T>`. `<<` is a shift.
 
 ### Test functions
 
