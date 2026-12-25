@@ -15,6 +15,8 @@ in the README. Every release is also a Git tag.
 - `scan-tests --warnings` no longer reports `isNotNull()` and `isNotEmpty()` before another link of the same chain, as
   in `assertThat(items).isNotEmpty().allSatisfy { ... }`.
 - `scan-tests --warnings` reports `isNotEmpty()` only after a function such as `assertThat(x)` or after `then(x)` of
+- `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
+  `(val row) = read()`.
   `BDDAssertions`, and no longer on a Kotlin collection, as in `filter { it.isNotEmpty() }`.
 - A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until it is
   deleted.

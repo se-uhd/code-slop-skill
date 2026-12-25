@@ -22,22 +22,7 @@ internal object Locals {
         tokens: Tokens,
         earlier: List<Int>
     ): List<IntRange> {
-        val declared =
-            earlier.mapNotNull { at ->
-                when {
-                    tokens.isWord(at - 1, "val", "var") -> {
-                        assigned(tokens, at, tokens.statementEnd(at)) ?: IntRange.EMPTY
-                    }
-
-                    tokens.isSymbol(at - 1, "(") && tokens.isWord(at - 2, "for") -> {
-                        header(tokens, at - 1)
-                    }
-
-                    else -> {
-                        destructuring(tokens, at)
-                    }
-                }
-            }
+        val declared = earlier.mapNotNull { destructuring(tokens, it) ?: declared(tokens, it) }
         return if (declared.isEmpty()) emptyList() else declared + changes(tokens, earlier)
     }
 
@@ -81,23 +66,32 @@ internal object Locals {
         return keyword?.let { (it + 1) until close }
     }
 
+    private fun declared(
+        tokens: Tokens,
+        at: Int
+    ): IntRange? =
+        when {
+            tokens.isSymbol(at - 1, "(") && tokens.isWord(at - 2, "for") -> header(tokens, at - 1)
+            !tokens.isWord(at - 1, "val", "var") || bracket(tokens, at) != null -> null
+            else -> assigned(tokens, at, tokens.statementEnd(at)) ?: IntRange.EMPTY
+        }
+
+    private fun bracket(
+        tokens: Tokens,
+        at: Int
+    ): Int? = tokens.enclosing(at)?.takeIf { tokens.isSymbol(it, "(") || tokens.isSymbol(it, "[") }
+
     private fun destructuring(
         tokens: Tokens,
         at: Int
     ): IntRange? {
-        val open = tokens.enclosing(at)?.takeIf { tokens.isSymbol(it, "(") } ?: return null
+        val open = bracket(tokens, at) ?: return null
+        val close = tokens.partner(open)
+        val inside = tokens.isWord(at - 1, "val", "var") && tokens.isSymbol(close + 1, "=")
         return when {
-            tokens.isWord(open - 1, "val", "var") -> {
-                assigned(tokens, open, tokens.statementEnd(open))
-            }
-
-            tokens.isSymbol(open - 1, "(") && tokens.isWord(open - 2, "for") -> {
-                header(tokens, open - 1)
-            }
-
-            else -> {
-                null
-            }
+            inside || tokens.isWord(open - 1, "val", "var") -> assigned(tokens, close, tokens.statementEnd(close))
+            tokens.isSymbol(open - 1, "(") && tokens.isWord(open - 2, "for") -> header(tokens, open - 1)
+            else -> null
         }
     }
 
@@ -148,7 +142,7 @@ internal class Lambdas(
     }
 
     private companion object {
-        private val PARAMETER = setOf(",", ":", "(", ")", ".", "<", ">", "?")
+        private val PARAMETER = setOf(",", ":", "(", ")", "[", "]", ".", "<", ">", "?")
     }
 }
 

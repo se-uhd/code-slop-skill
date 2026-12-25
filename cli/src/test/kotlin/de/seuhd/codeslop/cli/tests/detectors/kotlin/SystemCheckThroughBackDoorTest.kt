@@ -6,6 +6,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 /**
@@ -202,6 +204,40 @@ class SystemCheckThroughBackDoorTest {
             """.trimIndent()
 
         assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(17, 18, 20, 21)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "val (row, _) = dataSource.connection to 1",
+            "val [row, _] = dataSource.connection to 1",
+            "(val row = first) = dataSource.connection to 1",
+            "[val row, val count] = dataSource.connection to 1",
+            "for ((row, _) in listOf(dataSource.connection to 1))",
+            "for ([row, _] in listOf(dataSource.connection to 1))",
+            "for ([val row, val count] in listOf(dataSource.connection to 1))",
+            "listOf(dataSource.connection to 1).forEach { (row, _) ->",
+            "listOf(dataSource.connection to 1).forEach { [row, _] ->",
+            "listOf(dataSource.connection to 1).forEach { [val row, val count] ->"
+        ]
+    )
+    fun `follows a destructured value in each form of Kotlin`(declaration: String) {
+        val text =
+            """
+            class OrderSystemTest {
+                @Autowired
+                lateinit var dataSource: DataSource
+
+                @Test
+                fun `an order adds a row`() {
+                    $declaration
+                    assertThat(row).isNotNull()
+                    ${if (declaration.endsWith("->")) "}" else ""}
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(8)
     }
 
     @Test
