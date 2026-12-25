@@ -26,7 +26,7 @@ internal fun Tokens.commas(
         when {
             isSymbol(index, ",") -> commas += index
             opensTypes(index) -> angles += commas.size
-            closesTypes(index, close) -> angles.removeLastOrNull()?.let { commas.subList(it, commas.size).clear() }
+            closesTypes(index) -> angles.removeLastOrNull()?.let { commas.subList(it, commas.size).clear() }
         }
         index =
             if (this[index].kind == Token.Kind.SYMBOL && this[index].text in OPENING) partner(index) + 1 else index + 1
@@ -40,14 +40,8 @@ private fun Tokens.opensTypes(index: Int): Boolean {
         (name || isSymbol(index - 1, "(") || isSymbol(index - 1, ","))
 }
 
-private fun Tokens.closesTypes(
-    index: Int,
-    close: Int
-): Boolean {
-    val operand = this[index + 1].kind != Token.Kind.SYMBOL
-    val spaced = !adjacent(index - 1) && !adjacent(index) && index + 1 != close
-    return isSymbol(index, ">") && !spaced && !(adjacent(index) && operand)
-}
+private fun Tokens.closesTypes(index: Int): Boolean =
+    isSymbol(index, ">") && !(adjacent(index) && this[index + 1].kind != Token.Kind.SYMBOL)
 
 private fun Tokens.adjacent(index: Int): Boolean = this[index].end == this[index + 1].start
 
