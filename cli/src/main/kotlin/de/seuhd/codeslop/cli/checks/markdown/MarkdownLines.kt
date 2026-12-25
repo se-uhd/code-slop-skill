@@ -27,15 +27,6 @@ class MarkdownLines(
             .toSet()
     private val titles = CommonMark.children(blocks).filterIsInstance<Heading>().associateBy { linesOf(it).first }
 
-    /** The indices of the lines of each fenced code block and each comment that a line closes. */
-    val quoted: Set<Int> =
-        CommonMark
-            .descendants(blocks)
-            .filter {
-                (it as? FencedCodeBlock)?.closingFenceLength != null || (it is HtmlBlock && COMMENT.matches(it.literal))
-            }.flatMap(::linesOf)
-            .toSet()
-
     /** The indices of the lines of each heading outside lists and quotes after its first line. */
     val underlines: Set<Int> = titles.values.flatMap { linesOf(it).drop(1) }.toSet()
 
@@ -53,6 +44,25 @@ class MarkdownLines(
             .drop(frontMatterEnd)
             .filter { it.index !in code && it.index !in underlines }
             .map { [index, line] -> index to (titles[index]?.let(::title) ?: escaped(line)) }
+
+    /** Returns the lines without the closed comments and, if a line closes each of them, the fenced code blocks. */
+    fun visible(): List<String> {
+        val visible = lines.toMutableList()
+        val nodes = CommonMark.descendants(blocks)
+        val fences = nodes.filterIsInstance<FencedCodeBlock>()
+        if (fences.none(::unclosed)) fences.flatMap(::linesOf).forEach { visible[it] = "" }
+        nodes.filterIsInstance<HtmlBlock>().map(::linesOf).forEach { range ->
+            val text = lines.slice(range).joinToString("\n")
+            val bare = COMMENT.replace(text) { comment -> comment.value.filter { it == '\n' } }
+            bare.split("\n").forEachIndexed { index, line -> visible[range.first + index] = line }
+        }
+        return visible
+    }
+
+    private fun unclosed(block: FencedCodeBlock): Boolean {
+        val opening = Regex("(?m)^ {0,3}[${block.fenceCharacter}]{${block.openingFenceLength},}[ \t]*\\w")
+        return block.closingFenceLength == null || opening.containsMatchIn(block.literal)
+    }
 
     /** Returns the text of each heading without its markup, such as `Use of git` for `## Use of [git](a.md)`. */
     fun headings(): List<String> =
@@ -81,7 +91,7 @@ class MarkdownLines(
         }
 
     companion object {
-        private val COMMENT = Regex("""\s*<!--.*-->.*""", RegexOption.DOT_MATCHES_ALL)
+        private val COMMENT = Regex("""<!--(?:(?!<!--|-->)(?s:.))*+-->""")
         val LINK_TARGET = Regex("""^\[[^]]+]: \S+$""")
 
         /** Splits [text] into lines as `File.readLines` of Kotlin does, which the Gradle tasks used. */

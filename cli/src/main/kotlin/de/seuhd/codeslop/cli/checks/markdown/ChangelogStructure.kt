@@ -21,12 +21,13 @@ class ChangelogStructure(
     ): List<Issue> {
         val markdown = MarkdownLines(lines)
         val text = markdown.text().toMap()
+        val visible = markdown.visible()
         val titles =
-            (lines.indices - markdown.quoted)
-                .associateWith { if (lines[it].startsWith("## ")) lines[it] else text[it].orEmpty() }
+            lines.indices
+                .associateWith { if (visible[it].startsWith("## ")) lines[it] else text[it].orEmpty() }
                 .filterValues { it.startsWith("## ") }
         dates = titles.values.mapNotNull(HEADING::matchEntire).associate { it.groupValues[1] to it.groupValues[2] }
-        val scan = Scan(path, titles, markdown.quoted)
+        val scan = Scan(path, titles, visible)
         if (lines.firstOrNull() != "# Changelog") {
             scan.fail(0, WRONG_TITLE, "the file starts with the heading '# Changelog'.")
         }
@@ -49,7 +50,7 @@ class ChangelogStructure(
     private inner class Scan(
         private val path: String,
         private val titles: Map<Int, String>,
-        private val quoted: Set<Int>
+        private val visible: List<String>
     ) {
         val issues = mutableListOf<Issue>()
         private var inVersion = false
@@ -80,7 +81,7 @@ class ChangelogStructure(
             when {
                 title != null -> readVersion(index, title, title == line)
                 inVersion && unchecked() -> return
-                line.startsWith("### ") && index !in quoted -> readSection(index, line)
+                visible[index].startsWith("### ") -> readSection(index, line)
                 inVersion -> readEntry(index, line)
             }
         }
@@ -95,7 +96,7 @@ class ChangelogStructure(
         ) {
             endSection(index)
             val current = HEADING.matchEntire(title)?.let { Release(it.groupValues[1], it.groupValues[2]) }
-            if (current != null || !unchecked()) release = current
+            if (current != null) release = current
             val valid = current != null && valid(current.name, current.date)
             if (if (asWritten) !valid else !unchecked()) {
                 fail(
@@ -164,9 +165,18 @@ class ChangelogStructure(
         below: Release
     ): Boolean =
         when {
-            above.name == UNRELEASED -> below.name != UNRELEASED
-            below.name == UNRELEASED -> false
-            else -> Versions.compare(above.name, below.name)?.let { it > 0 } ?: (above.date >= below.date)
+            above.name == UNRELEASED -> {
+                below.name != UNRELEASED
+            }
+
+            below.name == UNRELEASED -> {
+                false
+            }
+
+            else -> {
+                val order = Versions.compare(above.name, below.name)
+                if (order == null) above.date.isEmpty() || above.date >= below.date else order > 0
+            }
         }
 
     private companion object {

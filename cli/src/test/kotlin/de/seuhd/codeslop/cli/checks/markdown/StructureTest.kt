@@ -135,8 +135,11 @@ class StructureTest {
             .containsExactly("CHANGELOG.md:3 malformed-version-heading")
         assertThat(changelog("## [1.1.0] - 2026-02-01", "", *underlined, lastUncheckedRelease = "1.1.0")).isEmpty()
         assertThat(changelog(*underlined, "Text", " ## 0.9.0", "Text", lastUncheckedRelease = "1.0.0")).isEmpty()
-        assertThat(changelog(" ## [1.0.0] - 2026-01-01", "Text", "## 0.9.0", "Text", lastUncheckedRelease = "1.0.0"))
-            .containsExactly("CHANGELOG.md:5 malformed-version-heading")
+        assertThat(
+            changelog(" ## [1.0.0] - 2026-01-01", "a", "##  [0.9.0] - 2025-12-01", lastUncheckedRelease = "1.0.0")
+        ).containsExactly("CHANGELOG.md:5 malformed-version-heading")
+        assertThat(changelog("[Next]", "---", "", "## [1.0.0] - 2026-01-01", lastUncheckedRelease = "1.0.0"))
+            .containsExactly("CHANGELOG.md:3 malformed-version-heading")
     }
 
     @Test
@@ -146,6 +149,8 @@ class StructureTest {
 
         assertThat(changelog("<!--", *template, "-->", *release)).isEmpty()
         assertThat(changelog("```markdown", *template, "```", *release)).isEmpty()
+        assertThat(changelog("<p>Logo</p>", "  <!--", *template, "--> a", *release)).isEmpty()
+        assertThat(changelog("````markdown", *template, "```text", "a", "```", "````", *release)).isEmpty()
     }
 
     @ParameterizedTest
@@ -153,6 +158,14 @@ class StructureTest {
     fun `reads the versions after a block that no line closes`(line: String) {
         assertThat(changelog(line, "## 1.0.0", "### Added"))
             .containsExactly("CHANGELOG.md:4 malformed-version-heading", "CHANGELOG.md:6 empty-section")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["<!-- a\n## 1.0.0\n<!-- b -->", "```\n## 1.0.0\n```text\nb\n```", "```\n## 1.0.0\n```\nb\n```"]
+    )
+    fun `reads the versions between an open block and the end of a later one`(text: String) {
+        assertThat(changelog(text)).contains("CHANGELOG.md:4 malformed-version-heading")
     }
 
     @ParameterizedTest
@@ -164,6 +177,14 @@ class StructureTest {
         val releases = arrayOf("## [1.0-b] - 2026-02-01", "Text", "", "## [1.0-a] - 2026-01-01", "")
 
         assertThat(changelog(*releases, open, "## [1.0-a] - 2026-12-01", close, lastUncheckedRelease = "1.0-a"))
+            .containsExactly("CHANGELOG.md:4 line-outside-bullet")
+    }
+
+    @Test
+    fun `an underlined version heading dates the last unchecked release`() {
+        val releases = arrayOf("## [1.0-b] - 2026-02-01", "Text", "", "[1.0-a] - 2026-01-01", "---", "")
+
+        assertThat(changelog(*releases, "## [1.0-c] - 2025-12-01", "Text", lastUncheckedRelease = "1.0-a"))
             .containsExactly("CHANGELOG.md:4 line-outside-bullet")
     }
 
