@@ -123,7 +123,7 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `a line with several comments gives one issue`() {
+    fun `a line with several comments gives one finding`() {
         val code = "call(/* force = */ true, /* retries = */ 3); // see the note\n"
 
         assertThat(long(LIMITED, "a.ts" to code)).containsExactly("a.ts:1")

@@ -40,7 +40,7 @@ class ReviewConfigTest {
     ): Boolean = review.instructions.any { it.matches(path) }
 
     @Test
-    fun `merges two tables into the stricter rules, with the remotes and the exemptions of both`() {
+    fun `merges two tables into the stricter rules, with the remotes and the exempt paths of both`() {
         val ref =
             review(
                 "[review]\nrequired = true\nshort-lines = 10\nremotes = [\"origin\", \"mirror\"]\n" +
@@ -62,7 +62,7 @@ class ReviewConfigTest {
     }
 
     @Test
-    fun `reads each key, and an exemption as a glob or as a path with a pattern of its lines`() {
+    fun `reads each key, and an exempt path as a glob or with a pattern of its lines`() {
         val review =
             review(
                 "[review]\nrequired = true\nremotes = [\"origin\"]\n" +
@@ -77,7 +77,7 @@ class ReviewConfigTest {
     }
 
     @Test
-    fun `refuses an unknown key, a value of the wrong type, a limit below 0, and an exemption without a path`() {
+    fun `refuses an unknown key, a value of the wrong type, a limit below 0, and an entry of exempt without a path`() {
         listOf(
             "[review]\nrequire = true\n" to "require",
             "[review]\nverify-lines = 200\n" to "verify-lines",

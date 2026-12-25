@@ -17,7 +17,7 @@ object ReviewCommands {
                 "write-review-record",
                 "--report <path> --base <commit> --head <commit|worktree>\n--type full [--previous <record>] | " +
                     "--type short | --type follow-up --previous <record>",
-                "record a review, with the status of each issue of the record that --previous names, and print the " +
+                "record a review, with the status of each finding of the record that --previous names, and print the " +
                     "ID of the new record",
                 options = false,
                 run = ::writeReviewRecord

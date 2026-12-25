@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.util.Glob
 
 /**
  * The rule categories of the reviewers that the changed files of a review need (ADR 019), with [TESTS] for the reviewer
- * of the tests, which holds the test catalog (ADR 019), and with root cause, which every reviewer holds (ADR 026).
+ * of the tests, which holds the test rule set (ADR 019), and with root cause, which every reviewer holds (ADR 026).
  * A test needs the reviewers of functional correctness and robustness and of the tests, and test data also that of
  * maintainability, architecture, and documentation, which a document needs alone. An [instructions] file or a
  * configuration needs those of functional correctness and robustness and of security, and code needs all four.
@@ -86,10 +86,10 @@ class RuleCategories(
         }
 
     companion object {
-        /** The name of the test catalog, which stands for its rules in the list of rule categories. */
+        /** The name of the test rule set, which stands for its rules in the list of rule categories. */
         const val TESTS = "tests"
 
-        /** The IDs of the rule categories of `rules/review.toml` in catalog order, then [TESTS]. */
+        /** The IDs of the rule categories of `rules/review.toml` in the order of the rule set, then [TESTS]. */
         val ALL: List<String> by lazy {
             Catalog.bundled.categories
                 .filter { it.catalog == "review" }

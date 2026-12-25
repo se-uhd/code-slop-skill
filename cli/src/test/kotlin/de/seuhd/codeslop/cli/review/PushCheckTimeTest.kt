@@ -60,7 +60,7 @@ class PushCheckTimeTest {
     }
 
     @Test
-    fun `passes many commits with the full review that closes the issue of an earlier record, also as a range`() {
+    fun `passes many commits with the full review that closes the finding of an earlier record, also as a range`() {
         val url = reviews.remote()
         val base = reviews.head()
         git.git("push", "-q", "origin", "main")

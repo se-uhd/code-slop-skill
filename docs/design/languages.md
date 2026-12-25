@@ -72,7 +72,7 @@ use `max_line_length` from `.editorconfig`, because every setting of a check bel
 The rule measures the whole line, including the indentation and any code before the comment, because a formatter limits
 the whole line as well, and it counts a tab as one code point. The maximum applies to the lines of a file and not to a
 kind of comment, so doc comments and references have the same maximum, and a line with several comments, such as
-`call(/* force = */ true) // see the note`, gives one issue. `LongCommentLines` therefore checks the lines of all
+`call(/* force = */ true) // see the note`, gives one finding. `LongCommentLines` therefore checks the lines of all
 comment groups in a file together. It looks up the text of a line by its line number in `CommentGroup.textLines`, which
 the extractor sets. The index of a text line is not an offset from the first line, because two doc comments on
 consecutive lines form one group, and the lines `/**` and `*/` of the second comment hold no text.

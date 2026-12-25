@@ -91,25 +91,25 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
    - `code-slop scan-tests` names a key of `[rules]` that is no rule ID and a suppression comment with an unknown rule
      ID.
    - Without a file at the path of `[tests] baseline`, `code-slop update-baseline` writes a baseline with the counts of
-     the current issues in the rule IDs of this release. Compare them with the old counts.
+     the current findings in the rule IDs of this release. Compare them with the old counts.
 4. Run `mise install`, then `code-slop install-vendored-copy` (the jar of `mise where http:code-slop-cli`), which
    replaces the copied skills and the copy of the plugin, also an edited one, and deletes every other file in their
    directories. Name the folders of the vendored copy in `[install] plugin-dir` and `skills-dir`, which have no
    default, and give `plugin-dir` a folder of its own
    ([Vendored copies](consumers/upgrade-commands-from-2026-12_rev5.md#vendored-copies)).
-5. Run `<plugin-dir>/hooks/run-code-slop.sh check-vendored-copy`, which must exit 0. In the client configurations of
-   the repository, call the hook commands of the new release with the arguments that [Hook commands and client
-   configurations](consumers/upgrade-commands-from-2026-12_rev5.md#hook-commands-and-client-configurations) names
-   ([agent-clients.md](consumers/agent-clients.md#call-the-commands-from-an-agent-client)).
+5. Run `<plugin-dir>/hooks/run-code-slop.sh check-vendored-copy`, which must exit 0. In the hook configurations of the
+   repository, call the commands of the new release for the hooks with the arguments that [Commands and configurations
+   of the hooks](consumers/upgrade-commands-from-2026-12_rev5.md#commands-and-configurations-of-the-hooks) names
+   ([agent-clients.md](consumers/agent-clients.md#call-the-commands-from-an-agentic-coding-tool)).
 6. Run `gradle build`, and commit the changed files as one commit. The checks that compare a change with its parent read
    the parent in its old form, so they report the upgrade commit: the baseline check of `check-files` and
    `check-changed-files` and the Git hook `post-commit` (`scan-commit-tests HEAD`) report the converted baseline as
    moved and its rows as raises, and a renamed switch of a rule, such as `[tests.rules.<old ID>]` to
    `[rules.<rule ID>]`, as a loosening. Before the commit, `check-files` and `check-changed-files` also name each key of
    `[tests]`, `[rules]`, and `[suppressions]` of HEAD that no reader takes. The maintainer therefore commits the upgrade
-   from a terminal, where no agent hook runs, and `post-commit` only reports. Its issues must name only the conversions
-   of step 3. In CI, `check-baseline` fails on this commit for the same reasons, and the maintainer reads its output the
-   same way before the merge.
+   from a terminal, where no agent hook runs, and `post-commit` only reports. Its findings must name only the
+   conversions of step 3. In CI, `check-baseline` fails on this commit for the same reasons, and the maintainer reads
+   its output the same way before the merge.
 7. With `[review] required = true`, the push of this commit needs a review, because a change to the configuration
    file or to a Git hook is never exempt ([ADR 009](adr/009-adversarial-review-before-a-push.md)). Where the remote
    commit pins 2026-12_rev5 or an earlier release, `check-push` runs the jar of that release, which lacks the command

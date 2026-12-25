@@ -21,7 +21,7 @@ coffee-kitty and campus-coffee-consumption checked their Kotlin comments with de
 `detekt-rules` of their own, two copies of the same code. Most of these rules need the syntax tree of the Kotlin
 compiler, such as the visibility of a declaration, the parameters of a function, or the package of an interface. The
 exercise sheets of the course Coffee Kitty state that `gradle build` checks the comments in every Kotlin file and
-reports each issue with its file and line. Students see these issues as the output of the task `detekt`.
+reports each finding with its file and line. Students see these findings as the output of the task `detekt`.
 
 ## Considered Options
 
@@ -56,7 +56,7 @@ repository that adds Kotlin to `[comments] languages`.
 
 ## Consequences
 
-* detekt reports the issues as before, with `@Suppress`, the detekt baseline, and the SARIF report, so students do not
+* detekt reports the findings as before, with `@Suppress`, the detekt baseline, and the SARIF report, so students do not
   notice a change.
 * A consumer and code-slop must use the same detekt version, because a detekt 2.0 alpha runs only on the Kotlin
   compiler that it was built with.

@@ -15,7 +15,7 @@ class Detection(
     private val root: Path,
     private val config: Config = Config.EMPTY
 ) {
-    /** The lines of the issues that [detector] reports in the test file [path] with [text]. */
+    /** The lines of the findings that [detector] reports in the test file [path] with [text]. */
     fun lines(
         detector: Detector,
         path: String,
@@ -23,7 +23,7 @@ class Detection(
         production: Map<String, String> = emptyMap()
     ): List<Int> = issues(detector, path, text, production).map { it.line }
 
-    /** The issues of [detector] in the test file [path] with [text]. */
+    /** The findings of [detector] in the test file [path] with [text]. */
     fun issues(
         detector: Detector,
         path: String,

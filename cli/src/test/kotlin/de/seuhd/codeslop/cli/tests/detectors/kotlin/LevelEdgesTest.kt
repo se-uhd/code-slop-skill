@@ -404,7 +404,7 @@ class LevelEdgesTest {
     }
 
     @Test
-    fun `reads a store, a port of a Java file, a property, a context, and a local value without a first value`() {
+    fun `reads a store, a port of a Java file, a property, a context, and a local variable without a first value`() {
         val text =
             system(
                 """

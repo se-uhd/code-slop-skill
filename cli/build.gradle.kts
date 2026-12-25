@@ -22,8 +22,8 @@ dependencies {
     testImplementation(libs.snakeyaml)
 }
 
-// ADR-001 the jar bundles the Kotlin standard library, so `java -jar` needs only a JDK
-// ADR-030 the jar bundles commonmark-java in a package of its own, with its license
+// ADR-001 the jar contains the Kotlin standard library, so `java -jar` needs only a JDK
+// ADR-030 the jar contains commonmark-java in a package of its own, with its license
 tasks.shadowJar {
     archiveClassifier.set("")
     manifest {
@@ -124,7 +124,7 @@ val scanTests =
     }
 tasks.named("check") { dependsOn(scanTests) }
 
-// ADR-021 keep-a-changelog and architecture-decision-record are on by default, here as in each consumer
+// ADR-021 keep-a-changelog and architecture-decision-record are enabled by default, here as in each consumer
 val checkMarkdown =
     tasks.register<JavaExec>("checkMarkdown") {
         group = "verification"
@@ -148,8 +148,8 @@ val checkComments =
     }
 tasks.named("check") { dependsOn(checkComments) }
 
-// ADR-004 CatalogCheckoutTest checks the catalog layers of this checkout and compares docs/catalog/ with what this task
-// writes
+// ADR-004 CatalogCheckoutTest checks the layers of the rule sets in this checkout and compares docs/catalog/ with what
+// this task writes
 tasks.register<JavaExec>("writeCatalogDocuments") {
     group = "documentation"
     description = "Writes docs/catalog/ from the rules and the profiles."

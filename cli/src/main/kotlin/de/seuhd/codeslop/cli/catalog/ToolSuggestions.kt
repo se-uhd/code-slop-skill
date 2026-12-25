@@ -60,7 +60,7 @@ class ToolSuggestions(
 
     /**
      * The tools that the repository neither runs nor declines, each as a row `tool`, and the entries of
-     * `[tools] declined` without a reason or with a tool that no profile names, each as an issue of the configuration
+     * `[tools] declined` without a reason or with a tool that no profile names, each as a finding of the configuration
      * file that starts with the key, `[tools.declined] reason` or `[tools.declined] tool`.
      */
     fun check(): CheckResult {

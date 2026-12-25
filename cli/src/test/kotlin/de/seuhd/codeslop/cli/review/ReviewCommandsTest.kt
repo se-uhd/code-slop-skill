@@ -88,7 +88,7 @@ class ReviewCommandsTest {
     }
 
     @Test
-    fun `prints the ID of a new record, and the check of the range passes once a follow-up accepts its issue`() {
+    fun `prints the ID of a new record, and the check of the range passes once a follow-up accepts its finding`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = reviews.report("full", "I1 minor src/app.sh:1 open")
@@ -165,7 +165,7 @@ class ReviewCommandsTest {
     }
 
     @Test
-    fun `a follow-up and a full review with --previous close an issue beside a change of another file`() {
+    fun `a follow-up and a full review with --previous close a finding beside a change of another file`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val [_, full] = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")
@@ -192,7 +192,7 @@ class ReviewCommandsTest {
     }
 
     @Test
-    fun `a full review with --previous needs the status of each issue and must start at the head of the record`() {
+    fun `a full review with --previous needs the status of each finding and must start at the head of the record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val [_, full] = record(reviews.report("full", "I1 major src/app.sh:1 open"), base, head, "full")

@@ -29,7 +29,7 @@ internal class Coverage(
     private fun name(rule: CatalogRule): String =
         if (catalog.variationsOf(rule.id).size > 1) "${rule.id} (${rule.title})" else rule.id
 
-    // ADR-004 a profile covers a rule that `diff` checks through the syntax in its table [diff], in any catalog
+    // ADR-004 a profile covers a rule that `diff` checks through the syntax in its table [diff], in any rule set
     private fun diff(rule: CatalogRule): Boolean = DIFF in rule.config.strings(CHECKED_BY).orEmpty()
 
     private fun covered(

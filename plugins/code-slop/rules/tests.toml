@@ -1,16 +1,16 @@
-# The catalog of test smells: tests that cannot fail when the behavior breaks, tests that fail when only the
+# The rule set of test smells: tests that cannot fail when the behavior breaks, tests that fail when only the
 # implementation changes, and flaky tests. Each rule ID is a term that a source uses for the test smell (ADR 018). A
 # rule does not contain the name of a language, a framework, or a tool. The profiles under profiles/ show each rule in
-# a framework, and the table of this catalog in docs/catalog/rules.md is generated from both.
+# a framework, and the table of this rule set in docs/catalog/rules.md is generated from both.
 #
 # Each [[rule.variation]] of a rule is one way of breaking its principle. A variation has an id only where a source
-# names it, and the issues of any other variation report the rule ID of its rule. detection: "deterministic" (the
+# names it, and the findings of any other variation report the rule ID of its rule. detection: "deterministic" (the
 # command `scan-tests` decides), "heuristic" (`scan-tests` reports warnings for a review, or counts them against the
-# baseline when baseline is true), or "judgment" (only a review finds the issues). The field detection-reason holds
+# baseline when baseline is true), or "judgment" (only a review reports the findings). The field detection-reason holds
 # what keeps `scan-tests` from deciding a variation, or from reporting its warnings. Every rule ID accepts the
 # suppression comment "code-slop: allow <rule ID> <reason>", and the field `exemption` holds a stricter form. The
-# catalog has no rule categories, because one reviewer applies all of it (ADR 019). The field `evidence` of a rule
-# holds what a review shows to support an issue of the rule or of one of its variations.
+# rule set has no rule categories, because one reviewer applies all of it (ADR 019). The field `evidence` of a rule
+# holds what a review shows to support a finding of the rule or of one of its variations.
 # The field `default` holds `on` for a rule that applies in each repository unless `[rules]` turns it off with a
 # reason, and `off` for a convention that a repository turns on in `[rules]` (ADR 021). A variation switches with its
 # rule, and the field `judgment` of a deterministic variation holds the forms that only a review decides (ADR 018).
@@ -69,7 +69,7 @@ references = ["testsmells", "sonar-incomplete-assertions", "open-catalog-test-sm
 
 [[rule.variation]]
 id = "production-logic-in-test"
-title = "The expected value comes from the code under test"
+title = "The expected value comes from the system under test"
 detection = "deterministic"
 principle = """
 The test takes its expected value from the system under test or from a copy of its logic. It computes the value with \
@@ -181,7 +181,7 @@ references = []
 [[rule.variation]]
 title = "A misleading name or subject"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this variation, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this variation, because no detector reports warnings for it yet.'''
 principle = """
 The name of the test refers to one behavior and the assertion checks another, such as a name with "rejects" on a \
 test that asserts success. A test can also check behavior that the language or the framework guarantees, such as \
@@ -231,7 +231,7 @@ references = ["xunit-fragile-test", "open-catalog-test-smells", "testing-library
 title = "The test repeats a text that the production code spells out"
 detection = "heuristic"
 baseline = true
-principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
+principle = '''An assertion compares a text of several words that the production code also spells out, such as a message.'''
 rationale = '''A new wording fails the test, because the test holds a second copy of the text, and a contract text then has two sources. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
 fix = '''Assert what the text means, such as an error code. A test may spell out a contract text that a document defines, with a suppression comment that names the document.'''
 exemption = '''code-slop: allow fragile-test <the document that defines the text>'''
@@ -269,8 +269,8 @@ id = "overcoupled-test"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
 detection = "heuristic"
 baseline = true
-principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome, and a count of one is the plain verification. Neither is an issue.'''
-rationale = '''A refactoring that keeps the behavior, such as batching the calls, fails the test. Whether the outcome is observable needs judgment. A repository therefore keeps the issues in its baseline or only reports them, and a suppression comment marks an interaction that is itself the requirement.'''
+principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome, and a count of one is the plain verification. Neither is a finding.'''
+rationale = '''A refactoring that keeps the behavior, such as batching the calls, fails the test. Whether the outcome is observable needs judgment. A repository therefore keeps the findings in its baseline or only reports them, and a suppression comment marks an interaction that is itself the requirement.'''
 fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that an architecture decision record requires, and give that reason in the suppression comment.'''
 references = ["xunit-fragile-test", "fowler-mocks", "swe-google-test-doubles"]
 
@@ -293,16 +293,16 @@ references = []
 [[rule.variation]]
 title = "An assertion on log output that is not a requirement"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this rule, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this rule, because no detector reports warnings for it yet.'''
 principle = '''The test asserts a log line that is not part of any requirement.'''
-rationale = '''A change to the logging fails the test while the behavior stays the same. A test of an audit log is not an issue of this rule, because the audit log is a requirement.'''
+rationale = '''A change to the logging fails the test while the behavior stays the same. A test of an audit log is not a finding of this rule, because the audit log is a requirement.'''
 fix = '''Assert the behavior, and leave the log to a review.'''
 references = []
 
 [[rule.variation]]
 title = "A double where a real value or a fake fits"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this rule, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this rule, because no detector reports warnings for it yet.'''
 principle = '''The test mocks a value type, or a type that the project does not own, where a real value, a fake, or a container would test the real contract.'''
 rationale = '''The double encodes an assumption about the contract that nobody checks.'''
 fix = '''Use the real value, a fake that the project maintains, or the real dependency in a container.'''
@@ -347,7 +347,7 @@ id = "testing-implementation-details"
 title = "The test searches the source text where it could test the behavior"
 detection = "deterministic"
 principle = '''The test reads the production source text and searches it for a string.'''
-rationale = '''A refactoring that keeps the behavior fails the test. Deliberate rule checks over the source, such as architecture tests, are not issues of this rule.'''
+rationale = '''A refactoring that keeps the behavior fails the test. Deliberate rule checks over the source, such as architecture tests, are not findings of this rule.'''
 fix = '''Test the behavior, or turn the search into a declared rule check with its own architecture decision record.'''
 references = ["testing-library-implementation-details", "swe-google-unit-testing"]
 
@@ -355,7 +355,7 @@ references = ["testing-library-implementation-details", "swe-google-unit-testing
 id = "test-logic-in-production"
 title = "Production code that exists only for tests"
 detection = "judgment"
-detection-reason = '''The issues are in the production code, which the command `scan-tests` does not read.'''
+detection-reason = '''The findings are in the production code, which the command `scan-tests` does not read.'''
 principle = '''The production code has a flag, a hook, or a member that only the tests use.'''
 rationale = '''The tests check a path that production never takes.'''
 fix = '''Inject the dependency through the public interface instead.'''
@@ -379,16 +379,16 @@ that the code wrote. A change to the internals fails the test while the behavior
 """
 fix = """
 Read the result with a request, as a client does. Keep the back door only where no request can show the result, and \
-give the reason in the doc comment of the test, which then declares it a layer-crossing test.\
+give the reason in the doc comment of the test, which then declares it a gray-box test.\
 """
 exemption = """
 A doc comment on the test or its class with the word gray-box and a reason before or after it. Examples of a reason \
 are a fault that a spy injects, a state or a race that no request can produce, and startup code without an \
 interface. A comment that only names the back door, such as the component or the database, does not declare a \
-layer-crossing test.\
+gray-box test.\
 """
 judgment = """
-Whether the reason for a layer-crossing test holds. A value that comes both from a component and from a request, and a \
+Whether the reason for a gray-box test holds. A value that comes both from a component and from a request, and a \
 check through a helper in another file, also need a reader.\
 """
 references = ["xunit-back-door-manipulation"]
@@ -400,19 +400,19 @@ detection = "deterministic"
 principle = """
 A system test performs its action under test by calling a component of the application instead of sending a \
 request, such as a scenario step that calls a domain service. The command `scan-tests` reports only a test that \
-does not send a request. A component call before the action only prepares the state and is not an issue.\
+does not send a request. A component call before the action only prepares the state and is not a finding.\
 """
 rationale = '''The test skips the interface and passes with a bug in the mapping, the validation, or the access rules of the endpoint.'''
 fix = """
 Send the request that a client sends. Keep the call only where no request can run the action, and give the reason in \
-the doc comment of the test, which then declares it a layer-crossing test.\
+the doc comment of the test, which then declares it a gray-box test.\
 """
 exemption = """
 A doc comment on the test or its class with the word gray-box and a reason before or after it, such as startup code \
 without an interface.\
 """
 judgment = """
-An action through a component after a request that prepares the state, and whether the reason for a layer-crossing test \
+An action through a component after a request that prepares the state, and whether the reason for a gray-box test \
 holds.\
 """
 references = ["xunit-back-door-manipulation"]
@@ -436,7 +436,7 @@ test its own state, and move each resource into the repository or into a contain
 """
 evidence = """
 The source of nondeterminism in the test or its setup, such as the wall clock, a seed, the test order, shared \
-state, or an external resource. The issue also gives a condition under which the test fails although the code is \
+state, or an external resource. The finding also gives a condition under which the test fails although the code is \
 correct.\
 """
 references = ["luo-flaky-tests"]
@@ -477,7 +477,7 @@ references = []
 [[rule.variation]]
 title = "Randomness without a seed"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this rule, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this rule, because no detector reports warnings for it yet.'''
 principle = '''An assertion depends on random data without a fixed seed.'''
 rationale = '''The test fails on some runs and cannot be reproduced.'''
 fix = '''Fix the seed, and print it on a failure.'''
@@ -488,7 +488,7 @@ id = "order-dependent-test"
 title = "Order dependence between tests"
 detection = "heuristic"
 baseline = true
-detection-reason = '''A detector finds the files that replace a part of the runtime, such as the timers, with a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook before its tests starts a new double. One double for all tests in the file is not an issue. Whether a test leaves state behind for a later double depends on the system under test, such as a timer that the test clears after resetting its double. A repository therefore keeps the issues in its baseline or only reports them.'''
+detection-reason = '''A detector finds the files that replace a part of the runtime, such as the timers, with a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook before its tests starts a new double. One double for all tests in the file is not a finding. Whether a test leaves state behind for a later double depends on the system under test, such as a timer that the test clears after resetting its double. A repository therefore keeps the findings in its baseline or only reports them.'''
 principle = '''Tests share mutable state, depend on an order, or read data that an earlier test left behind.'''
 rationale = '''A test fails when it runs alone or in another order, and a failure of one test can fail a later test as well.'''
 fix = '''Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an object from an earlier test after its reset, such as a pending timer. Before the reset, stop the system under test so that it clears each timer, and name the call that stops it in the suppression comment. Alternatively, all tests in the file can share one double that the file resets only after its last test. Each test then has to clear its timers, because a pending timer from an earlier test can fire in a later test. Running each test in its own process also keeps the tests apart.'''
@@ -498,7 +498,7 @@ references = ["lam-idflakies"]
 [[rule.variation]]
 title = "An external resource"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this rule, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this rule, because no detector reports warnings for it yet.'''
 principle = '''The test depends on the network, on files outside the repository, on the home directory, or on the environment.'''
 rationale = '''The test fails on another machine or without a network.'''
 fix = '''Move the resource into the repository, or into a container that the test starts.'''
@@ -507,7 +507,7 @@ references = ["testsmells"]
 [[rule.variation]]
 title = "Parallel tests that share state"
 detection = "judgment"
-detection-reason = '''Only a review finds the issues of this rule, because no detector reports warnings for it yet.'''
+detection-reason = '''Only a review reports the findings of this rule, because no detector reports warnings for it yet.'''
 principle = '''Tests run in parallel and share mutable state.'''
 rationale = '''The tests fail at random.'''
 fix = '''Give each test its own state, or run the tests that share it one after another.'''

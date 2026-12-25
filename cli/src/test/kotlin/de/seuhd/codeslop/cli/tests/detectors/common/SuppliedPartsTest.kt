@@ -48,7 +48,7 @@ class SuppliedPartsTest {
     }
 
     @Test
-    fun `keeps a run that the production code spells out, and a local value that the check compares`() {
+    fun `keeps a run that the production code spells out, and a local variable that the check compares`() {
         val test =
             "test('a', () => {\n  run('the channel is archived again')\n" +
                 "  assert.equal(out(), 'the channel is archived now')\n})\n"

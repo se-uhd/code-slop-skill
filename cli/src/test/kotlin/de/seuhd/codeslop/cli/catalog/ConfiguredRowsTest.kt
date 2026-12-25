@@ -56,7 +56,7 @@ class ConfiguredRowsTest {
     }
 
     @Test
-    fun `the table holds one case for each row of configured of each tool of the bundled profiles`() {
+    fun `the table holds one case for each row of configured of each tool of the profiles in the jar`() {
         val rows =
             Profile.bundled.flatMap { profile ->
                 profile.config.tables("native").flatMap { native ->

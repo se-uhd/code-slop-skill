@@ -14,7 +14,7 @@ import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
  * `neverfail-test`: a skipped test, such as `it.skip`, `xit`, `test.skip.each`, or `test.skipIf(true)`.
  * The conditional Playwright `test.skip(condition, reason)` gives its reason and passes. [contextPosition] is the
  * position of the test context among the parameters of the test callback, and a context skip without a reason, such as
- * `ctx.skip()`, is an issue too.
+ * `ctx.skip()`, is a finding too.
  */
 abstract class SkippedTest(
     final override val profile: String,
@@ -122,7 +122,7 @@ abstract class ThrowWithoutType(
 /**
  * `overcoupled-test`: a check of call counts or call order, such as `toHaveBeenCalledTimes(2)`,
  * `toHaveBeenNthCalledWith`, or `.mock.calls.length` compared with `toBe`. `toHaveBeenCalledTimes(0)` checks that
- * nothing happened, and a count of 1 equals `toHaveBeenCalledOnce`, so neither is an issue.
+ * nothing happened, and a count of 1 equals `toHaveBeenCalledOnce`, so neither is a finding.
  */
 abstract class CallCounts(
     final override val profile: String

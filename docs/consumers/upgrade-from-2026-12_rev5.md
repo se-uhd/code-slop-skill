@@ -26,8 +26,8 @@ of the commands, the hooks, the vendored copy, and the review records.
 - Rename each `[tests.rules.<rule ID>]` to `[rules.<rule>]`, with the rule of the old rule ID in [Rule IDs](#rule-ids),
   and give a rule that the table turns off a reason that holds a letter. A table switches a rule with all its
   variations, and its options, such as `exclude`, apply to each variation.
-- Rename all keys in one commit, because the hook commands, the scan of `post-commit`, and `check-baseline` read the
-  configuration of each commit as it is, so they report the keys of a parent from before the upgrade commit.
+- Rename all keys in one commit, because the commands for the hooks, the scan of `post-commit`, and `check-baseline`
+  read the configuration of each commit as it is, so they report the keys of a parent from before the upgrade commit.
 - Delete these keys and tables, which fail with exit code 2 as unknown keys:
 
   | Table | Keys and tables to delete |
@@ -68,8 +68,8 @@ of the commands, the hooks, the vendored copy, and the review records.
 ## Rule IDs
 
 - Rename each old rule ID of the table below in `[rules]`, in the suppression comments, and in the baseline, all in one
-  commit, because `check-baseline` and the hook commands read the baseline and the configuration of the base commit in
-  their own rule IDs.
+  commit, because `check-baseline` and the commands for the hooks read the baseline and the configuration of the base
+  commit in their own rule IDs.
 - Use the rule ID of the first column in a suppression comment and in a row of the baseline. A suppression comment
   covers each variation of its rule ID. In the baseline, add up the counts of the old rule IDs that one rule ID
   replaces.
@@ -122,7 +122,7 @@ of the commands, the hooks, the vendored copy, and the review records.
   removes. A suppression comment of `short-comment-lines` or `contract-has-doc-comment` stays, because these names are
   checks of `[comments] rules`.
 
-| Catalog of 2026-12_rev5 | Removed rule IDs |
+| Rule set of 2026-12_rev5 | Removed rule IDs |
 | --- | --- |
 | `commits` | `conventional-commit-subject`, `short-commit-subject`, `no-period-after-subject`, `blank-line-after-subject`, `short-commit-body-lines`, `trailers-come-last`, `body-holds-only-bullets`, `short-commit-bullet`, `limited-number-of-bullets`, `short-summary-sentence` |
 | `markdown` | `markdown-file-has-limits`, `short-prose-lines`, `file-within-line-limit`, `section-within-line-limit`, `rule-lists-match-front-matter`, `no-avoided-words-in-markdown` |
@@ -137,8 +137,9 @@ of the commands, the hooks, the vendored copy, and the review records.
   the columns in that order. Set `[tests] baseline` to its path, whose default is now `code-slop-baseline.csv`, and
   update each text that names the TSV baseline.
 - Rename the rule IDs of its rows, and delete the rows of the removed rule IDs of [Rule IDs](#rule-ids).
-- This release does not read a TSV baseline, so `check-baseline` and the hook commands report the commit that converts
-  the baseline as a move and as a raise of each row (step 6 of [Update a consumer](../release.md#update-a-consumer)).
+- This release does not read a TSV baseline, so `check-baseline` and the commands for the hooks report the commit that
+  converts the baseline as a move and as a raise of each row (step 6 of
+  [Update a consumer](../release.md#update-a-consumer)).
 
 ## Glossary
 
@@ -149,7 +150,7 @@ of the commands, the hooks, the vendored copy, and the review records.
 
 ## Writing rules
 
-- The catalog `writing` with its detectors and `rules/tropes-in-code.md` are gone, because ai-slop checks the prose of
+- The rule set `writing` with its detectors and `rules/tropes-in-code.md` are gone, because ai-slop checks the prose of
   a repository ([ADR 020](../adr/020-prose-left-to-ai-slop.md)). Delete each suppression comment that names a writing
   rule.
 - Delete the calls of `check-messages`, `check-text`, `writing`, and `tropes` from the hooks and the build.

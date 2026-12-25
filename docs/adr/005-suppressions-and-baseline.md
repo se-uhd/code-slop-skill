@@ -1,4 +1,4 @@
-# How does a repository accept a justified issue?
+# How does a repository accept a justified finding?
 
 ## Decision Metadata
 
@@ -19,14 +19,14 @@ Accepted
 
 `scan-tests` fails on each error, and a repository sometimes has a reason to keep an error. On 2026-11-27,
 `scan-tests` with its defaults over the main checkouts of the five repositories that used code-slop found no false
-positive of a deterministic rule. It found justified issues, such as 13 reads of the code by reflection in two folders
-of models that check the code by design, and between 189 and 481 issues of a heuristic rule in each of three
-repositories. A repository that adopts code-slop cannot fix all issues at once, and it would turn off a check that
+positive of a deterministic rule. It found justified findings, such as 13 reads of the code by reflection in two folders
+of models that check the code by design, and between 189 and 481 findings of a heuristic rule in each of three
+repositories. A repository that adopts code-slop cannot fix all findings at once, and it would turn off a check that
 allows no exception.
 
 ## Considered Options
 
-* Suppress an issue with the annotations or comments of each language, such as `@Suppress` in Kotlin.
+* Suppress a finding with the annotations or comments of each language, such as `@Suppress` in Kotlin.
 * One suppression comment for every language, a switch per rule in the configuration file, and a baseline whose counts
   may only fall.
 
@@ -43,13 +43,13 @@ annotations, and the review skills read the same form when they judge a reason.
   stand on its first line, separated by commas, and the reason is the rest of its text, which may continue on the next
   lines of the same comment, up to three lines in all. A suppression comment without a rule ID, with an unknown rule
   ID, or with a reason without a letter ([ADR 023](023-a-source-for-each-number.md)) covers nothing. `scan-tests`
-  reports such a suppression comment in a test file, and one that covers no issue.
+  reports such a suppression comment in a test file, and one that covers no finding.
 * A repository that allows only some comment forms, such as `// ADR-NNN <text>`, names their patterns in
   `[suppressions] after`. A suppression comment then follows such a pattern, as in
   `// ADR-NNN code-slop: allow <rule ID> <reason>`, and the messages of the checks show the form of the first pattern.
 * `[rules.<rule ID>]` in the configuration file turns a rule off with `enabled = false`, leaves files out of it with
   the exclusions of `exclude`, and sets its options, such as `min-words`
-  ([ADR 021](021-one-table-that-switches-the-rules.md)). A setting that removes issues needs a `reason` that holds a
+  ([ADR 021](021-one-table-that-switches-the-rules.md)). A setting that removes findings needs a `reason` that holds a
   letter, and a scan of all test files prints the reason as a note.
 * The baseline at `[tests] baseline`, by default `code-slop-baseline.csv`, holds the tolerated count of errors per rule
   and file. A scan fails when a file has more errors of a rule than its count, and a scan of all test files also fails
@@ -67,10 +67,10 @@ annotations, and the review skills read the same form when they judge a reason.
 * A suppression comment covers only the rules that it names, comment rules included, and never a whole comment. Where
   a reference has one line, a reference with a suppression comment on its first line has up to three lines, as
   `// External: <url> <reason>` does.
-* A suppression comment covers an issue of `scan-tests` or `check-comments`. It covers no issue of the comparison with
-  an earlier state, because a change must not exempt itself from that comparison. Neither does it cover an issue of a
-  Markdown file, of the configuration, or of a suppression comment, or a failure to read or to compare a file.
-* A change that removes `[suppressions] after` or adds a pattern to it is a `loosened-configuration` issue. A first
+* A suppression comment covers a finding of `scan-tests` or `check-comments`. It covers no finding of the comparison
+  with an earlier state, because a change must not exempt itself from that comparison. Neither does it cover a finding
+  of a Markdown file, of the configuration, or of a suppression comment, or a failure to read or to compare a file.
+* A change that removes `[suppressions] after` or adds a pattern to it is a `loosened-configuration` finding. A first
   pattern that does not match an empty prefix passes, because the plain suppression comment then stops counting.
 * The review skills judge whether the reason of each suppression comment and of each baseline entry holds, under the
   variation "A change that weakens a check" of `workaround`.

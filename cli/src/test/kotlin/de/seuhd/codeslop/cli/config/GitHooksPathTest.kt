@@ -4,8 +4,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The single reader of the Git hooks directory, which `install-vendored-copy`, the exemptions, and the push guard
- * share.
+ * The single reader of the Git hooks directory, which `install-vendored-copy`, the check for exempt changes, and the
+ * push guard share.
  */
 class GitHooksPathTest {
     @Test

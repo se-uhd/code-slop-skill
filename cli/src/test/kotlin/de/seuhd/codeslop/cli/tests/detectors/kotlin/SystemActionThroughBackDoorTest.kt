@@ -45,7 +45,7 @@ class SystemActionThroughBackDoorTest {
         """.trimMargin()
 
     @Test
-    fun `finds an action through a component, also in a helper, a local value, or a block of an assertion`() {
+    fun `finds an action through a component, also in a helper, a local variable, or a block of an assertion`() {
         val checked = """assertThat(orders.all()).hasSize(1)"""
 
         assertThat(lines(PATH, test("orders.add(\"tea\")\n\n$checked"))).containsExactly(12)

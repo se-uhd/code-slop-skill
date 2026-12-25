@@ -13,7 +13,7 @@ import org.commonmark.node.Paragraph
 import org.commonmark.node.SourceSpan
 
 /**
- * A place that an issue names: a file, and its first and last line, or no lines for the whole file. A review record
+ * A place that a finding names: a file, and its first and last line, or no lines for the whole file. A review record
  * stores it in the form that [toString] gives, `path`, `path:start`, or `path:start-end`, and [stored] reads that form.
  */
 data class Place(
@@ -68,7 +68,7 @@ data class Place(
     }
 }
 
-/** An issue in a review report: its ID `I<n>`, title, severity, places, and status. */
+/** A finding in a review report: its ID `I<n>`, title, severity, places, and status. */
 data class ReportIssue(
     val id: String,
     val title: String,
@@ -78,10 +78,10 @@ data class ReportIssue(
 )
 
 /**
- * The issues of a review report: the headings `### I<n>. <title>` in its section 3, each followed by the lines
+ * The findings of a review report: the headings `### I<n>. <title>` in its section 3, each followed by the lines
  * `Severity:`, `Files:`, and `Status:`. commonmark-java decides the headings, the lists, and the code blocks (ADR 030).
- * [problems] names each other heading in section 3, each field line outside an issue, each second line of a field in
- * one issue, each issue that lacks a line or has an unknown value, and each code fence that no line closes.
+ * [problems] names each other heading in section 3, each field line outside a finding, each second line of a field in
+ * one finding, each finding that lacks a line or has an unknown value, and each code fence that no line closes.
  */
 class ReportIssues private constructor(
     val issues: List<ReportIssue>,
@@ -96,7 +96,7 @@ class ReportIssues private constructor(
         const val ACCEPTED = "accepted"
         val STATES = listOf(OPEN, CLOSED, CLOSED_IN_PART, ACCEPTED)
 
-        /** The issues in section 3 of the report [markdown], which ends at the heading `## 4.`. */
+        /** The findings in section 3 of the report [markdown], which ends at the heading `## 4.`. */
         fun ofReport(markdown: String): ReportIssues {
             val lines = markdown.lines()
             val report = Report(lines)
@@ -290,7 +290,7 @@ class ReportIssues private constructor(
                     }
 
                     issues.any { it.id == id } -> {
-                        problem(DUPLICATE_ID, line, "$id is the ID of two issues")
+                        problem(DUPLICATE_ID, line, "$id is the ID of two findings")
                     }
 
                     else -> {
@@ -307,7 +307,7 @@ class ReportIssues private constructor(
         private fun outside(
             line: Int,
             name: String
-        ): Issue = problem(STRAY_FIELD, line, "the line $name: belongs to no issue $FORM")
+        ): Issue = problem(STRAY_FIELD, line, "the line $name: belongs to no finding $FORM")
 
         private fun html(
             line: Int,
@@ -316,7 +316,7 @@ class ReportIssues private constructor(
             val field = field(text)
             return when {
                 HEADING_LINE.containsMatchIn(text) -> {
-                    problem(STRAY_HEADING, line, "the heading line \"${text.trim()}\" of an HTML block is no issue")
+                    problem(STRAY_HEADING, line, "the heading line \"${text.trim()}\" of an HTML block is no finding")
                 }
 
                 field != null -> {
@@ -329,7 +329,7 @@ class ReportIssues private constructor(
             }
         }
 
-        private const val NO_SECTION = "the report has no section 3 with the issues"
+        private const val NO_SECTION = "the report has no section 3 with the findings"
         private const val WITHOUT_ISSUES = "report-without-issues"
         private const val INCOMPLETE = "incomplete-issue"
         private const val UNKNOWN_SEVERITY = "unknown-severity"

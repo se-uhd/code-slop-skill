@@ -15,9 +15,9 @@ class Session(
     sessionId: String
 ) {
     /**
-     * The hashes of the issues without a line that `check-files` reported ([reported]). The hashes of the issues of the
-     * last block of `check-changed-files`, or null after a call that did not block ([blocked]). The paths of the new
-     * Markdown files that `check-changed-files` named ([named]).
+     * The hashes of the findings without a line that `check-files` reported ([reported]). The hashes of the findings of
+     * the last block of `check-changed-files`, or null after a call that did not block ([blocked]). The paths of the
+     * new Markdown files that `check-changed-files` named ([named]).
      */
     data class Record(
         val reported: List<String> = emptyList(),

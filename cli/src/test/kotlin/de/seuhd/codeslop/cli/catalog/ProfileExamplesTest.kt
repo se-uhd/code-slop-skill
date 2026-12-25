@@ -30,10 +30,10 @@ class ProfileExamplesTest {
         val header = example.profile.config.string("header")
         val first = 1 + (header?.lines()?.size ?: 0)
         val last = listOfNotNull(header, example.entry.string("bad")).sumOf { it.lines().size }
-        assertThat(bad).describedAs("lines of the issues in the bad example").isNotEmpty().allSatisfy {
+        assertThat(bad).describedAs("lines of the findings in the bad example").isNotEmpty().allSatisfy {
             assertThat(it).isBetween(first, last)
         }
-        assertThat(good).describedAs("issues in the good example").isEmpty()
+        assertThat(good).describedAs("findings in the good example").isEmpty()
     }
 
     @ParameterizedTest(name = "{0}")
@@ -43,7 +43,7 @@ class ProfileExamplesTest {
         val examples = EXAMPLES.filter { detector in it.detectors }
 
         assertThat(examples.withIndex().toList())
-            .describedAs("entries of ${detector.rule} with an issue of ${detector.javaClass.simpleName}")
+            .describedAs("entries of ${detector.rule} with a finding of ${detector.javaClass.simpleName}")
             .isNotEmpty()
             .anyMatch { [index, example] ->
                 scan.lines(work.resolve("bad-$index"), example, "bad", listOf(detector)).isNotEmpty()

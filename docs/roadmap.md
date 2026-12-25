@@ -15,31 +15,9 @@ GitHub lets the owner delete an immutable release, but after the deletion, no ne
 
 ## Consumers
 
-No consumer moves to 2026-12_rev7 before the work below is done. Each upgrade follows
-[the upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md) and adds the ai-slop plugin with its lint
-hooks, since ai-slop checks the glossary, the writing rules, and the commit messages. A consumer whose remote pins
+No consumer has moved to 2026-12_rev7. Each consumer moves from its release directly to the release after it. An upgrade
+follows [the upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md) and adds the ai-slop plugin with its
+lint hooks, since ai-slop checks the glossary, the writing rules, and the commit messages. A consumer whose remote pins
 2026-12_rev4 or 2026-12_rev5 needs the push path of step 7 of
 [Update a consumer](release.md#update-a-consumer) for its upgrade commit. A consumer on 2026-12_rev4 also needs the
 changes of the section 2026-12_rev5 of the `CHANGELOG.md` of commit c423c19b.
-
-## Shared glossary
-
-`GLOSSARY.md` of ai-slop-skill is the shared glossary, according to the section 2026-12_rev17 of the changelog of
-ai-slop-skill. The `GLOSSARY.md` of code-slop becomes a copy of it, without aliases of old terms. These terms differ
-between the two glossaries and need one meaning first:
-
-- finding and violation, which code-slop deprecates for issue, while ai-slop uses issue for an issue of a tracker;
-- catalog, a term in code-slop and deprecated in ai-slop;
-- gray-box test and layer-crossing test, each deprecated by the other glossary;
-- runner, used in opposite ways;
-- baseline guard, deprecated in code-slop but still used on four lines;
-- general rule and decision record, deprecated in code-slop and listed as a term and a variant in ai-slop;
-- hook command, which the glossary of ai-slop defines as the shell line of a configuration, while the glossary of
-  code-slop has no entry and its documents, such as the README and ADRs 001, 017, 021, and 028, use it for the four
-  commands that a hook calls.
-
-## Checks and parsers
-
-- The ADR check: `AdrStructure` compares an ADR with the sections, the metadata, and the statuses of the template of
-  its repository, and a judge is to use the HTML comments of the template as its rubric. The ADRs in `doc/adr/` of
-  seuhd-infra are the test cases.

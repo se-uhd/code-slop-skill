@@ -24,5 +24,5 @@ each test that kills no mutant and a row `surviving-mutant` for each surviving m
 full matrix, PIT names only the first test that kills a mutant, so the summary prints
 `[unknown-mutant-killing-tests] Tests that pass with every mutant: unknown`. The mutation score is the share of killed
 mutants, and the test strength is that share without the mutants that no test covers. PIT does not mutate the arguments
-of annotations or inlined constants, so it cannot show the issues of the variation of `neverfail-test` that takes a
+of annotations or inlined constants, so it cannot show the findings of the variation of `neverfail-test` that takes a
 boundary value from the constant of the production check.

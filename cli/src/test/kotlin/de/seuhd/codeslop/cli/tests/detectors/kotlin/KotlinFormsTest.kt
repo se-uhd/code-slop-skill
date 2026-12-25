@@ -127,7 +127,7 @@ class KotlinFormsTest {
     }
 
     @Test
-    fun `a runCatching that ends a block other than a function body, or the text, does not give an issue`() {
+    fun `a runCatching that ends a block other than a function body, or the text, does not give a finding`() {
         val block =
             """
             fun check(ok: Boolean) {

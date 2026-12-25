@@ -8,7 +8,7 @@ of a push, [push-guard.md](push-guard.md) the refusals before a call of an agent
 
 ## `[review]`
 
-`check-push` refuses a push unless a review record without an open issue leads from a tree of the remote to the tree
+`check-push` refuses a push unless a review record without an open finding leads from a tree of the remote to the tree
 of its tip, or the change holds only exempt changes ([ADR 027](../adr/027-a-record-of-the-pushed-tip.md)). For a push,
 it reads the tables of the remote commit and of the default branch of the remote, and takes the stricter value of each
 key. Without `required = true` in either table, it passes the push. `write-review-record` writes the records only where
@@ -81,11 +81,11 @@ which a user can avoid or check.
   `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath` before a push. A recursive rename across the repository,
   as in `grep -rl X . | xargs sed -i`, also enters the Git directory, so check `git config core.hooksPath` and
   `git status` after it, and take the paths from `git grep -l` or `git ls-files` instead.
-- These forms of `git config` remove `core.hooksPath` without the key and pass, also with an option such as `--local`
-  or `-f .git/config`: `git config --remove-section core`, `git config remove-section core`,
+- These forms of `git config` remove `core.hooksPath` without the key and pass, also with an option such as `--local` or
+  `-f .git/config`: `git config --remove-section core`, `git config remove-section core`,
   `git config --rename-section core <name>`, `git config rename-section core <name>`, and, with an editor that removes
-  the line, `git config -e`, `git config --edit`, and `git config edit`. The jq filter of the client lines does not pass
-  them on to the guard ([push-guard.md](push-guard.md#calls-that-reach-the-guard)). At the end of the turn,
+  the line, `git config -e`, `git config --edit`, and `git config edit`. The jq filter of the hook commands does not
+  pass them on to the guard ([push-guard.md](push-guard.md#calls-that-reach-the-guard)). At the end of the turn,
   `check-changed-files` names the Git hooks that Git no longer runs (`disabled-git-hooks`,
   [hook-checks.md](../design/hook-checks.md#git-hooks-that-git-does-not-run)).
 - A change of the Git hook `pre-push`, of `<plugin-dir>/hooks/pre-push`, or of the wrapper script, such as
@@ -110,7 +110,7 @@ whether the guard applies. That rule leaves these gaps:
   run `git remote set-head <remote> --auto`, so that a branch older than `[review] required = true` stays guarded.
 - A `[review] required = true` that only another linked worktree has committed, and that no remote holds yet, does not
   guard a session in this worktree, so push the commit that sets it, or start the session in that worktree.
-- The commands read the configurations of the push guard without a fetch only with Git 2.44 or later. With an older
-  Git, a command in a blobless clone whose remote does not answer waits until the hook timeout of the client ends it,
-  so update Git. `BaselineGuard`, which compares the baseline of the test scan with an earlier one, reads with a fetch
-  in any version of Git ([files.md](../design/files.md#paths-in-configuration-files)).
+- The commands read the configurations of the push guard without a fetch only with Git 2.44 or later. With an older Git,
+  a command in a blobless clone whose remote does not answer waits until the hook timeout of the agentic coding tool
+  ends it, so update Git. `BaselineGuard`, which compares the baseline of the test scan with an earlier one, reads with
+  a fetch in any version of Git ([files.md](../design/files.md#paths-in-configuration-files)).

@@ -114,7 +114,7 @@ class SwiftDetectorsTest {
     }
 
     @Test
-    fun `finds a delayed block that only fulfills an expectation, and reports one that acts as a candidate`() {
+    fun `finds a delayed block that only fulfills an expectation, and reports one that acts as a warning`() {
         val text =
             """
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() }

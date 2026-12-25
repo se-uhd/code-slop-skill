@@ -1,6 +1,6 @@
 # Detectors of `scan-tests`
 
-A detector is a class that reports the issues of one rule or variation in the test files of one profile, and
+A detector is a class that reports the findings of one rule or variation in the test files of one profile, and
 `cli/src/main/resources/META-INF/services/de.seuhd.codeslop.cli.tests.Detector` lists each detector. The table
 `tests` of [docs/catalog/rules.md](../catalog/rules.md) names the profiles that have a detector for each rule, and
 [scan-tests.md](../consumers/scan-tests.md) describes the command and its configuration. The sections below say what
@@ -10,7 +10,7 @@ each group of detectors reads and decides, and the exact rules live in three pla
   with the detectors of each language in `tests/detectors/<language>/` and the shared readers in
   `tests/detectors/common/`, each class with a KDoc that states its rule;
 - the tests in `cli/src/test/kotlin/de/seuhd/codeslop/cli/tests/`, with the fixtures of `VariantsTest` in
-  `cli/src/test/resources/variants/`, in which a comment `variant <ID> <rules>` marks a line with an issue and
+  `cli/src/test/resources/variants/`, in which a comment `variant <ID> <rules>` marks a line with a finding and
   `variant <ID> miss <rule>: <reason>` a form that the detectors miss;
 - the bad and the good example of each rule in `plugins/code-slop/profiles/<language>/<framework>/profile.toml`, which
   `ProfileExamplesTest` runs through `scan-tests`.
@@ -77,7 +77,7 @@ none.
 loop, while a loop over a count or a collection does not poll. `order-dependent-test` reports a `node:test` file that
 enables the timer mock two or more times in a run (`NodeTestMockTimers`). A reset keeps each pending timer in the
 queue, so a timer that a test clears after the reset removes a timer of a later mock. Whether a timer outlives its test
-depends on the system under test, so the rule is heuristic and counts its issues against the baseline.
+depends on the system under test, so the rule is heuristic and counts its findings against the baseline.
 
 ## Compared texts of fragile-test
 

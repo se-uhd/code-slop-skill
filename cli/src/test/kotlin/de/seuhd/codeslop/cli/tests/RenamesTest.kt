@@ -14,7 +14,7 @@ class RenamesTest {
     lateinit var work: Path
 
     @Test
-    fun `does not find renames outside a Git work tree`() {
+    fun `does not find renames outside a Git working tree`() {
         assertThat(Renames.since(work, "HEAD")).isEmpty()
     }
 

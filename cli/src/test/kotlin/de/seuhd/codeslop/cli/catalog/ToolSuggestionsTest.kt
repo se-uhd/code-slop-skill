@@ -89,7 +89,7 @@ class ToolSuggestionsTest {
     }
 
     @Test
-    fun `names the configuration file at its path in an issue`() {
+    fun `names the configuration file at its path in a finding`() {
         write("Dockerfile", "FROM debian:12\n")
         write("config/code-slop.toml", "[tools]\ndeclined = [{ tool = \"hadolint\" }]\n")
         val real = root.toRealPath()

@@ -211,7 +211,7 @@ class SuppressionsTest {
     }
 
     @Test
-    fun `reports each rule of a suppression comment that did not cover an issue, at the line of its comment`() {
+    fun `reports each rule of a suppression comment that did not cover a finding, at the line of its comment`() {
         val text =
             "val a = 1\n// code-slop: allow fixed-wait, neverfail-test the fake has no clock hook\n" +
                 "Thread.sleep(1)\n" +

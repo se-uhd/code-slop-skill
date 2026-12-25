@@ -20,7 +20,7 @@ import java.nio.file.attribute.FileTime
 
 /**
  * `check-changed-files` at the end of a turn checks the files that differ from HEAD and the untracked files with the
- * configuration of HEAD. It asks about new Markdown files, and it blocks again only for a strict subset of the issues
+ * configuration of HEAD. It asks about new Markdown files, and it blocks again only for a strict subset of the findings
  * of its last block (ADR 003).
  */
 class ChangedFilesTest {
@@ -50,7 +50,7 @@ class ChangedFilesTest {
         }
 
     @Test
-    fun `blocks on a check that ends with an error or fails, as an issue of the place and the kind of the failure`() {
+    fun `blocks on a check that ends with an error or fails, as a finding of the place and the kind of the failure`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(sleepyTest, sleepy)
@@ -66,7 +66,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `lets a turn end without issues when the changed files are clean`() {
+    fun `lets a turn end without findings when the changed files are clean`() {
         configure("[tests]\n")
         repository.write(
             "src/test/kotlin/CleanTest.kt",
@@ -152,7 +152,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `advises a suppression comment only for an issue of a check that reads suppression comments`() {
+    fun `advises a suppression comment only for a finding of a check that reads suppression comments`() {
         val test = "src/test/kotlin/CartTest.kt"
         repository.write(test, "class CartTest\n")
         repository.write("code-slop-baseline.csv", "rule,file,count\nfixed-wait,$test,1\n")
@@ -174,7 +174,7 @@ class ChangedFilesTest {
         assertThat(advised(scan)).isTrue()
     }
 
-    // ADR-005 the issues of check-changed-files in the repository [name] with the configuration [config], the files
+    // ADR-005 the findings of check-changed-files in the repository [name] with the configuration [config], the files
     // [committed] at HEAD, and the files [changed] in the worktree, and whether a note names the suppression comment
     // itself, apart from the note of the scan with the form of a comment marker
     private fun advice(
@@ -194,7 +194,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `advises no suppression comment for an issue that no suppression comment can cover`() {
+    fun `advises no suppression comment for a finding that no suppression comment can cover`() {
         val test = "src/test/kotlin/CartTest.kt"
         val cart =
             "import org.assertj.core.api.Assertions.assertThat\nimport org.junit.jupiter.api.Test\n\n" +
@@ -224,7 +224,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `advises a suppression comment for an issue of check-comments that a suppression comment covers`() {
+    fun `advises a suppression comment for a finding of check-comments that a suppression comment covers`() {
         val config = "[comments]\nlanguages = [\"shell\"]\nmax-line-length = 40\n[hook]\nstop-texts = true\n"
         val script = "#!/bin/sh\n# External: https://example.org/a the reason of this line goes on\ntrue\n"
 
@@ -251,7 +251,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `adds the issues of the text checks of the changed files only with stop-texts`() {
+    fun `adds the findings of the text checks of the changed files only with stop-texts`() {
         val script = "scripts/a.sh"
         configure("[comments]\nlanguages = [\"shell\"]\n")
         repository.write(script, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
@@ -339,7 +339,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `blocks once more when a call adds an issue to those of the last block, as a call that lets the turn end`() {
+    fun `blocks once more when a call adds a finding to those of the last block, as a call that lets the turn end`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(sleepyTest, sleepy)

@@ -12,7 +12,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** The command `write-review-record`: the record of a review and the status of its issues (ADR 009). */
+/** The command `write-review-record`: the record of a review and the status of its findings (ADR 009). */
 class RecorderTest {
     @TempDir
     lateinit var work: Path
@@ -23,7 +23,7 @@ class RecorderTest {
     private fun stored(id: String?): ReviewRecord = (store.read(id!!) as RecordStore.Valid).record
 
     @Test
-    fun `writes the base and the head, the issues as open, and a ref of the head`() {
+    fun `writes the base and the head, the findings as open, and a ref of the head`() {
         val base = reviews.head()
         reviews.commit("src/app.sh", "echo one\necho two\n")
         val head = reviews.commit("src/lib.sh", "echo three\n")
@@ -71,7 +71,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `refuses a report whose issue lacks a line, and keeps sections 6 and 8 out`() {
+    fun `refuses a report whose finding lacks a line, and keeps sections 6 and 8 out`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = work.resolve("bad.md")
@@ -88,7 +88,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `refuses a report whose open issue stands under a heading of another form, so that no record exists`() {
+    fun `refuses a report whose open finding stands under a heading of another form, so that no record exists`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = reviews.report("other-heading", "I1 major src/app.sh:1 open")
@@ -146,7 +146,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `records a follow-up with the states of its report, also one that changes a file that no issue names`() {
+    fun `records a follow-up with each status of its report, also one that changes a file that no finding names`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val issues = arrayOf("I1 major src/app.sh:1 open", "I2 minor src/app.sh:1 open")

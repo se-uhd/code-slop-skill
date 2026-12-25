@@ -14,7 +14,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Each check of the catalog layers in both directions: a case that passes next to a case that the check reports. */
+/**
+ * Each check of the layers of code-slop (ADR 004) in both directions: a case that passes next to a case that the check
+ * reports.
+ */
 class CatalogCheckLayersTest {
     @TempDir
     lateinit var plugin: Path
@@ -83,7 +86,7 @@ class CatalogCheckLayersTest {
     }
 
     @Test
-    fun `a rule that a catalog defines twice fails once, and the rules defined once pass`() {
+    fun `a rule that a rule set defines twice fails once, and the rules defined once pass`() {
         write(
             "rules/tests.toml",
             rule("neverfail-test") + rule("undiscovered-test") + rule("neverfail-test")
@@ -165,7 +168,7 @@ class CatalogCheckLayersTest {
     }
 
     @Test
-    fun `a current document passes, a changed one fails, and a document that no catalog renders fails`() {
+    fun `a current document passes, a changed one fails, and a document that no rule set renders fails`() {
         write("rules/models.toml", rule("model-order-dependent-flows"))
         val current = documents()
 

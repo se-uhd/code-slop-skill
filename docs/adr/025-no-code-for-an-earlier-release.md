@@ -39,7 +39,7 @@ that skips that release gets no message either.
 * The configuration file of the worktree takes only the keys that a command or a skill reads, which `ConfigKeys` lists.
   `TableKeys` checks the keys of each table, so a key of an earlier release fails as a misspelled key does. The message
   names the table and the keys that the table takes, and every command that reads the file exits with code 2.
-* `[rules]` takes any key, because `RuleSwitches` checks that the key is a rule ID of the catalogs. The table of a rule
+* `[rules]` takes any key, because `RuleSwitches` checks that the key is a rule ID of the rule sets. The table of a rule
   takes its options.
 * `Config.committed` reads the configuration of a commit as it is, because a base can come from an earlier release.
   `check-files`, `check-changed-files`, and `scan-commit-tests` read the configuration of HEAD or of a commit this way,

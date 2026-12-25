@@ -136,7 +136,7 @@ class GoDetectorsTest {
     }
 
     @Test
-    fun `finds a timing value of the code under test but not a variable of the test`() {
+    fun `finds a timing value of the system under test but not a variable of the test`() {
         val text =
             """
             func TestPoll(t *testing.T) {

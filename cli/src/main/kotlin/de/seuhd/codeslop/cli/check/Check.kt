@@ -11,7 +11,7 @@ interface Check {
     /** The name of the command, such as `check-markdown`. */
     val name: String
 
-    /** Checks the target of [request] and returns the issues, the failures, and the notes. */
+    /** Checks the target of [request] and returns the findings, the failures, and the notes. */
     fun check(request: CheckRequest): CheckResult
 }
 
@@ -39,8 +39,8 @@ sealed interface CheckTarget {
 }
 
 /**
- * An issue of a rule, which the command line prints as a row ([row]) with its [kind], the name of what the check found.
- * [suppressible] is true when a suppression comment can cover it (ADR 005).
+ * A finding of a rule, which the command line prints as a row ([row]) with its [kind], the name of what the check
+ * found. [suppressible] is true when a suppression comment can cover it (ADR 005).
  */
 data class Issue(
     val path: String,
@@ -72,14 +72,14 @@ fun row(
 
 /**
  * The result of a check. A failure is the reason why a check could not run, such as a file that it could not read. A
- * note goes with the issues, such as the advice to enable the Git hooks, and does not change the exit code.
+ * note goes with the findings, such as the advice to enable the Git hooks, and does not change the exit code.
  */
 data class CheckResult(
     val issues: List<Issue> = emptyList(),
     val failures: List<String> = emptyList(),
     val notes: List<String> = emptyList()
 ) {
-    /** The exit code of a command (ADR 017): 1 for issues, 2 for a check that could not run, and 0 otherwise. */
+    /** The exit code of a command (ADR 017): 1 for findings, 2 for a check that could not run, and 0 otherwise. */
     val exitCode: Int
         get() =
             when {
@@ -92,7 +92,7 @@ data class CheckResult(
         CheckResult(issues + other.issues, failures + other.failures, notes + other.notes)
 
     companion object {
-        // ADR-017 0 for no issue, 1 for an issue or a refusal, and 2 for a usage error or a check that could not run
+        // ADR-017 0 for no finding, 1 for a finding or a refusal, and 2 for a usage error or a check that could not run
         const val EXIT_CLEAN = 0
         const val EXIT_ISSUES = 1
         const val EXIT_FAILURE = 2

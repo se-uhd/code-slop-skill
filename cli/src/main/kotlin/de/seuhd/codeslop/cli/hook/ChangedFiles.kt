@@ -21,7 +21,7 @@ import java.nio.file.Path
  * and the untracked files that Git does not ignore, with the configuration of HEAD. It scans the test files (ADR 016)
  * and compares them and the baseline with HEAD (ADR 008). With `[hook] stop-texts`, it checks the text of each file,
  * and with `[hook] review-documents`, it names each new Markdown file once per session (ADR 014). With a session, it
- * blocks again only when the issues are a strict subset of those of its last block (ADR 003).
+ * blocks again only when the findings are a strict subset of those of its last block (ADR 003).
  */
 class ChangedFiles(
     private val root: Path,
@@ -54,7 +54,7 @@ class ChangedFiles(
             val issues = result.issues + asked
             val digests = issues.map { sha256(it.toString()) }.toSet()
             val last = record.blocked?.toSet()
-            // ADR-003 a first block, and then a block only while the issues fall to a strict subset of the last ones
+            // ADR-003 a first block, and then a block only while the findings fall to a strict subset of the last ones
             val blocks = digests.isNotEmpty() && (last == null || (digests != last && last.containsAll(digests)))
             val advice = listOfNotNull(row(ADVICE, FIX).takeIf { asked.isNotEmpty() })
             outcome = Outcome(issues, notes + advice, blocks)
@@ -85,10 +85,10 @@ class ChangedFiles(
         val texts = if (stopTexts) textChecks(root, config, existing) else CheckResult()
         val found = scan + weakened + guard + texts
         val directive = SuppressionExample(config).directive()
-        val advice = "Fix each issue as described in its message, or allow a justified issue with `$directive`."
-        // ADR-005 a suppression comment covers an issue of a rule of the scan or of check-comments, but no issue of the
-        // comparison with HEAD, of the baseline guard, of a Markdown file, of the configuration, or of a suppression
-        // comment, and no failure to compare a file
+        val advice = "Fix each finding as described in its message, or allow a justified finding with `$directive`."
+        // ADR-005 a suppression comment covers a finding of a rule of the scan or of check-comments, but no finding of
+        // the comparison with HEAD, of the baseline guard, of a Markdown file, of the configuration, or of a
+        // suppression comment, and no failure to compare a file
         return if (found.issues.none(Issue::suppressible)) {
             found
         } else {
@@ -123,7 +123,7 @@ class ChangedFiles(
 
         private const val QUESTION =
             "is a new Markdown file. Check whether it records past events of the repository, such as test runs " +
-                "or the issues of past reviews."
+                "or the findings of past reviews."
 
         private val FIX: String by lazy {
             val fix =
@@ -133,7 +133,7 @@ class ChangedFiles(
                         .singleOrNull { it.title == RECORDS }
                         ?.config
                         ?.string("fix")
-                ) { "The catalog lacks the fix of $RULE for a record." }
+                ) { "The rule sets lack the fix of $RULE for a record." }
             "Keep a new Markdown file that the user asked for. Run the skill review-documents on any other " +
                 "such file, or apply the fix of $RULE for a record to it: ${fix.trim()} For each file that you " +
                 "keep, say in one line what it is."

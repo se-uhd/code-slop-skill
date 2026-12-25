@@ -24,7 +24,7 @@ class CommitScan(
     private val root: Path,
     private val tests: Check = TestScanCheck()
 ) {
-    /** The issues of the commit [commit] in the worktree [root]. A revision that names no commit is a usage error. */
+    /** The findings of the commit [commit] in the worktree [root]. A revision that names no commit is a usage error. */
     fun check(commit: String): CheckResult {
         Git.run(root, "rev-parse", "-q", "--verify", "$commit^{commit}")
             ?: throw UsageException("$commit names no commit of the repository", kind = UNKNOWN_COMMIT)
@@ -36,9 +36,9 @@ class CommitScan(
         val weakenings = weakening(root, config, parent, files)
         val issues = (scan + weakenings).copy(failures = emptyList())
         val allow = SuppressionExample(config).directive()
-        // ADR-005 a suppression comment covers an issue of a rule of the scan, but no issue of the comparison with the
-        // parent, and a comment cannot help the scan read a file
-        val advice = row(ADVICE, "Fix the tests and amend the commit, or allow a justified issue: $allow.")
+        // ADR-005 a suppression comment covers a finding of a rule of the scan, but no finding of the comparison with
+        // the parent, and a comment cannot help the scan read a file
+        val advice = row(ADVICE, "Fix the tests and amend the commit, or allow a justified finding: $allow.")
         val unread = row(ADVICE, UNREADABLE).takeIf { scan.failures.any { "[${Scanner.UNREADABLE}] " in it } }
         val guard = BaselineGuard(root, config)
         val base = guard.at(parent)

@@ -100,7 +100,7 @@ class TestifySentinelText :
 
 /**
  * `overcoupled-test`: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count
- * of 0 checks that nothing happened, and 1 is the plain `Once`, so neither is an issue.
+ * of 0 checks that nothing happened, and 1 is the plain `Once`, so neither is a finding.
  */
 class TestifyCallCounts :
     CallDetector(

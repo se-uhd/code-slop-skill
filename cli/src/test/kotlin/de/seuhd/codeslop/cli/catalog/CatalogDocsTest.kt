@@ -55,7 +55,7 @@ class CatalogDocsTest {
             "checked-by = [\"check-comments\"]\n"
 
     @Test
-    fun `renders one document with a table per catalog and without the texts of the rules`() {
+    fun `renders one document with a table per rule set and without the texts of the rules`() {
         write("rules/tests.toml", rules)
         write("rules/commits.toml", "[[rule]]\nid = \"C1\"\ntitle = \"Third\"\n")
 

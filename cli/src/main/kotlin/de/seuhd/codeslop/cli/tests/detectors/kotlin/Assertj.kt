@@ -150,7 +150,7 @@ internal object Assertj {
 
 /**
  * `neverfail-test`: an assertion builder without a terminal call checks nothing. An assertion that the lambda of a
- * scope function such as `also` uses other than in `println(it)` is not an issue, because the lambda can check it or
+ * scope function such as `also` uses other than in `println(it)` is not a finding, because the lambda can check it or
  * pass it on. Neither is one that the test returns, passes as an argument, or assigns, except to a `val` or `var`
  * without a declared type if the variable occurs in the rest of the file at most in `println(x)`.
  */
@@ -190,7 +190,7 @@ class AssertjAssertionWithoutCheck : Detector {
 /**
  * `neverfail-test`: an assertion that compares a value with itself in a comparison that still checks that value,
  * or that compares a constant only with constants, such as `assertThat(1 + 1).isEqualTo(2)`. A constant is not an
- * issue when a lambda of the chain can use the assertion, because the detector does not read the checks in it.
+ * finding when a lambda of the chain can use the assertion, because the detector does not read the checks in it.
  */
 class AssertjTrivialAssertion : Detector {
     override val rule = "neverfail-test"
@@ -290,8 +290,9 @@ class AssertjBroadException : Detector {
 
 /**
  * `neverfail-test`: a weak assertion where the exact value is known. A check before another link of its chain gives no
- * issue. In `isNotEmpty().allSatisfy { ... }`, for example, the second check passes for an empty collection. Kotlin has
- * `isNotEmpty()` too, so it counts only after a function such as `assertThat(x)` or after `then(x)` of `BDDAssertions`.
+ * finding. In `isNotEmpty().allSatisfy { ... }`, for example, the second check passes for an empty collection. Kotlin
+ * has `isNotEmpty()` too, so it counts only after a function such as `assertThat(x)` or after `then(x)` of
+ * `BDDAssertions`.
  */
 class AssertjWeakAssertion : Detector {
     override val rule = "neverfail-test"

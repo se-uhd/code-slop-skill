@@ -62,6 +62,6 @@ document.
 * The evidence of `root-cause` in `rules/review.toml` is the evidence of the rule category of the defect. The brief of a
   reviewer in `review-repo` lists the evidence of each reviewer for a workaround and an incomplete fix.
 * Two reviewers can report the same workaround when it hides defects in the rule categories of both. The merge step of
-  `review-repo` combines the issues with the same cause at the same place into one issue.
-* The replay of ADR 019 ran with `root-cause` at one reviewer. The number of issues of `root-cause` that the other
+  `review-repo` combines the findings with the same cause at the same place into one finding.
+* The replay of ADR 019 ran with `root-cause` at one reviewer. The number of findings of `root-cause` that the other
   reviewers add, and their cost in tokens, are not measured.

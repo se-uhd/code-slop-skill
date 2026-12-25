@@ -92,7 +92,7 @@ class CatalogKeysTest {
     }
 
     @Test
-    fun `a key names one rule or category across the catalogs and differs from each reference`() {
+    fun `a key names one rule or category across the rule sets and differs from each reference`() {
         write("rules/references.toml", "[[reference]]\nid = \"swe-book\"\ncitation = \"A book\"\nurl = \"u\"\n")
         write("rules/tests.toml", category("flaky-tests", "Flaky tests") + rule("flaky-tests", member("flaky-tests")))
         write("rules/models.toml", category("flaky-tests", "Flaky tests") + rule("swe-book", member("flaky-tests")))
@@ -136,7 +136,7 @@ class CatalogKeysTest {
     }
 
     @Test
-    fun `each rule of a catalog with categories names a category, and each category has a rule`() {
+    fun `each rule of a rule set with categories names a category, and each category has a rule`() {
         write(
             "rules/tests.toml",
             category("flaky-tests", "Flaky tests") + category("test-design", "Design of tests") +

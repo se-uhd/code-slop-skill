@@ -1,27 +1,27 @@
-# Call the commands from agent clients, Git hooks, and scripts
+# Call the commands from agentic coding tools, Git hooks, and scripts
 
-A consumer calls the commands of code-slop from the hooks of its agent clients, from its Git hooks, and from its
+A consumer calls the commands of code-slop from the hooks of its agentic coding tools, from its Git hooks, and from its
 scripts, each time through the wrapper script that `install-vendored-copy` copies into the repository
 ([Vendored copy](install.md#vendored-copy)).
 
-## Hook commands
+## Commands for the hooks
 
-The hooks of an agent client call four commands with plain arguments
-([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). code-slop reads no event of a client and writes no
-answer format of one. Each repository keeps its own client configuration, in which one line per hook reads the event
-with jq and calls a command. Git runs the checks of a commit, also for a person
+The hooks of an agentic coding tool call four commands with plain arguments
+([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). code-slop reads no event of an agentic coding tool
+and writes no answer format of one. Each repository keeps its own hook configuration, in which one hook command per hook
+reads the event with jq and calls one of these commands. Git runs the checks of a commit, also for a person
 ([Checks of a commit](../design/hook-checks.md#checks-of-a-commit)).
 
 | Hook | Command | Arguments from the event | Checks |
 | --- | --- | --- | --- |
 | before a shell command | `check-shell-command [--root <dir>]` | the command on stdin | the refusals of the push guard for a shell command |
-| before an edit | `check-git-directory-paths [--root <dir>] <path>...` | the path of the edited file | the refusals of the push guard for the file of an edit tool, by its path |
+| before an edit | `check-git-directory-paths [--root <dir>] <path>...` | the path of the edited file | the refusals of the push guard for the file of an edit, by its path |
 | before a patch | `check-git-directory-paths [--root <dir>] <path>...` | the paths of the files that the patch writes | the refusals of the push guard for the files of a patch, by their paths |
 | after an edit | `check-files [--root <dir>] [--session <id>] <path>...` | `--session` with the session ID, and the paths of the edited files | the files that an edit changed |
 | at the end of a turn | `check-changed-files [--root <dir>] [--session <id>]` | `--session` with the session ID | the changed and untracked files at the end of a turn |
 
-Each command prints its issues, its refusals, and its notes on stderr. It exits with 0 when it finds nothing, with 1
-for an issue or a refusal, and with 2 for a usage error or a check that could not run, such as when the wrapper script
+Each command prints its findings, its refusals, and its notes on stderr. It exits with 0 when it finds nothing, with 1
+for a finding or a refusal, and with 2 for a usage error or a check that could not run, such as when the wrapper script
 finds no jar or the command ends with an error. A flag that the table does not name is a usage error, and so is an
 argument of a command that takes no path. Outside a Git repository, it exits with 0 without output. A command acts
 in the worktree of `--root`, or of the working directory without the option. `--session <id>` takes any text, such as
@@ -33,33 +33,33 @@ rows of a check keep the kinds of that check. `check-changed-files` heads its ro
 `remaining-issues` where it does not block. It names a new Markdown file with `new-markdown-file`, a configuration
 file that differs from that of HEAD with `changed-configuration-file`, and Git hooks that Git does not run with
 `disabled-git-hooks`. A check that fails gives `failed-check`, a comparison with HEAD that fails gives
-`failed-comparison`, and the advice after the issues has the kind `advice`. The push guard refuses with
+`failed-comparison`, and the advice after the findings has the kind `advice`. The push guard refuses with
 `no-verify-option`, `hooks-path-change`, or `code-slop-folder-change` ([Push guard](../reviews/push-guard.md)).
 
-## Call the commands from an agent client
+## Call the commands from an agentic coding tool
 
-`install-vendored-copy` writes no client configuration, so each repository calls the commands of the table above from
-the hooks of its clients, one command per line. `.claude/settings.json` and `.codex/hooks.json` of code-slop show such
-lines, which run the jar that the checkout builds
+`install-vendored-copy` writes no hook configuration, so each repository calls the commands of the table above from the
+hooks of its agentic coding tools, and each hook command calls one of them. `.claude/settings.json` and
+`.codex/hooks.json` of code-slop show such hook commands, which run the jar that the checkout builds
 ([Hooks in a code-slop checkout](../design/checkout.md#hooks-in-a-code-slop-checkout)).
 
-A line should pass `--` before the paths, so that a path that starts with `--`, such as a file `--root` in a patch,
-stays a path and does not make the command fail with a usage error. It should pass the folder of the project with
-`--root`, such as `$CLAUDE_PROJECT_DIR` for Claude Code and the top level of the folder that a Codex event names as
-`cwd`, so that the command checks the project also when the client runs the hook in another folder. For an event
-without `cwd`, the line should take the folder of the hook, as `(.cwd // ".")` does in jq, so that the call does not
-run unchecked. Without jq, a line should print a note and let the call run, as a line does when the command cannot
-run, since it cannot read the event.
+A hook command should pass `--` before the paths, so that a path that starts with `--`, such as a file `--root` in a
+patch, stays a path and does not make the command of code-slop fail with a usage error. It should pass the folder of the
+project with `--root`, such as `$CLAUDE_PROJECT_DIR` for Claude Code and the top level of the folder that a Codex event
+names as `cwd`, so that the command of code-slop checks the project also when the agentic coding tool runs the hook in
+another folder. For an event without `cwd`, the hook command should take the folder of the hook, as `(.cwd // ".")` does
+in jq, so that the call does not run unchecked. Without jq, a hook command should print a note and let the call run, as
+it does when the command of code-slop cannot run, since it cannot read the event.
 
-A line should turn exit code 1 into a block with the output of the command as the reason, and let a call with exit
-code 2 run, so that a missing jar or Java does not stop the agent. Each line of the client configurations of code-slop
-ends with `[ $? -ne 1 ] || exit 2`, because exit code 2 of a hook blocks the call in the clients that they configure.
-The line before a shell command may skip the JVM for a command that the push guard cannot refuse
-([Calls that reach the guard](../reviews/push-guard.md#calls-that-reach-the-guard)).
+A hook command should turn exit code 1 into a block with the output of the command of code-slop as the reason, and let a
+call with exit code 2 run, so that a missing jar or Java does not stop the agent. Each hook command in the hook
+configurations of code-slop ends with `[ $? -ne 1 ] || exit 2`, because exit code 2 of a hook blocks the call in the
+agentic coding tools of these configurations. A hook command before a shell command may skip the JVM for a shell command
+that the push guard cannot refuse ([Calls that reach the guard](../reviews/push-guard.md#calls-that-reach-the-guard)).
 
-Before an edit, the line should pass the path of the edited file to `check-git-directory-paths`, which refuses each
-edit of a Git configuration file and of the code-slop folder by its path. `.claude/settings.json` of code-slop shows
-such a line for the edit tools of Claude Code.
+Before an edit, the hook command should pass the path of the edited file to `check-git-directory-paths`, which refuses
+each edit of a Git configuration file and of the code-slop folder by its path. `.claude/settings.json` of code-slop
+shows such a hook command for the tool calls of Claude Code that edit a file.
 
 ## Text hooks
 
@@ -74,7 +74,7 @@ architecture decision records, whose rules are enabled by default:
 | Part | Switch in `code-slop.toml` | Command |
 | --- | --- | --- |
 | Feedback after an edit to a comment, the changelog, or an architecture decision record | `[comments] languages`; the rules of `check-markdown` are enabled by default | `check-files` |
-| A block at the end of a turn while a changed file has issues | `[hook] stop-texts = true` | `check-changed-files` |
+| A block at the end of a turn while a changed file has findings | `[hook] stop-texts = true` | `check-changed-files` |
 | A question at the end of a turn about each new Markdown file | `[hook] review-documents = true` | `check-changed-files` |
 
 The commands read the configuration of HEAD, so a change takes effect after its commit:
@@ -85,7 +85,7 @@ The commands read the configuration of HEAD, so a change takes effect after its 
 languages = ["kotlin", "typescript"]
 
 [hook]
-# check-changed-files blocks the end of a turn while a changed file has issues of check-markdown or check-comments.
+# check-changed-files blocks the end of a turn while check-markdown or check-comments has findings in a changed file.
 stop-texts = true
 # check-changed-files with --session asks the agent whether each new Markdown file records past events, such as test
 # runs (ADR 014). It asks the agent to run the skill review-documents on such a file, so a repository with a vendored
@@ -137,8 +137,9 @@ The wrapper script takes the first Java 25 or later in this order: the Java that
 version. When the check cannot run, the wrapper script prints a note that names the cause and exits 2. The causes are a
 missing Java 25, a missing jar, a jar that does not match the pinned checksum, and a machine without `sha256sum` and
 `shasum`. The `pre-push` hook then stops the push, `post-commit` only reports, since Git ignores its exit code, and a
-hook of an agent client should let the call run
-([Call the commands from an agent client](#call-the-commands-from-an-agent-client)). CI runs the same check.
+hook of an agentic coding tool should let the call run
+([Call the commands from an agentic coding tool](#call-the-commands-from-an-agentic-coding-tool)). CI runs the same
+check.
 
 mise checks the checksum of a jar only when it installs a version. The wrapper script therefore compares the installed
 jar with the checksum in `mise.toml` before each run, and for a stale jar, its note names the command that installs the

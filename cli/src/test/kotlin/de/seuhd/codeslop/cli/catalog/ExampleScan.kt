@@ -50,7 +50,7 @@ class ExampleScan(
     private val languages: List<LanguageAdapter>,
     private val catalog: Catalog
 ) {
-    /** The lines of the issues of the rule ID of [example] in its bad or good [kind], from [detectors] alone. */
+    /** The lines of the findings of the rule ID of [example] in its bad or good [kind], from [detectors] alone. */
     fun lines(
         dir: Path,
         example: Example,

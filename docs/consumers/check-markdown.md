@@ -25,8 +25,8 @@ A `template` that names no file fails the check with `invalid-setting`, and one 
 `unsafe-path`. Without a template, the check reads no record. A record is a Markdown file in the folder of the template
 whose name starts with a digit.
 
-Given files, the check reports their issues, the issues of the folder of a given file, such as the numbers of its
-records, and the issues of every record when the template is among them. It reads the Markdown files that Git tracks
+Given files, the check reports their findings, the findings of the folder of a given file, such as the numbers of its
+records, and the findings of every record when the template is among them. It reads the Markdown files that Git tracks
 or would track, except the files of `exclude`. A file that Git ignores therefore never fails it. Outside a Git
 repository, the check reads the Markdown files on disk, except those in `.git`, `build`, `.gradle`, and
 `node_modules` and the files of `exclude`.
@@ -78,7 +78,7 @@ the date. A version is a number, further parts after `.`, `-`, or `_`, and build
 `1.0.0-rc.1`, `2026-11`, and `2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other
 versions are compared number by number from left to right, and a version that extends another one is newer, such as
 `2026-11_rev1` after `2026-11`. When the parts without digits differ, the dates of the headings determine the order. A
-heading that the check cannot parse gives one issue, and the check still reads its sections. A version holds the
+heading that the check cannot parse gives one finding, and the check still reads its sections. A version holds the
 sections of Keep a Changelog in their order, Added, Changed, Deprecated, Removed, Fixed, and Security, each once and
 with at least one bullet.
 

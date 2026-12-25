@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The record that `write-review-record` writes: its base and head, the status of each issue after a review with
+ * The record that `write-review-record` writes: its base and head, the status of each finding after a review with
  * `--previous`, and the plan before the review (ADR 027).
  */
 class RecordWriterTest {
@@ -99,7 +99,7 @@ class RecordWriterTest {
     }
 
     @Test
-    fun `refuses a follow-up whose report does not give a state of an issue of the previous record`() {
+    fun `refuses a follow-up whose report does not give the status of a finding of the previous record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))

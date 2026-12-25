@@ -69,26 +69,26 @@ JVM, such as through `exitProcess`, ends its minion in every run.
 
 ## Hooks in a code-slop checkout
 
-In a code-slop checkout, the client configurations and the Git hook `post-commit` run the jar that the checkout builds
-in `cli/build/libs`, so that code-slop checks its own changes with its own code. Each line of a client configuration
+In a code-slop checkout, the hook configurations and the Git hook `post-commit` run the jar that the checkout builds in
+`cli/build/libs`, so that code-slop checks its own changes with its own code. Each hook command of these configurations
 reads the event with jq, which `mise.toml` pins, and runs the wrapper script `plugins/code-slop/hooks/run-code-slop.sh`
 with `CODE_SLOP_JAR` set to `cli/build/libs`, also when the variable names another jar, because the code of another
-release can pass a change that the checks of the checkout refuse. Each line passes the folder of the project with
-`--root`: `$CLAUDE_PROJECT_DIR` in `.claude/settings.json`, and in `.codex/hooks.json` the top level of the folder that
-the event names as `cwd`, or of the folder of the hook for an event without `cwd` (`(.cwd // ".")`), in which the line
-also resolves the paths of a patch. Without jq, each line prints a note and lets the call run. The line before a shell
-command starts the JVM only for a command that holds a string of a refusal ([push guard](../reviews/push-guard.md)), so
-most commands do not start it. The `[env]` table of `mise.toml` runs nothing. It only sets the same folder for programs
-that mise starts and for shells in which mise is active. `post-commit` builds the jar with `gradle :cli:shadowJar`
-before each scan and runs it through the wrapper script with `CODE_SLOP_JAR=cli/build/libs`. `commit-msg` runs
-git-sumi without `exec`, so that a line that another tool appends to the hook, such as `install-lint-hooks` of ai-slop,
-runs after a passed check.
+release can pass a change that the checks of the checkout refuse. Each hook command passes the folder of the project
+with `--root`: `$CLAUDE_PROJECT_DIR` in `.claude/settings.json`, and in `.codex/hooks.json` the top level of the folder
+that the event names as `cwd`, or of the folder of the hook for an event without `cwd` (`(.cwd // ".")`), in which the
+hook command also resolves the paths of a patch. Without jq, each hook command prints a note and lets the call run. The
+hook command before a shell command starts the JVM only for a command that holds a string of a refusal
+([push guard](../reviews/push-guard.md)), so most commands do not start it. The `[env]` table of `mise.toml` runs
+nothing. It only sets the same folder for programs that mise starts and for shells in which mise is active.
+`post-commit` builds the jar with `gradle :cli:shadowJar` before each scan and runs it through the wrapper script with
+`CODE_SLOP_JAR=cli/build/libs`. `commit-msg` runs git-sumi without `exec`, so that a line that another tool appends to
+the hook, such as `install-lint-hooks` of ai-slop, runs after a passed check.
 
 `gradle :cli:shadowJar` writes the jar to `cli/build/shadow`, and the task `installJar` installs it into
 `cli/build/libs`. [ADR 011](../adr/011-one-jar-per-run.md) states how the task installs the jar and deletes the jars of
 other versions, and why the wrapper script starts a jar from a `CODE_SLOP_JAR` folder through a hard link of its own.
 `installJar` never comes from the build cache, because Gradle would unpack a cached jar straight into the folder. The
-client configurations never build, so they run the jar of the last build. After a pull that adds a command or an
+hook configurations never build, so they run the jar of the last build. After a pull that adds a command or an
 option, that jar can lack it. The command then exits with 2, and every call runs, so run `gradle :cli:shadowJar` as for
 a missing jar.
 

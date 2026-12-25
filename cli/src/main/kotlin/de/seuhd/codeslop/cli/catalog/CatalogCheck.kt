@@ -222,7 +222,7 @@ class CatalogCheck(
             }
         } +
             (documents.keys - rendered.keys).sorted().map {
-                Issue(it, null, "is no document that the catalogs generate. Delete it.", kind = OUTDATED)
+                Issue(it, null, "is no document that the rule sets generate. Delete it.", kind = OUTDATED)
             }
     }
 

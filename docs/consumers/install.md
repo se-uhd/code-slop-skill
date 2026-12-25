@@ -78,15 +78,15 @@ Without shfmt, `scan-tests` prints the note `unread-shell-file` for each shell f
 
 ## Vendored copy
 
-`install-vendored-copy` copies the bundled plugin without its skills into `[install] plugin-dir`, a folder of its own,
-such as `.claude/code-slop`. The copy keeps the layout of the plugin, with `hooks/run-code-slop.sh`, `hooks/pre-push`,
-`rules/`, `profiles/`, `mutation/`, and `vale/`, so each script of the copy finds the wrapper script at the path that
-it names in the plugin. It holds every profile and every mutation guide, whatever the languages of the repository.
-Each skill of `[install] skills` (default `review-tests` and `review-tests-diff`) goes to each folder of
-`[install] skills-dir`, a list of the folders from which the agent clients of the repository read the skills of a
-project. The code of code-slop names no agent client, so `plugin-dir` and `skills-dir` have no default, and
-`install-vendored-copy` refuses a layout without them (`VendoredCopy.problems`). `skills-dir` may be missing only
-with `skills = []`. `install-vendored-copy` runs no other command, so a repository runs `suggest-tools` on its own
+`install-vendored-copy` copies the plugin that the jar contains, without its skills, into `[install] plugin-dir`, a
+folder of its own, such as `.claude/code-slop`. The copy keeps the layout of the plugin, with `hooks/run-code-slop.sh`,
+`hooks/pre-push`, `rules/`, `profiles/`, `mutation/`, and `vale/`, so each script of the copy finds the wrapper script
+at the path that it names in the plugin. It holds every profile and every mutation guide, whatever the languages of the
+repository. Each skill of `[install] skills` (default `review-tests` and `review-tests-diff`) goes to each folder of
+`[install] skills-dir`, a list of the folders from which the agentic coding tools of the repository read the skills of a
+project. The code of code-slop names no agentic coding tool, so `plugin-dir` and `skills-dir` have no default, and
+`install-vendored-copy` refuses a layout without them (`VendoredCopy.problems`). `skills-dir` may be missing only with
+`skills = []`. `install-vendored-copy` runs no other command, so a repository runs `suggest-tools` on its own
 ([`[tools]`](configuration.md#tools)).
 
 A skill of the plugin names the root of the plugin as `<skill-dir>/../../`, such as in
@@ -104,20 +104,20 @@ The skills and the script `hooks/pre-push` run the jar through the wrapper scrip
 in the mise data directory, the jar that the mise configuration pins. In `plugin-dir`, `install-vendored-copy` writes a
 `.gitattributes` that keeps the LF line endings of the files in `hooks/` and of each `.sh` file. Git for Windows
 checks out files with CRLF by default, and `sh` fails on CRLF with exit code 2. `install-vendored-copy` writes no
-client configuration and no Git hook, so each repository calls the commands from its own
-([Hook commands](agent-clients.md#hook-commands)) and writes its own `pre-push`
+hook configuration and no Git hook, so each repository calls the commands from its own
+([Commands for the hooks](agent-clients.md#commands-for-the-hooks)) and writes its own `pre-push`
 ([The pre-push hook](agent-clients.md#the-pre-push-hook)).
 
 The directories of the copy are `hooks/`, `rules/`, `profiles/`, `mutation/`, and `vale/` in `plugin-dir`, and the
-folder of each skill of `[install] skills` in each skills folder. The folder of another bundled skill is no directory
-of the copy, because a repository can keep a skill of the same name from another plugin, such as `review-diff` of
-ai-slop. Of two skills folders that lead to the same directory through a symbolic link, only the first counts, so that
-one file does not get two texts. `install-vendored-copy` writes each file of this version that differs, also an
+folder of each skill of `[install] skills` in each skills folder. The folder of another skill of the plugin is no
+directory of the copy, because a repository can keep a skill of the same name from another plugin, such as `review-diff`
+of ai-slop. Of two skills folders that lead to the same directory through a symbolic link, only the first counts, so
+that one file does not get two texts. `install-vendored-copy` writes each file of this version that differs, also an
 edited one, and deletes every other file in the directories of the copy. Git keeps the history of both. The command
 resolves each path before the first change, so a symbolic link out of the root stops it before it deletes a file. The
-files follow from `[install]` and the jar, so `Scanner`, `Weakening`, `CheckedFiles`, and the exempt changes of the
-push check take the copies from the same class without the command (`VendoredCopy`). The command notes each copy that
-Git ignores, with the rule that ignores it.
+files follow from `[install]` and the jar, so `Scanner`, `Weakening`, `CheckedFiles`, and the exempt changes of the push
+check take the copies from the same class without the command (`VendoredCopy`). The command notes each copy that Git
+ignores, with the rule that ignores it.
 
 `install-vendored-copy` cannot tell a file of the project from a file of an earlier copy, so `plugin-dir` must be a
 folder of its own. With `plugin-dir = ".claude"`, the command would delete the hook scripts of a project in
@@ -129,7 +129,7 @@ and they report each such file as `foreign-file`.
 lacks the executable bit, and `extra-file` for another file in a directory of the copy. In a fresh clone, a copy that
 Git ignores is missing, so the check fails there. Both commands report a problem of the layout as `unsafe-path` or
 `invalid-setting` and exit with 2, and `install-vendored-copy` notes `written-file`, `deleted-file`, and `ignored-copy`.
-It keeps the folder of a bundled skill outside `[install] skills` without a note.
+It keeps the folder of a skill of the plugin outside `[install] skills` without a note.
 
 ## Check the vendored copy
 
@@ -137,7 +137,7 @@ Add this step after `jdx/mise-action`, in a job in which mise installs `http:cod
 `install_args` or with `http:code-slop-cli` among them:
 
 ```yaml
-      # The skills, catalogs, and wrapper script of code-slop are the copy that code-slop install-vendored-copy wrote
+      # The skills, rule sets, and wrapper script of code-slop are the copy that code-slop install-vendored-copy wrote
       # with the version that mise.toml pins (docs/consumers/install.md of se-uhd/code-slop-skill).
       - name: Check the vendored copy of code-slop
         run: |

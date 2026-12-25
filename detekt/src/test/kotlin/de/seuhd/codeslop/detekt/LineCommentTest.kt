@@ -52,7 +52,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports an exemption comment outside a reference, and a group that ends with one`() {
+    fun `LineComment reports a suppression comment outside a reference, and a group that ends with one`() {
         val code =
             "// code-slop: allow repeats-production-text the message is the contract\nval a = 1\n\n" +
                 "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
@@ -62,7 +62,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts an exemption comment inside a reference to an ADR`() {
+    fun `LineComment accepts a suppression comment inside a reference to an ADR`() {
         val code =
             "// ADR-010 code-slop: allow boundary-from-production-constant the constant is the requirement\n" +
                 "val b = 2"
@@ -71,7 +71,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts a reference of two or three lines whose first line holds an exemption comment`() {
+    fun `LineComment accepts a reference of two or three lines whose first line holds a suppression comment`() {
         val code =
             "// ADR-010 code-slop: allow boundary-from-production-constant the constant\n// is the requirement\n" +
                 "val b = 2\n\n// ADR-010 code-slop: allow-file fixed-sleep the server\n// answers late\n" +
@@ -81,7 +81,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports a reference of four lines, with or without an exemption comment`() {
+    fun `LineComment reports a reference of four lines, with or without a suppression comment`() {
         val code =
             "// ADR-010 code-slop: allow fixed-sleep the server\n// answers\n// late\n// on purpose\nval a = 1\n\n" +
                 "// ADR-010 the server\n// answers\n// late\n// on purpose\nval b = 2"
@@ -90,7 +90,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports a reference of two lines without an exemption comment, and checks the ADR with one`() {
+    fun `LineComment reports a reference of two lines without a suppression comment, and checks the ADR with one`() {
         val code =
             "// ADR-010 the limit\n// The limit.\nval a = 1\n\n" +
                 "// ADR-099 code-slop: allow fixed-sleep the server\n// answers late\nval b = 2"

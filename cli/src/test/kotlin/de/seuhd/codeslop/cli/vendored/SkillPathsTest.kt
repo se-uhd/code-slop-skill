@@ -12,9 +12,9 @@ import java.nio.file.Path
 import kotlin.io.path.readText
 
 /**
- * Each skill finds its catalog, its wrapper script, and the files of other skills, both in the plugin and in a
+ * Each skill finds the plugin folder, its wrapper script, and the files of other skills, both in the plugin and in a
  * consumer. The consumer has the copy that `install-vendored-copy` writes, with the skills in the skills folder of
- * each client or in its own folder, and the rest of the plugin in `[install] plugin-dir`.
+ * each agentic coding tool or in its own folder, and the rest of the plugin in `[install] plugin-dir`.
  */
 class SkillPathsTest {
     @TempDir
@@ -45,19 +45,19 @@ class SkillPathsTest {
         CATALOG.find(text(skillDir))?.let { skillDir.resolve(it.groupValues[1]).normalize() }
 
     @Test
-    fun `each skill finds its catalog in the copy of a consumer and in the plugin`() {
+    fun `each skill finds the plugin folder in the copy of a consumer and in the plugin`() {
         val root = consumer()
         val readers = skills.filter { CATALOG.containsMatchIn(text(plugin.resolve("skills/$it"))) }
 
         assertThat(readers).contains("review-tests", "review-comments", "review-comments-diff", "review-repo")
         DIRS.flatMap { dir -> readers.map { dir to it } }.forEach { [dir, skill] ->
             assertThat(catalog(root.resolve("$dir/$skill")))
-                .describedAs("the catalog of %s in %s of a consumer", skill, dir)
+                .describedAs("the plugin folder that %s names in %s of a consumer", skill, dir)
                 .isEqualTo(root.resolve(InstallLayout.PLUGIN_DIR))
         }
         readers.forEach { skill ->
             assertThat(catalog(plugin.resolve("skills/$skill")))
-                .describedAs("the catalog of %s in the plugin", skill)
+                .describedAs("the plugin folder that %s names in the plugin", skill)
                 .isEqualTo(plugin)
         }
         assertThat(root.resolve("${InstallLayout.PLUGIN_DIR}/rules/tests.toml")).isRegularFile()
@@ -120,7 +120,7 @@ class SkillPathsTest {
     private companion object {
         val SKILL_WRAPPER_SCRIPT = Regex("""<skill-dir>/([^\s`"]*code-slop\.sh)""")
         val DIRS = listOf(".claude/skills", ".agents/skills", "tools/agent/skills")
-        val CATALOG = Regex("""the catalog is in `<skill-dir>/([^`]*)`""")
+        val CATALOG = Regex("""the plugin is in `<skill-dir>/([^`]*)`""")
         val SPAN = Regex("""`<skill-dir>/([^`]*)`""")
         val SIBLING = Regex("""<skill-dir>/\.\./([a-z0-9][a-z0-9-]*)""")
     }

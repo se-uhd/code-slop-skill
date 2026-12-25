@@ -8,7 +8,7 @@ import de.seuhd.codeslop.cli.config.Config
 /**
  * The queries that a repository adds in `[tests.queries]` of `code-slop.toml`, such as a test helper that finds the
  * posts with a given text. The table takes the keys `calls` and `present`, as `[queries]` in a profile does, and a
- * `reason`, because a query removes issues. A value of the wrong type, an invalid regular expression, or a query
+ * `reason`, because a query removes findings. A value of the wrong type, an invalid regular expression, or a query
  * without a reason fails the scan, and [de.seuhd.codeslop.cli.config.ConfigKeys] names a key that no reader takes.
  */
 object QuerySettings {

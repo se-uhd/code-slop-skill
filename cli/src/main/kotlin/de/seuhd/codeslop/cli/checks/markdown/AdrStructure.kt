@@ -17,7 +17,7 @@ class AdrStructure(
     private val template = AdrTemplate(template)
 
     /**
-     * Returns the issues of an ADR.
+     * Returns the findings of an ADR.
      *
      * @param path the path of the ADR, relative to the root of the repository
      * @param allAdrPaths the paths of all ADRs, which the links of a status must name
@@ -140,9 +140,9 @@ class AdrStructure(
                 ?.toBigInteger()
 
         /**
-         * Returns an issue of a folder of ADRs whose numbers skip a number from 1 to the highest, and one whose numbers
-         * name several ADRs. The message pads the numbers to the digits of the longest number in a file name. A number
-         * may have any count of digits, such as a timestamp.
+         * Returns a finding of a folder of ADRs whose numbers skip a number from 1 to the highest, and one whose
+         * numbers name several ADRs. The message pads the numbers to the digits of the longest number in a file name. A
+         * number may have any count of digits, such as a timestamp.
          */
         fun checkNumbering(adrPaths: Collection<String>): List<Issue> =
             adrPaths.groupBy { it.substringBeforeLast('/', "") }.toSortedMap().flatMap { [folder, paths] ->

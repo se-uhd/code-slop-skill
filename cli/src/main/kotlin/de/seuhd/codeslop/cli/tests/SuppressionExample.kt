@@ -29,13 +29,13 @@ class SuppressionExample(
             val rule = issues.firstOrNull { it.rule != Scanner.SUPPRESSION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {
-                    "If an issue is justified, write `$marker ${directive(it)}` on its line or on the line above. " +
+                    "If a finding is justified, write `$marker ${directive(it)}` on its line or on the line above. " +
                         "On the line above, the reason can continue on two more lines of the same comment."
                 },
                 (
                     "Correct each suppression comment that a row of the scan names to the form " +
-                        "`$marker ${directive()}`, with a rule ID of the catalog and a reason. Delete the comment if " +
-                        "it does not cover an issue."
+                        "`$marker ${directive()}`, with a rule ID of the rule sets and a reason. Delete the comment " +
+                        "if it does not cover a finding."
                 ).takeIf { issues.any { it.rule == Scanner.SUPPRESSION_COMMENT } }
             ).map { row(EXAMPLE, it) }
         }

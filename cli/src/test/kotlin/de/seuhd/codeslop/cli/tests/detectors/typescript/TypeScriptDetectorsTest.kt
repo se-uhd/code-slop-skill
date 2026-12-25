@@ -95,7 +95,7 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
-    fun `finds a timer that resolves the wait of the test, and reports a timer that acts as a candidate`() {
+    fun `finds a timer that resolves the wait of the test, and reports a timer that acts as a warning`() {
         val text =
             """
             await new Promise((resolve) => setTimeout(resolve, 100))

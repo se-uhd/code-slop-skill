@@ -3,8 +3,8 @@ package de.seuhd.codeslop.cli.catalog
 import de.seuhd.codeslop.cli.tests.Detector
 
 /**
- * Renders [PATH], the summary tables of the catalogs: for each catalog, a row per rule and variation with its rule ID,
- * its title, its detection, and the profiles of its detectors and the checks of `checked-by`.
+ * Renders [PATH], the summary tables of the rule sets: for each rule set, a row per rule and variation with its rule
+ * ID, its title, its detection, and the profiles of its detectors and the checks of `checked-by`.
  */
 class CatalogDocs(
     private val catalog: Catalog,
@@ -16,7 +16,7 @@ class CatalogDocs(
         mapOf(
             PATH to
                 buildString {
-                    appendLine("# The rules of the catalogs")
+                    appendLine("# The rules of the rule sets")
                     appendLine()
                     appendLine(GENERATED)
                     catalog.rules

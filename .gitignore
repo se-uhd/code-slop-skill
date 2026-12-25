@@ -12,8 +12,8 @@
 build/
 .kotlin/
 
-# The local state of an agent client below .claude/, such as settings.local.json and worktrees/. The client
-# configuration settings.json, which calls the hook commands, is committed.
+# The local state of an agentic coding tool below .claude/, such as settings.local.json and worktrees/. The hook
+# configuration settings.json, which calls the commands for the hooks, is committed.
 .claude/*
 !.claude/settings.json
 

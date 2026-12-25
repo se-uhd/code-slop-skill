@@ -81,7 +81,7 @@ class ToolchainScriptsTest {
     }
 
     @Test
-    fun `check-java-versions fails when mise or the Gradle daemon pins another Java major than the catalog`() {
+    fun `check-java-versions fails when mise or the Gradle daemon pins another Java major than the version catalog`() {
         javaPins(mise = "25", daemon = "25")
         val same = run("check-java-versions.sh")
         javaPins(mise = "21", daemon = "25")

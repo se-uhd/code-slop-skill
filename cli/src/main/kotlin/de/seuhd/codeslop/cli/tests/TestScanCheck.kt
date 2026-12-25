@@ -42,11 +42,11 @@ class TestScanCheck : Check {
                 notes = reported(result) + result.notes
             )
 
-        /** The reported issues, each as `path:line: [key] message`, and a row with the reason why they pass. */
+        /** The reported findings, each as `path:line: [key] message`, and a row with the reason why they pass. */
         fun reported(result: ScanResult): List<String> {
             if (result.reported.isEmpty()) return emptyList()
             val note =
-                "The issues of heuristic rules above do not fail the scan, ${result.reported.size} in all " +
+                "The findings of heuristic rules above do not fail the scan, ${result.reported.size} in all " +
                     "([tests] heuristics = \"${Scanner.REPORT}\")."
             return result.reported.map { it.toString() } + row(REPORTED_COUNT, note)
         }

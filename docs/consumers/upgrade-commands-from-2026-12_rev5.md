@@ -29,7 +29,7 @@ have no aliases:
 | `glossary` | the skill `write-repo-glossary` of ai-slop |
 | `glossary --check` | the skill `check-repo-glossary` of ai-slop |
 | `version` | `--version` |
-| `hook` | the hook commands of [Hook commands and client configurations](#hook-commands-and-client-configurations) |
+| `hook` | the commands for the hooks ([Commands and configurations of the hooks](#commands-and-configurations-of-the-hooks)) |
 
 Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comments --drafts`, `check-messages`,
 `check-text`, `writing`, `writing-rules`, `catalog`, `tropes`, `scan-tests --update-follows`, `mutation --targets`,
@@ -45,7 +45,7 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
 
   | Commands | Kinds |
   | --- | --- |
-  | the hook commands | `blocking-issues` |
+  | the commands for the hooks | `blocking-issues` |
   | the push guard | `no-verify-option`, `hooks-path-change`, `code-slop-folder-change` |
   | `check-markdown` | `missing-status`, `skipped-adr-number`, `duplicate-adr-number` |
   | `check-comments` | `comment-that-is-not-a-reference`, `long-comment-line` |
@@ -59,7 +59,7 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
   `test-that-passes-with-every-mutant` or `unknown-mutant-killing-tests`, and `surviving-mutant`.
 - `write-review-record` prints `[record-id] <ID>`.
 
-## Hook commands and client configurations
+## Commands and configurations of the hooks
 
 - Delete the launcher `code-slop-hook.sh`, the pi extension, and every hook group of `.claude/settings.json` and
   `.codex/hooks.json` that calls `code-slop-hook.sh`, with or without `--session`. With such a group left, Claude Code
@@ -69,9 +69,10 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
 - The end of a turn no longer names unpushed commits, pushes without a review record, or a change of the push hooks,
   which the launcher of 2026-12_rev5 named. The push guard and the `pre-push` hook protect a push, and a push that
   skips the hook goes unreported ([ADR 015](../adr/015-refusals-that-protect-the-push-check.md)).
-- Call the hook commands from the client configurations, one line per hook that reads the event with jq, with the
-  arguments and the handling of the exit codes in [Hook commands](agent-clients.md#hook-commands) and
-  [Call the commands from an agent client](agent-clients.md#call-the-commands-from-an-agent-client).
+- Call the commands for the hooks from the hook configurations, with one hook command per hook that reads the event with
+  jq, and with the arguments and the handling of the exit codes in
+  [Commands for the hooks](agent-clients.md#commands-for-the-hooks) and
+  [Call the commands from an agentic coding tool](agent-clients.md#call-the-commands-from-an-agentic-coding-tool).
 
 ## Git hooks and commit checks
 
@@ -103,7 +104,7 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
    `profiles/` with every profile, `mutation/`, `vale/`, and a `.gitattributes`. In a skills folder, it writes and
    deletes only in the folders of the skills of `[install] skills`. It keeps the folder of another code-slop skill,
    such as a skill of another plugin with the same name.
-3. Call the wrapper script `<plugin-dir>/hooks/run-code-slop.sh` in the client lines, the Git hooks, the build, CI,
+3. Call the wrapper script `<plugin-dir>/hooks/run-code-slop.sh` in the hook commands, the Git hooks, the build, CI,
    and the scripts, and run `check-vendored-copy` through it in place of `vendor --check`.
 4. With `[review] required = true`, the repository writes its own Git hook `pre-push` in `[hook] git-hooks-path`, an
    executable file with the lines `#!/bin/sh` and `exec sh <plugin-dir>/hooks/pre-push "$@"`, and deletes the hook
@@ -127,12 +128,12 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
 - This release ignores a review record of 2026-12_rev5, which holds `run`, `witnessed`, `client`, `session`,
   `subagents`, `cost`, or `findings`, with a note. Move these records away, and review their commits again (step 7 of
   [Update a consumer](../release.md#update-a-consumer)).
-- A new record holds its issues under the key `issues` of `record.json` in place of `findings` and leaves out the other
-  keys of that list, so 2026-12_rev5 counts it as changed.
+- A new record holds its findings under the key `issues` of `record.json` in place of `findings` and leaves out the
+  other keys of that list, so 2026-12_rev5 counts it as changed.
 - `--type` and the plan line `type:` replace `--kind` and `kind:`, and the review type `follow-up` replaces `verify`.
-- `show-review-plan` prints the line `categories:` in place of `areas:`, with `tests` for the test catalog. A report
-  has the lines `Categories:` and `Verdict:` in place of `Areas:`, and it numbers its issues `I<n>` in place of `F<n>`,
-  because `write-review-record` reads no heading `### F<n>.`.
+- `show-review-plan` prints the line `categories:` in place of `areas:`, with `tests` for the test rule set. A report
+  has the lines `Categories:` and `Verdict:` in place of `Areas:`, and it numbers its findings `I<n>` in place of
+  `F<n>`, because `write-review-record` reads no heading `### F<n>.`.
 - The rule categories `security`, `maintainability`, and `root-cause` replace `safety-and-security`,
   `maintainability-and-readability`, and `fixes-at-the-root-cause`.
 - Rename the skills in `[install] skills` and in the slash commands, and add each skill that the repository uses:
@@ -148,9 +149,9 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
   | `glossary --check` | `check-repo-glossary` of ai-slop |
 
 - Drop `--disprovers` from the calls of `review-repo` and `review-diff`, which start one critic per batch of at most 20
-  issues.
+  findings.
 - Delete each call of `review-record --accepted` and `review-record --fixed`, which have no successor. A follow-up, or
-  a full review with `--previous`, accepts an issue in its own record when the verifier confirms the reason, and a
+  a full review with `--previous`, accepts a finding in its own record when the verifier confirms the reason, and a
   maintainer who accepts a risk that the verifier does not confirm pushes from a terminal with `git push --no-verify`.
 - A follow-up covers fewer than `[review] short-lines` changed lines, and a larger rework needs
   `review-diff --previous <record>`.
@@ -159,12 +160,12 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
 
 - The jars target Java 25, and the wrapper script needs Java 25 or later. Move the Java pin of the repository, and of
   the Gradle that loads the detekt jar, to Java 25.
-- The library `code-slop-models`, the catalog `models`, and the skills `statechart` and `domain-model` moved to
+- The library `code-slop-models`, the rule set `models`, and the skills `statechart` and `domain-model` moved to
   [model-diagram-review-skill](https://github.com/se-uhd/model-diagram-review-skill), which has releases of its own.
   Delete `statechart` and `domain-model` from `[install] skills`, and install the plugin `model-diagram-review`. In a
   repository without a plugin system, run `scripts/install-skills.sh <project root> <skills folder>...` of a checkout
   of model-diagram-review-skill at a release tag, which copies the skills `write-statecharts` and `write-domain-model`
-  and their catalog. A skill folder copied alone does not find the catalog. Move the keys of a table `[models]` of the
+  and their rule set. A skill folder copied alone does not find the rule set. Move the keys of a table `[models]` of the
   configuration file, such as `tla` and `statecharts`, to the top level of `model-diagram-review.toml`, before any
   table, as the README of model-diagram-review-skill shows, because code-slop fails on the table
   ([ADR 025](../adr/025-no-code-for-an-earlier-release.md)).

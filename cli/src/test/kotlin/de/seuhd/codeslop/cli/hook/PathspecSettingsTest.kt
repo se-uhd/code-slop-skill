@@ -28,7 +28,7 @@ class PathspecSettingsTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"])
-    fun `check-files keeps the issues on the changed lines and skips an ignored file under another pathspec setting`(
+    fun `check-files keeps the findings on the changed lines and skips an ignored file under another pathspec setting`(
         variable: String
     ) {
         val repository = Repository(work.resolve("repo"))

@@ -3,15 +3,16 @@
 Maintainer guidance for code-slop. The plugin catches tests that cannot fail and tests coupled to implementation
 details, and it checks Markdown files and comments in the repositories that use it. The design is in
 `docs/design.md`, the terms are in `GLOSSARY.md`, the decisions are in `docs/adr/`, and the open work is in
-`docs/roadmap.md`.
+`docs/roadmap.md`. The section "Shared vocabulary" of `GLOSSARY.md` is a copy from ai-slop-skill. Change a term of it
+there first, and then copy the section without a change (ADR 020).
 
 ## Build
 
 - `mise install` installs the exact versions of Java, Gradle, TLC, jq, and git-sumi that `mise.toml` pins, and enables
   the Git hooks in `.githooks/`. Outside CI, it also builds the jar of the checkout into `cli/build/libs`, which the
-  Git hooks and the client configurations of this repository run. mise reports a failed build only as a warning, so
+  Git hooks and the hook configurations of this repository run. mise reports a failed build only as a warning, so
   run `gradle :cli:shadowJar` when a hook prints a note about a missing jar. Without the jar, every command exits 2, and
-  the client configurations let the call run. A version must never be a prefix such as `9.9`.
+  the hook configurations let the call run. A version must never be a prefix such as `9.9`.
   `gradle/wrapper/gradle-wrapper.properties` must name the same Gradle version for IntelliJ and Qodana
   (`scripts/check-tool-version-pins.sh`). As an agent, run `git config core.hooksPath .githooks` before your first
   commit unless `git config core.hooksPath` already prints `.githooks`. No test checks the `[hooks] postinstall` of
@@ -66,7 +67,7 @@ details, and it checks Markdown files and comments in the repositories that use 
 
 The rules must stay separate from their implementations (ADR 004), and each layer must meet these requirements:
 
-- A rule in `plugins/code-slop/rules/<catalog>.toml` does not contain the name of a language, a framework, or a
+- A rule in `plugins/code-slop/rules/<rule set>.toml` does not contain the name of a language, a framework, or a
   tool.
 - A profile in `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule that has a detector with
   a bad and a good example. It lists the deterministic rules without a detector that do not apply in it, each with a
@@ -105,8 +106,8 @@ The rules must stay separate from their implementations (ADR 004), and each laye
   limits. A line comment must be an `// ADR-NNN` reference or `// External: <url> <reason>`. A reference must name the
   record that states the rule of the comment. Without such a record, add one, or delete the comment.
 - Every check, every detector, and every command must have tests. The test of a command must call it with its
-  arguments and assert its exit code and each issue or refusal by its kind and its place (ADR 017), where the kind
-  of an issue of a detector is its rule ID. The tests must pass `scan-tests`, and a test should assert what a message
+  arguments and assert its exit code and each finding or refusal by its kind and its place (ADR 017), where the kind
+  of a finding of a detector is its rule ID. The tests must pass `scan-tests`, and a test should assert what a message
   means, such as a kind and a line, not its wording.
 - The changelog must list every change under `[Unreleased]` until a release.
 

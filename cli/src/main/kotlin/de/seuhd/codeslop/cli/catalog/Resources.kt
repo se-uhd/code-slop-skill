@@ -9,7 +9,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.walk
 
 /**
- * The data files of the plugin, such as the catalogs under `rules/` and the profiles under `profiles/`. The jar holds
+ * The data files of the plugin, such as the rule sets under `rules/` and the profiles under `profiles/`. The jar holds
  * them under `code-slop/`, and a check of this repository reads them from `plugins/code-slop/` instead.
  */
 class Resources(

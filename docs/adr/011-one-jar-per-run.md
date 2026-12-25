@@ -19,9 +19,9 @@ Accepted
 
 In a checkout of code-slop, `CODE_SLOP_JAR` names the folder `cli/build/libs`, and `gradle :cli:shadowJar` moves a new
 jar onto the path of the old one there. The Git hook `post-commit` and the `postinstall` hook of `mise.toml` run this
-build, while a hook of a client or a Git hook can run the old jar. The JVM keeps the file of its classes open, so the
-classes of a run stay those of the old jar. A run also reads resources by path: the catalogs and profiles below
-`code-slop/` and the service lists of `META-INF/services`, which name the detectors and adapters of
+build, while a hook of an agentic coding tool or a Git hook can run the old jar. The JVM keeps the file of its classes
+open, so the classes of a run stay those of the old jar. A run also reads resources by path: the rule sets and profiles
+below `code-slop/` and the service lists of `META-INF/services`, which name the detectors and adapters of
 [ADR 004](004-layers-of-the-catalog.md).
 
 The class loader opens the jar by path at the first read of a resource and takes every later resource from that file,
@@ -42,7 +42,7 @@ the service list of the new jar and failed to load a class that the list named.
   constant, and a loader of services in place of `ServiceLoader`, and it turns a build during a hook into a failed
   hook.
 * Read all resources at the start of a run. A build can still replace the jar between the start of the JVM and the
-  first read, and every run pays for catalogs that it does not need.
+  first read, and every run pays for rule sets that it does not need.
 * Start the jar through a hard link of its own. After a move, the link still points to the old file, so the classes
   and the resources of a run come from one file.
 
@@ -51,7 +51,7 @@ the service list of the new jar and failed to load a class that the list named.
 The fourth option, because it is the only one that gives a run the classes and the data of one jar, and it leaves the
 code of the CLI as it is. The wrapper script `run-code-slop.sh` starts a jar from a `CODE_SLOP_JAR` folder through a
 hard link `.code-slop-run-<pid>.jar` next to it, and it removes the link at its exit, also on a signal. The CLI keeps
-`ServiceLoader` and its readers of the catalogs.
+`ServiceLoader` and its readers of the rule sets.
 
 ## Consequences
 
@@ -69,7 +69,7 @@ hard link `.code-slop-run-<pid>.jar` next to it, and it removes the link at its 
 * Before the move, `installJar` checks each entry of the jar against the checksum that the central directory records
   for it. Two builds of one checkout can write the Shadow jar at the same time and leave the central directory of one
   build with the entries of the other, and a check of the central directory alone does not find such a jar.
-* The hooks of the clients, `post-commit`, and the skills start the jar through the wrapper script, so their runs have
-  this protection. In a vendored copy, the wrapper script is `<plugin-dir>/hooks/run-code-slop.sh`.
+* The hooks of the agentic coding tools, `post-commit`, and the skills start the jar through the wrapper script, so
+  their runs have this protection. In a vendored copy, the wrapper script is `<plugin-dir>/hooks/run-code-slop.sh`.
 * A command that runs the jar by its path must run while no build replaces the jar, as the step of
   `.github/workflows/run-build.yml` that runs `check-baseline` after the build does.

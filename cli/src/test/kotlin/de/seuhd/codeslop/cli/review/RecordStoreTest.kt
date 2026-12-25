@@ -87,7 +87,7 @@ class RecordStoreTest {
     }
 
     @Test
-    fun `leaves out a record whose issues were edited in its record json`() {
+    fun `leaves out a record whose findings were edited in its record json`() {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = reviews.report("full", "I1 major src/app.sh:1 open")
         val id = checkNotNull(reviews.record("$head^", head, report = report).id)
@@ -103,7 +103,7 @@ class RecordStoreTest {
     }
 
     @Test
-    fun `reads back the places of an issue whose Files line has code in a code span`() {
+    fun `reads back the places of a finding whose Files line has code in a code span`() {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = Path.of(reviews.report("full", "I1 major src/app.sh:1 open"))
         Files.writeString(report, Files.readString(report).replace("`src/app.sh:1`", "`src/app.sh:1`, `$CODE`"))

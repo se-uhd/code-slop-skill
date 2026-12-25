@@ -38,15 +38,15 @@ each machine, and the reason for a declined tool stays in the configuration file
 
 * `suggest-tools` prints one row per tool that a profile names, that applies, and that the repository neither runs nor
   declines, and exits with 0. An entry of `[tools] declined` without a reason that holds a letter, or with a tool that
-  no profile names, is an issue with exit code 1.
+  no profile names, is a finding with exit code 1.
 * The field `configured` of a `[[native]]` lists the files, and optionally a pattern of their content, that show that a
   repository runs the tool. The field `one-of` names a group of tools of which a repository runs one, such as
   markdownlint-cli2 and PyMarkdown. A profile of the kind `tools` names tools for the files that its field `files`
   matches, such as `profiles/markdown/linters` with Vale for the word limits of Markdown files.
-* The check of the catalogs, which `CatalogCheckoutTest` runs in `gradle test`, refuses a `[[native]]` without the name
-  of its tool. It also refuses a variation that the field `variations` of a `[[native]]` names while a detector of
-  code-slop in the same profile still reports it. A `[[native]]` whose field `covers` names a rule ID, and whose field
-  `variations` names the variation where several variations report that rule ID, leaves that deterministic variation
-  to its tool in the check of each test profile ([ADR 004](004-layers-of-the-catalog.md)).
+* The check of the rule sets and the profiles, which `CatalogCheckoutTest` runs in `gradle test`, refuses a `[[native]]`
+  without the name of its tool. It also refuses a variation that the field `variations` of a `[[native]]` names while a
+  detector of code-slop in the same profile still reports it. A `[[native]]` whose field `covers` names a rule ID, and
+  whose field `variations` names the variation where several variations report that rule ID, leaves that deterministic
+  variation to its tool in the check of each test profile ([ADR 004](004-layers-of-the-catalog.md)).
 * The hooks do not run the command, because the tools of a repository do not change with an edit.
   `install-vendored-copy` does not run it either, so a repository runs `suggest-tools` on its own.

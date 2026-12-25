@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Catalog check cases that involve more than one detector, profile, language, or document. */
+/** Cases of the check of the rule sets that involve more than one detector, profile, language, or document. */
 class CatalogCheckEdgesTest {
     @TempDir
     lateinit var plugin: Path

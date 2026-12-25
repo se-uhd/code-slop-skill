@@ -48,7 +48,7 @@ jar already holds the parser.
 
 ## Consequences
 
-* A repository can get an issue of `check-markdown` that a misread code block hid before.
+* A repository can get a finding of `check-markdown` that a misread code block hid before.
 * A reference of a comment to a heading with a link or with emphasis in `_` now needs the anchor of GitHub.
 * `AdrStructure` still finds the headings, the bullets, and the HTML comments of an ADR by the start of a line, so it
   does not read a heading that is underlined with `=` or `-`.

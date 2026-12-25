@@ -37,7 +37,7 @@ class ReviewConfig private constructor(
 
     /**
      * The stricter rules of this table and [other]. A review is required when either table requires it. Each limit
-     * takes the lower value, and only the remotes and exemptions in both tables apply. A push does not read
+     * takes the lower value, and only the remotes and exempt paths in both tables apply. A push does not read
      * [instructions], so they stay those of this table.
      */
     fun stricter(other: ReviewConfig): ReviewConfig =

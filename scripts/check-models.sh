@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs TLC on the TLA+ models in cli/src/test/tla, once per configuration, with 0, 1, and 3 possible issues.
+# Runs TLC on the TLA+ models in cli/src/test/tla, once per configuration, with 0, 1, and 3 possible findings.
 # CheckChangedFiles.tla models the protocol of check-changed-files (ADR 003). TLC is the jar of http:tla2tools in
 # mise.toml, or the file that TLA2TOOLS names. TLC writes its states to a temporary directory. Exit code 0 means that
 # every invariant and property holds.

@@ -109,7 +109,7 @@ class LooseningTest {
     }
 
     @Test
-    fun `finds the heuristic rules reported, the exemption form loosened, and the hooks turned off`() {
+    fun `finds the heuristic rules reported, the form of suppression comments loosened, and the hooks turned off`() {
         val base = "[suppressions]\nafter = ['ADR-\\d{3} ']\n[hook]\nstop = true\n"
         val current = "[tests]\nheuristics = \"report\"\n[hook]\ntests = false\nstop = false\n"
 

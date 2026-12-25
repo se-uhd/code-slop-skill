@@ -17,7 +17,7 @@ data class Node(
 }
 
 /**
- * An issue of a review record with its status [state], which the report of a later review with `--previous` sets, also
+ * A finding of a review record with its status [state], which the report of a later review with `--previous` sets, also
  * to `accepted` when the verifier confirms the reason for the risk acceptance.
  */
 data class RecordIssue(
@@ -27,7 +27,7 @@ data class RecordIssue(
     val places: List<Place>,
     val state: String
 ) {
-    /** Whether the issue stops a push, which it does while it is open or closed in part. */
+    /** Whether the finding stops a push, which it does while it is open or closed in part. */
     val open: Boolean get() = state != ReportIssues.CLOSED && state != ReportIssues.ACCEPTED
 
     fun json(): Map<String, Any?> =
@@ -62,7 +62,7 @@ data class RecordIssue(
 
 /**
  * The record of a review (ADR 027): its [kind], the [base] and the [head] of the reviewed change, the hash of its
- * [report], and the status of each issue. With [previous], the base is that of the previous record, so the record
+ * [report], and the status of each finding. With [previous], the base is that of the previous record, so the record
  * covers the change from there. For a review of the working tree, the head is the tree of the tracked and staged files,
  * and [untracked] holds the other files. [json] gives the fields that the hash of the record covers.
  */

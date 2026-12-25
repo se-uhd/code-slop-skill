@@ -23,15 +23,15 @@ are the paths in `[install]`, the baseline of `scan-tests`, the file that
 itself, so every command refuses a configuration that links out of the repository. `check-comments` resolves the
 document that a comment names as a reference in the same way.
 
-The hook commands read the configuration of HEAD instead and follow a committed link only to a file in the same commit.
-`Config.committed` reads a committed configuration with one reader, `Config.committedTexts`, which lists the
-configuration files of the commit with one `git ls-tree` and reads each blob with `git cat-file`. The hook commands run
-these Git calls with `GIT_NO_LAZY_FETCH=1`: the configuration of HEAD and the configurations of the upstream commit and
-of the default branches (`ReviewRequirement`). These reads take only the objects in the clone, and for them, a file that
-Git cannot read or that is not TOML counts as one that requires review records ([Push guard](../reviews/push-guard.md)).
-`BaselineGuard.at` and `BaselineGuard.check`, the note of `check-changed-files` on a changed configuration
-(`Config.uncommitted`), and the other commands of the CLI read a committed configuration with the default reader, so in
-a partial clone that lacks its blob, Git fetches it.
+The commands for the hooks read the configuration of HEAD instead and follow a committed link only to a file in the same
+commit. `Config.committed` reads a committed configuration with one reader, `Config.committedTexts`, which lists the
+configuration files of the commit with one `git ls-tree` and reads each blob with `git cat-file`. The commands for the
+hooks run these Git calls with `GIT_NO_LAZY_FETCH=1`: the configuration of HEAD and the configurations of the upstream
+commit and of the default branches (`ReviewRequirement`). These reads take only the objects in the clone, and for them,
+a file that Git cannot read or that is not TOML counts as one that requires review records
+([Push guard](../reviews/push-guard.md)). `BaselineGuard.at` and `BaselineGuard.check`, the note of
+`check-changed-files` on a changed configuration (`Config.uncommitted`), and the other commands of the CLI read a
+committed configuration with the default reader, so in a partial clone that lacks its blob, Git fetches it.
 
 `RepositoryPaths` refuses an absolute path, an empty, `.`, or `..` segment, and a symbolic link that leads out of the
 root. `install-vendored-copy` writes through a symbolic link that stays inside the root, and it deletes such a link in a
@@ -86,8 +86,8 @@ folder below the root, and passes the path of a report to `check-files`.
 
 `--session <id>` names the file `session-<hash>.json` in `<git-common-dir>/code-slop/`, which all worktrees of the
 repository share. The hash is the SHA-256 of the ID, so every ID gives a file name of the same length. The file holds
-the hashes of the issues without a line that `check-files` reported (`reported`), the hashes of the issues of the last
-block of `check-changed-files` (`blocked`), and the paths of the new Markdown files that a block named (`named`). The
-lock file `session.lock` serializes parallel calls, and a call deletes the file of a state without values. A user may
-delete the files `session-*.json` at any time ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)), but
-not the review records in the same folder.
+the hashes of the findings without a line that `check-files` reported (`reported`), the hashes of the findings of the
+last block of `check-changed-files` (`blocked`), and the paths of the new Markdown files that a block named (`named`).
+The lock file `session.lock` serializes parallel calls, and a call deletes the file of a state without values. A user
+may delete the files `session-*.json` at any time ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)),
+but not the review records in the same folder.

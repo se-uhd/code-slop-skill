@@ -9,7 +9,7 @@ import de.seuhd.codeslop.cli.config.ConfigKeys
 import de.seuhd.codeslop.cli.tests.detectors.common.AssertedTexts
 
 /**
- * The configuration keys that remove issues: the entries of `[tests] exclude`, a rule that `[rules]` turns off, an
+ * The configuration keys that remove findings: the entries of `[tests] exclude`, a rule that `[rules]` turns off, an
  * `exclude` of `[rules.<id>]` that narrows a rule, a `min-words` that raises its minimum, and the queries in
  * `[tests.queries]`. Each of these decisions needs a reason, which a full scan prints in the [notes]. The [issues] fail
  * a scan for a decision without a reason, for a key of `[tests]`, `[rules]`, or `[suppressions]` that no reader takes
@@ -82,7 +82,7 @@ class Decisions(
         // ADR-025 the tables that scan-tests reads, which the configuration of a commit holds as it is
         private val TABLES = listOf("tests", RuleSwitches.RULES, "suppressions")
 
-        /** The kind of the row of a setting that removes issues and has no reason. */
+        /** The kind of the row of a setting that removes findings and has no reason. */
         const val WITHOUT_REASON = "setting-without-reason"
         private const val EXCLUSION_WITHOUT_REASON = "exclusion-without-reason"
         private const val EXCLUSION = "exclusion"

@@ -1,6 +1,6 @@
 ---
 name: review-diff
-description: Review the changed lines of one change, and the code that depends on them, adversarially for defects in functional correctness, robustness, security, the tests, maintainability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause. The change is the diff from the merge base with the default branch to the working tree, a commit range, or a pull request or merge request by number. Use when the user asks to review, break, or audit a change, a branch, a commit range, a PR, or an MR adversarially, asks for the bugs in a change, asks what a change breaks, or wants a critical review before a merge or a push. Chooses a full or a short review by the size of the change and the reviewers by its files, lets critics try to disprove each issue, writes `build/code-slop/review-diff.md`, and records the review for the push check. For the rework after such a review, use review-rework, and for the whole repository, review-repo.
+description: Review the changed lines of one change, and the code that depends on them, adversarially for defects in functional correctness, robustness, security, the tests, maintainability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause. The change is the diff from the merge base with the default branch to the working tree, a commit range, or a pull request or merge request by number. Use when the user asks to review, break, or audit a change, a branch, a commit range, a PR, or an MR adversarially, asks for the bugs in a change, asks what a change breaks, or wants a critical review before a merge or a push. Chooses a full or a short review by the size of the change and the reviewers by its files, lets critics try to disprove each finding, writes `build/code-slop/review-diff.md`, and records the review for the push check. For the rework after such a review, use review-rework, and for the whole repository, review-repo.
 license: MIT
 metadata:
   version: "2026-12_rev7"
@@ -10,14 +10,14 @@ metadata:
 # Adversarial review of a change
 
 This skill reviews one change the way `review-repo` reviews a repository. Independent reviewers, each with the
-rule categories whose evidence it produces, look for defects, critics try to disprove each issue, and the report
-lists the issues that survive. The scope is the changed lines, the code that they call, and the code that calls
+rule categories whose evidence it produces, look for defects, critics try to disprove each finding, and the report
+lists the findings that survive. The scope is the changed lines, the code that they call, and the code that calls
 them. The reviewers also ask what the change breaks in the code that depends on it. The size of the change sets the
 review type, and the changed files set its reviewers. After a rework, the skill `review-rework` checks the fixes in
 a follow-up, or this skill in a full review with `--previous`. The last step writes a review record, which the push
 check (`code-slop check-push`) reads.
 
-## Client and paths
+## Paths
 
 `<skill-dir>` is the directory of this `SKILL.md`, and `<review-dir>` is `<skill-dir>/../review-repo`. Read
 `<review-dir>/SKILL.md` first. Its paths, its section "Rules of the review", and its section "Without subagents" apply
@@ -42,7 +42,7 @@ here unchanged, and so do `<review-dir>/references/briefs.md` and `<review-dir>/
 - `--pr <n>`: a pull request, read with `gh pr view <n> --json number,title,body,url,baseRefOid,headRefOid` and
   `gh pr diff <n>`. `--mr <n>`: a merge request, read with `glab mr view <n> --output json` and `glab mr diff <n>`.
 - `--full`: a full review, even for a change below the limit of a short review.
-- `--previous <record id>`: a full review from the head of a review record, which also checks the open issues of the
+- `--previous <record id>`: a full review from the head of a review record, which also checks the open findings of the
   record as a follow-up does, so that its own record carries them with their new status. A rework of
   `[review] short-lines` changed lines or more needs it, because `write-review-record` refuses a follow-up of that size.
 - `--report <path>`, as in `review-repo`.
@@ -61,8 +61,8 @@ The review type determines the subagents. `[review]` is a table in the code-slop
 
 | Review type | When | Subagents |
 | --- | --- | --- |
-| `full` | By default, with `--full`, and with `--previous` | Each reviewer of step 4 of `review-repo` that the changed files need, and one critic per batch of at most 20 issues (step 6 of `review-repo`), at least one, and with `--previous` one verifier (step 5) |
-| `short` | The changed lines are fewer than `[review] short-lines`, 100 by default | One reviewer for all rule categories of the changed files, and one critic per batch of at most 20 issues, at least one |
+| `full` | By default, with `--full`, and with `--previous` | Each reviewer of step 4 of `review-repo` that the changed files need, and one critic per batch of at most 20 findings (step 6 of `review-repo`), at least one, and with `--previous` one verifier (step 5) |
+| `short` | The changed lines are fewer than `[review] short-lines`, 100 by default | One reviewer for all rule categories of the changed files, and one critic per batch of at most 20 findings, at least one |
 
 The changed lines are the added and the deleted lines in the files that need a rule category, including the untracked
 files of the working tree, and a binary file has none. The `lines:` line of the plan of step 1 gives their number, and
@@ -75,7 +75,7 @@ them their rule categories, among them `root-cause`, which each reviewer holds. 
 document or code: a `Dockerfile` or `Containerfile` with an extension, and a `.txt` file of pip, by its name or below a
 folder `requirements`. They need the reviewers of the configuration row and of the row of their extension or folder. The
 `categories:` line of the plan lists the rule categories of these reviewers as `write-review-record` counts them, with
-`tests` for the test catalog. The review must start each reviewer that holds a rule category of that line other than
+`tests` for the test rule set. The review must start each reviewer that holds a rule category of that line other than
 `root-cause`, which every reviewer holds, and a mechanical change that needs fewer reviewers gets fewer.
 
 | Changed file | Reviewers |
@@ -115,7 +115,7 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    compares the tree with this target.
 
    With `--previous`, find the folder of the record below `$(git rev-parse --git-common-dir)/code-slop/reviews/`. It
-   holds the record, with the status of each issue, and a copy of its report, with the evidence.
+   holds the record, with the status of each finding, and a copy of its report, with the evidence.
 
 2. **Review type and reviewers.** Choose the review type as in "Review types", and take the rule categories from the
    `categories:` line of the plan. The reviewers are those of step 4 of `review-repo` that hold one of these
@@ -139,7 +139,7 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    git -C "$scratch/base" diff "$ref" HEAD >"$scratch/change.diff"
    ```
 
-   Write each issue that the record lists as open or closed in part to `<scratch>/previous.md`, word for word, with
+   Write each finding that the record lists as open or closed in part to `<scratch>/previous.md`, word for word, with
    its evidence.
 
 4. **Deterministic checks.** Run the commands of step 3 of `review-repo` on the change, in the copy. Run
@@ -154,7 +154,7 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    of the section "Addition to the brief of a reviewer of a change" in `<skill-dir>/references/briefs.md` to each
    brief, with the claims of the change and the places that the author is unsure about. Add the text of the section
    "Addition for the reviewer of the tests of a change" in that file only to the brief of a reviewer that holds the
-   test catalog. Add the text of "Addition for the reviewer of maintainability, architecture, and documentation"
+   test rule set. Add the text of "Addition for the reviewer of maintainability, architecture, and documentation"
    only to the brief of a reviewer that holds the rule category `documentation`.
 
    With `--previous`, also start one verifier together with the reviewers, with the brief in the section "Brief of
@@ -166,13 +166,13 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    check the verdicts of the verifier, as in a follow-up.
 
 7. **Report.** Do step 7 of `review-repo`, with the path of the report of step 3 and with section 8, "Outside
-   the diff". With `--previous`, section 3 of the report must list each issue of the record with the status of the
-   verdict of the verifier, and then the new issues, numbered after the highest ID of the record. A new issue with
-   the cause and the place of an issue of the record is that issue, with the status `open`.
+   the diff". With `--previous`, section 3 of the report must list each finding of the record with the status of the
+   verdict of the verifier, and then the new findings, numbered after the highest ID of the record. A new finding with
+   the cause and the place of a finding of the record is that finding, with the status `open`.
 
 8. **Record.** In the repository, run the command below, where `$report` is the path of the report. Use
    `--head worktree` for a review of the working tree. With `--previous`, add `--previous <record id>` to the command,
-   so that the record takes the status of each issue of the record from the report.
+   so that the record takes the status of each finding of the record from the report.
 
    ```sh
    CODE_SLOP_ROOT="$root" sh <skill-dir>/../../hooks/run-code-slop.sh write-review-record --root "$root" \
@@ -188,12 +188,12 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    in the repository.
 
 9. **Answer.** Do step 8 of `review-repo`, and give the review type and the record ID, or the reason why no record
-   exists. For each issue that is open or closed in part, name the next step: Fix it and run the skill `review-rework`
-   with the record ID, or give that follow-up the reason to accept it. With `--previous`, an issue with the status
-   `accepted` no longer stops a push, because the verifier confirmed its reason. An issue whose reason the verifier
+   exists. For each finding that is open or closed in part, name the next step: Fix it and run the skill `review-rework`
+   with the record ID, or give that follow-up the reason to accept it. With `--previous`, a finding with the status
+   `accepted` no longer stops a push, because the verifier confirmed its reason. A finding whose reason the verifier
    does not confirm stays open, and only the maintainer can push the change, from a terminal with
    `git push --no-verify`. Tell the user so, and never push that way yourself. Suggest the skill `review-tests-diff`
    when the change has tests that the reviewers did not judge. Suggest the skill `review-diff` of ai-slop when the
    change has text that a person reads, such as a message of the code, a help text, or a document. Suggest the skill
    `review-documents` when the change adds entries to a record of events, such as a test log or a file of review
-   issues.
+   findings.

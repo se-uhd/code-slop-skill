@@ -16,10 +16,10 @@ import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * The vendored copy of code-slop [version] in the repository at [root], for the contributors who install no plugin
- * (ADR 001): the bundled plugin without its skills in `[install] plugin-dir`, and each skill of `[install] skills` in
- * each folder of `[install] skills-dir`. [write] writes the [files] and deletes each other file in the [directories],
- * and [check] reports each difference without a write. Without the [wrapper] of an earlier copy, both refuse a
- * `plugin-dir` that holds other files in these directories.
+ * (ADR 001): the plugin in the jar without its skills in `[install] plugin-dir`, and each skill of `[install] skills`
+ * in each folder of `[install] skills-dir`. [write] writes the [files] and deletes each other file in the
+ * [directories], and [check] reports each difference without a write. Without the [wrapper] of an earlier copy, both
+ * refuse a `plugin-dir` that holds other files in these directories.
  */
 class VendoredCopy(
     private val root: Path,
@@ -248,7 +248,7 @@ class VendoredCopy(
                 "git add --force."
         private const val MISSING_PLUGIN_DIR = "[install] plugin-dir is missing. $OWN_FOLDER"
         private const val MISSING_SKILLS_DIR =
-            "[install] skills-dir is missing. Name the list of folders from which the agent clients of the " +
+            "[install] skills-dir is missing. Name the list of folders from which the agentic coding tools of the " +
                 "repository read skills, or set [install] skills = []."
 
         /** The skills whose files each skill reads when it runs, so that the copy holds them only together. */

@@ -14,9 +14,9 @@ import java.nio.file.Path
 import kotlin.io.path.readText
 
 /**
- * The catalog check of a checkout of code-slop-skill with the detectors and adapters of the jar, and the documents that
- * `gradle :cli:writeCatalogDocuments` writes. A general rule must not name a repository that uses code-slop or that it
- * was measured on (ADR 004).
+ * The check of the rule sets of a checkout of code-slop-skill with the detectors and adapters of the jar, and the
+ * documents that `gradle :cli:writeCatalogDocuments` writes. A general rule must not name a repository that uses
+ * code-slop or that it was measured on (ADR 004).
  */
 class CatalogCheckoutTest {
     @TempDir
@@ -48,7 +48,7 @@ class CatalogCheckoutTest {
     }
 
     @Test
-    fun `passes the catalog check of this checkout`() {
+    fun `passes the check of the rule sets of this checkout`() {
         val checkout = Path.of(System.getProperty("user.dir")).parent
 
         assertThat(check(checkout, REPOSITORIES).issues).isEmpty()
@@ -70,7 +70,7 @@ class CatalogCheckoutTest {
     }
 
     @Test
-    fun `writes the document of the catalogs, which the check then finds current`() {
+    fun `writes the document of the rule sets, which the check then finds current`() {
         rule("A review found two tests.")
 
         main(arrayOf(work.toString()))

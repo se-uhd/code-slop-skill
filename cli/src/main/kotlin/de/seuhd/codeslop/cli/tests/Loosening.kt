@@ -12,9 +12,9 @@ import java.nio.file.Path
 /**
  * `workaround` for the configuration: what the configuration [current] of the working tree checks less than
  * that of a base revision. A change can stop the scan from checking a rule, a test file, a data file, or a form of the
- * suppression comment. It can also add a query to `[tests.queries]` that removes issues, turn off a rule in `[rules]`,
- * or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent, and [Config.committed]
- * reads the base as it is. `check-baseline` and the hooks report the changes.
+ * suppression comment. It can also add a query to `[tests.queries]` that removes findings, turn off a rule in
+ * `[rules]`, or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent, and
+ * [Config.committed] reads the base as it is. `check-baseline` and the hooks report the changes.
  */
 class Loosening(
     base: Config,
@@ -174,9 +174,9 @@ class Loosening(
         }
 
         /**
-         * The issues of [Weakening.RULE] of [current], or of the configuration in the worktree [root], against each
+         * The findings of [Weakening.RULE] of [current], or of the configuration in the worktree [root], against each
          * configuration file at [commit], which [label] names, or against the defaults when [commit] is null. A
-         * configuration that cannot be read, such as one in two files at once, is an issue itself, so a hook blocks.
+         * configuration that cannot be read, such as one in two files at once, is a finding itself, so a hook blocks.
          */
         fun issues(
             root: Path,

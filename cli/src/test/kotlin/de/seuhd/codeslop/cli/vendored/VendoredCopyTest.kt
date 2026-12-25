@@ -295,7 +295,7 @@ class VendoredCopyTest {
     }
 
     @Test
-    fun `copies the skills, the catalogs, and the scripts of the bundled plugin with the skills that they read`() {
+    fun `copies the skills, the rule sets, and the scripts of the plugin in the jar with the skills that they read`() {
         val skills = InstallLayout.config("skills" to listOf("review-repo", "review-diff", "review-rework"))
 
         val files = VendoredCopy(repository.root, skills, version = BuildVersion.CURRENT).files().keys

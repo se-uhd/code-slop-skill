@@ -13,7 +13,7 @@ fail() {
 catalog=$(sed -n 's/^java = "\([0-9][0-9]*\)".*/\1/p' gradle/libs.versions.toml)
 mise=$(sed -n "s/^java *= *.*-\([0-9][0-9]*\).*/\1/p" mise.toml)
 daemon=$(sed -n 's/^toolchainVersion=\([0-9][0-9]*\)$/\1/p' gradle/gradle-daemon-jvm.properties)
-[ -n "$catalog" ] && [ -n "$mise" ] && [ -n "$daemon" ] || fail "could not read the Java major of the catalog, mise.toml, or the daemon"
+[ -n "$catalog" ] && [ -n "$mise" ] && [ -n "$daemon" ] || fail "could not read the Java major of the version catalog, mise.toml, or the daemon"
 [ "$catalog" = "$mise" ] || fail "mise.toml pins Java $mise, the version catalog $catalog"
 [ "$catalog" = "$daemon" ] || fail "gradle/gradle-daemon-jvm.properties pins Java $daemon, the version catalog $catalog. Update the file with the Gradle task updateDaemonJvm --jvm-version=$catalog"
-echo "Java $catalog in the catalog, mise.toml, and the Gradle daemon."
+echo "Java $catalog in the version catalog, mise.toml, and the Gradle daemon."

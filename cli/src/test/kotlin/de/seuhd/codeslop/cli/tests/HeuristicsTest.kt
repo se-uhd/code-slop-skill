@@ -47,7 +47,7 @@ class HeuristicsTest {
     }
 
     @Test
-    fun `report leaves the heuristic issues out of the errors and the baseline`() {
+    fun `report leaves the heuristic findings out of the errors and the baseline`() {
         val baseline = Baseline(mapOf(Baseline.Key("overcoupled-test", path) to 3))
 
         val result = scan("report", baseline)
@@ -58,7 +58,7 @@ class HeuristicsTest {
     }
 
     @Test
-    fun `the check passes on reported issues alone and shows them as notes`() {
+    fun `the check passes on reported findings alone and shows them as notes`() {
         repository.write(path, test.replace("        Thread.sleep(10)\n", ""))
         val request =
             CheckRequest(repository.root, config("report"), CheckTarget.Files(listOf(Path.of(path))))
@@ -70,7 +70,7 @@ class HeuristicsTest {
     }
 
     @Test
-    fun `the note after the reported issues is one line that names the setting`() {
+    fun `the note after the reported findings is one line that names the setting`() {
         repository.write(path, test.replace("        Thread.sleep(10)\n", ""))
         val request =
             CheckRequest(repository.root, config("report"), CheckTarget.Files(listOf(Path.of(path))))
@@ -84,7 +84,7 @@ class HeuristicsTest {
     }
 
     @Test
-    fun `with report check-changed-files blocks on a deterministic issue and not on a heuristic one`() {
+    fun `with report check-changed-files blocks on a deterministic finding and not on a heuristic one`() {
         repository.write("code-slop.toml", "[tests]\nheuristics = \"report\"\n")
         repository.commit()
 

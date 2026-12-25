@@ -17,7 +17,7 @@ Accepted
 
 ## Context
 
-In pi-mattermost, agents kept a file of review issues, which plans cited by review number, and
+In pi-mattermost, agents kept a file of review findings, which plans cited by review number, and
 `docs/verification-log.md`, a file of 296 dated entries with 110,000 words. Documents cited 64 of the entries 115 times
 as the only source of manual checks and measurements, such as a test in the iOS app, and the other 232 entries held
 what the commit history holds. Plans and ADRs held lines such as `Revised`, `phase N found`, and
@@ -58,11 +58,11 @@ passage in its document, with a brief that states the rules, their exemptions, t
 * A judge reports a folder of past events as kept when the maintainers keep it on purpose and an ADR gives the reason,
   and it names the conflict with the rule as a question.
 * A hook cannot run a judge, so `check-changed-files` asks the agent at the end of the turn. With
-  `[hook] review-documents = true` and a session, it reports an issue of the kind `new-markdown-file` for each
+  `[hook] review-documents = true` and a session, it reports a finding of the kind `new-markdown-file` for each
   untracked Markdown file that Git does not ignore, without a check of the text. No linter decides whether such a file
   records past events, so the agent judges it. The note of the command asks the agent to keep a file that the user
   asked for, to run `review-documents` on any other such file or apply the fix of the variation, which the note copies
-  from the catalog, and to say in one line what each kept file is.
+  from the rule set, and to say in one line what each kept file is.
 * At the end of the turn, a new file is complete, unlike after the tool call that creates it, and the agent answers
   before the user acts on the reply. A block names each file once per session, and the blocks follow the rule of
   [ADR 003](003-end-of-a-turn-without-a-loop.md).
@@ -75,7 +75,7 @@ passage in its document, with a brief that states the rules, their exemptions, t
   pi-mattermost at 3bd93b3 with 1.3 million tokens, and the slowest took 12 minutes.
 * The decisions of a judge can differ from run to run, so the skill checks each quote and each count of citations
   before it reports them.
-* No check fails a build on history in a document. Such history becomes an issue only in a run of `review-documents`,
+* No check fails a build on history in a document. Such history becomes a finding only in a run of `review-documents`,
   in an adversarial review, or, for a new Markdown file, in the question at the end of a turn.
 * A change of the brief must come with a new measurement on the same commits.
 * With the question on, a turn that leaves a new Markdown file continues once more. A repository in which agents get

@@ -17,7 +17,7 @@ class TableKeys private constructor(
         val key: String,
         val takes: List<String>
     ) {
-        /** The issue, after [where], the name of the table at [path], such as `[comments]`. */
+        /** The finding, after [where], the name of the table at [path], such as `[comments]`. */
         fun message(where: String): String = "$where has no setting $key, only ${takes.joinToString()}."
     }
 

@@ -9,9 +9,9 @@ import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
- * The commands that the hooks of a client call, with plain arguments (ADR 017). Each prints its issues, its refusals,
- * and its notes on stderr. It returns 0 without an issue, 1 with issues or a refusal, and 2 when it cannot run.
- * Outside a Git repository, each returns 0 without output.
+ * The commands for the hooks of an agentic coding tool, with plain arguments (ADR 017). Each prints its findings, its
+ * refusals, and its notes on stderr. It returns 0 without a finding, 1 with findings or a refusal, and 2 when it cannot
+ * run. Outside a Git repository, each returns 0 without output.
  */
 object HookCommands {
     /** The commands, in the order of the usage. */
@@ -75,13 +75,13 @@ object HookCommands {
                     }
 
                     outcome.blocks -> {
-                        row(BLOCKING_ISSUES, "issues in the changed files (${issues.size}):", NAME)
+                        row(BLOCKING_ISSUES, "findings in the changed files (${issues.size}):", NAME)
                     }
 
                     else -> {
                         row(
                             REMAINING_ISSUES,
-                            "the changed files still have issues (${issues.size}), $NOT_A_SUBSET:",
+                            "the changed files still have findings (${issues.size}), $NOT_A_SUBSET:",
                             NAME
                         )
                     }
@@ -117,6 +117,6 @@ object HookCommands {
     private const val REMAINING_ISSUES = "remaining-issues"
     private const val SESSION = "--session"
     internal const val NOT_A_SUBSET =
-        "and check-changed-files does not block again, because they are not a strict subset of the issues of its " +
+        "and check-changed-files does not block again, because they are not a strict subset of the findings of its " +
             "last block"
 }

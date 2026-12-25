@@ -54,7 +54,7 @@ object PushCheckCommands {
                 pin?.let { pinnedCheck(it, group, pinned, arguments, terminal) }
             }
         val codes = delegated + here
-        // ADR-017 an issue of one ref outranks a check of another ref that could not run, as in CheckResult
+        // ADR-017 a finding of one ref outranks a check of another ref that could not run, as in CheckResult
         return codes.firstOrNull { it == CheckResult.EXIT_ISSUES } ?: codes.max()
     }
 

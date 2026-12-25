@@ -28,7 +28,7 @@ object GuardCommands {
 
     /**
      * `check-git-directory-paths [--root <dir>] <path>...`: the refusals of the push guard for a change of the files
-     * [args], such as the file of an edit tool or the files of a patch.
+     * [args], such as the file of an edit or the files of a patch.
      */
     fun checkGitDirectoryPaths(
         terminal: Terminal,

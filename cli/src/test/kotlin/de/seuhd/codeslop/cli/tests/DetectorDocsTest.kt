@@ -9,7 +9,7 @@ import java.nio.file.Path
 /** The KDoc of a detector class that starts with a rule ID names the rule ID that the detectors of the class report. */
 class DetectorDocsTest {
     private val sources =
-        // code-slop: allow testing-implementation-details the KDoc of a detector names the rule ID of its issues
+        // code-slop: allow testing-implementation-details the KDoc of a detector names the rule ID of its findings
         // for the reader, and only the source holds the KDoc
         Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli")
 

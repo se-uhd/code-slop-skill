@@ -177,7 +177,7 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `has no baseline at a revision outside a Git work tree`() {
+    fun `has no baseline at a revision outside a Git working tree`() {
         assertThat(guard().at("HEAD")).isNull()
     }
 

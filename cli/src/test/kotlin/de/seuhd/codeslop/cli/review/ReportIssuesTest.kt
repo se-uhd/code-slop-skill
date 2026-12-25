@@ -7,10 +7,11 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * The issues in the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
- * of its fix is a short review, and pass 2 of the SSH key scan in seuhd-infra is a follow-up. The issues about the Mac
- * agent of seuhd-infra quote their evidence in fenced blocks. `variants/review/cases/` holds the cases of the reviews
- * of 2026-12-23, each with an open issue where a parser of lines could miss it, or a control without such a place.
+ * The findings in the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
+ * of its fix is a short review, and pass 2 of the SSH key scan in seuhd-infra is a follow-up. The findings about the
+ * Mac agent of seuhd-infra quote their evidence in fenced blocks. `variants/review/cases/` holds the cases of the
+ * reviews of 2026-12-23, each with an open finding where a parser of lines could miss it, or a control without such a
+ * place.
  */
 class ReportIssuesTest {
     private fun text(name: String): String =
@@ -21,7 +22,7 @@ class ReportIssuesTest {
     private fun ReportIssues.rows(): List<String> = problems.map { "${it.kind}@${it.line}" }
 
     @Test
-    fun `reads the issues of section 3 of a full review, and none of sections 6 and 8`() {
+    fun `reads the findings of section 3 of a full review, and none of sections 6 and 8`() {
         val report = report("full-code-slop-rev3")
 
         assertThat(report.problems).isEmpty()
@@ -48,7 +49,7 @@ class ReportIssuesTest {
     }
 
     @Test
-    fun `reads the states of a follow-up, whose section 3 ends only at the heading 4`() {
+    fun `reads the status of each finding of a follow-up, whose section 3 ends only at the heading 4`() {
         val text = text("verify-seuhd-infra-keys")
 
         val without = ReportIssues.ofReport(text)
@@ -122,7 +123,7 @@ class ReportIssuesTest {
     }
 
     @Test
-    fun `reads only the headings with an ID I and a number as issues, and refuses the others with their lines`() {
+    fun `reads only the headings with an ID I and a number as findings, and refuses the others with their lines`() {
         val issue = "\n\n- Severity: minor\n- Files: `a.sh:3`\n- Status: open\n\n"
         val text = "## 3. Issues\n\n### X1. Other$issue### I2. New$issue### I. Plain$issue## 4. Checks\n"
 
@@ -143,7 +144,7 @@ class ReportIssuesTest {
     }
 
     @Test
-    fun `refuses an issue under a heading in another form, and a heading that would end section 3 early`() {
+    fun `refuses a finding under a heading in another form, and a heading that would end section 3 early`() {
         val issue = "\n\n- Severity: major\n- Files: `a.sh:3`\n- Status: open\n\n"
         val stray = listOf(HEADING, FIELD, FIELD, FIELD)
         val forms =
@@ -171,7 +172,7 @@ class ReportIssuesTest {
     }
 
     @Test
-    fun `ends the body of an issue at any heading, so that a later issue cannot hide in it`() {
+    fun `ends the body of a finding at any heading, so that a later finding cannot hide in it`() {
         val closed = "### I1. Closed\n\n- Severity: minor\n- Files: `b.sh:1`\n- Status: closed\n\n"
         val open = "\n\n- Severity: major\n- Files: `a.sh:3`\n- Status: open\n\n"
         val forms = listOf("#### I2. Deep", "#### The second issue", "###### I2. Deeper", "##")
@@ -220,7 +221,7 @@ class ReportIssuesTest {
     }
 
     @Test
-    fun `names a missing line, an unknown severity or state, a second issue of an ID, and a missing section`() {
+    fun `names a missing line, an unknown severity or status, a second finding of an ID, and a missing section`() {
         val text =
             "## 3. Issues\n\n### I1. A\n\n- Severity: major\n- Files: `a.kt:1`\n\n" +
                 "### I2. B\n\n- Severity: high\n- Files: `a.kt:2`\n- Status: open\n\n" +

@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The exempt changes of `check-push` (ADR 027): a push passes without a record when the change from a tree of the
- * remote to the tip holds only changes that `[review] exempt` covers, but not to a tree with an open issue.
+ * remote to the tip holds only changes that `[review] exempt` covers, but not to a tree with an open finding.
  */
 @Timeout(value = PUSH_CHECK_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class PushCheckExemptTest {
@@ -32,7 +32,7 @@ class PushCheckExemptTest {
     ): CheckResult = PushCheck(other.root).check(listOf(update), bare.toString())
 
     @Test
-    fun `passes a change that the exemptions of the configuration cover line by line, and refuses another line`() {
+    fun `passes a change that the exempt paths of the configuration cover line by line, and refuses another line`() {
         val exempt = Reviews(work.resolve("exempt"), CONFIG)
         exempt.commit("gradle.properties", "version=1\nthreshold=90\n")
         val bare = exempt.remote()
@@ -72,7 +72,7 @@ class PushCheckExemptTest {
     }
 
     @Test
-    fun `refuses an exempt change that gives the tree of a record with an open issue`() {
+    fun `refuses an exempt change that gives the tree of a record with an open finding`() {
         val exempt = Reviews(work.resolve("open"), CONFIG)
         val base = exempt.commit("gradle.properties", "version=1\n")
         val bare = exempt.remote()

@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.config
 /**
  * The tables and keys of the configuration file that the commands and the skills read (ADR 025). `[rules]` takes any
  * key, and `RuleSwitches` checks that such a key is a rule ID. The options of the two Markdown rules count only in the
- * table of their rule. Each other key is an issue of [problems], also a key of an earlier release, which no message
+ * table of their rule. Each other key is a finding of [problems], also a key of an earlier release, which no message
  * names by its successor.
  */
 object ConfigKeys {
@@ -85,8 +85,8 @@ object ConfigKeys {
         }
 
     /**
-     * The issues of the keys of [values] that no reader takes ([unknown]). Each issue starts with [source], the path of
-     * the configuration file, when it is given.
+     * The findings of the keys of [values] that no reader takes ([unknown]). Each finding starts with [source], the
+     * path of the configuration file, when it is given.
      */
     fun problems(
         values: Map<String, Any?>,

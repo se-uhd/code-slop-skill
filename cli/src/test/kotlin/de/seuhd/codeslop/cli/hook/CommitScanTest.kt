@@ -97,7 +97,7 @@ class CommitScanTest {
     }
 
     @Test
-    fun `advises no suppression comment for a commit whose only issue comes from the comparison with its parent`() {
+    fun `advises no suppression comment for a commit whose only finding comes from the comparison with its parent`() {
         val test = "src/test/kotlin/CartTest.kt"
         val checked =
             "import org.assertj.core.api.Assertions.assertThat\nimport org.junit.jupiter.api.Test\n\n" +

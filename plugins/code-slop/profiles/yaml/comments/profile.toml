@@ -8,8 +8,8 @@ kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '''^\s*(?:-\s+)*(?:"[^"]*"|'[^']*'|[^\s#'"\[\]{}|>&!*%@`,?:-][^#]*?)\s*:(?:\s|$)'''
-# The schema line of the YAML language server, the yamllint switches, the zizmor exemptions, and the version comment
-# after the commit of a pinned action, such as `# v7.0.1`, which Dependabot reads and updates.
+# The schema line of the YAML language server, the yamllint switches, the suppression comments of zizmor, and the
+# version comment after the commit of a pinned action, such as `# v7.0.1`, which Dependabot reads and updates.
 directives = [
   '^#\s?yaml-language-server:', '^#\s?yamllint (?:disable|enable)', '^#\s?zizmor:', '^#\s?v?\d+(?:\.\d+)+\s*$',
 ]

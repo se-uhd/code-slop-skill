@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 /**
  * A refusal of the [ShellGuard] (ADR 015) of a [kind]. [part] is the refused part of the shell command or the path of
- * the edit tool. The [reason] for the agent names that part and what to do instead.
+ * the edit. The [reason] for the agent names that part and what to do instead.
  */
 data class Refusal(
     val kind: Kind,

@@ -4,7 +4,7 @@
 # data directory, so it works without mise on the PATH, as in the commit dialog of an IDE. The check cannot run without
 # Java 25 or the jar, or when the jar does not match the pinned checksum. It also cannot run when no tool can compute
 # the checksum. The wrapper script then prints a note with the cause and exits 2 (ADR 017 of code-slop). A hook
-# distinguishes this exit code of a command that could not run from the exit code 1 of an issue.
+# distinguishes this exit code of a command that could not run from the exit code 1 of a finding.
 #
 # The jar is the file or directory in CODE_SLOP_JAR, the jar of the pinned version in the mise data directory, or the
 # jar that `mise where http:code-slop-cli` names in the repository. docs/consumers/agent-clients.md of code-slop
@@ -115,7 +115,7 @@ pick() {
     printf '%s\n' "$picked"
 }
 
-# A run of the CLI opens its jar again by path to read service lists and catalogs, and a build can replace the jar in a
+# A run of the CLI opens its jar again by path to read service lists and rule sets, and a build can replace the jar in a
 # CODE_SLOP_JAR folder. The wrapper script therefore gives the picked jar a hard link of its own, which a later install
 # leaves on the old jar. When an install deletes the picked jar before the link exists, the wrapper script picks again.
 # When it cannot create the link, it runs the jar by its path. At exit, also on a signal, it removes its temporary

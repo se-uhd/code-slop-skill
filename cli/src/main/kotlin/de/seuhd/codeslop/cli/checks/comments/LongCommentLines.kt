@@ -14,7 +14,7 @@ class LongCommentLines(
     private val max: Int,
     private val references: CommentRules
 ) {
-    /** The issues in the lines of the comment [groups] of [file], except the lines that [exempt] exempts. */
+    /** The findings in the lines of the comment [groups] of [file], except the lines that [exempt] exempts. */
     fun issues(
         file: SourceFile,
         groups: List<CommentGroup>,

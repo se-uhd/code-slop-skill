@@ -157,7 +157,8 @@ class BaselineCommands(
         const val UPDATED = "updated-baseline"
         const val FOREIGN = "foreign-baseline"
         const val ADVICE = "advice"
-        const val ONLY_DOWN = "The baseline counts only go down. Fix the new errors, or exempt each one with a reason."
+        const val ONLY_DOWN =
+            "The baseline counts only go down. Fix the new errors, or suppress each one with a reason."
         const val UNKNOWN_COMMIT = "unknown-commit"
         const val ADOPTION = "adoption-of-code-slop"
         const val SETUP = "setup-without-baseline"

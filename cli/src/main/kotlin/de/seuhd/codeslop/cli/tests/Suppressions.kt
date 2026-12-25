@@ -22,7 +22,7 @@ class Suppressions(
         val used = mutableSetOf<String>()
     }
 
-    /** A suppression comment at [line] that is not valid or that covers no issue, with the [kind] of its row. */
+    /** A suppression comment at [line] that is not valid or that covers no finding, with the [kind] of its row. */
     data class Problem(
         val line: Int,
         val kind: String,
@@ -55,7 +55,7 @@ class Suppressions(
         return covering.isNotEmpty()
     }
 
-    /** An issue at each suppression comment that names a rule of [rules] but did not cover an issue of that rule. */
+    /** A finding at each suppression comment that names a rule of [rules] but did not cover a finding of that rule. */
     fun unused(rules: Set<String>): List<Problem> =
         suppressions.mapNotNull { suppression ->
             val unused = (suppression.rules intersect rules).minus(suppression.used).sorted()
@@ -63,7 +63,7 @@ class Suppressions(
             if (unused.isEmpty()) {
                 null
             } else {
-                Problem(suppression.line, UNUSED, "The suppression comment does not cover an issue of $names.")
+                Problem(suppression.line, UNUSED, "The suppression comment does not cover a finding of $names.")
             }
         }
 

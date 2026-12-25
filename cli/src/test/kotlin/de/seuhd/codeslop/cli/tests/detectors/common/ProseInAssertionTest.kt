@@ -50,7 +50,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `takes the operand of a comparison only up to the bracket that opens before it, so the local value counts`() {
+    fun `takes the operand of a comparison only up to the bracket that opens before it, so a local variable counts`() {
         val text =
             "fun total() {\n    val label = \"the price of the cart in euro\"\n    assertTrue(label == \"x\")\n}\n"
 
@@ -65,7 +65,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `does not give a candidate for a command line or a list of names, as the stubs of seuhd-infra record them`() {
+    fun `does not give a warning for a command line or a list of names, as the stubs of seuhd-infra record them`() {
         val text =
             $$"""
             #!/usr/bin/env bats
@@ -83,7 +83,7 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `gives a candidate only for three or more words of a text that the test does not supply`() {
+    fun `gives a warning only for three or more words of a text that the test does not supply`() {
         val text =
             """
             import { test } from "node:test";

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The `checked-by` field of a deterministic rule outside the test catalog, and what its entries may name. */
+/** The `checked-by` field of a deterministic rule outside the test rule set, and what its entries may name. */
 class CheckedByTest {
     @TempDir
     lateinit var root: Path

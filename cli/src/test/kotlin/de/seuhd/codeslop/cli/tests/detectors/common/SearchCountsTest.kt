@@ -11,7 +11,7 @@ import java.nio.file.Path
  * `fragile-test` reads a comparison of the number of results of a query with 0 as a check of presence or
  * absence, in each form of the count in each language. `[tests.queries]` names the queries of a repository for every
  * test file.
- * Each test file holds both kinds of checks, so that an issue gives the lines of the presence checks.
+ * Each test file holds both kinds of checks, so that a finding gives the lines of the presence checks.
  */
 class SearchCountsTest {
     @TempDir

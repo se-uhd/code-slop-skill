@@ -1,8 +1,8 @@
 # Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the coverage check,
-# and CPD. It also runs scan-tests on the tests in this repository, the Markdown and comment checks, the catalog check,
-# and TLC. The other steps check the versions of the toolchain, the workflows, the commit messages, and the baseline of
-# scan-tests. PIT runs once a week in run-pitest.yml, and over the changed lines of a change on the machine of its
-# author before its pull request (ADR 012).
+# and CPD. It also runs scan-tests on the tests in this repository, the Markdown and comment checks, the rule set
+# check, and TLC. The other steps check the versions of the toolchain, the workflows, the commit messages, and the
+# baseline of scan-tests. PIT runs once a week in run-pitest.yml, and over the changed lines of a change on the machine
+# of its author before its pull request (ADR 012).
 name: run build
 
 on:

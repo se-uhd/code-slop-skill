@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.check
 
 /**
- * The reason of a decision that removes issues, such as a suppression comment, an exclusion, a turned-off rule, or a
+ * The reason of a decision that removes findings, such as a suppression comment, an exclusion, a turned-off rule, or a
  * declined tool. Every check counts it the same way: it must hold a letter (ADR 023).
  */
 object Reasons {

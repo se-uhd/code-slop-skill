@@ -17,8 +17,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the catalog check and the
- * example test. `workaround` counts the syntax of the profile in a change. Adding them does not require a
+ * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the check of the rule
+ * sets and the example test. `workaround` counts the syntax of the profile in a change. Adding them does not require a
  * change to other code.
  */
 class ExtensionTest {

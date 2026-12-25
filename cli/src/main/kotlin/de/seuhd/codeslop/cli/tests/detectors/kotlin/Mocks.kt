@@ -12,7 +12,7 @@ private const val MESSAGE =
 /**
  * `overcoupled-test`: a Mockito check of call counts or call order, also with the bounds `atLeast(n)` and
  * `atMost(n)`. A check that nothing happened, such as `never()`, `times(0)`, or `verifyNoInteractions`, checks an
- * outcome, and `times(1)` equals a plain `verify`, so neither is an issue.
+ * outcome, and `times(1)` equals a plain `verify`, so neither is a finding.
  */
 class MockitoInteractions : CallDetector("overcoupled-test", "kotlin/mockito", MESSAGE) {
     override fun matches(
@@ -29,7 +29,7 @@ class MockitoInteractions : CallDetector("overcoupled-test", "kotlin/mockito", M
 
 /**
  * `overcoupled-test`: a MockK check of call counts with `exactly`, `atLeast`, or `atMost`, or of call order
- * with `verifyOrder` or `verifySequence`. `exactly = 0`, `exactly = 1`, and `confirmVerified` are not issues.
+ * with `verifyOrder` or `verifySequence`. `exactly = 0`, `exactly = 1`, and `confirmVerified` are not findings.
  */
 class MockkInteractions : CallDetector("overcoupled-test", "kotlin/mockk", MESSAGE) {
     override fun matches(

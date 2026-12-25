@@ -80,7 +80,7 @@ internal fun Check.runSafely(
 internal fun CheckResult.blocking(): CheckResult =
     copy(issues = issues + failures.map(::failureIssue), failures = emptyList())
 
-// ADR-016 a failure as an issue of its place, `path: [kind] message` or `[kind] message`, so that a session names
+// ADR-016 a failure as a finding of its place, `path: [kind] message` or `[kind] message`, so that a session names
 // the failure of a file once. Each check writes its failures in one of these forms
 private fun failureIssue(failure: String): Issue {
     val row = FAILURE_ROW.matchEntire(failure) ?: error("The failure is no row with a kind: $failure")
@@ -111,7 +111,7 @@ internal fun textChecks(
 internal fun Config.hookEnabled(key: String): Boolean =
     bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
 
-// ADR-005 the issues of workaround of the comparison with [base], which reads no suppression comment, and the
+// ADR-005 the findings of workaround of the comparison with [base], which reads no suppression comment, and the
 // failure to compare a file
 internal fun weakening(
     root: Path,

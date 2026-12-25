@@ -14,7 +14,7 @@ class ChangelogStructure(
     private val pattern = Regex(ChangelogSettings.VERSION_PATTERN)
     private var dates = mapOf<String, String>()
 
-    /** Returns the issues of the changelog at [path] with the [lines]. */
+    /** Returns the findings of the changelog at [path] with the [lines]. */
     fun check(
         path: String,
         lines: List<String>

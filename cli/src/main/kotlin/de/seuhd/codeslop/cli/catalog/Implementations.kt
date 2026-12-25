@@ -8,7 +8,7 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * The entries of the `checked-by` field of a deterministic rule outside the test catalog. An entry is a command, such
+ * The entries of the `checked-by` field of a deterministic rule outside the test rule set. An entry is a command, such
  * as `check-comments`, `detekt:<rule>` for a rule in the subproject `detekt`, or `test:<path>` for a test file.
  * `profiles` stands for the tool of each profile, and `diff` for the hook check that compares a change with HEAD
  * (`Weakening`).

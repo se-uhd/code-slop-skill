@@ -66,7 +66,7 @@ class ConfigKeysTest {
     }
 
     @Test
-    fun `starts each issue with the configuration file and names the table or the entry of an array`() {
+    fun `starts each finding with the configuration file and names the table or the entry of an array`() {
         val values =
             Toml.parse(
                 "[vendor]\n[review]\nwitnessed = true\n[tests]\nexclude = ['a', { path = 'b', x = 1 }]\n"

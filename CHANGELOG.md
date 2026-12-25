@@ -7,8 +7,13 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- The documents, the skills, and the messages use the terms of ai-slop, such as *finding* for a result of a check and
+  *rule set* for a file of rules. Commands, keys, kinds of a row, and file names are unchanged.
+- `GLOSSARY.md` has a section of terms that ai-slop-skill and code-slop share. The original of this section is in
+  `GLOSSARY.md` of ai-slop-skill.
 - The release workflow scans the tagged commit with Qodana and publishes the jars only after the scan has passed.
-- `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0.
+- `code-slop-detekt` is built with detekt 2.0.0-alpha.8, which analyzes code with Kotlin 2.5.0. A build that uses
+  `code-slop-detekt` needs this version of detekt.
 - The rule `workaround` accepts a limit of a tool as the reason for a workaround or a disabled inspection only when the
   newest release of the tool still has the limit.
 - The reviewers of a change test each reason that it gives for a workaround.
@@ -19,7 +24,7 @@ in the README. Every release is also a Git tag.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
 - `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
   `use-of-git` for `## Use of [git](git.md)`.
-- `write-review-record` reads a field of an issue whose name is in a code span or an HTML tag, such as
+- `write-review-record` reads a field of a finding whose name is in a code span or an HTML tag, such as
   `` `Severity:` major ``.
 - `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
   `(val row) = read()`.

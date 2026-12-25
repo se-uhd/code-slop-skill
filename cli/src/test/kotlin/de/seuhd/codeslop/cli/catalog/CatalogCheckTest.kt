@@ -316,7 +316,7 @@ class CatalogCheckTest {
     }
 
     @Test
-    fun `refuses a detection class that it does not know and a judgment rule with a detector`() {
+    fun `refuses a value of detection that it does not know and a judgment rule with a detector`() {
         write(
             "rules/tests.toml",
             rule("neverfail-test", "determinstic") + "[[rule]]\nid = \"undiscovered-test\"\n" +
@@ -417,7 +417,7 @@ class CatalogCheckTest {
     }
 
     @Test
-    fun `renders the table of a catalog without groups and reports a document that it does not render`() {
+    fun `renders the table of a rule set without categories and reports a document that it does not render`() {
         write("rules/models.toml", rule("model-order-dependent-flows", "judgment", "principle = \"Model the flow.\"\n"))
 
         val documents = documents()

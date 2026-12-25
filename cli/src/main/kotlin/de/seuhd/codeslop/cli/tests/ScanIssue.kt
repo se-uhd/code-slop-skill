@@ -4,8 +4,8 @@ import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.check.row
 
 /**
- * An issue of a detector in a test file, with its path and its rule. The [kind] of its row is the rule ID or the
- * variation ID of the detector (ADR 018), or what an issue of a suppression comment found.
+ * A finding of a detector in a test file, with its path and its rule. The [kind] of its row is the rule ID or the
+ * variation ID of the detector (ADR 018), or the problem of a suppression comment.
  */
 data class ScanIssue(
     val path: String,
@@ -20,7 +20,7 @@ data class ScanIssue(
 
 /**
  * The result of a scan. [errors] fail the scan, and [tolerated] are the errors that the baseline allows. [candidates]
- * are warnings, which need judgment, and [reported] are issues of heuristic rules that
+ * are warnings, which need judgment, and [reported] are findings of heuristic rules that
  * `[tests] heuristics = "report"` only reports. [baselineIssues] are baseline entries that allow more errors than
  * the scan found, and [configIssues] are problems in the configuration, such as a rule turned off without a
  * reason. [notes] give the reader the next step, such as the form of a suppression comment.

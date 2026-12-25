@@ -9,7 +9,8 @@ doc-markers = []
 doc-header = true
 doc-lead = '(?i)^\s*FROM\s'
 prolog = '(?i)^#\s*(?:syntax|escape|check)\s*='
-# The parser directives of Docker, which can only appear in the first lines of a file, and the hadolint exemptions.
+# The parser directives of Docker, which can only appear in the first lines of a file, and the suppression comments of
+# hadolint.
 directives = ['(?i)^#\s*(?:syntax|escape|check)\s*=', '^#\s?hadolint\s']
 
 # hadolint decides the base image part of unpinned-dependency of rules/review.toml.

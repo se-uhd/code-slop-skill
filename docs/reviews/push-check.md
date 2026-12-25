@@ -45,10 +45,10 @@ must save the input in a variable and pass it to both commands with `printf`
 
 `PushReport` decides each ref by the tree of its tip. A record may start at the tree of the commit of the ref on the
 remote, at the tree of a parent of a pushed commit that is not pushed itself, and at the empty tree when a pushed
-commit has no parent. A record that ends at the tree of the tip and has an open issue, or an issue closed in part,
+commit has no parent. A record that ends at the tree of the tip and has an open finding, or a finding closed in part,
 refuses the push, unless another record that ends at that tree names it with `--previous`. A second review of the same
-change without the issue therefore does not pass the push, and only a record with `--previous` of that record ends the
-refusal. Otherwise the push passes when a record without an open issue starts at one of these trees and ends at the
+change without the finding therefore does not pass the push, and only a record with `--previous` of that record ends the
+refusal. Otherwise the push passes when a record without an open finding starts at one of these trees and ends at the
 tree of the tip, or when the change from one of these trees to the tip holds only exempt changes. A record of a
 reviewed working tree also ends at the tree of a commit that adds some of its untracked files with the same content.
 
@@ -64,17 +64,17 @@ both, in which the exempt change adds no lines.
 ## Rows of the check
 
 When no record lets the push pass, `check-push` prints the command for a review to the tip from the tree with the
-fewest changed lines, short or full by those lines. It prints each open issue with the commands for the follow-up and,
+fewest changed lines, short or full by those lines. It prints each open finding with the commands for the follow-up and,
 after a rework of `[review] short-lines` changed lines or more, for a full review with `--previous`. When a record lets
 the push pass, the check prints that record with its review type. At each push, it verifies the hash of each record and
 of its report again, and it ignores a record whose file or report changed after `write-review-record` wrote it, with a
 note. Exit code 1 refuses the push, and exit code 2 names a check that could not run. Git stops the push at either
-code, and with several refs, an issue of one ref gives exit code 1 also when the check of another ref could not run. A
+code, and with several refs, a finding of one ref gives exit code 1 also when the check of another ref could not run. A
 row of `check-push` starts with its ref, or with the range, if it has one, and names its kind:
 
 | Rows | Kinds |
 |---|---|
-| Issues | `commit-without-review-record`, `open-issue`, and `push-of-code-slop-refs` |
+| Findings | `commit-without-review-record`, `open-issue`, and `push-of-code-slop-refs` |
 | Notes | `reviewed-push`, `invalid-review-record`, and `delegated-check` when the jar of the remote commit runs the check |
 | A check that cannot run | `push-without-refs`, `invalid-commit-range`, `unreachable-remote`, `missing-remote-commits`, `remote-without-default-branch`, `unreadable-configuration-file`, `invalid-configuration`, `invalid-setting` for a key of `[review]` that the check refuses, and `missing-pinned-jar` |
 

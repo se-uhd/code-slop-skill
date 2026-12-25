@@ -13,7 +13,7 @@ import java.nio.file.Path
 /**
  * `back-door-manipulation` follows the checked value of a system test through its local variables and the helpers
  * of its class and superclasses to a component of the production code or to the database. It passes a value that a
- * request reads, a layer-crossing test, and the setup.
+ * request reads, a gray-box test, and the setup.
  */
 class SystemCheckThroughBackDoorTest {
     @TempDir
@@ -31,7 +31,7 @@ class SystemCheckThroughBackDoorTest {
             .map { it.line }
 
     @Test
-    fun `finds a value of a service, a local value of it, and a helper that reads it`() {
+    fun `finds a value of a service, a local variable that holds it, and a helper that reads it`() {
         val text =
             """
             class OrderSystemTest {
@@ -241,7 +241,7 @@ class SystemCheckThroughBackDoorTest {
     }
 
     @Test
-    fun `follows a property, a reassigned or filled local value, a lambda parameter, and each form of assertion`() {
+    fun `follows a property, a reassigned or filled local variable, a lambda parameter, and each form of assertion`() {
         val text =
             """
             import java.sql.DriverManager
@@ -314,7 +314,7 @@ class SystemCheckThroughBackDoorTest {
     }
 
     @Test
-    fun `reads an assertion of an expression body and the local values of the innermost function`() {
+    fun `reads an assertion of an expression body and the local variables of the innermost function`() {
         val text =
             """
             class OrderSystemTest {
@@ -344,7 +344,7 @@ class SystemCheckThroughBackDoorTest {
     }
 
     @Test
-    fun `passes the type of a local value, a named argument, an earlier statement, and a function of another class`() {
+    fun `passes the type of a local variable, a named argument, earlier statements, and a function of another class`() {
         val client =
             "package shop\n\nimport org.springframework.web.client.RestClient\n\nclass OrderResponse\n"
         val text =

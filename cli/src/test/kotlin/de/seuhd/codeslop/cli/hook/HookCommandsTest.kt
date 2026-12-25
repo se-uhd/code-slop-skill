@@ -17,8 +17,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The commands that the hooks of a client call (ADR 017), through the command line: their arguments, their issues
- * or refusals on stderr, and their exit codes.
+ * The commands for the hooks of an agentic coding tool (ADR 017), through the command line: their arguments, their
+ * findings or refusals on stderr, and their exit codes.
  */
 class HookCommandsTest {
     @TempDir
@@ -53,7 +53,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-files reports an issue of an edited test file on its line with exit code 1, and nothing when clean`() {
+    fun `check-files reports a finding of an edited test file on its line with exit code 1, and nothing when clean`() {
         repository.write(test, sleepy())
         repository.commit()
         repository.write(test, sleepy(10))
@@ -68,7 +68,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-files prints the note on a loosened configuration after its issue`() {
+    fun `check-files prints the note on a loosened configuration after its finding`() {
         repository.write("code-slop.toml", "[suppressions]\nafter = ['ADR-\\d{3} ']\n")
         repository.commit()
         repository.write("code-slop.toml", "[hook]\nstop = true\n")
@@ -81,7 +81,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-changed-files prints the notes on a loosened configuration after its issue`() {
+    fun `check-changed-files prints the notes on a loosened configuration after its finding`() {
         repository.write("code-slop.toml", "[suppressions]\nafter = ['ADR-\\d{3} ']\n")
         repository.commit()
         repository.write("code-slop.toml", "[hook]\nstop = true\n")
@@ -98,7 +98,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-files keeps only the issues on the lines that differ from HEAD`() {
+    fun `check-files keeps only the findings on the lines that differ from HEAD`() {
         repository.write(test, sleepy(10))
         repository.commit()
         repository.write(test, sleepy(10, 20))
@@ -111,7 +111,7 @@ class HookCommandsTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["*.kt binary", "*.kt diff=twice"])
-    fun `check-files keeps the issues on the changed lines of a file that an attribute marks binary or converts`(
+    fun `check-files keeps the findings on the changed lines of a file that an attribute marks binary or converts`(
         attribute: String
     ) {
         repository.git("config", "diff.twice.textconv", "awk '{ print; print }'")
@@ -127,7 +127,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-files keeps the issues on the changed lines of a file whose name holds glob characters and a colon`() {
+    fun `check-files keeps the findings on the changed lines of a file whose name holds glob characters and a colon`() {
         val file = ":S*?[leepyTest.kt"
         repository.write(file, sleepy(10))
         repository.commit()
@@ -140,7 +140,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-files reports an issue without a line once per session, and at every call without a session`() {
+    fun `check-files reports a finding without a line once per session, and at every call without a session`() {
         repository.write("docs/adr/template.md", "# Title\n")
         repository.commit()
         repository.write("docs/adr/001-one.md", "One\n")
@@ -287,7 +287,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-changed-files blocks again only while the issues fall to a strict subset of those of its last block`() {
+    fun `check-changed-files blocks again only while the findings are a strict subset of those of its last block`() {
         repository.write(test, sleepy())
         repository.commit()
         repository.write(test, sleepy(10, 20))
@@ -308,7 +308,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-changed-files does not block again for fewer issues on other lines, and its heading names why`() {
+    fun `check-changed-files does not block again for fewer findings on other lines, and its heading names why`() {
         repository.write(test, sleepy())
         repository.commit()
         repository.write(test, sleepy(10, 20))
@@ -325,7 +325,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-changed-files reports the issues with exit code 1 where git-hooks-path has a value of another type`() {
+    fun `check-changed-files reports the findings with exit code 1 where git-hooks-path has a value of another type`() {
         repository.write("code-slop.toml", "[hook]\ngit-hooks-path = ['.githooks']\n")
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
         repository.commit()
@@ -338,7 +338,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `check-changed-files names the issues of an untracked test file, and blocks at each call without a session`() {
+    fun `check-changed-files names the findings of an untracked test file and blocks at each call without a session`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(test, sleepy(10))
@@ -368,7 +368,7 @@ class HookCommandsTest {
     }
 
     @Test
-    fun `scan-commit-tests reports the issues of the test files of a commit with exit code 1`() {
+    fun `scan-commit-tests reports the findings of the test files of a commit with exit code 1`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(test, sleepy(10))

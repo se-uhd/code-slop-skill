@@ -8,7 +8,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
-/** The table `[rules]`, which turns the rules of a catalog on or off against their field `default` (ADR 021). */
+/** The table `[rules]`, which turns the rules of the rule sets on or off against their field `default` (ADR 021). */
 class RuleSwitchesTest {
     private fun rule(
         id: String,

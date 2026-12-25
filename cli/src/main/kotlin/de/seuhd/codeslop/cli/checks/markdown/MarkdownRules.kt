@@ -24,7 +24,7 @@ class MarkdownRules(
             (changelog != null && path == CHANGELOG) || adr?.let { path == it.template || it.isRecord(path) } == true
         }
 
-    /** The issues of [files], the lines of each path that [files] of the list returned, with the template. */
+    /** The findings of [files], the lines of each path that [files] of the list returned, with the template. */
     fun check(files: Map<String, List<String>>): List<Issue> =
         buildList {
             if (changelog != null) files[CHANGELOG]?.let { addAll(ChangelogStructure(changelog).check(CHANGELOG, it)) }

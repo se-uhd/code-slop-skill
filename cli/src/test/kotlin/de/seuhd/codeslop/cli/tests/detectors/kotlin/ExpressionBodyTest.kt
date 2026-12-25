@@ -100,7 +100,7 @@ class ExpressionBodyTest {
     }
 
     @Test
-    fun `leaves an expression body of an unknown type to a candidate`() {
+    fun `leaves an expression body of an unknown type to a warning`() {
         val text =
             """
             import org.junit.jupiter.api.Assertions

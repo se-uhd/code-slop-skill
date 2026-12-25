@@ -52,7 +52,7 @@ internal class Variations(
                         Issue(path, null, "$id: a judgment rule has a detector", kind = JUDGMENT_DETECTOR)
                     }
 
-                    // ADR-018 a rule ID whose issues count against the baseline has no deterministic variation
+                    // ADR-018 a rule ID whose findings count against the baseline has no deterministic variation
                     rules.any { it.baseline } && rules.any { it.detection == Detection.DETERMINISTIC } -> {
                         Issue(
                             path,

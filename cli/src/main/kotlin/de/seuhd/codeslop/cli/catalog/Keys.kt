@@ -87,7 +87,7 @@ internal class Keys(
                     Issue(
                         path,
                         null,
-                        "${it.id}: names the rule category ${it.category} in a catalog without rule categories",
+                        "${it.id}: names the rule category ${it.category} in a rule set without rule categories",
                         kind = INVALID_CATEGORY
                     )
                 }
@@ -96,7 +96,7 @@ internal class Keys(
                     Issue(
                         path,
                         null,
-                        "${it.id}: the field category holds no ID of a rule category of the catalog",
+                        "${it.id}: the field category holds no ID of a rule category of the rule set",
                         kind = INVALID_CATEGORY
                     )
                 } +

@@ -63,7 +63,7 @@ class JvmSystemCheckThroughBackDoor : SystemTestDetector() {
     private companion object {
         const val MESSAGE =
             "The system test checks a value that it reads from a component or the database, not through the " +
-                "interface. Read the result with a request, or give the reason for the layer-crossing test with the " +
+                "interface. Read the result with a request, or give the reason for the gray-box test with the " +
                 "word gray-box in its KDoc."
     }
 }
@@ -130,7 +130,7 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
         private val OPENING = listOf("{", ";", "->")
         const val MESSAGE =
             "The system test runs its action through a component of the application and not through a request. " +
-                "Send the request, or give the reason for the layer-crossing test with the word gray-box in its KDoc."
+                "Send the request, or give the reason for the gray-box test with the word gray-box in its KDoc."
     }
 }
 

@@ -52,7 +52,7 @@ class TestScanCheckTest {
     }
 
     @Test
-    fun `gives a baseline issue without a path as an issue without a path, which prints it once`() {
+    fun `gives a baseline finding without a path as a finding without a path, which prints it once`() {
         val baselineIssue = Issue("", null, "the baseline allows more", kind = "stale-baseline-entry")
         val scan = ScanResult(emptyList(), emptyList(), emptyList(), listOf(baselineIssue), emptyList())
 

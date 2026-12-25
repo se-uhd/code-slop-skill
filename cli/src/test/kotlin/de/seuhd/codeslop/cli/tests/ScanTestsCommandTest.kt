@@ -317,7 +317,7 @@ class ScanTestsCommandTest {
     }
 
     @Test
-    fun `prints the errors, and the candidates only on request`() {
+    fun `prints the errors, and the warnings only on request`() {
         repository.write(path, "fun a() {\n    Thread.sleep(1)\n    val now = Instant.now()\n}\n")
 
         val plain = run()

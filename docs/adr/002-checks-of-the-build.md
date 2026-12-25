@@ -17,7 +17,7 @@ Accepted
 
 ## Context
 
-The consumers fail their builds on a Kotlin compiler warning, on an issue of ktlint or detekt, and when the coverage or
+The consumers fail their builds on a Kotlin compiler warning, on a finding of ktlint or detekt, and when the coverage or
 the mutation score drops (ADR 010 of Coffee Kitty, ADRs 075 and 082 of campus-coffee-consumption). code-slop checks the
 tests and the comments of these consumers, so its own build must meet the same rules. The consumers also pin its jars
 by their checksums ([ADR 001](001-one-jar-for-the-hooks-and-checks.md)), so the build of a commit must give the same
@@ -25,14 +25,14 @@ jars on every machine.
 
 ## Considered Options
 
-* The checks of the consumers, with a baseline of each tool that accepts the issues that exist when the tool is added.
+* The checks of the consumers, with a baseline of each tool that accepts the findings that exist when the tool is added.
 * The checks of the consumers, without a baseline.
 * The checks of the consumers without a baseline, plus checks that the consumers lack: CPD, Qodana, the checks of
   code-slop on its own files, and checks of the pinned inputs of the build.
 
 ## Decision(s)
 
-The third option. A baseline would accept in code-slop the issues on which its consumers fail. The added checks find
+The third option. A baseline would accept in code-slop the findings on which its consumers fail. The added checks find
 defects that the checks of the consumers miss: CPD finds duplicated code, Qodana runs the inspections of IntelliJ IDEA,
 the checks of code-slop hold this repository to the rules that code-slop applies in a consumer, and the checks of the
 pins keep the inputs of a build from changing without a commit.
@@ -47,7 +47,7 @@ pins keep the inputs of a build from changing without a commit.
   to the same limit (`config/code-slop.toml`).
 * detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject, and
   `detektBuildLogic` applies them to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules
-  of `config/detekt/type-resolution.yml` with type resolution. No detekt baseline accepts existing issues.
+  of `config/detekt/type-resolution.yml` with type resolution. No detekt baseline accepts existing findings.
 * ktlint and detekt each run on a Kotlin compiler of their own, `ktlint-kotlin` and `detekt-kotlin` in the version
   catalog, because detekt 2.0 alpha runs only on the compiler that it was built with.
 * `StringShouldBeRawString` stays off. A raw string holds a line break or a tab only as a literal one, and the tests
@@ -57,8 +57,8 @@ pins keep the inputs of a build from changing without a commit.
 * `scanTests`, `checkMarkdown`, and `checkComments` run `scan-tests`, `check-markdown`, and `check-comments` on this
   repository. `lintMarkdownFiles` runs markdownlint-cli2 with `.markdownlint-cli2.yaml`, and Vale with the word limits
   of [ADR 013](013-word-limits-for-markdown-files.md).
-* `CatalogCheckoutTest` checks the catalogs ([ADR 004](004-layers-of-the-catalog.md)), `checkModels` runs TLC
-  ([ADR 003](003-end-of-a-turn-without-a-loop.md)), and the coverage check applies the minimums of
+* `CatalogCheckoutTest` checks the rule sets and the profiles ([ADR 004](004-layers-of-the-catalog.md)), `checkModels`
+  runs TLC ([ADR 003](003-end-of-a-turn-without-a-loop.md)), and the coverage check applies the minimums of
   [ADR 007](007-coverage-and-mutation-minimums.md).
 
 These checks run beside `gradle build`:
@@ -91,9 +91,9 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
   one Java major version.
 * `check-detekt-kotlin-version.sh`: `detekt-kotlin` is the version of the Kotlin Analysis API in the Gradle module
   metadata of detekt-core.
-* `check-qodana-linter-version.sh`: the tag of the linter in `qodana.yaml` is that of the release of qodana-action
-  that the workflow pins. The line also holds the checksum of the image, because JetBrains can replace the image of a
-  tag. Docker takes the image from the checksum, and `report-outdated-version-pins.yml` opens an issue when the tag has
+* `check-qodana-linter-version.sh`: the tag of the linter in `qodana.yaml` is that of the release of qodana-action that
+  the workflow pins. The line also holds the checksum of the image, because JetBrains can replace the image of a tag.
+  Docker takes the image from the checksum, and `report-outdated-version-pins.yml` opens an issue when the tag has
   another one.
 * `check-dependency-verification.sh`: Gradle verifies the signatures and checksums of the dependencies against
   `gradle/verification-metadata.xml`, strictly in every Gradle call of a workflow and with a warning in a local build.
@@ -107,5 +107,5 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
   `detekt` and `detekt-kotlin` in the version catalog.
 * An inspection of Qodana can ask for syntax that a new version of Kotlin adds, so such an update needs releases of
   ktlint and detekt that read this syntax.
-* Qodana does not run in `gradle build`, so an issue of Qodana fails only CI unless `scripts/run-qodana.sh` ran before
+* Qodana does not run in `gradle build`, so a finding of Qodana fails only CI unless `scripts/run-qodana.sh` ran before
   the push.

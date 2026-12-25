@@ -87,7 +87,7 @@ abstract class RetryOption(
 
 /**
  * `neverfail-test`: a test marked as skipped or todo by a method or an option, or a test that calls `t.skip()`
- * without a reason. Only a string gives a reason, so the option `skip` or `todo` is an issue when its value is `true`,
+ * without a reason. Only a string gives a reason, so the option `skip` or `todo` is a finding when its value is `true`,
  * a comparison, or a negation, such as `skip: process.platform !== "darwin"`.
  */
 class NodeTestSkippedTest : Detector {
@@ -244,7 +244,7 @@ class NodeTestTrivialAssertion :
  * `fixed-wait`: a timer that waits, such as `setTimeout(ms)` and `scheduler.wait(ms)` from `timers/promises` or a
  * function from `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts if its callback only ends the wait of the
  * test, such as `resolve` of a promise or `done`. [NodeTimer] reports a timer with a callback that acts on the system
- * under test. A timer in a `Promise.race` array with another element is a deadline for an event, not an issue.
+ * under test. A timer in a `Promise.race` array with another element is a deadline for an event, not a finding.
  */
 class NodeSleep : Detector {
     override val rule = "fixed-wait"

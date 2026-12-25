@@ -11,13 +11,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** check-markdown on changed files also reports the issues of the folder of the records that they belong to. */
+/** check-markdown on changed files also reports the findings of the folder of the records that they belong to. */
 class RequestedFilesTest {
     @TempDir
     private lateinit var dir: Path
 
     @Test
-    fun `a changed record brings the issues of its folder, and the template the issues of every record`() {
+    fun `a changed record brings the findings of its folder, and the template the findings of every record`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("adr/template.md", "# Title\n\n## Context\n")
         repository.write("adr/001-a.md", "# A\n\n## Context\n\nText.\n")

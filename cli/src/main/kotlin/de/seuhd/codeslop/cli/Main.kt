@@ -39,7 +39,7 @@ class Terminal(
         root: Path
     ): Config = options.value(CONFIG)?.let { file -> Config.read(root.resolve(file), file) } ?: Config.load(root)
 
-    /** Prints the issues and failures on stderr and the notes on stdout, and returns the exit code. */
+    /** Prints the findings and failures on stderr and the notes on stdout, and returns the exit code. */
     fun report(result: CheckResult): Int {
         result.issues.forEach { err.println(it) }
         result.failures.forEach { err.println(it) }
@@ -68,7 +68,7 @@ class Cli(
         return runCatching { run(command, args.drop(1)) }.getOrElse { failed(command, it) }
     }
 
-    // ADR-017 exit code 1 stands for issues, so an error that ends a command gives exit code 2
+    // ADR-017 exit code 1 stands for findings, so an error that ends a command gives exit code 2
     private fun failed(
         command: String?,
         error: Throwable

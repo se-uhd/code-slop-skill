@@ -121,7 +121,7 @@ class RuleCategoriesTest {
     }
 
     @Test
-    fun `joins the rule categories of the changed files in the order of the catalogs`() {
+    fun `joins the rule categories of the changed files in the order of the rule sets`() {
         assertThat(categories.of(listOf("docs/guide.md", "fixtures/orders.json")))
             .containsExactlyElementsOf("functional-correctness robustness $DOCUMENT $TESTS".split(' '))
     }

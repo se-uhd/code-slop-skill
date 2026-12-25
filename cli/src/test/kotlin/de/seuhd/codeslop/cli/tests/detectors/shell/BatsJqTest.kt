@@ -103,7 +103,7 @@ class BatsJqTest {
     }
 
     @Test
-    fun `finds an expected value that a function of a production module computes, as a candidate`() {
+    fun `finds an expected value that a function of a production module computes, as a warning`() {
         val test =
             $$"""
             @test "the summary names the report" {

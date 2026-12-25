@@ -13,9 +13,9 @@ This skill reviews the comments of one change: the comments on the lines that di
 tree, and the comments in the untracked files. In these comments, it finds what `review-comments` finds in a whole
 repository.
 
-## Client and paths
+## Paths
 
-The paths are those of `review-comments`. `<skill-dir>` is the directory of this `SKILL.md`, and the catalog is in
+The paths are those of `review-comments`. `<skill-dir>` is the directory of this `SKILL.md`, and the plugin is in
 `<skill-dir>/../../`.
 `code-slop check-comments` runs through the wrapper script as in `review-comments`, whose steps are in
 `<skill-dir>/../review-comments/SKILL.md`.
@@ -34,7 +34,7 @@ Git repository, stop and suggest the skill `review-comments`.
 
 2. **Review.** Do steps 1 to 4 of `review-comments` with the changed and the untracked code files as the paths in
    scope, and with these changes:
-   - Step 2 runs `check-comments` with these files. Report only the issues on the changed lines and in the untracked
+   - Step 2 runs `check-comments` with these files. Report only the findings on the changed lines and in the untracked
      files.
    - Step 3 judges only the comments in scope, each with the code around it.
    - Step 4 writes the report to `build/code-slop/review-comments-diff.md` below the root, or to a path that the user

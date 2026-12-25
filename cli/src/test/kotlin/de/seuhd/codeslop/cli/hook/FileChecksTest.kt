@@ -160,7 +160,7 @@ class FileChecksTest {
     }
 
     @Test
-    fun `blocks with a failure of the scan that names no file as an issue without a path, which prints it once`() {
+    fun `blocks with a failure of the scan that names no file as a finding without a path, which prints it once`() {
         configure("[tests]\nheuristics = \"never\"\n")
         repository.write(sleepyTest, sleepy)
 

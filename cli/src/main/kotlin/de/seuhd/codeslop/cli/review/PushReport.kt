@@ -5,11 +5,11 @@ import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.check.row
 
 /**
- * The decision of `check-push` on the tip of a push to [ref] or of a range (ADR 027). An open issue of a
- * record that ends at the tree of the tip refuses the push, unless a later record names that record with `--previous`.
- * Otherwise a record that starts at a tree of the remote, ends at the tree of the tip, and has no open issue passes the
- * push, and so does a change from a tree of the remote to the tip that holds only exempt changes. Else the output
- * gives the command for a short or a full review, by the changed lines.
+ * The decision of `check-push` on the tip of a push to [ref] or of a range (ADR 027). An open finding of a record that
+ * ends at the tree of the tip refuses the push, unless a later record names that record with `--previous`. Otherwise a
+ * record that starts at a tree of the remote, ends at the tree of the tip, and has no open finding passes the push, and
+ * so does a change from a tree of the remote to the tip that holds only exempt changes. Else the output gives the
+ * command for a short or a full review, by the changed lines.
  */
 class PushReport(
     private val trees: Trees,

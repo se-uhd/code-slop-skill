@@ -11,11 +11,11 @@ import java.time.Clock
 import java.time.Instant
 
 /**
- * Writes the record of one review (ADR 027): the base and the head of its [ReviewRange], and the issues of the report.
- * With a previous record, the record starts at the base of that record and carries its issues with the status from the
- * report. A short review and a follow-up must have fewer than `[review] short-lines` changed lines, which leave out
- * exempt changes and, for a review of the working tree, include the untracked files. A follow-up counts them from the
- * tree that the previous review read ([scope]).
+ * Writes the record of one review (ADR 027): the base and the head of its [ReviewRange], and the findings of the
+ * report. With a previous record, the record starts at the base of that record and carries its findings with the status
+ * from the report. A short review and a follow-up must have fewer than `[review] short-lines` changed lines, which
+ * leave out exempt changes and, for a review of the working tree, include the untracked files. A follow-up counts them
+ * from the tree that the previous review read ([scope]).
  */
 class RecordWriter(
     private val trees: Trees,

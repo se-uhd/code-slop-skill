@@ -155,7 +155,7 @@ class BatsMaskedStatus : Detector {
 /**
  * `neverfail-test`: `! grep` as the last statement of the body of a test or a function, outside a compound. It also
  * passes when grep fails with status 2 on an error, such as a missing file, while `run -1 grep` passes only on no
- * match. `run ! grep`, which bats-core and ShellCheck recommend, is no issue. ShellCheck reports a `!` that does not
+ * match. `run ! grep`, which bats-core and ShellCheck recommend, is no finding. ShellCheck reports a `!` that does not
  * end the test (SC2314).
  */
 class BatsNegatedGrep : Detector {

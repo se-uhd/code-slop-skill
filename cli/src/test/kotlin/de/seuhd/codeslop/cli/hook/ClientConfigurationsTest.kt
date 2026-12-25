@@ -16,10 +16,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The lines of the client configurations of this repository (ADR 017), run with jq on events. A stub in place of the
- * wrapper script keeps the arguments, the input, and the folder that a line passes, the command runs in this JVM on
- * them, and the line then gets the exit code of the command. A line must block a call that the command refuses with
- * exit code 2, and let every other call run with exit code 0, also without jq.
+ * The hook commands of this repository (ADR 017), run with jq on events. A stub in place of the wrapper script keeps
+ * the arguments, the input, and the folder that a hook command passes, the command of code-slop runs in this JVM on
+ * them, and the hook command then gets its exit code. A hook command must block a call that the command of code-slop
+ * refuses with exit code 2, and let every other call run with exit code 0, also without jq.
  */
 class ClientConfigurationsTest {
     @TempDir
@@ -41,14 +41,14 @@ class ClientConfigurationsTest {
         }
     }
 
-    // ADR-017 the arguments, the stdin, and the working directory with which a line ran the stub
+    // ADR-017 the arguments, the stdin, and the working directory with which a hook command ran the stub
     private data class Call(
         val args: List<String>,
         val stdin: String,
         val dir: Path
     )
 
-    // ADR-017 every command of the client configuration [file]
+    // ADR-017 every hook command of the hook configuration [file]
     private fun lines(file: String): List<String> {
         val hooks = (Json.parse(Files.readString(checkout.resolve(file))) as Map<*, *>)["hooks"] as Map<*, *>
         return hooks.values.flatMap { entries ->
@@ -58,7 +58,7 @@ class ClientConfigurationsTest {
         }
     }
 
-    // ADR-017 the command of the hook of [event] for a call of the tool [tool] in the client configuration [file]
+    // ADR-017 the hook command of [event] for a tool call of [tool] in the hook configuration [file]
     private fun line(
         file: String,
         tool: String,
@@ -70,10 +70,10 @@ class ClientConfigurationsTest {
         return ((entry["hooks"] as List<*>).single() as Map<*, *>)["command"] as String
     }
 
-    // ADR-017 the exit code of each line of [lines] for [event], run in the folder [dir]. A first run gives the stub
-    // the exit code 0 and keeps the arguments, the input, and the folder that the line passes. The command runs on
-    // them in this JVM, or [command] stands for its exit code, and a line whose command does not exit with 0 runs
-    // again, with the stub giving that exit code
+    // ADR-017 the exit code of each hook command of [lines] for [event], run in the folder [dir]. A first run gives the
+    // stub the exit code 0 and keeps the arguments, the input, and the folder that the hook command passes. The command
+    // of code-slop runs on them in this JVM, or [command] stands for its exit code. When this exit code is not 0, the
+    // hook command runs again, with the stub giving that exit code
     private fun exitCodes(
         lines: List<String>,
         event: Map<String, Any?>,
@@ -93,7 +93,7 @@ class ClientConfigurationsTest {
         event: Map<String, Any?>
     ): Int = exitCodes(listOf(line), event).single()
 
-    // ADR-017 the call of the stub in the last run of a line, or null without a call
+    // ADR-017 the call of the stub in the last run of a hook command, or null without a call
     private fun handed(): Call? =
         calls.resolve("args").takeIf(Files::exists)?.let { args ->
             val dir = Path.of(Files.readString(calls.resolve("dir")).trim())
@@ -106,8 +106,8 @@ class ClientConfigurationsTest {
         return Cli(Terminal(ignored, ignored, call.dir, input)).run(call.args)
     }
 
-    // ADR-017 the exit code and the output of [line] for [event] in the folder [dir], with the stub giving [code], and
-    // with the folder [path] alone on the PATH where it is given
+    // ADR-017 the exit code and the output of the hook command [line] for [event] in the folder [dir], with the stub
+    // giving [code], and with the folder [path] alone on the PATH where it is given
     private fun run(
         line: String,
         event: Map<String, Any?>,
@@ -160,7 +160,7 @@ class ClientConfigurationsTest {
     }
 
     @Test
-    fun `blocks each edit tool of Claude Code that writes a Git configuration file or the code-slop folder`() {
+    fun `blocks each tool call of Claude Code that writes a Git configuration file or the code-slop folder`() {
         val line = line(CLAUDE, "Edit")
         val git = path(".git/config")
         val keep = mapOf("old_string" to "bare = false", "new_string" to "bare = false\n\tautocrlf = false")
@@ -227,7 +227,7 @@ class ClientConfigurationsTest {
     }
 
     @Test
-    fun `blocks a refused command of the project also when the client runs the hook in another folder`() {
+    fun `blocks a refused command of the project also when the agentic coding tool runs the hook in another folder`() {
         val elsewhere = Files.createDirectories(work.resolve("elsewhere"))
         val lines = listOf(line(CLAUDE, "Bash"), line(CODEX, "Bash"))
 
@@ -237,7 +237,7 @@ class ClientConfigurationsTest {
     }
 
     @Test
-    fun `runs the command of each Codex line for an event without cwd in the folder of the hook`() {
+    fun `each hook command of Codex runs its command in the folder of the hook for an event without cwd`() {
         val patch = "*** Begin Patch\n*** Add File: notes.md\n+git push --no-verify\n*** End Patch\n"
         val event = mapOf("session_id" to "s", "tool_input" to mapOf("command" to patch))
         val lines = lines(CODEX)

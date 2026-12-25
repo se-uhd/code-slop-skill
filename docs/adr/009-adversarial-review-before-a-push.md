@@ -68,12 +68,12 @@ push pass.
   that jar. `check-push <base>..<head>` checks the head of a range with the running jar and the configuration of the
   base.
 * `review-diff` and `review-rework` end with `write-review-record`, which writes the record into
-  `<git-common-dir>/code-slop/reviews/`. `write-review-record` reads the issues from the headings `### I<n>.` in
-  section 3 of the report, and the sections "Questions" and "Outside the diff" must hold no issue. It reads the report
+  `<git-common-dir>/code-slop/reviews/`. `write-review-record` reads the findings from the headings `### I<n>.` in
+  section 3 of the report, and the sections "Questions" and "Outside the diff" must hold no finding. It reads the report
   with a CommonMark parser ([ADR 030](030-a-commonmark-parser-for-review-reports.md)) and refuses a report whose
-  section 3 holds another heading, a field line outside an issue or twice in one issue, or a code fence that no line
-  closes, so that the record holds each issue of the report.
-* The author of a rework can propose that an issue stay unfixed, with a reason. A follow-up states the issue as
+  section 3 holds another heading, a field line outside a finding or twice in one finding, or a code fence that no line
+  closes, so that the record holds each finding of the report.
+* The author of a rework can propose that a finding stay unfixed, with a reason. A follow-up states the finding as
   `accepted` only when its verifier confirms the reason. A maintainer who accepts a risk that the verifier did not
   confirm pushes from a terminal, where no refusal applies.
 * A record does not show that the subagents of a review ran. Only an agent that writes the report without running the

@@ -16,7 +16,7 @@ import java.nio.file.Path
 /**
  * `workaround` in diff mode: what a change since [base] weakens in the paths given to [issues], relative
  * to [root]. A test file with fewer assertions or more skips, and a build file with a lower threshold, each give an
- * issue. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
+ * finding. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
  * A call of a test function with an assertion in its body counts as an assertion ([TestFunctions]). A threshold is a
  * number with a key path that contains threshold, minimum, or coverage, or that matches `thresholds` of a profile.
  * [BaselineGuard] checks the baseline.
@@ -48,7 +48,7 @@ class Weakening(
         }) { vendored?.isCopy(it) == true }
     }
 
-    /** The issues of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
+    /** The findings of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
     fun issues(paths: List<String>): List<Issue> =
         paths.distinct().sorted().flatMap { path ->
             try {

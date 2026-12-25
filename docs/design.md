@@ -3,8 +3,8 @@
 These notes describe the parts of code-slop and the interfaces between them, for a contributor who adds a language, a
 profile, a detector, a check, or a mutation adapter. Every change must meet the requirements that
 [ADR 001](adr/001-one-jar-for-the-hooks-and-checks.md) sets for consumers: A repository that uses code-slop gets it
-through tools that it already has (mise and Gradle on Java 25), and each check and each hook command has exactly one
-implementation.
+through tools that it already has (mise and Gradle on Java 25), and each check and each command for the hooks has
+exactly one implementation.
 
 ## Documents of the design
 
@@ -13,7 +13,7 @@ implementation.
 | Comments and strings of each language | [design/languages.md](design/languages.md) | How a language declares its comments and strings, how the configuration formats are read, how the rule of long comment lines measures a line, and how the lexers treat strings and heredocs |
 | Detectors of `scan-tests` | [design/detectors.md](design/detectors.md) | An overview of what each detector reads and decides, and where its code, its tests, and its profile examples hold its exact rules |
 | Files and paths | [design/files.md](design/files.md) | How code-slop reads the configuration file, confines the paths of a configuration, writes a file of the repository, and passes paths to Git, and where the skill reports and the session state go |
-| Hook commands | [design/hook-checks.md](design/hook-checks.md) | What `check-files`, `check-changed-files`, and `scan-commit-tests` check, and when they block |
+| Commands for the hooks | [design/hook-checks.md](design/hook-checks.md) | What `check-files`, `check-changed-files`, and `scan-commit-tests` check, and when they block |
 | Build, hooks, and CI of this repository | [design/checkout.md](design/checkout.md) | Where each threshold comes from, how the tests of the running time and the weekly PIT run work, and which jar the hooks of a checkout run |
 | Mutation testing of a change | [design/mutation-testing.md](design/mutation-testing.md) | How `scripts/check-mutation-score.sh` chooses, filters, and reruns the mutants on the changed lines |
 
@@ -29,7 +29,7 @@ the rules nor the core. Each layer has its own place:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| Rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `markdown`, and `review`, whose rule categories are the scopes of the reviewers of the adversarial review, beside `tests`, which one reviewer applies as a whole. Each rule has a rule ID, a title, a principle, a rationale, a value of `detection`, a fix, the suppression comment of a justified issue in `exemption`, and references, and its variations in `[[rule.variation]]` have the same fields and a rule ID of their own only where a source names them ([ADR 018](adr/018-rule-ids-from-established-terms.md)). A deterministic rule can list in `judgment` the cases that it leaves to a review. A rule must not contain the name of a language, framework, or tool. |
+| Rules | `plugins/code-slop/rules/<rule set>.toml` | One file per rule set: `tests`, `markdown`, and `review`, whose rule categories are the scopes of the reviewers of the adversarial review, beside `tests`, which one reviewer applies as a whole. Each rule has a rule ID, a title, a principle, a rationale, a value of `detection`, a fix, the suppression comment of a justified finding in `exemption`, and references, and its variations in `[[rule.variation]]` have the same fields and a rule ID of their own only where a source names them ([ADR 018](adr/018-rule-ids-from-established-terms.md)). A deterministic rule can list in `judgment` the cases that it leaves to a review. A rule must not contain the name of a language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with a reason, and the tool that already checks a rule. `markers` and `[[build]]` select the test files that the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists other names of the framework besides its ID. `[diff]` gives the assertion and skip syntax of the framework and the build files of its tools, which `diff` compares in a change for `workaround`. `[queries]` lists the queries of the framework and `[doubles]` the expectations of its test doubles, which `fragile-test` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and `scan-tests` ignores it. A profile with `kind = "tools"`, such as `profiles/markdown/linters/`, applies to the files that its `files` globs match and only names tools for `suggest-tools`. |
 | Language adapters | `cli/.../lang/<language>/` and `cli/.../lang/CommentLanguages.kt` | `LanguageAdapter`: the language names, file name globs, and file extensions, the interpreters that a shebang names in a script without an extension, the test file patterns with an example path, the languages whose code its tests also run (`alsoRuns`), the syntax of comments and string literals, the declaration head of a named function, and the files that a file loads by path. A configuration file format, such as TOML, is a language too. A language with test files has a class of its own. A language without test files, such as jq or TOML, is a row of `CommentLanguages` with its ID, syntax, extensions, file names, and interpreters. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
@@ -40,8 +40,8 @@ the rules nor the core. Each layer has its own place:
 `Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the only place that determines the language of a file. It tries
 the file name globs first, such as `Dockerfile`, then the extension, and for a file without an extension the interpreter
 that the shebang names, such as `#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only for a file that has
-neither an extension nor a known name. `scan-tests`, the checks, and the hook commands all use it, so a script without
-an extension counts as code of its language everywhere.
+neither an extension nor a known name. `scan-tests`, the checks, and the commands for the hooks all use it, so a script
+without an extension counts as code of its language everywhere.
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are in the plugin directory, which the
 jar holds under `code-slop/`, so `scan-tests` and `install-vendored-copy` work without a checkout of this repository.
@@ -71,24 +71,24 @@ layers:
   reference ID names an entry in `rules/references.toml` or in its profile. A profile entry names the variation by its
   title in `variation` where several variations report its rule ID;
 - every rule and variation has the value `deterministic`, `heuristic`, or `judgment` in `detection`, a rule ID whose
-  rules and variations are all judgment has no detector, and a rule ID whose issues count against the baseline has no
+  rules and variations are all judgment has no detector, and a rule ID whose findings count against the baseline has no
   deterministic variation. A rule has `on`, `off`, or no value in `default`, and a variation takes the value of its rule
   ([ADR 021](adr/021-one-table-that-switches-the-rules.md));
-- every deterministic rule and variation of the test catalog has, in each test profile, an entry with a detector of its
+- every deterministic rule and variation of the test rule set has, in each test profile, an entry with a detector of its
   rule ID, an entry in `[[not-applicable]]` with a reason, or a tool in `[[native]]` that covers the rule ID and names
   the variation in `variations`. For a rule that is checked by comparing a change (`checked-by = ["diff"]`), a `[diff]`
   table with assertions or skips also counts. A detector for `*` counts for every profile, and a detector or an entry in
   a profile without markers counts for every profile of its language, because such a profile applies to every test file
   of its language. A profile without markers also counts as covered when every other profile of its language covers the
   rule with its own detector or entry;
-- every deterministic rule or variation outside the test catalog names in `checked-by` what checks it: a check command,
+- every deterministic rule or variation outside the test rule set names in `checked-by` what checks it: a check command,
   such as `check-markdown`, `detekt:<rule>`, `test:<path>`, `profiles` for the tool of each profile, or `diff` for the
-  comparison of a change with HEAD. Each entry must exist in the checkout, also in a rule of the test catalog that has
+  comparison of a change with HEAD. Each entry must exist in the checkout, also in a rule of the test rule set that has
   `checked-by`. The vocabulary check skips this field;
 - every detector has an entry with a bad and a good example in its profile, and a detector for `*` has one in at least
   one profile. `ProfileExamplesTest` runs each example through `scan-tests` as a test file at the example path of the
   language adapter, after the `header` of the profile, so that `scan-tests` selects the profiles as it does in a
-  repository. The bad example must give an issue of the detectors of its rule ID in its profile and for `*`, and the
+  repository. The bad example must give a finding of the detectors of its rule ID in its profile and for `*`, and the
   good example none, and each detector must find the bad example of at least one entry;
 - no field of a rule, and no field of a rule category besides its rule ID, names a language, a framework, or a tool.
   These names are the IDs and `names` of the language adapters, profiles, and mutation adapters, the tools of the
@@ -98,14 +98,14 @@ layers:
   spelling;
 - every rule ID has one or more lowercase words with hyphens, and so does every rule ID of a rule category, with one
   word only for a title of one word ([ADR 018](adr/018-rule-ids-from-established-terms.md)). A rule ID names one rule,
-  or variations of one rule, across all catalogs, and neither it nor the rule ID of a rule category names anything else.
-  Each differs from every ID in `rules/references.toml`, and does not contain a number word other than `one`;
-- every rule in `rules/review.toml` has a rule category of its catalog in `category`, which its variations take unless
-  they name another, every rule category has a rule or a variation, and a rule in another catalog has no `category`;
+  or variations of one rule, across all rule sets, and neither it nor the rule ID of a rule category names anything
+  else. Each differs from every ID in `rules/references.toml`, and does not contain a number word other than `one`;
+- every rule in `rules/review.toml` has a rule category of its rule set in `category`, which its variations take unless
+  they name another, every rule category has a rule or a variation, and a rule in another rule set has no `category`;
 - `docs/catalog/rules.md` holds exactly what `gradle :cli:writeCatalogDocuments` generates from these files: for each
-  catalog, a table with the rule ID, the title, the detection, and the detectors of each rule and variation.
+  rule set, a table with the rule ID, the title, the detection, and the detectors of each rule and variation.
 
-Each issue of the check names in its kind what it found:
+Each finding of the check names the defect in its kind:
 
 | Requirement | Kinds |
 |---|---|
@@ -143,17 +143,17 @@ data class CheckRequest(val root: Path, val config: Config, val target: CheckTar
 
 `CheckResult` holds these lists:
 
-- `issues` holds the issues, each printed as `path:line: [kind] message`, or as `path: [kind] message` when the rule
+- `issues` holds the findings, each printed as `path:line: [kind] message`, or as `path: [kind] message` when the rule
   concerns a whole file or a commit, where the kind names what the check found, such as `missing-status`;
 - `failures` are reasons why the check could not run, such as a file that it could not read;
 - `notes` do not block, such as the advice to enable the Git hooks.
 
 `row` in `Check.kt` prints a failure or a note with its kind as well, such as `[advice] <message>` for the advice after
-the issues of a kind.
+the findings of a kind.
 
-The exit code is 0 when the target is clean, 1 when it has issues, and 2 when the check failed
-([ADR 017](adr/017-commands-without-knowledge-of-the-clients.md)). A target with issues and failures gives 1. The
-command line prints issues and failures on stderr and notes on stdout.
+The exit code is 0 when the target is clean, 1 when it has findings, and 2 when the check failed
+([ADR 017](adr/017-commands-without-knowledge-of-the-clients.md)). A target with findings and failures gives 1. The
+command line prints findings and failures on stderr and notes on stdout.
 
 `Checks` in `cli/.../checks/Checks.kt` registers the two checks. Their implementations, `MarkdownCheck.kt` and
 `CommentCheck.kt`, are in the same package, next to the files that they use

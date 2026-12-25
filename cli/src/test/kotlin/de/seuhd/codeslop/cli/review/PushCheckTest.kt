@@ -88,7 +88,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `refuses an open issue until a follow-up closes it`() {
+    fun `refuses an open finding until a follow-up closes it`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
@@ -109,7 +109,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `refuses the tip of an open issue that a later record closes, and passes the tip of that record`() {
+    fun `refuses the tip of an open finding that a later record closes, and passes the tip of that record`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
@@ -132,7 +132,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `keeps a tree with an open issue uncovered for a second review of the same range, and names the follow-up`() {
+    fun `refuses a tree with an open finding after a second review of the same range, and names the follow-up`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
@@ -147,7 +147,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `keeps the open issue of a record for its own tree when a follow-up of it ends at another tree`() {
+    fun `keeps the open finding of a record for its own tree when a follow-up of it ends at another tree`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
@@ -162,7 +162,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `refuses an issue again that a later follow-up opens again`() {
+    fun `refuses a finding again that a later follow-up opens again`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val open = reviews.report("full", "I1 major src/app.sh:1 open", "I2 minor src/app.sh:1 open")
@@ -181,7 +181,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `refuses an issue that a later follow-up opens again only at the head of that follow-up`() {
+    fun `refuses a finding that a later follow-up opens again only at the head of that follow-up`() {
         val base = connect()
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val full = reviews.record(base, head, report = reviews.report("full", "I1 major src/app.sh:1 open"))
@@ -261,7 +261,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `keeps a commit with an open issue uncovered that a reviewed working tree matches with its untracked file`() {
+    fun `refuses a commit with an open finding that a reviewed working tree matches with its untracked file`() {
         val base = connect()
         git.write("src/app.sh", "echo two\n")
         git.write("src/new.sh", "echo new\n")
@@ -483,7 +483,7 @@ class PushCheckTest {
     }
 
     @Test
-    fun `takes the stricter rules of the ref and the default branch, such as the exemptions that both tables hold`() {
+    fun `takes the stricter rules of the ref and the default branch, such as the exempt paths that both tables hold`() {
         val strict = Reviews(work.resolve("stricter"), "[review]\nrequired = true\nexempt = [\"src/**\"]\n")
         val bare = strict.remote()
         strict.repository.git("push", "-q", "origin", "main", "main:legacy")

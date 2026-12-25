@@ -55,6 +55,6 @@ language of which code-slop reads only the comments and the strings needs no cod
 
 * A new language with only comments is a row of `CommentLanguages`, without a class or a line in a service file.
 * A consumer pins shfmt with mise for `scan-tests` ([ADR 001](001-one-jar-for-the-hooks-and-checks.md)). Without shfmt
-  on the PATH, each shell file gets the note `unread-shell-file` and no issue of the shell detectors.
+  on the PATH, each shell file gets the note `unread-shell-file` and no finding of the shell detectors.
 * `[tests] include` adds only files of the six languages with test files. A stub script whose shebang names awk, Perl,
   sed, jq, or osascript is no support file, and a Lua file is a production file.

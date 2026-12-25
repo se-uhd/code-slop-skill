@@ -31,13 +31,13 @@ class CatalogTest {
     }
 
     @Test
-    fun `has no detection for a rule without one or with an unknown one, which the catalog check refuses`() {
+    fun `has no detection for a rule without one or with an unknown one, which the check of the rule sets refuses`() {
         assertThat(Detection.parse(null)).isNull()
         assertThat(Detection.parse("manual")).isNull()
     }
 
     @Test
-    fun `reads the rules of each catalog file and finds a rule by its key`() {
+    fun `reads the rules of each rule set and finds a rule by its key`() {
         write(
             "rules/tests.toml",
             "[[rule]]\nid = \"asserts-only-own-setup\"\ntitle = \"One\"\nbaseline = true\n[[rule]]\ntitle = \"No ID\"\n"
@@ -58,7 +58,7 @@ class CatalogTest {
     }
 
     @Test
-    fun `reads the bundled catalogs and profiles of the plugin`() {
+    fun `reads the rule sets and the profiles of the plugin in the jar`() {
         assertThat(Catalog.bundled["neverfail-test"]?.catalog).isEqualTo("tests")
         assertThat(Profile.bundled.map { it.id }).contains("kotlin/junit5")
     }

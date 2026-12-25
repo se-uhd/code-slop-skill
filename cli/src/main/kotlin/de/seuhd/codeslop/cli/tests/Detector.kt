@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import java.util.ServiceLoader
 
 /**
- * How an issue of a detector counts. An error fails the scan unless a suppression comment or the baseline covers
+ * How a finding of a detector counts. An error fails the scan unless a suppression comment or the baseline covers
  * it. A warning needs judgment, so only the review skills read it.
  */
 enum class Severity { ERROR, WARNING }
@@ -28,7 +28,7 @@ interface Detector {
 
     /**
      * Whether a stand-in, such as a fake that sleeps or reads the clock for a slow command or a service, shows the
-     * issue on purpose, so that the scan skips the detector in the files that a test loads.
+     * finding on purpose, so that the scan skips the detector in the files that a test loads.
      */
     val standIn: Boolean get() = false
 
@@ -68,7 +68,7 @@ abstract class PatternDetector(
             .distinct()
             .toList()
 
-    /** Whether a match is an issue. The default accepts every match. */
+    /** Whether a match is a finding. The default accepts every match. */
     protected open fun accept(
         file: SourceFile,
         match: MatchResult

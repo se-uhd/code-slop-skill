@@ -1,7 +1,7 @@
 # The rules for Markdown files, which check-markdown applies. Each rule ID is a term that a source uses for the format
 # (ADR 018). The options of a rule are keys of its table in [rules]. Vale checks the word limits of the Markdown files
 # with the rules of plugins/code-slop/vale, which have no rule ID.
-# The table of this catalog in docs/catalog/rules.md is generated from this file.
+# The table of this rule set in docs/catalog/rules.md is generated from this file.
 # The field `default` holds `on` for a rule that applies in each repository unless `[rules]` turns it off with a
 # reason, and `off` for a convention that a repository turns on in `[rules]` (ADR 021).
 

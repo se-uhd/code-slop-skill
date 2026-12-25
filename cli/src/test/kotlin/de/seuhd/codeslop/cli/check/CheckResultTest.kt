@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.MethodSource
 class CheckResultTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("results")
-    fun `an issue outranks a failure, and a note alone leaves the result clean`(
+    fun `a finding outranks a failure, and a note alone leaves the result clean`(
         name: String,
         result: CheckResult,
         exitCode: Int
@@ -18,7 +18,7 @@ class CheckResultTest {
     }
 
     @Test
-    fun `the sum of two results keeps the issues, the failures, and the notes of both in order`() {
+    fun `the sum of two results keeps the findings, the failures, and the notes of both in order`() {
         val first = CheckResult(listOf(Issue("a.md", 1, "x")), listOf("f1"), listOf("n1"))
         val second = CheckResult(listOf(Issue("b.md", null, "y")), listOf("f2"), listOf("n2"))
 
@@ -30,7 +30,7 @@ class CheckResultTest {
     }
 
     @Test
-    fun `an issue prints its line only when it has one, and its kind in brackets after the place`() {
+    fun `a finding prints its line only when it has one, and its kind in brackets after the place`() {
         assertThat(Issue("a.md", 3, "x").toString()).isEqualTo("a.md:3: x")
         assertThat(Issue("commit 1234567", null, "x").toString()).isEqualTo("commit 1234567: x")
         assertThat(Issue("a.md", 3, "x", kind = "long-file").toString().split(' '))
@@ -47,7 +47,7 @@ class CheckResultTest {
                 Arguments.of("a note", CheckResult(notes = listOf("enable the hooks")), 0),
                 Arguments.of("a failure", CheckResult(failures = listOf("cannot read")), 2),
                 Arguments.of(
-                    "an issue and a failure",
+                    "a finding and a failure",
                     CheckResult(listOf(Issue("a.md", 1, "x")), listOf("cannot read")),
                     1
                 )

@@ -31,9 +31,9 @@ JVMs at a load average between 10 and 15.
 
 ## Decision(s)
 
-The third option. Threads in one JVM share the static state of the code and the tests, such as the catalog caches and
-the lazy values of a companion object. Parallel JVMs share only the file system, and each test writes below its own
-temporary folder.
+The third option. Threads in one JVM share the static state of the code and the tests, such as the caches of the rule
+sets and the lazy values of a companion object. Parallel JVMs share only the file system, and each test writes below its
+own temporary folder.
 
 * The `test` task of each subproject runs one JVM per two processors of the machine, and at least one, so that a build
   on a shared machine leaves processors to other builds. `-PtestForks=<n>` sets the number.

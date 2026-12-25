@@ -332,7 +332,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `keeps each issue of one detector on a line`() {
+    fun `keeps each finding of one detector on a line`() {
         repository.write(
             "src/app.ts",
             "export const a = \"The amount must not be negative\";\n" +
@@ -395,7 +395,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `puts the issues of heuristic detectors into the candidates`() {
+    fun `puts the findings of heuristic detectors into the warnings`() {
         val result = scan("fun a() {\n    runCatching { golden.writeText(render()) }\n    val now = Instant.now()\n}\n")
 
         assertThat(result.errors).isEmpty()
@@ -512,7 +512,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `reports prose in an assertion as a candidate`() {
+    fun `reports prose in an assertion as a warning`() {
         val prose = "the cart holds three items and no more"
         val result = scan("fun a() {\n    assertThat(text()).isEqualTo(\"$prose\")\n}\n")
 

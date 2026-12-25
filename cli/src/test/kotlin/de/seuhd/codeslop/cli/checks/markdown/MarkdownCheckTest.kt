@@ -36,7 +36,7 @@ class MarkdownCheckTest {
         result.issues.map { listOfNotNull(it.path, it.line).joinToString(":") + " " + it.kind }
 
     @Test
-    fun `a file named by an absolute path through a symbolic link reports its issues`() {
+    fun `a file named by an absolute path through a symbolic link reports its findings`() {
         repository.write("CHANGELOG.md", "# Notes\n")
         val alias = Files.createSymbolicLink(dir.resolve("alias"), repository.root.toRealPath())
 
@@ -129,7 +129,7 @@ class MarkdownCheckTest {
     }
 
     @Test
-    fun `with files, only their issues count, and a range of commits checks every file`() {
+    fun `with files, only their findings count, and a range of commits checks every file`() {
         repository.write("CHANGELOG.md", "# Notes\n")
         repository.write("doc/adr/template.md", "# Title\n")
         repository.write("doc/adr/001-one.md", "One\n")
@@ -145,7 +145,7 @@ class MarkdownCheckTest {
     }
 
     @Test
-    fun `a file in a folder keeps the issue of the folder, such as the numbers of its ADRs`() {
+    fun `a file in a folder keeps the finding of the folder, such as the numbers of its ADRs`() {
         repository.write("doc/adr/template.md", "# Title\n\n## Decision Metadata\n\n### Status\n\nAccepted\n")
         repository.write("doc/adr/001-one.md", "# One\n")
         repository.write("doc/adr/003-three.md", "# Three\n")

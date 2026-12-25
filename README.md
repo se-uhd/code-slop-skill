@@ -6,14 +6,14 @@ comments in the repositories that use it.
 
 ## Contents
 
-- The test catalog: rules in `plugins/code-slop/rules/tests.toml`, such as `neverfail-test` ("Make the neverfail test
-  fail when the behavior breaks"), and profiles that show each rule in one framework with a bad and a good example.
+- The test rule set in `plugins/code-slop/rules/tests.toml`, with rules such as `neverfail-test` ("Make the neverfail
+  test fail when the behavior breaks"), and profiles that show each rule in one framework with a bad and a good example.
   [docs/catalog/rules.md](docs/catalog/rules.md) lists the rules.
 - `code-slop-cli`, a self-contained jar that needs only a JDK 25 or later:
-  - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and Bats against the catalog.
+  - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and Bats against the rule set.
     Python tests and other shell tests get only the detectors for every language, which belong to `fragile-test`
     ([docs/consumers/scan-tests.md](docs/consumers/scan-tests.md));
-  - the hook commands, which the hooks of an agent client call ([Hook commands](#hook-commands));
+  - the commands that the hooks of an agentic coding tool call ([Commands for the hooks](#commands-for-the-hooks));
   - `check-markdown` checks the changelog and the architecture decision records, and `check-comments` the comments,
     while the Vale rules in `plugins/code-slop/vale` limit the words of a Markdown file;
   - `summarize-mutants` summarizes a report of PIT, Stryker, or Gremlins;
@@ -23,15 +23,15 @@ comments in the repositories that use it.
 - The test review skills: `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
 - The skills `/code-slop:review-repo` for a repository, `/code-slop:review-diff` for a change, and
   `/code-slop:review-rework` for its rework. Four independent reviewers try to break the code, each with the rule
-  categories whose evidence it produces, such as functional correctness and robustness or the test catalog, and the
-  skills report only issues with evidence. For a change, `code-slop show-review-plan` prints the review type, full or
+  categories whose evidence it produces, such as functional correctness and robustness or the test rule set, and the
+  skills report only findings with evidence. For a change, `code-slop show-review-plan` prints the review type, full or
   short by the number of changed lines, and the rule categories of the changed files, and the skill records each
   review for the check before a push.
 - The review skills `/code-slop:review-comments` for a repository and `/code-slop:review-comments-diff` for a change,
   which apply the comment convention (below).
 - The skill `/code-slop:review-documents`, which starts judge subagents that find the history in the Markdown documents
   that Git tracks or does not ignore, and decide for each document that records past events, such as a file of review
-  issues or a finished plan, whether it stays or goes.
+  findings or a finished plan, whether it stays or goes.
 
 ## Install the plugin
 
@@ -71,14 +71,14 @@ mise, set `CODE_SLOP_JAR` to the jar
 After `mise install`, `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar install-vendored-copy` copies
 the plugin without its skills into the folder of `[install] plugin-dir`, which must be a folder of its own, and the
 skills `review-tests` and `review-tests-diff` (or the skills in `[install] skills`) into each folder of
-`[install] skills-dir`, from which the agent clients of the repository read skills. These two keys have no default. In
-CI, `check-vendored-copy` fails when a vendored file was edited, deleted, renamed, or added, or comes from another
-version
-([docs/consumers/install.md](docs/consumers/install.md#check-the-vendored-copy)). A Gradle build resolves the same jar
-from the release ([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)). The
-checks read `code-slop.toml`, `.code-slop.toml`, or `config/code-slop.toml` in this order. A repository must have at
-most one of them, since every command fails otherwise. Each command that reads the file fails on a key that no command
-and no skill reads ([ADR 025](docs/adr/025-no-code-for-an-earlier-release.md)). For `scan-tests`:
+`[install] skills-dir`, from which the agentic coding tools of the repository read skills. These two keys have no
+default. In CI, `check-vendored-copy` fails when a vendored file was edited, deleted, renamed, or added, or comes from
+another version ([docs/consumers/install.md](docs/consumers/install.md#check-the-vendored-copy)). A Gradle build
+resolves the same jar from the release
+([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)). The checks read
+`code-slop.toml`, `.code-slop.toml`, or `config/code-slop.toml` in this order. A repository must have at most one of
+them, since every command fails otherwise. Each command that reads the file fails on a key that no command and no skill
+reads ([ADR 025](docs/adr/025-no-code-for-an-earlier-release.md)). For `scan-tests`:
 
 ```toml
 [tests]
@@ -99,7 +99,7 @@ of `[queries]` in a profile and a `reason` ([docs/consumers/scan-tests.md](docs/
 
 `scan-tests` reads every test file that Git lists, except the generated files and the third-party code that a language
 declares, such as `node_modules`. Leave another vendored package out with an entry in `[tests] exclude` and its
-reason. For a justified issue, add the suppression comment `code-slop: allow <rule ID> <reason>`. `update-baseline`
+reason. For a justified finding, add the suppression comment `code-slop: allow <rule ID> <reason>`. `update-baseline`
 records the existing errors once, so that only new errors fail.
 
 code-slop checks no commit message. [git-sumi](https://sumi.rs) checks the subject `type(scope): description` of
@@ -107,12 +107,13 @@ Conventional Commits 1.0.0, its length, its period, and the length of the body l
 repository configures it. The commit format check of ai-slop, which its skill `install-lint-hooks` installs, counts
 the bullets and their words, as `.ai-slop/commit-format.json` of this repository configures it.
 
-## Hook commands
+## Commands for the hooks
 
-The hooks of an agent client call four commands with plain arguments: `check-shell-command` before a shell command,
-`check-git-directory-paths` before an edit or a patch, `check-files` after an edit, and `check-changed-files` at the
-end of a turn. Each repository calls them from its own client configurations, and its Git hook `post-commit` should
-run `scan-commit-tests HEAD` ([docs/consumers/agent-clients.md](docs/consumers/agent-clients.md#hook-commands)).
+The hooks of an agentic coding tool call four commands with plain arguments: `check-shell-command` before a shell
+command, `check-git-directory-paths` before an edit or a patch, `check-files` after an edit, and `check-changed-files`
+at the end of a turn. Each repository calls them from its own hook configurations, and its Git hook `post-commit` should
+run `scan-commit-tests HEAD`
+([docs/consumers/agent-clients.md](docs/consumers/agent-clients.md#commands-for-the-hooks)).
 
 ## Writing rules
 
@@ -137,29 +138,29 @@ against the code of a JVM application are in
 | Document | Reader | Content |
 | --- | --- | --- |
 | [docs/consumers/install.md](docs/consumers/install.md) | maintainer of a repository that uses code-slop | the pins of code-slop and shfmt, the vendored copy and its check in CI, and the strict verification of the release jars |
-| [docs/consumers/agent-clients.md](docs/consumers/agent-clients.md) | maintainer of a repository that uses code-slop | the hook commands with their arguments and exit codes, the lines of the client configurations, the Git hooks, and the wrapper script for scripts |
+| [docs/consumers/agent-clients.md](docs/consumers/agent-clients.md) | maintainer of a repository that uses code-slop | the commands for the hooks with their arguments and exit codes, the hook commands that call them, the Git hooks, and the wrapper script for scripts |
 | [docs/consumers/configuration.md](docs/consumers/configuration.md) | maintainer of a repository that uses code-slop | the configuration file, `[rules]`, `[tools]`, `[hook]`, and the suppression comments |
 | [docs/consumers/scan-tests.md](docs/consumers/scan-tests.md) | maintainer or developer who runs `scan-tests` | the files that `scan-tests` reads, its output, `[tests]`, the options of a rule, the heuristic rules, and the baseline |
 | [docs/consumers/check-markdown.md](docs/consumers/check-markdown.md) | maintainer of a repository with a changelog or architecture decision records | `[markdown]`, the word limits, and the rules of the changelog and of the architecture decision records |
 | [docs/consumers/check-comments.md](docs/consumers/check-comments.md) | maintainer who turns on `[comments]` | the comments that pass, the rules, the length of a comment line, and the doc comments of each language |
 | [docs/consumers/upgrade-from-2026-12_rev5.md](docs/consumers/upgrade-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the tools, the configuration, the rule IDs, the baseline, and the texts |
-| [docs/consumers/upgrade-commands-from-2026-12_rev5.md](docs/consumers/upgrade-commands-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the commands, the hook lines, the Git hooks, the copies, the mutation tools, and the review records |
-| [docs/reviews/review-skills.md](docs/reviews/review-skills.md) | author of a change, and contributor of a review skill | the subagents of a review, their briefs, and the confirmation of an issue in a copy |
-| [docs/reviews/review-records.md](docs/reviews/review-records.md) | author whose push needs a review record | the content and the store of a record, and the issues of a rework |
+| [docs/consumers/upgrade-commands-from-2026-12_rev5.md](docs/consumers/upgrade-commands-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the commands, the hook commands, the Git hooks, the copies, the mutation tools, and the review records |
+| [docs/reviews/review-skills.md](docs/reviews/review-skills.md) | author of a change, and contributor of a review skill | the subagents of a review, their briefs, and the confirmation of a finding in a copy |
+| [docs/reviews/review-records.md](docs/reviews/review-records.md) | author whose push needs a review record | the content and the store of a record, and the findings of a rework |
 | [docs/reviews/push-check.md](docs/reviews/push-check.md) | author whose push is refused, and contributor of `check-push` | the commits and configurations that the check reads, the decision by the tree of the tip, and the exempt changes |
 | [docs/reviews/push-guard.md](docs/reviews/push-guard.md) | contributor who changes the push guard | the refused forms, the repositories where the guard applies, and how it reads a command |
 | [docs/reviews/require-review.md](docs/reviews/require-review.md) | maintainer who sets `[review] required = true` | `[review]`, the threat model, and the forms and refs that the guard leaves open |
 | [docs/design.md](docs/design.md) | contributor | the layers, the registries, the consistency check, the check interface, and the documents of the design |
 | [docs/design/languages.md](docs/design/languages.md) | contributor who adds a language or changes the comment check | the comments and strings of each language, the configuration formats, and the lexers |
 | [docs/design/files.md](docs/design/files.md) | contributor who reads a key or writes a file | the reading of TOML, the paths, the writes of a repository file, the skill reports, and the session state |
-| [docs/design/hook-checks.md](docs/design/hook-checks.md) | contributor who changes a hook command | the checks after an edit, at the end of a turn, and after a commit |
+| [docs/design/hook-checks.md](docs/design/hook-checks.md) | contributor who changes a command that the hooks call | the checks after an edit, at the end of a turn, and after a commit |
 | [docs/design/detectors.md](docs/design/detectors.md) | contributor who changes a detector | what each detector reads and decides, and where its exact rules are |
 | [docs/design/checkout.md](docs/design/checkout.md) | contributor who works in this repository | the thresholds, the tests of the running time, the weekly PIT run, and the hooks of a checkout |
 | [docs/design/mutation-testing.md](docs/design/mutation-testing.md) | contributor before a pull request | `scripts/check-mutation-score.sh`, the results that it reuses, its gaps, and its costs |
 | [docs/release.md](docs/release.md) | maintainer of code-slop | the steps of a release, the update of a consumer, and the test of a consumer branch |
 | [docs/copy-tlc.md](docs/copy-tlc.md) | maintainer of code-slop | the steps to pin a new version of TLC |
 | [docs/roadmap.md](docs/roadmap.md) | maintainer of code-slop | the open work after 2026-12_rev7 |
-| [docs/catalog/rules.md](docs/catalog/rules.md) | maintainer of a repository that uses code-slop, and contributor | the rules of the catalogs, generated from `plugins/code-slop/rules/` and the profiles |
+| [docs/catalog/rules.md](docs/catalog/rules.md) | maintainer of a repository that uses code-slop, and contributor | the rules of the rule sets, generated from `plugins/code-slop/rules/` and the profiles |
 | [docs/adr/](docs/adr/) | contributor | the architecture decision records |
 
 ## Build
@@ -173,9 +174,9 @@ gradle build
 
 `gradle build` compiles with warnings as errors and runs ktlint, detekt, the tests, the coverage check, CPD,
 `scan-tests` on the tests in this repository, `check-markdown`, `check-comments`, markdownlint-cli2 and Vale on the
-Markdown files, the catalog check, and TLC on the TLA+ model of `check-changed-files` in `cli/src/test/tla/`. CI also
-runs PIT, the commit message check, and Qodana. The conventions are in [AGENTS.md](AGENTS.md), and the design is in
-[docs/design.md](docs/design.md).
+Markdown files, the check of the rule sets, and TLC on the TLA+ model of `check-changed-files` in `cli/src/test/tla/`.
+CI also runs PIT, the commit message check, and Qodana. The conventions are in [AGENTS.md](AGENTS.md), and the design is
+in [docs/design.md](docs/design.md).
 
 ## Versioning
 

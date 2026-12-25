@@ -20,7 +20,7 @@ class LocalVariablesTest {
     private val kotlin = mapOf("src/main/kotlin/Notice.kt" to "val notice = \"the channel is archived\"\n")
 
     @Test
-    fun `finds a local value that a check of Kotlin compares as a whole, and no value in a call of a check`() {
+    fun `finds a local variable that a check of Kotlin compares as a whole, and no value in a call of a check`() {
         val text =
             """
             class NoticeTest {
@@ -47,7 +47,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `leaves out a local value that only a check of absence compares`() {
+    fun `leaves out a local variable that only a check of absence compares`() {
         val text =
             """
             class NoticeTest {
@@ -63,7 +63,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `takes a local value that the test passes on before the check as an input, unless the production spells it`() {
+    fun `takes a local variable that a test passes on before the check as an input, unless the production spells it`() {
         val production = kotlin + ("src/main/kotlin/Labels.kt" to "val undo = \"Undo my last change\"\n")
         val text =
             """
@@ -104,7 +104,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `reads each local value of Go up to the next assignment of its name, and no use in a failure as an input`() {
+    fun `reads each local variable of Go up to the next assignment of its name, and no use in a failure as an input`() {
         val production = mapOf("app/notice.go" to "package app\n\nvar notice = \"the channel is archived\"\n")
         val text =
             """
@@ -134,7 +134,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `finds a local value of TypeScript in the same test only`() {
+    fun `finds a local variable of TypeScript in the same test only`() {
         val production = mapOf("src/channel.ts" to "export const archived = 'the channel is archived'\n")
         val text =
             """
@@ -156,7 +156,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `reads the local values of Bats in each form of an expansion, and a use in a comment as none`() {
+    fun `reads the local variables of Bats in each form of an expansion, and a use in a comment as none`() {
         val production = mapOf("bin/order.sh" to "echo \"the shop is empty\"\n")
         val text =
             $$"""
@@ -184,7 +184,7 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `gives a candidate of incidental prose for a local value that no production string contains`() {
+    fun `gives a warning of incidental prose for a local variable with a text that no production string contains`() {
         val text =
             """
             class EchoTest {

@@ -12,7 +12,7 @@ import de.seuhd.codeslop.cli.config.Toml
 data class Profile(
     val id: String,
     val language: String,
-    /** `tests` for a profile of the test catalog, which `scan-tests` applies, or `comments` for the comment check. */
+    /** `tests` for a profile of the test rule set, which `scan-tests` applies, or `comments` for the comment check. */
     val kind: String,
     val markers: List<Regex>,
     val buildMarkers: List<BuildMarker>,
@@ -173,7 +173,7 @@ data class Profile(
 
         val bundled: List<Profile> by lazy { load(Resources.bundled()) }
 
-        /** The kind of the profiles of the test catalog. */
+        /** The kind of the profiles of the test rule set. */
         const val TESTS = "tests"
 
         private const val DIFF = "diff"

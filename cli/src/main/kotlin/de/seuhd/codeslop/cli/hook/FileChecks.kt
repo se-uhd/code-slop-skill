@@ -17,7 +17,7 @@ import java.nio.file.Path
  * [root]. A Markdown file goes to `check-markdown`, a file in a language with an adapter to `check-comments`, and a
  * test file to `scan-tests`. A change of the baseline or of a configuration file goes to the check of
  * `check-baseline` (ADR 008). Each worktree uses the configuration of its HEAD. The command keeps only the
- * issues on the lines that differ from HEAD, and with a session, an issue without a line only once (ADR 016).
+ * findings on the lines that differ from HEAD, and with a session, a finding without a line only once (ADR 016).
  */
 class FileChecks(
     root: Path,
@@ -25,7 +25,7 @@ class FileChecks(
 ) {
     private val worktrees = Worktrees(root)
 
-    /** The issues in the files [paths], absolute paths, with the state of the session [sessionId] if one is given. */
+    /** The findings in the files [paths], absolute paths, with the state of the session [sessionId] if one is given. */
     fun check(
         paths: List<Path>,
         sessionId: String?
@@ -64,8 +64,8 @@ class FileChecks(
         return if (guard.concerns(named, base)) guarded(root, config, base, "HEAD") else CheckResult()
     }
 
-    // ADR-016 the issues on the lines that differ from HEAD, and an issue without a line once per session. An issue
-    // in a file that the call did not name, such as an issue of the check of `check-baseline`, stays
+    // ADR-016 the findings on the lines that differ from HEAD, and a finding without a line once per session. A finding
+    // in a file that the call did not name, such as a finding of the check of `check-baseline`, stays
     private fun focused(
         root: Path,
         relative: List<String>,

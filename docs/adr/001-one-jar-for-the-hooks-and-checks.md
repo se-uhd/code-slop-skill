@@ -38,11 +38,11 @@ Every change of code-slop must meet these requirements of the consumers:
 * The students of a course whose repository uses code-slop notice no change. code-slop adds no runtime to their setup
   and needs no tool that the mise configuration of the course does not install. The students install no plugin, they
   get no prompt to install anything, and the fork of a student still builds after the student edits a vendored skill.
-* Each check and each hook command has one implementation, in the jars of code-slop, and no consumer keeps a copy of
-  its own.
-* Each consumer registers the hook commands in the configuration of its own clients, such as `.claude/settings.json`
-  and `.codex/hooks.json`. The plugin and its vendored copy hold no client configuration, and no global configuration
-  registers the commands, so a repository without code-slop is unaffected.
+* Each check and each command for the hooks has one implementation, in the jars of code-slop, and no consumer keeps a
+  copy of its own.
+* Each consumer registers the commands for the hooks in the hook configuration of its own agentic coding tools, such as
+  `.claude/settings.json` and `.codex/hooks.json`. The plugin and its vendored copy hold no hook configuration, and no
+  global configuration registers the commands, so a repository without code-slop is unaffected.
 
 code-slop releases two jars:
 

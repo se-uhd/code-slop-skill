@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 /**
  * Runs Git in a directory. Every method returns null when Git fails, such as outside a repository. A Git call runs
- * until it ends, and the hook timeout of a client ends a command that waits too long.
+ * until it ends, and the hook timeout of an agentic coding tool ends a command that waits too long.
  */
 object Git {
     // External: https://git-scm.com/docs/git-check-ignore#_output with --verbose and -z, a match has four fields: the

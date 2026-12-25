@@ -36,7 +36,7 @@ class CommentRules(
             ?.toRegex()
     private val anchors = mutableMapOf<String, Set<String>>()
 
-    /** Returns the issue of [group] without a path, with its kind and the first line of [group], or null. */
+    /** Returns the finding of [group] without a path, with its kind and the first line of [group], or null. */
     fun check(group: CommentGroup): Issue? {
         val lines = group.text
         val found =

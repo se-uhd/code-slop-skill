@@ -69,8 +69,8 @@ class Reviews(
     fun tree(revision: String): String = repository.git("rev-parse", "$revision^{tree}")
 
     /**
-     * A report with issues in the form `id severity place state`, such as `I1 major src/app.sh:1 open`. The line
-     * `Categories:` of issue `I<n>` holds the reviewer ID `robustness-<n>`, or the ID after ` @`, as in
+     * A report with findings in the form `id severity place state`, such as `I1 major src/app.sh:1 open`. The line
+     * `Categories:` of finding `I<n>` holds the reviewer ID `robustness-<n>`, or the ID after ` @`, as in
      * `I2 minor a.sh:1 open @security-1`.
      */
     fun report(
@@ -95,7 +95,7 @@ class Reviews(
         return file.toString()
     }
 
-    /** Records a review from [base] to [head] with the issues of [report]. */
+    /** Records a review from [base] to [head] with the findings of [report]. */
     fun record(
         base: String,
         head: String,

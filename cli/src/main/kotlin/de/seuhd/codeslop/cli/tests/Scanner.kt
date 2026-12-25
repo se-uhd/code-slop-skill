@@ -19,7 +19,7 @@ import java.nio.file.Path
 
 /**
  * Scans test files with the detectors of the profiles that apply to each file, then applies the suppression comments
- * and the baseline. It splits the issues into errors, warnings, and, with `[tests] heuristics = "report"`, issues
+ * and the baseline. It splits the findings into errors, warnings, and, with `[tests] heuristics = "report"`, findings
  * of heuristic rules that it reports without failing the scan. A root that is not a directory or a baseline path
  * outside the root is a failure, and the scan then uses an empty baseline.
  */
@@ -240,7 +240,7 @@ class Scanner(
     }
 
     companion object {
-        /** The rule ID of an issue about a suppression comment itself, which the baseline counts under this ID. */
+        /** The rule ID of a finding about a suppression comment itself, which the baseline counts under this ID. */
         const val SUPPRESSION_COMMENT = "suppression-comment"
 
         /** The kind of the row of a test file that the scan cannot read. */

@@ -157,7 +157,7 @@ class SuppressionCommentTest {
     }
 
     @Test
-    fun `the markers of a comment are those of its language, also one that no bundled language uses`() {
+    fun `the markers of a comment are those of its language, also one that no supported language uses`() {
         val percent = Syntax.CLike(listOf("%"), null, nestedBlockComments = false, strings = listOf(StringForm("\"")))
 
         val found = bare.find("%% code-slop: allow neverfail-test the record states the reason", percent)

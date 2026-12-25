@@ -17,9 +17,9 @@ import kotlin.io.path.readText
 
 /**
  * Checks the changelog and the architecture decision records among the Markdown files of [MarkdownFiles] against
- * [MarkdownRules]. Given files, it reports their issues, the issues of the folder of a given file, such as the numbers
- * of its records, and the issues of every record when the template is among the files. Vale checks the word limits of
- * the Markdown files, and markdownlint the length of their lines.
+ * [MarkdownRules]. Given files, it reports their findings, the findings of the folder of a given file, such as the
+ * numbers of its records, and the findings of every record when the template is among the files. Vale checks the word
+ * limits of the Markdown files, and markdownlint the length of their lines.
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"

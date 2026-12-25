@@ -3,7 +3,7 @@
 
 # In these languages, check-comments applies only `short-comment-lines`, because detekt checks the comment rules for
 # Kotlin (ADR 006) and the scripts keep the header comments that describe them. A line with a comment has at most 120
-# characters, the same limit as for Kotlin code and Markdown files. The limit also covers the catalogs and the
+# characters, the same limit as for Kotlin code and Markdown files. The limit also covers the rule sets and the
 # workflows, because no formatter wraps the comments in TOML or YAML.
 [comments]
 languages = ["kotlin", "shell", "python", "typescript", "toml", "yaml"]

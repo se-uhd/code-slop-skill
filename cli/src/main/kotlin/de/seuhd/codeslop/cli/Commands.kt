@@ -51,7 +51,7 @@ internal object Commands {
             Command(
                 "scan-tests",
                 "[--warnings | --list] [<path>...]",
-                "scan test files against the test catalog and print the warnings too with --warnings, or list the " +
+                "scan test files against the test rule set and print the warnings too with --warnings, or list the " +
                     "files that the scan reads with --list"
             ) { terminal, args ->
                 scanner(terminal, args, ::ScanTestsCommand, setOf(WARNINGS, LIST)) { command, options ->

@@ -14,9 +14,9 @@ decision, and an external constraint. For every other comment, it reports where 
 a name, a type, a test, a check, or an architecture decision record. The agent must write only the report into the
 repository, and it must run the tools of step 2 in a scratch copy and remove the copy afterwards.
 
-## Client and paths
+## Paths
 
-`<skill-dir>` is the directory of this `SKILL.md`, and the catalog is in `<skill-dir>/../../`.
+`<skill-dir>` is the directory of this `SKILL.md`, and the plugin is in `<skill-dir>/../../`.
 
 - `rules/review.toml`: the review rules, among them `obvious-comment` and `incorrect-documentation`, each with the
   fields `principle`, `rationale`, `detection`, `fix`, and `exemption`.
@@ -95,9 +95,9 @@ user, and apply the deterministic rules by reading the code, with the examples o
    git -C "$scratch/copy" clean -fdq
    ```
 
-   Remove the copy afterwards. Every reported issue stands unless you show that the check is wrong. Report such an
-   issue as a false positive with the reason. A suppression comment `code-slop: allow <rule ID> <reason>` suppresses
-   only the rules and the checks of `[comments] rules` that it names, and it does not suppress an issue of
+   Remove the copy afterwards. Every reported finding stands unless you show that the check is wrong. Report such a
+   finding as a false positive with the reason. A suppression comment `code-slop: allow <rule ID> <reason>` suppresses
+   only the rules and the checks of `[comments] rules` that it names, and it does not suppress a finding of
    `[comments] references`, `max-reference-lines`, or `max-doc-lines`. Check that its reason holds.
 
 3. **Judgment.** Read each remaining comment with the code around it. Apply these rules and conventions where no
@@ -109,7 +109,7 @@ user, and apply the deterministic rules by reading the code, with the examples o
    - The convention of short doc comments: The doc comment repeats the name or the signature, or narrates the
      implementation. Quote the sentence to delete.
    - `incorrect-documentation` of `rules/review.toml`: A doc comment contradicts the code that it documents. This is
-     the most important issue of the review: Read the code, and name the case in which the comment is wrong.
+     the most important finding of the review: Read the code, and name the case in which the comment is wrong.
 
    Apply each rule as a diagnostic, not as a word match. Keep a comment that contains what the code cannot show, and
    list it under accepted cases.
@@ -133,15 +133,15 @@ user, and apply the deterministic rules by reading the code, with the examples o
    of the report. Git then ignores the report even in a repository that does not ignore `build/`, so that the checks of
    the repository do not read it. Do not commit the report. The report must have these sections:
    - Scope: the repository, the commit, the languages, the comment policy, and the version of code-slop.
-   - Issues: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. An
-     issue of a tool must give the name of the tool.
-   - Accepted cases: comments that look like issues but are not, each with the reason, and the suppression comments
+   - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A
+     finding of a tool must give the name of the tool.
+   - Accepted cases: comments that look like findings but are not, each with the reason, and the suppression comments
      with a reason that holds.
    - Checks: the rules that a check of the build already enforces, and the rules that only a review finds. Add the
      configuration that would let a check enforce more, such as a `[comments]` table or a rule of a tool in a profile.
 
    Report the numbers that you counted, not estimates.
 
-5. **Answer.** Tell the user the path of the report, the counts per rule ID, and one issue as an example for each rule
-   ID that has issues. Change the code only when the user asks, and then fix one rule at a time and run the checks
+5. **Answer.** Tell the user the path of the report, the counts per rule ID, and one finding as an example for each rule
+   ID that has findings. Change the code only when the user asks, and then fix one rule at a time and run the checks
    again.

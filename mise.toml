@@ -4,7 +4,7 @@
 # IntelliJ and Qodana, which do not read mise.toml.
 java = 'temurin-25.0.5.1+2.0.LTS'
 gradle = '9.9.4'
-# jq reads the hook events in the client configurations of this repository, which call the commands of code-slop.
+# jq reads the hook events in the hook configurations of this repository, which call the commands of code-slop.
 jq = '1.8.2'
 # Node runs markdownlint-cli2 in gradle build (scripts/lint-markdown-files.sh), with the packages that
 # config/markdownlint/package-lock.json pins. mise checks the archive of Node against the SHA-256 that Node publishes.
@@ -43,11 +43,11 @@ linux-x64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/
 [hooks]
 # Enables the Git hooks in .githooks/, such as the commit message check, in every clone. Outside CI, which it detects
 # by an empty CI variable as the scripts in scripts/ do, it also builds the jar of this checkout in cli/build/libs,
-# which the hooks of the clients run. From the first tool call in a fresh clone, the hooks then check each change with
-# the code of that clone (docs/design/checkout.md, "Hooks in a code-slop checkout").
+# which the hooks of the agentic coding tools run. From the first tool call in a fresh clone, the hooks then check each
+# change with the code of that clone (docs/design/checkout.md, "Hooks in a code-slop checkout").
 postinstall = ["git config core.hooksPath .githooks", "[ -n \"${CI:-}\" ] || gradle --quiet :cli:shadowJar"]
 
 [env]
 # The folder with the jar that `gradle :cli:shadowJar` builds, for programs that mise starts and shells in which mise
-# is active. The client configurations of this repository and its Git hooks set the same folder.
+# is active. The hook configurations of this repository and its Git hooks set the same folder.
 CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"

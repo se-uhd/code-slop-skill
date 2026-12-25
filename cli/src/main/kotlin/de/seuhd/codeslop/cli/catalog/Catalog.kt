@@ -3,15 +3,15 @@ package de.seuhd.codeslop.cli.catalog
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 
-/** How a check can find the issues of a rule or a variation. */
+/** How a check can report the findings of a rule or a variation. */
 enum class Detection {
-    /** The check decides each issue. */
+    /** The check decides each finding. */
     DETERMINISTIC,
 
     /** The check reports warnings that a review judges, or counts them against a baseline. */
     HEURISTIC,
 
-    /** Only a review can find the issues. */
+    /** Only a review can report the findings. */
     JUDGMENT;
 
     companion object {
@@ -21,20 +21,23 @@ enum class Detection {
 }
 
 /**
- * A rule of a catalog, as `rules/<catalog>.toml` defines it, or a variation of a rule, as a table `[[rule.variation]]`
- * of the rule defines it. [id] is the rule ID that an issue reports: for a variation, its own rule ID or that of its
- * rule (ADR 018).
+ * A rule of a rule set, as `rules/<rule set>.toml` defines it, or a variation of a rule, as a table
+ * `[[rule.variation]]` of the rule defines it. [id] is the rule ID that a finding reports: for a variation, its own
+ * rule ID or that of its rule (ADR 018).
  */
 data class CatalogRule(
     val catalog: String,
     val id: String,
     val title: String,
-    /** The value of the field `detection`, or null when it is missing or unknown, which the catalog check reports. */
+    /**
+     * The value of the field `detection`, or null when it is missing or unknown, which the check of the
+     * rule sets reports.
+     */
     val detection: Detection?,
-    /** Whether the check fails on more issues than the baseline allows, although the rule is heuristic. */
+    /** Whether the check fails on more findings than the baseline allows, although the rule is heuristic. */
     val baseline: Boolean,
     val config: Config,
-    /** The ID of the rule category, from the field `category`, or null in a catalog without rule categories. */
+    /** The ID of the rule category, from the field `category`, or null in a rule set without rule categories. */
     val category: String? = null,
     /** The ID of the rule of a variation, or null for a rule. */
     val variationOf: String? = null,
@@ -48,14 +51,14 @@ data class CatalogRule(
     val ownId: Boolean get() = variationOf != null && config.string("id") != null
 }
 
-/** A rule category of a catalog, as a table `[[category]]` defines it, with its [id]. */
+/** A rule category of a rule set, as a table `[[category]]` defines it, with its [id]. */
 data class CatalogCategory(
     val catalog: String,
     val id: String,
     val title: String
 )
 
-/** The rules, their variations, and the rule categories of all catalogs. */
+/** The rules, their variations, and the rule categories of all rule sets. */
 class Catalog(
     val rules: List<CatalogRule>,
     val categories: List<CatalogCategory> = emptyList(),
@@ -67,19 +70,19 @@ class Catalog(
     val all: List<CatalogRule> =
         rules.flatMap { rule -> listOf(rule) + variationsOfRule(rule.id) }
 
-    /** The rule IDs that an issue can report: those of the rules and those of the variations. */
+    /** The rule IDs that a finding can report: those of the rules and those of the variations. */
     val ids: Set<String> = all.map { it.id }.toSet()
 
     /** The rule with [id], without its variations. */
     operator fun get(id: String): CatalogRule? = byId[id]
 
-    /** The rules and variations whose issues report [id]. */
+    /** The rules and variations whose findings report [id]. */
     fun reporting(id: String): List<CatalogRule> = all.filter { it.id == id }
 
     /** The variations of the rule with the rule ID [rule]. */
     fun variationsOfRule(rule: String): List<CatalogRule> = variations.filter { it.variationOf == rule }
 
-    /** The variations whose issues report [id], without the rule of that ID. */
+    /** The variations whose findings report [id], without the rule of that ID. */
     fun variationsOf(id: String): List<CatalogRule> = reporting(id).filter { it.variationOf != null }
 
     /** The rule ID of the rule that switches [id]: the rule of a variation, or [id] for a rule or an unknown ID. */
@@ -88,7 +91,7 @@ class Catalog(
     /** Whether the rule of [id] is on in a repository whose `[rules]` does not name it, as a rule without `default`. */
     fun enabledByDefault(id: String): Boolean = byId[ruleOf(id)]?.default ?: true
 
-    /** Whether an issue of [id] counts against the baseline, because a rule or a variation of it does. */
+    /** Whether a finding of [id] counts against the baseline, because a rule or a variation of it does. */
     fun baseline(id: String): Boolean = reporting(id).any { it.baseline }
 
     companion object {
@@ -160,5 +163,5 @@ class Catalog(
     }
 }
 
-/** The noun phrase with which a message of the catalog check introduces the ID of a rule category. */
+/** The noun phrase with which a message of the check of the rule sets introduces the ID of a rule category. */
 const val RULE_CATEGORY = "the rule category"

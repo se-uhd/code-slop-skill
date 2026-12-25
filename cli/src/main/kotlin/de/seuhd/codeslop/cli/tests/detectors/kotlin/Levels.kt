@@ -336,7 +336,7 @@ internal object GrayBox {
         )
 
     /**
-     * Whether the KDoc of [function], or of an enclosing class in [classes], marks a layer-crossing test with the word
+     * Whether the KDoc of [function], or of an enclosing class in [classes], marks a gray-box test with the word
      * `gray-box` and a reason of at least two other words.
      */
     fun declared(

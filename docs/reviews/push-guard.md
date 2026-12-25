@@ -8,25 +8,25 @@ checks the records of each push that runs it ([agent-clients.md](../consumers/ag
 and the guard keeps a careless agent from skipping that hook. No command reports a push that skipped the hook
 afterwards. The code is in `cli/.../hook/`.
 
-`check-shell-command` reads a shell command on stdin, and `check-git-directory-paths` takes as arguments the path of
-the file of an edit tool or the paths of the files that a patch writes, without their content. Both commands take
+`check-shell-command` reads a shell command on stdin, and `check-git-directory-paths` takes as arguments the path of the
+file that a tool call edits or the paths of the files that a patch writes, without their content. Both commands take
 `--root <dir>`, and outside a Git repository, each of them exits with 0. The guard asks the user about nothing, and it
 lets every other call run.
 
 ## Calls that reach the guard
 
-The guard checks only the calls for which a line of the client configuration of a repository runs one of these commands
-before the call runs ([agent-clients.md](../consumers/agent-clients.md#hook-commands)). A client reads that
-configuration from the tree in which the session starts, so the guard covers a session that starts in a tree with it. A
-session that starts in a tree without the configuration, such as a linked worktree on a branch that is older than it,
-does not run the guard, and no change in a tree can reach it. A tool without a hook in the configuration, such as a
-shell tool of an MCP server or the terminal tool of an IDE, does not reach the guard either.
+The guard checks only the calls for which a hook command in the configuration of a repository runs one of these commands
+before the call runs ([agent-clients.md](../consumers/agent-clients.md#commands-for-the-hooks)). An agentic coding tool
+reads that configuration from the tree in which the session starts, so the guard covers a session that starts in a tree
+with it. A session that starts in a tree without the configuration, such as a linked worktree on a branch that is older
+than it, does not run the guard, and no change in a tree can reach it. A tool call without a hook in the configuration,
+such as a call of a shell tool of an MCP server or of the terminal tool of an IDE, does not reach the guard either.
 
 Each command that the guard can refuse holds `--no-v`, `hookspath`, or `code-slop` in any letter case once each
-backslash before a line break is removed with that line break, then each `$` before a quote, and then the quotes and
-the other backslashes. A client line before a shell command may therefore start the JVM only for such a command, as
-ADR 015 describes and as the configurations of this repository do. `ClientConfigurationsTest` runs their lines with jq
-on an event for each row of `variants/hooks/refusals.txt` and for each edit tool.
+backslash before a line break is removed with that line break, then each `$` before a quote, and then the quotes and the
+other backslashes. A hook command before a shell command may therefore start the JVM only for such a command, as ADR 015
+describes and as the configurations of this repository do. `ClientConfigurationsTest` runs their hook commands with jq
+on an event for each row of `variants/hooks/refusals.txt` and for each kind of tool call that edits a file.
 
 ## Repositories where the guard applies
 
@@ -103,12 +103,12 @@ The guard refuses:
   `jq . .git/code-slop/reviews/<id>/record.json > /tmp/record.json`, and so does a call of the CLI, which writes the
   folder itself, without a write command and a form of the Git directory.
 - an edit with a path below the real path of the code-slop folder, also through a symbolic link. The CLI writes the
-  folder without an edit tool.
+  folder without a tool call that edits a file.
 
-The guard does not refuse a form that its reading of the text misses, and it reads no command for which no line of the
-client configuration runs it. [require-review.md](require-review.md#forms-that-the-refusals-do-not-read) lists these
-forms, and `RefusalsTest` runs the guard on each row of `variants/hooks/refusals.txt`: the forms that it refuses, each
-with its kind and its refused part, and the controls and the forms of the gap list that run.
+The guard does not refuse a form that its reading of the text misses, and it reads only the commands that a hook command
+passes to it. [require-review.md](require-review.md#forms-that-the-refusals-do-not-read) lists these forms, and
+`RefusalsTest` runs the guard on each row of `variants/hooks/refusals.txt`: the forms that it refuses, each with its
+kind and its refused part, and the controls and the forms of the gap list that run.
 
 ## Output of a refusal
 

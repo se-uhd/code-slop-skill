@@ -8,7 +8,7 @@ import java.nio.file.Path
 
 /**
  * In each language that it supports, `fragile-test` skips a text that the test expects to be absent and
- * keeps a text that the test expects to be present. Each test file holds both kinds of text, so that an issue gives
+ * keeps a text that the test expects to be present. Each test file holds a text of each kind, so that a finding gives
  * the lines of the present texts.
  */
 class AbsentTextsTest {

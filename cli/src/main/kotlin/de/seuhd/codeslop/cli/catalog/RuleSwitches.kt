@@ -24,7 +24,7 @@ class RuleSwitches(
     /** The keys of `[rules]` that name a rule, without the rule IDs of variations and the unknown keys. */
     val rules: Set<String> get() = named.filter { it in catalog.ids && catalog.ruleOf(it) == it }.toSet()
 
-    /** Whether the issues of [id], the rule ID of a rule or of a variation, count: the switch of its rule decides. */
+    /** Whether the findings of [id], the rule ID of a rule or of a variation, count: the switch of its rule decides. */
     fun enabled(id: String): Boolean = catalog.ruleOf(id).let { switch(it) ?: catalog.enabledByDefault(it) }
 
     /** The options of the rule of [id] in its table `[rules.<rule ID>]`, or none without such a table. */
@@ -37,7 +37,7 @@ class RuleSwitches(
     fun reason(id: String): String = options(id).string(REASON)?.trim().orEmpty()
 
     /**
-     * The problems of the table in the file [source]: a key that names no rule ID of the catalogs, a key that names a
+     * The problems of the table in the file [source]: a key that names no rule ID of the rule sets, a key that names a
      * variation instead of its rule, and a rule that is enabled by default and that the table turns off without a
      * reason.
      */
