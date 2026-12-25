@@ -129,9 +129,29 @@ class StructureTest {
     fun `an underlined version heading fails, except in an unchecked release`() {
         val underlined = arrayOf("[1.0.0] - 2026-01-01", "---")
 
-        assertThat(changelog(*underlined))
-            .containsExactly("CHANGELOG.md:3 malformed-version-heading", "CHANGELOG.md:4 line-outside-bullet")
+        assertThat(changelog(*underlined)).containsExactly("CHANGELOG.md:3 malformed-version-heading")
+        assertThat(changelog("[1.0.0] - 2026-01-01", "The first", "---"))
+            .containsExactly("CHANGELOG.md:3 malformed-version-heading")
         assertThat(changelog("## [1.1.0] - 2026-02-01", "", *underlined, lastUncheckedRelease = "1.1.0")).isEmpty()
+    }
+
+    @Test
+    fun `a template in a comment or a code block is no version heading`() {
+        val template = arrayOf("## [<version>] - YYYY-MM-DD", "### Added", "- a")
+        val release = arrayOf("", "## [1.0.0] - 2026-01-01", "", "### Added", "", "- a")
+
+        assertThat(changelog("<!--", *template, "-->", *release)).isEmpty()
+        assertThat(changelog("```markdown", *template, "```", *release)).isEmpty()
+    }
+
+    @Test
+    fun `an ADR may wrap the title of a section of the template`() {
+        val template = "# Title\n\n## Context and Problem\n\nText.\n\n## Decision\n\nText.".lines()
+        val record = "# Title\n\nContext and\nProblem\n---\n\nText.\n\n## Decision\n\nText.".lines()
+
+        assertThat(
+            AdrStructure(template, AdrSettings("doc/adr/template.md", 2, 5)).check("doc/adr/002-a.md", record, setOf())
+        ).isEmpty()
     }
 
     @Test
@@ -242,6 +262,7 @@ class StructureTest {
         strings = [
             "<details>\n<summary>Script</summary>\n```sh\n# Print the date\n## Text\n```\n</details>",
             "<div>\n## Text\n</div>",
+            "* a\n\n  ## Text",
             "    # Print the date\n    ## Text\n    <!-- a",
             "> ## Text",
             "#1 is the first issue."

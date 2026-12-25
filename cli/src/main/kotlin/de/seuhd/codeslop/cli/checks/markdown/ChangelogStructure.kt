@@ -20,8 +20,8 @@ class ChangelogStructure(
         lines: List<String>
     ): List<Issue> {
         dates = lines.mapNotNull { HEADING.matchEntire(it) }.associate { it.groupValues[1] to it.groupValues[2] }
-        val headings = MarkdownLines(lines).text().filter { [_, line] -> line.startsWith("## ") }
-        val scan = Scan(path, headings.map { it.first }.toSet())
+        val markdown = MarkdownLines(lines)
+        val scan = Scan(path, markdown.text().toMap())
         if (lines.firstOrNull() != "# Changelog") {
             scan.fail(0, WRONG_TITLE, "the file starts with the heading '# Changelog'.")
         }
@@ -30,7 +30,8 @@ class ChangelogStructure(
             .drop(1)
             .filterNot { [_, line] ->
                 line.isBlank() || MarkdownLines.LINK_TARGET.matches(line)
-            }.forEach { [index, line] -> scan.read(index, line) }
+            }.filterNot { it.index in markdown.underlines }
+            .forEach { [index, line] -> scan.read(index, line) }
         scan.endSection(lines.size)
         return scan.issues
     }
@@ -42,7 +43,7 @@ class ChangelogStructure(
 
     private inner class Scan(
         private val path: String,
-        private val headings: Set<Int>
+        private val text: Map<Int, String>
     ) {
         val issues = mutableListOf<Issue>()
         private var inVersion = false
@@ -69,11 +70,12 @@ class ChangelogStructure(
             index: Int,
             line: String
         ) {
+            val version = text[index].orEmpty().startsWith("## ")
             when {
-                line.startsWith("## ") -> readVersion(index, line)
+                version && line.startsWith("## ") -> readVersion(index, line)
                 inVersion && unchecked() -> return
-                index in headings -> readVersion(index, line)
-                line.startsWith("### ") -> readSection(index, line)
+                version -> readVersion(index, line)
+                line.startsWith("### ") && text[index].orEmpty().startsWith("### ") -> readSection(index, line)
                 inVersion -> readEntry(index, line)
             }
         }

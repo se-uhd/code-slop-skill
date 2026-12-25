@@ -79,7 +79,8 @@ version is a number, further parts after `.`, `-`, or `_`, and build metadata af
 `2026-11`, and `2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other versions are
 compared number by number from left to right, and a version that extends another one is newer, such as `2026-11_rev1`
 after `2026-11`. When the parts without digits differ, the dates of the headings determine the order. A heading that the
-check cannot parse gives one finding, and the check still reads its sections. A version holds the sections of Keep a
+check cannot parse gives one finding, and the check still reads its sections. In the releases up to
+`last-unchecked-release`, an underlined or an indented heading gives none. A version holds the sections of Keep a
 Changelog in their order, Added, Changed, Deprecated, Removed, Fixed, and Security, each once and with at least one
 bullet.
 

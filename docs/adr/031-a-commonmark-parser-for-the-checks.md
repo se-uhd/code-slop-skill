@@ -46,8 +46,9 @@ jar already holds the parser.
 * `AdrStructure` gets each heading of the parser outside a list and a quote in the form `## Title`, also one that is
   indented by up to 3 spaces, closed with `#`, or underlined with `=` or `-`. A line in an HTML block is no heading.
 * `ChangelogStructure` takes the headings of the second level from the parser and accepts only the form
-  `## [1.0.0] - 2026-12-25`, so an underlined version heading gives a finding. It compares each other line with the one
-  form that the check accepts for it.
+  `## [1.0.0] - 2026-12-25`, so an underlined version heading gives a finding. In the releases up to
+  `last-unchecked-release`, only a malformed heading of the form `## <text>` gives one, because their entries stay as
+  they are.
 * `CommentRules.slugs` takes each heading and its text from the parser, without the markup and without the text of an
   image.
 * `CommonMark` holds the parser for `MarkdownLines` and for `ReportIssues`.

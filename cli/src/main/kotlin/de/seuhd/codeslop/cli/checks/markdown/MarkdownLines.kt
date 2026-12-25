@@ -25,7 +25,9 @@ class MarkdownLines(
             .flatMap(::linesOf)
             .toSet()
     private val titles = CommonMark.children(blocks).filterIsInstance<Heading>().associateBy { linesOf(it).first }
-    private val underlines = titles.values.flatMap { linesOf(it).drop(1) }.toSet()
+
+    /** The indices of the lines of each heading outside lists and quotes after its first line. */
+    val underlines: Set<Int> = titles.values.flatMap { linesOf(it).drop(1) }.toSet()
 
     /** Returns the index and the text of each line outside the front matter, code blocks, tables, and link targets. */
     fun prose(): List<Pair<Int, String>> =
