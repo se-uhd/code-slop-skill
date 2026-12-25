@@ -74,13 +74,14 @@ a reading time converted at a published reading rate, and never a measurement of
 ## Changelog
 
 A release heading has the form `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows a space and `[YANKED]` after
-the date. A version is a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as
-`1.0.0-rc.1`, `2026-11`, and `2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other
-versions are compared number by number from left to right, and a version that extends another one is newer, such as
-`2026-11_rev1` after `2026-11`. When the parts without digits differ, the dates of the headings determine the order. A
-heading that the check cannot parse gives one finding, and the check still reads its sections. A version holds the
-sections of Keep a Changelog in their order, Added, Changed, Deprecated, Removed, Fixed, and Security, each once and
-with at least one bullet.
+the date. Each heading of the second level outside a list and a quote is a release heading, also an underlined one. A
+version is a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
+`2026-11`, and `2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other versions are
+compared number by number from left to right, and a version that extends another one is newer, such as `2026-11_rev1`
+after `2026-11`. When the parts without digits differ, the dates of the headings determine the order. A heading that the
+check cannot parse gives one finding, and the check still reads its sections. A version holds the sections of Keep a
+Changelog in their order, Added, Changed, Deprecated, Removed, Fixed, and Security, each once and with at least one
+bullet.
 
 The rows of a changelog have the kinds `wrong-title`, `malformed-version-heading`, `version-out-of-order`,
 `misplaced-section`, `empty-section`, and `line-outside-bullet`. While `keep-a-changelog` is enabled, a check of the
@@ -103,6 +104,9 @@ The check reads the structure of a record from the template:
   `date`. A front matter key may be missing when a comment in the front matter of the template calls the keys
   optional, as MADR does.
 - the options below `## Considered Options`.
+
+The check finds the headings as CommonMark does, outside lists and quotes. A line of text directly above `---` or `===`
+is a heading, and a blank line above `---` keeps the text a paragraph.
 
 The check skips each part that the template does not have. The rows of a record have the kinds `wrong-file-name`,
 `wrong-title`, `section-out-of-order`, `wrong-metadata-heading`, `missing-status` for a missing status or a link to

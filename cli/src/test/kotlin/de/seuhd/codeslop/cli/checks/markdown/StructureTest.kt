@@ -112,9 +112,26 @@ class StructureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["## 1.0.0 - 2026-01-01", "## [1.0.0]", "## [Unreleased] - 2026-01-01"])
-    fun `a version heading without brackets, a release without a date, and a dated Unreleased fail`(heading: String) {
+    @ValueSource(
+        strings = [
+            "## 1.0.0 - 2026-01-01",
+            "## [1.0.0]",
+            "## [Unreleased] - 2026-01-01",
+            " ## [1.0.0] - 2026-01-01",
+            "##  [1.0.0] - 2026-01-01"
+        ]
+    )
+    fun `a version heading in any other form than the accepted one fails`(heading: String) {
         assertThat(changelog(heading)).containsExactly("CHANGELOG.md:3 malformed-version-heading")
+    }
+
+    @Test
+    fun `an underlined version heading fails, except in an unchecked release`() {
+        val underlined = arrayOf("[1.0.0] - 2026-01-01", "---")
+
+        assertThat(changelog(*underlined))
+            .containsExactly("CHANGELOG.md:3 malformed-version-heading", "CHANGELOG.md:4 line-outside-bullet")
+        assertThat(changelog("## [1.1.0] - 2026-02-01", "", *underlined, lastUncheckedRelease = "1.1.0")).isEmpty()
     }
 
     @Test
@@ -175,12 +192,12 @@ class StructureTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "````\n```\n## Text\n````",
-            "~~~\n```\n## Text\n~~~",
-            "```\n``` text\n## Text\n```",
+            "````\n```\n## Text\n<!-- a\n````",
+            "~~~\n```\n## Text\n<!-- a\n~~~",
+            "```\n``` text\n## Text\n<!-- a\n```",
             "```a``` starts a line of prose.",
             "Text.\n\n    ```\n\nText.",
-            "* Item\n\n  ```\n  ## Text"
+            "* Item\n\n  ```\n  ## Text\n  <!-- a"
         ]
     )
     fun `a code block starts and ends where CommonMark starts and ends it`(context: String) {
@@ -191,11 +208,24 @@ class StructureTest {
     @ParameterizedTest
     @ValueSource(strings = [" ## Context ", "## Context ##", "Context\n---"])
     fun `finds a heading in each form of CommonMark`(heading: String) {
-        val lines = ADR.flatMap { if (it == "## Context") heading.lines() else listOf(it) }
+        val lines = replaced("## Context", heading)
 
         assertThat(check(lines)).isEmpty()
         assertThat(check(lines + listOf("", "Another title", "==="))).containsExactly(TITLE)
         assertThat(AdrStructure(lines, settings).check("doc/adr/002-two.md", ADR, adrs)).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["## Context#", "Context #\n---", "Context\nof the change\n---"])
+    fun `compares the whole title of a heading`(heading: String) {
+        assertThat(check(replaced("## Context", heading))).containsExactly("section-out-of-order")
+    }
+
+    @Test
+    fun `counts no bullet of a code block as an option`() {
+        val options = "## Considered Options"
+
+        assertThat(check(replaced(options, "$options\n\n```\n" + "* Option\n".repeat(5) + "```"))).isEmpty()
     }
 
     @Test
@@ -212,11 +242,15 @@ class StructureTest {
         strings = [
             "<details>\n<summary>Script</summary>\n```sh\n# Print the date\n## Text\n```\n</details>",
             "<div>\n## Text\n</div>",
-            "    # Print the date\n    ## Text",
+            "    # Print the date\n    ## Text\n    <!-- a",
+            "> ## Text",
             "#1 is the first issue."
         ]
     )
-    fun `takes no line of an HTML block, of indented code, or of a paragraph for a heading`(context: String) {
+    fun `takes no line of an HTML block, a quote, indented code, or a paragraph for a heading`(context: String) {
+        val template = AdrStructure(adr("Accepted", 2, context = context), settings)
+
+        assertThat(template.check("doc/adr/002-two.md", ADR, adrs)).isEmpty()
         assertThat(check(adr("Accepted", 2, context = context))).isEmpty()
         assertThat(check(adr("Accepted", 2, context = "$context\n\n## Text"))).containsExactly("section-out-of-order")
     }
@@ -389,6 +423,11 @@ class StructureTest {
                 addAll((1..options).map { "${bullet}Option $it" })
                 addAll(listOf("", "## Decision(s)", "", "Text.", "", "## Consequences", "", "Text."))
             }
+
+        private fun replaced(
+            heading: String,
+            text: String
+        ): List<String> = ADR.flatMap { if (it == heading) text.lines() else listOf(it) }
 
         private val ADR = adr("Accepted", 2)
         private const val TITLE = "wrong-title"

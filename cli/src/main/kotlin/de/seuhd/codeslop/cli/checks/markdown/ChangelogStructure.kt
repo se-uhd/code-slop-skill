@@ -20,7 +20,8 @@ class ChangelogStructure(
         lines: List<String>
     ): List<Issue> {
         dates = lines.mapNotNull { HEADING.matchEntire(it) }.associate { it.groupValues[1] to it.groupValues[2] }
-        val scan = Scan(path)
+        val headings = MarkdownLines(lines).text().filter { [_, line] -> line.startsWith("## ") }
+        val scan = Scan(path, headings.map { it.first }.toSet())
         if (lines.firstOrNull() != "# Changelog") {
             scan.fail(0, WRONG_TITLE, "the file starts with the heading '# Changelog'.")
         }
@@ -40,7 +41,8 @@ class ChangelogStructure(
     )
 
     private inner class Scan(
-        private val path: String
+        private val path: String,
+        private val headings: Set<Int>
     ) {
         val issues = mutableListOf<Issue>()
         private var inVersion = false
@@ -70,6 +72,7 @@ class ChangelogStructure(
             when {
                 line.startsWith("## ") -> readVersion(index, line)
                 inVersion && unchecked() -> return
+                index in headings -> readVersion(index, line)
                 line.startsWith("### ") -> readSection(index, line)
                 inVersion -> readEntry(index, line)
             }

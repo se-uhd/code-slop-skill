@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.util
 
+import org.commonmark.node.Heading
 import org.commonmark.node.Node
+import org.commonmark.node.Text
 import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.InlineParser
 import org.commonmark.parser.Parser
@@ -12,13 +14,17 @@ object CommonMark {
         Parser
             .builder()
             .includeSourceSpans(IncludeSourceSpans.BLOCKS)
-            .inlineParserFactory { InlineParser { _, _ -> } }
-            .build()
+            .inlineParserFactory {
+                InlineParser { text, node -> if (node is Heading) node.appendChild(Text(text.content)) }
+            }.build()
 
     /** The document that holds the blocks of [markdown]. */
     fun parse(markdown: String): Node = PARSER.parse(markdown)
 
-    /** The document that holds the blocks of [markdown] without the nodes of their text, which need more memory. */
+    /**
+     * The document that holds the blocks of [markdown], each heading with its source as one [Text]. The nodes of the
+     * text of the other blocks are left out, because they need more memory.
+     */
     fun blocks(markdown: String): Node = BLOCK_PARSER.parse(markdown)
 
     /** The nodes directly below [node], in their order. */

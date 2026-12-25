@@ -30,6 +30,8 @@ in the README. Every release is also a Git tag.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
 - `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one, and no longer reads a
   line in an HTML block or in indented code as a heading.
+- `check-markdown` reports each version heading of a changelog that is not written as `## [<version>] - YYYY-MM-DD`,
+  such as an underlined or an indented one, also before the first version heading in this form.
 - Breaking: `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
   `use-of-git` for `## Use of [git](git.md)`.
 - Breaking: `check-comments` leaves the text of an image out of the anchor of a heading, and keeps the hyphen next to an

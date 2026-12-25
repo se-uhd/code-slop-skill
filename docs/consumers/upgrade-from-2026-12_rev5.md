@@ -175,6 +175,8 @@ of the commands, the hooks, the vendored copy, and the review records.
 - `CodeSlop.ListItemWords` applies to every release of the changelog. Put the line
   `<!-- vale CodeSlop.ListItemWords = NO -->` below the heading of the release that `last-unchecked-release` names, so
   that the older bullets keep their length.
+- Put a blank line above each `---` that follows a line of text in an ADR or in the changelog. Without it,
+  `check-markdown` reads the line of text as a heading, as CommonMark does.
 - Write the anchor of GitHub in a comment that refers to a heading with a link, an image, an emoji, or emphasis in `_`,
   such as `docs/use.md#use-of-git` for `## Use of [git](git.md)`.
 - In `[comments] rules`, `comment-is-a-reference` and `short-reference` replace `comment-is-a-pointer` and
