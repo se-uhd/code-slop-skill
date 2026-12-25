@@ -15,11 +15,17 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- `check-markdown` finds the code blocks as CommonMark does, such as a block whose fence is longer than a fence in it.
+- `check-markdown` no longer skips the lines after such a block or reads the code as text.
+- `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
+  `use-of-git` for `## Use of [git](git.md)`.
+- `write-review-record` reads a field of an issue whose name is in a code span or an HTML tag, such as
+  `` `Severity:` major ``.
+- `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
+  `(val row) = read()`.
 - `scan-tests --warnings` no longer reports `isNotNull()` and `isNotEmpty()` before another link of the same chain, as
   in `assertThat(items).isNotEmpty().allSatisfy { ... }`.
 - `scan-tests --warnings` reports `isNotEmpty()` only after a function such as `assertThat(x)` or after `then(x)` of
-- `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
-  `(val row) = read()`.
   `BDDAssertions`, and no longer on a Kotlin collection, as in `filter { it.isNotEmpty() }`.
 - A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until it is
   deleted.

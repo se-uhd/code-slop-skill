@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Files
@@ -212,32 +213,26 @@ class CommentRules(
         private val ADR_FILE = Regex("""^(\d+)-.*\.md$""")
         private val DRAFT_FILE = Regex("""^([a-z][a-z0-9-]*-\d{2})-[a-z0-9-]+\.md$""")
         private val DOC = Regex("""^([\w./-]+\.md)(?:#([\w-]+))?(?:\s|$)""")
-        private val FENCE = Regex("""^\s*(```|~~~)""")
-        private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
         private val NOT_SLUG = Regex("""[^\p{L}\p{N}\s_-]""")
+        private val SPACE = Regex("""\s""")
 
         private fun key(id: String): String = if (id.all(Char::isDigit)) id.trimStart('0').ifEmpty { "0" } else id
 
         /** The anchors of the headings of a Markdown file, as GitHub derives them. */
         fun slugs(markdown: String): Set<String> {
-            var fence = false
             val seen = mutableMapOf<String, Int>()
-            return markdown
-                .split('\n')
-                .mapNotNull { line ->
-                    if (FENCE.containsMatchIn(line)) fence = !fence
-                    val heading = if (fence) null else HEADING.matchEntire(line)
-                    heading?.let {
-                        val base =
-                            it.groupValues[1]
-                                .lowercase()
-                                .replace(NOT_SLUG, "")
-                                .trim()
-                                .replace(Regex("\\s"), "-")
-                        val count = seen.getOrDefault(base, 0)
-                        seen[base] = count + 1
-                        if (count == 0) base else "$base-$count"
-                    }
+            return MarkdownLines(markdown.lines())
+                .headings()
+                .map { heading ->
+                    val base =
+                        heading
+                            .lowercase()
+                            .replace(NOT_SLUG, "")
+                            .trim()
+                            .replace(SPACE, "-")
+                    val count = seen.getOrDefault(base, 0)
+                    seen[base] = count + 1
+                    if (count == 0) base else "$base-$count"
                 }.toSet()
         }
     }

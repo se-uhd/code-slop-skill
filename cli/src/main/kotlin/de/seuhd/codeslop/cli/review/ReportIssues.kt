@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.util.CommonMark
+import de.seuhd.codeslop.cli.util.CommonMark.children
+import de.seuhd.codeslop.cli.util.CommonMark.descendants
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.Heading
 import org.commonmark.node.HtmlBlock
@@ -8,8 +11,6 @@ import org.commonmark.node.ListItem
 import org.commonmark.node.Node
 import org.commonmark.node.Paragraph
 import org.commonmark.node.SourceSpan
-import org.commonmark.parser.IncludeSourceSpans
-import org.commonmark.parser.Parser
 
 /**
  * A place that an issue names: a file, and its first and last line, or no lines for the whole file. A review record
@@ -99,7 +100,7 @@ class ReportIssues private constructor(
         fun ofReport(markdown: String): ReportIssues {
             val lines = markdown.lines()
             val report = Report(lines)
-            val document = PARSER.parse(markdown)
+            val document = CommonMark.parse(markdown)
             val fences =
                 descendants(document)
                     .filterIsInstance<FencedCodeBlock>()
@@ -135,11 +136,6 @@ class ReportIssues private constructor(
             line: Int?,
             message: String
         ): Issue = Issue("", line, message, kind = kind)
-
-        private fun children(node: Node): List<Node> = generateSequence(node.firstChild) { it.next }.toList()
-
-        private fun descendants(node: Node): Sequence<Node> =
-            children(node).asSequence().flatMap { sequenceOf(it) + descendants(it) }
 
         private fun line(node: Node): Int = node.sourceSpans.first().lineIndex + 1
 
@@ -192,7 +188,7 @@ class ReportIssues private constructor(
                 when (node) {
                     is Paragraph -> {
                         joined(node).mapNotNull { [line, text] ->
-                            FIELD.matchEntire(text)?.let {
+                            field(text)?.let {
                                 val value = it.groupValues[2].trim().ifEmpty { below(node, line) }
                                 Field(it.groupValues[1], value, line)
                             }
@@ -229,7 +225,7 @@ class ReportIssues private constructor(
                 val joined = mutableListOf<Pair<Int, String>>()
                 paragraph.sourceSpans.forEach { span ->
                     val text = source(span)
-                    val field = FIELD.matchEntire(text) != null
+                    val field = field(text) != null
                     if (joined.isNotEmpty() && !field && CONTINUATION.containsMatchIn(lines[span.lineIndex])) {
                         joined[joined.lastIndex] = joined.last().let { it.first to "${it.second} ${text.trim()}" }
                     } else {
@@ -304,6 +300,8 @@ class ReportIssues private constructor(
             }
         }
 
+        private fun field(line: String): MatchResult? = FIELD.matchEntire(line) ?: SPAN_FIELD.matchEntire(line)
+
         private fun value(field: Field): String = field.value.lowercase().trimEnd('.')
 
         private fun outside(
@@ -315,7 +313,7 @@ class ReportIssues private constructor(
             line: Int,
             text: String
         ): Issue? {
-            val field = FIELD.matchEntire(text)
+            val field = field(text)
             return when {
                 HEADING_LINE.containsMatchIn(text) -> {
                     problem(STRAY_HEADING, line, "the heading line \"${text.trim()}\" of an HTML block is no issue")
@@ -346,11 +344,14 @@ class ReportIssues private constructor(
         private const val FILES = "Files"
         private const val STATUS = "Status"
         private const val ISSUE_LEVEL = 3
-        private val PARSER = Parser.builder().includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).build()
         private val SECTION = Regex("""(\d+)\.?(?:\s.*)?""")
         private val ISSUE = Regex("""(I\d+)\.[ \t]+(.+)""")
         private val HEADING_LINE = Regex("""^ {0,3}#{1,6}(?:[ \t]|$)""")
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
-        private val FIELD = Regex("""[\s>*+-]*[*_]{0,3}(Severity|Files|Status)[*_]{0,3}:[*_]{0,3}\s*(.*)""")
+        private const val START = """[\s>*+-]*"""
+        private const val NAME = "(Severity|Files|Status)"
+        private const val MARKUP = """(?:[*_]|</?[a-z]+>){0,3}"""
+        private val FIELD = Regex("""$START$MARKUP$NAME$MARKUP:$MARKUP\s*(.*)""")
+        private val SPAN_FIELD = Regex("""$START$MARKUP`$NAME(?:`$MARKUP:|:`)$MARKUP+(?![,;.)])\s*(.*)""")
     }
 }

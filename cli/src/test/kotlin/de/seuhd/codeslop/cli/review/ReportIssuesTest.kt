@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 /**
  * The issues in the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
@@ -330,7 +331,44 @@ class ReportIssuesTest {
         assertThat(report.rows()).isEqualTo(problems?.split(", ").orEmpty())
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["`%s:` %s", "`%s`: %s", "**`%s:`** %s", "* `%s`: %s", "<b>%s:</b> %s", "<b>%s</b>: %s"]
+    )
+    fun `reads a field with its name in a code span or an HTML tag`(form: String) {
+        val fields = listOf("Severity" to "major", "Files" to "a.kt:1", "Status" to "open")
+        val lines = fields.joinToString("\n") { (name, value) -> form.format(name, value) }
+        val report = ReportIssues.ofReport("## 3. Issues\n\n### I1. Title\n\n$lines\n\n**I2. Title**\n\n$lines\n")
+
+        assertThat(report.issues).isEmpty()
+        assertThat(report.rows()).contains("$REPEATED@11", "$REPEATED@12", "$REPEATED@13")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "`Status: 200 on each request.`",
+            "`Status:200` too.",
+            "`*Severity:* major` is a field.",
+            "`Severity:`, `Files:`, and `Status:`, in this order.",
+            "`Files`:; `Status`:."
+        ]
+    )
+    fun `reads a code span with a value or before a punctuation mark as prose`(line: String) {
+        val report = ReportIssues.ofReport("## 3. Issues\n\n$line\n")
+
+        assertThat(report.rows()).isEmpty()
+    }
+
+    @Test
+    fun `refuses a field in an HTML block`() {
+        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n<b>Status:</b> open\n</div>\n")
+
+        assertThat(report.rows()).containsExactly("$FIELD@4")
+    }
+
     private companion object {
+        const val REPEATED = "duplicate-issue-field"
         const val FIELD = "field-outside-issue"
         const val HEADING = "unrecognized-issue-heading"
     }

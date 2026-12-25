@@ -43,12 +43,3 @@ between the two glossaries and need one meaning first:
 - The ADR check: `AdrStructure` compares an ADR with the sections, the metadata, and the statuses of the template of
   its repository, and a judge is to use the HTML comments of the template as its rubric. The ADRs in `doc/adr/` of
   seuhd-infra are the test cases.
-- `MarkdownLines`, which `check-markdown` uses, and `CommentRules.slugs` of `check-comments` open or close a code
-  block on each line that starts with three backticks or three tildes after any white space. They therefore read
-  blocks otherwise than CommonMark 0.31.2, such as at a fence that is indented by 4 spaces, shorter, or of another
-  character, at a fence line with an info string inside a block, and at a line that starts with a code span of three
-  backticks. Both readers could use commonmark-java, as `ReportIssues` does since
-  [ADR 030](adr/030-a-commonmark-parser-for-review-reports.md), in which the maintainer rejected own expressions for
-  `ReportIssues`.
-- `ReportIssues` reads no field name in a code span or in inline HTML, such as `` `Severity:` major ``, so an issue in
-  that form below a bold line in place of its heading gives no issue and no refusal (ADR 030).

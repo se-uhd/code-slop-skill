@@ -127,12 +127,25 @@ class CommentCheckCasesTest {
 
     @Test
     fun `the anchors of the headings follow the slugs of GitHub`() {
-        val slugs =
-            CommentRules.slugs(
-                "# Mail: paste\n## Mail: paste\n```\n# not a heading\n```\n## `code` and *emph*\n"
-            )
+        val markdown =
+            """
+            |---
+            |name: front
+            |---
+            |# Mail: paste
+            |## Mail: paste
+            |````
+            |```
+            |# not a heading
+            |````
+            |## `code_a` and _emph_ of [a link](b.md)
+            |Two
+            |lines
+            |---
+            """.trimMargin()
 
-        assertThat(slugs).containsExactlyInAnyOrder("mail-paste", "mail-paste-1", "code-and-emph")
+        assertThat(CommentRules.slugs(markdown))
+            .containsExactly("mail-paste", "mail-paste-1", "code_a-and-emph-of-a-link", "two-lines")
     }
 
     @Test

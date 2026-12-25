@@ -172,6 +172,22 @@ class StructureTest {
         assertThat(check(adr("Accepted", 6))).containsExactly("wrong-number-of-options")
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "````\n```\n## Text\n````",
+            "~~~\n```\n## Text\n~~~",
+            "```\n``` text\n## Text\n```",
+            "```a``` starts a line of prose.",
+            "Text.\n\n    ```\n\nText.",
+            "* Item\n\n  ```\n  ## Text"
+        ]
+    )
+    fun `a code block starts and ends where CommonMark starts and ends it`(context: String) {
+        assertThat(check(adr("Accepted", 2, context = context))).isEmpty()
+        assertThat(check(adr("Accepted", 2, context = "$context\n\n## Text"))).containsExactly("section-out-of-order")
+    }
+
     @Test
     fun `without a maximum of options, the message names the minimum`() {
         val open = AdrStructure(template, AdrSettings("doc/adr/template.md", 2))

@@ -248,16 +248,6 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `the anchors of the headings follow the slugs of GitHub`() {
-        val slugs =
-            CommentRules.slugs(
-                "# Mail: paste\n## Mail: paste\n```\n# not a heading\n```\n## `code` and *emph*\n"
-            )
-
-        assertThat(slugs).containsExactlyInAnyOrder("mail-paste", "mail-paste-1", "code-and-emph")
-    }
-
-    @Test
     fun `an ADR directory outside the repository is a failure of the check`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("a.ts", "// ADR-001 the reason\nconst a = 1\n")

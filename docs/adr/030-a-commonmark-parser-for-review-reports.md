@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-23
+2026-12-25
 
 ### Involved
 
@@ -72,7 +72,8 @@ The maintainer chose commonmark-java on 2026-12-23 and rejected the other two op
 * A field line is a line of a paragraph at any depth of the body, in a list item or a quote included. A second line of
   a field in one body is refused as `duplicate-issue-field`, and a field line outside a body as `field-outside-issue`.
   A regular expression still decides the text of a field line, because CommonMark has no fields. The field name may
-  be plain, or bold or italic with `*` or `_`, with the colon inside or outside the markup.
+  be plain, bold or italic with `*` or `_`, in a code span, or in an HTML tag such as `<b>`, with the colon inside or
+  outside the markup.
 * A fenced or an indented code block holds no heading and no field line. A fenced block without a closing fence is
   refused as `unclosed-fence`, also where CommonMark ends it at the end of the document or of its list item.
 * A CommonMark parser leaves the content of an HTML block unparsed, so a line in it that looks like a heading or a
@@ -97,12 +98,11 @@ CLI used it, keeps its license as `META-INF/LICENSE-commonmark-java.txt`, and le
   with the ID of an issue but without them, such as `- I2: the guard passes (open)`, gives no issue and no refusal,
   because no block of CommonMark sets such a line apart from prose. Under `report-template.md`, each issue must have
   its heading and its field lines, and none of the 58 stored reports holds a list or a table before its first issue.
-* A field name in a code span or in inline HTML, such as `` `Severity:` major ``, starts no field line, so such an
-  issue below a bold line in place of its heading gives no issue and no refusal. Two stored reports of 2026-12-23 start
-  a line of prose with a code span such as `` `Status: 200 on each request.` ``.
+* A code span with a name and a value starts no field line, because two stored reports of 2026-12-23 start a line of
+  prose so, as in `` `Status: 200 on each request.` ``. An issue with such fields below a bold line in place of its
+  heading gives no issue and no refusal.
 * In a quoted diff, a fence on a context line with no info string and at most 2 spaces of indentation in its file closes
   a fence of the same character around the diff, unless that fence is longer, as a fence line in any other quote does.
   The record agrees with the rendered report. Under `report-template.md`, a fence around a quote must be longer
   than each fence in the quote.
-* Only `ReportIssues` uses commonmark-java. `MarkdownLines`, which `check-markdown` uses, and `CommentRules.slugs` of
-  `check-comments` keep their own reading of fences.
+* `check-markdown` and `check-comments` use commonmark-java too ([ADR 031](031-a-commonmark-parser-for-the-checks.md)).
