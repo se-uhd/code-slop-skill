@@ -25,7 +25,8 @@ shfmt = '3.15.0'
 "http:code-slop-cli" = { version = "2026-12_rev7", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:9f03cd3d400182c2e4d4f018d5dd3a13fe5261a8c908c2c2721df0f01c38d1e9" }
 # TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
 # against the checksum. The URL names a copy of the jar of TLA+ 1.8.0, built from commit 8650790, in a release of this
-# repository, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master.
+# repository, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master
+# (docs/copy-tlc.md).
 "http:tla2tools" = { version = "1.8.0-8650790", url = "https://github.com/se-uhd/code-slop-skill/releases/download/tla2tools-{{ version }}/tla2tools.jar", checksum = "sha256:146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89" }
 
 # git-sumi checks the subject and the length of the lines of each commit message in .githooks/commit-msg and in CI,

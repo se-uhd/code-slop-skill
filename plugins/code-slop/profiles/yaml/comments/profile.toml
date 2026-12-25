@@ -20,7 +20,7 @@ tool = "check-comments"
 bad = '''
 extends: metric
 formula: words
-condition: "> 1666" # According to Sall (2013), Medium posts of 7 minutes get the most reading time.'''
+condition: "> 1666" # According to Brysbaert (2019), 1,666 words take 7 minutes to read.'''
 good = '''
 extends: metric
 formula: words
@@ -31,12 +31,12 @@ check = "short-doc-comment"
 tool = "check-comments"
 bad = '''
 # The word limit of a README, which Vale checks in the build on the Markdown files that Git tracks or would track,
-# with the version that mise.toml pins. The limit is a reading time of 7 minutes (Sall 2013) at 238 words per
-# minute for the silent reading of English non-fiction (Brysbaert 2019), so 7 x 238 = 1,666 words. Vale counts the
+# with the version that mise.toml pins. The limit is a reading time of 7 minutes at 238 words per minute for the
+# silent reading of English non-fiction (Brysbaert 2019), so 7 x 238 = 1,666 words. Vale counts the
 # words of the paragraphs, the list items, and the quotes, and it leaves out the headings, the tables, and the code.
 # When a README breaks the limit, move text into a linked document. A limit is not raised to fit a file.
 extends: metric'''
 good = '''
-# The word limit of a README: a reading time of 7 minutes (Sall 2013) at 238 words per minute (Brysbaert 2019).
+# The word limit of a README: a reading time of 7 minutes at 238 words per minute (Brysbaert 2019).
 # When a README breaks the limit, move text into a linked document.
 extends: metric'''

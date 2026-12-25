@@ -119,7 +119,7 @@ jobs:
           %s
           ```
 
-          Bump a pin of `mise.toml` by hand, http:tla2tools and http:git-sumi together with their checksums, and run `mise install`. For the Qodana image, put the new checksum into `qodana.yaml`. The workflow updates this issue weekly and closes it when no pin needs a change.' "$table")"
+          Bump a pin of `mise.toml` by hand, http:tla2tools and http:git-sumi together with their checksums, and run `mise install`. A new version of http:tla2tools first needs a copy of its jar, as `docs/copy-tlc.md` describes. For the Qodana image, put the new checksum into `qodana.yaml`. The workflow updates this issue weekly and closes it when no pin needs a change.' "$table")"
 
           title="A version pin needs an update"
           if [ -n "$existing" ]; then

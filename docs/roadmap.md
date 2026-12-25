@@ -13,16 +13,6 @@ releases, such as the commit of the tag 2026-12_rev7, whose `mise.toml` pins 202
 pins, so it stays. Before the deletion, the maintainer checks the list of the releases and tags.
 GitHub lets the owner delete an immutable release, but after the deletion, no new release can use its tag name.
 
-## Copy of TLC
-
-`mise.toml` pins TLC from the release `tla2tools-1.8.0-8650790` of this repository, a copy of the jar of TLA+ commit
-8650790, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master. A later version of
-TLC needs a copy in a new release of this repository. In the issue that
-`.github/workflows/report-outdated-version-pins.yml` opens, the step for TLC is to bump the pin by hand with its
-checksum and to run `mise install`. With a new version, the URL in `mise.toml` names a release `tla2tools-<version>`
-that this repository does not hold, so `mise install` fails with `404 Not Found`, and no document describes how to
-make the copy.
-
 ## Consumers
 
 No consumer moves to 2026-12_rev7 before the work below is done. Each upgrade follows
@@ -62,5 +52,3 @@ between the two glossaries and need one meaning first:
   `ReportIssues`.
 - `ReportIssues` reads no field name in a code span or in inline HTML, such as `` `Severity:` major ``, so an issue in
   that form below a bold line in place of its heading gives no issue and no refusal (ADR 030).
-- The examples of `plugins/code-slop/profiles/yaml/comments/profile.toml` still cite Sall (2013) for the 7 minutes of a
-  README.
