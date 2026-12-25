@@ -28,16 +28,21 @@ in the README. Every release is also a Git tag.
 
 - `check-markdown` finds the code blocks as CommonMark does, such as a block whose fence is longer than a fence in it.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
-- `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one, and no longer reads a
-  line in an HTML block or in indented code as a heading.
-- `check-markdown` reports each version heading of a changelog that is not written as `## [<version>] - YYYY-MM-DD`,
-  such as an underlined or an indented one, also before the first version heading in this form.
+- Breaking: `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one. A line of text
+  above `---` therefore needs a blank line between them.
+- `check-markdown` no longer reads a line in an HTML block or in a code block as a heading of an ADR or a changelog.
+- Breaking: `check-markdown` reports each version heading of a changelog that is not written as
+  `## [<version>] - YYYY-MM-DD`, such as an underlined or an indented one or a line of text above `---`.
 - Breaking: `check-comments` derives the anchor of a heading from its text without the markup, as GitHub does, such as
   `use-of-git` for `## Use of [git](git.md)`.
 - Breaking: `check-comments` leaves the text of an image out of the anchor of a heading, and keeps the hyphen next to an
   emoji, as in `-installation`.
-- `write-review-record` reads a field of a finding whose name is in a code span or an HTML tag, such as
-  `` `Severity:` major ``.
+- Breaking: `check-comments` keeps a combining mark and the variation selector of an emoji such as ❤️ in the anchor of a
+  heading, and leaves out a superscript such as `²`.
+- `check-comments` accepts an anchor with letters outside ASCII, such as `docs/use.md#größe`.
+- `write-review-record` reads a field of a finding whose name is in any markup, such as `` `Severity:` major ``,
+  `<b>Severity:</b> major`, `Severity\: major`, or `Severity&#58; major`.
+- `write-review-record` reads a severity and a status in `*` or `_`, such as `Status: *open*`.
 - `write-review-record` reads a field in an item of a task list, such as `- [ ] Status: open`.
 - `write-review-record` refuses each line of an HTML block with a field name before a colon, also after other text.
 - `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
@@ -76,6 +81,8 @@ in the README. Every release is also a Git tag.
 - The check of the AssertJ assertions takes time linear in the depth of nested scope functions such as `also`.
 - `scan-tests` reads an argument with a comma in its type arguments as one argument, so it now fails on
   `assertThat(body as Map<String, Any>)` without a check.
+- `scan-tests` reads a call with any type in its type arguments, so it now fails on
+  `expect<string | null>(name).toBe(name)`.
 - `scan-tests` no longer overlooks a call on the line after a variable or a member with the name of a keyword, as in
   `val kind = cart.type`.
 - The checks of fixed waits, of tests that read source text, of broad expected exceptions, and of skips take time linear

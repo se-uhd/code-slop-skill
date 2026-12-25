@@ -63,7 +63,7 @@ reviewer of `review-repo` reads an ADR to compare it with the code, not section 
   three dates, and one of the two statuses above, but not the other status and not the missing reason. It rightly
   reported no finding for a ninth change, which removed a reason that the list of the options also gives.
 * A judge with the brief of 2026-12_rev7, which has no step for the ADRs, reported 48 passages of history in the same
-  ADRs. Two judges with this step, the first judge above among them, reported 41 and 46 of these passages, and each of
-  the two reported 2 others. One run therefore does not find every passage.
+  ADRs. Two judges with this step, the first judge above and one with an earlier version of the other steps, reported 41
+  and 46 of these passages, and each of the two reported 2 others. One run therefore does not find every passage.
 * A run costs more tokens for each ADR, because a judge lists the answer to each question.
 * No check fails a build on an ADR without a reason.
