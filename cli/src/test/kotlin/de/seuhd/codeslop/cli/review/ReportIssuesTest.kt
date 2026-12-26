@@ -432,6 +432,8 @@ class ReportIssuesTest {
             "The pair is n <m and\n3 -> Status: 200.",
             "The type is <std::string\nand> Status: 200.",
             "The tag is <b c=`x`\nd> Status: 200.",
+            "Status `<b class=\"x\">`: is refused.",
+            "Status `<!--` starts a comment, and\n`-->`: ends it.",
             "Text with a ` mark\n200` Status: 200 on each request."
         ]
     )
@@ -449,7 +451,7 @@ class ReportIssuesTest {
                     "Files:__init__.py:3 (`<!--`), b.kt:1\nStatus: *open*\nIt ends at `-->`.\n\n" +
                     "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/\\_\\_init__.py:3\n  - b.kt\n" +
                     "- **Status:** closed\n\n### I3. C\n\nSeverity: major\nFiles\\: src/\\_\\_init__.py:1,\n" +
-                    "  src/__a__.py:2, `<n`, <!-- b.kt:1,\n  c.kt:1 --> `a\\_b.kt`\n" +
+                    "  src/\\_\\_a__.py:2, `<n`, <!-- b.kt:1,\n  c.kt:1 --> `a\\_b.kt`\n" +
                     "  [Status](#v): open <!-- n\n  2 -->\nIt ends at `n > 0`.\n"
             )
 
@@ -465,6 +467,17 @@ class ReportIssuesTest {
                 "open"
             )
         )
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["`<!--`", "\\<!--", "``<!--``", "`a\n  b <!--`", "``` and `<!--`", "`a```<!--`", "`<b\n  c>`"]
+    )
+    fun `reads the files after a mark or a tag in a code span and after an escaped mark`(mark: String) {
+        val fields = "Severity: major\nFiles: a.kt:1 ($mark), b.kt:3\nStatus: open\nIt ends at -->."
+        val report = ReportIssues.ofReport("## 3. Issues\n\n### I1. A\n\n$fields\n")
+
+        assertThat(report.issues.flatMap { it.places }).contains(Place("a.kt", 1), Place("b.kt", 3))
     }
 
     @ParameterizedTest
@@ -505,7 +518,8 @@ class ReportIssuesTest {
             "**I2. A**\nStatus<!-- a > b\n-->: open",
             "**I2. A**\nStatus<b\nclass=\"x\"></b>: open",
             "**I2. A**\nStatus<b\nclass=\"x\"></b><!-- a\n-->: open",
-            "**I2. A**\nStatus\n: open"
+            "**I2. A**\nStatus\n: open",
+            "**I2. A**\n`Status`\n: open"
         ]
     )
     fun `refuses a field that goes over a line end or starts after a tag that does`(lines: String) {
@@ -538,6 +552,13 @@ class ReportIssuesTest {
         val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$line\n</div>\n")
 
         assertThat(report.rows()).containsExactly("$FIELD@4")
+    }
+
+    @Test
+    fun `refuses a heading after a comment between two backticks of an HTML block`() {
+        val report = ReportIssues.ofReport("## 3. Issues\n\n<div>\nSee ` <!-- a\n-->### I1. A `\n</div>\n")
+
+        assertThat(report.rows()).containsExactly("$HEADING@5")
     }
 
     @ParameterizedTest

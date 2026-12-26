@@ -213,7 +213,7 @@ class ReportIssues private constructor(
                 line: Int
             ): String {
                 val spans = (paragraph.parent as? ListItem)?.sourceSpans.orEmpty()
-                return spans.filter { it.lineIndex >= line }.joinToString(" ") { source(lines, it).trim() }
+                return spans.filter { it.lineIndex >= line }.joinToString(" ") { unescaped(source(lines, it)).trim() }
             }
 
             private fun joined(paragraph: Paragraph): List<Pair<Int, String>> {
@@ -298,30 +298,24 @@ class ReportIssues private constructor(
         private fun source(
             lines: List<String>,
             span: SourceSpan
-        ): String =
-            lines[span.lineIndex]
-                .substring(span.columnIndex, span.columnIndex + span.length)
-                .replace(ESCAPE, "$1$2")
+        ): String = lines[span.lineIndex].substring(span.columnIndex, span.columnIndex + span.length)
+
+        private fun unescaped(text: String): String = Regex(TEXT).replace(text) { it.value.removePrefix("\\") }
 
         private fun texts(
             lines: List<String>,
             block: Node
         ): List<Pair<Int, List<String>>> {
             val sources = block.sourceSpans.map { source(lines, it) }
-            val text = sources.joinToString("\n")
-            val joined =
-                SPREAD.replace(text) { field ->
-                    val [name, markup, value] = field.destructured
-                    if ('\n' in markup) "$name:$value${breaks(markup)}" else field.value
-                }
+            val marks = if (block is HtmlBlock) Regex(TAG) else TEXT_OR_TAG
             val bare =
-                SPAN_OR_TAG.replace(joined) { part ->
-                    if (part.value.startsWith("`")) part.value else breaks(part.value).ifEmpty { part.value }
+                marks.replace(sources.joinToString("\n")) { mark ->
+                    if (mark.value.startsWith("<")) breaks(mark.value).ifEmpty { mark.value } else mark.value
                 }
-            return block.sourceSpans.map { it.lineIndex + 1 }.zip(bare.lines().zip(sources, ::listOf))
+            val joined = SPREAD.replace(unescaped(bare)) { it.value.replace('\n', ' ') + breaks(it.value) }
+            val texts = joined.lines().zip(sources.map(::unescaped), ::listOf)
+            return block.sourceSpans.map { it.lineIndex + 1 }.zip(texts)
         }
-
-        private fun breaks(text: String): String = text.filter { it == '\n' }
 
         private fun html(
             lines: List<String>,
@@ -378,23 +372,25 @@ class ReportIssues private constructor(
         private val ISSUE = Regex("""(I\d+)\.[ \t]+(.+)""")
         private val HEADING_LINE = Regex("""^ {0,3}#{1,6}(?:[ \t]|$)""")
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
-        private val ESCAPE = Regex("""(`[^`]*`)|\\(\p{Punct})""")
+        private const val TEXT = """\\\p{Punct}|(`+)(?:(?s:.)*?(?<!`)\1(?!`))?"""
         private const val VALUE = """(?:"[^"]*"|'[^']*'|[^\s"'=<>`]++)"""
         private const val ATTRIBUTE = """\s++[a-zA-Z_:][\w.:-]*+(?:\s*+=\s*+$VALUE)?+"""
         private const val TAG = """<(?:!--(?:(?!<!--|-->)(?s:.))*+-->|/?[a-zA-Z][\w-]*+(?:$ATTRIBUTE)*+\s*+/?>)"""
-        private val SPAN_OR_TAG = Regex("""(?<!`)(`++)(?s:.)*?(?<!`)\1(?!`)|$TAG""")
+        private val TEXT_OR_TAG = Regex("$TEXT|$TAG")
         private const val DESTINATION = """(?:<[^<>]*>|(?:[^\s()]|\([^\s()]*\))*+)"""
         private const val TITLE = """(?:"[^"]*"|'[^']*'|\([^()]*\))"""
         private const val TARGET = """](?:\(\s*+$DESTINATION(?:\s++$TITLE)?+\s*+\)|\[[^\[\]]*])"""
         private const val START = """(?:\[(?:[ xX]]|(?=[^\[\]]*+$TARGET))|[\s\p{Z}>*_~+-]|$TAG|&#?\w+;)*+"""
         private const val NAME = "(Severity|Files|Status)"
-        private const val MARKUP = """(?:[\s\p{Z}*_~`]|$TARGET|$TAG)*+"""
+        private const val MARKUP = """`*+(?:[\s\p{Z}*_~]|$TARGET|$TAG)*+"""
         private const val COLON = """(?::|&(?i:#0*58|#x0*3a|colon);)"""
         private const val CLOSING = """(?:\*|_++(?![\p{L}\p{N}])|$TAG)*+"""
         private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
         private val SPAN_FIELD =
             Regex("""$START(`++)\s*+$NAME\s*+(?:\1$MARKUP$COLON|$COLON\s*+\1)$CLOSING(?![,;.)])(.*)""")
-        private val SPREAD = Regex("""$NAME($MARKUP)$COLON([^\n]*)""")
+        private val SPREAD = Regex("""$NAME$MARKUP$COLON[^\n]*""")
         private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME$MARKUP$COLON""")
     }
 }
+
+private fun breaks(text: String): String = text.filter { it == '\n' }
