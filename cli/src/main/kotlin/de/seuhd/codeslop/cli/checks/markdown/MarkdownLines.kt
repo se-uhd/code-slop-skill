@@ -45,7 +45,10 @@ class MarkdownLines(
             .filter { it.index !in code && it.index !in underlines }
             .map { [index, line] -> index to (titles[index]?.let(::title) ?: escaped(line)) }
 
-    /** Returns the lines without the closed comments and, if a line closes each of them, the fenced code blocks. */
+    /**
+     * Returns the lines without the closed comments and the fenced code blocks outside lists and quotes. The code
+     * blocks stay when one of them is open or holds a line that starts with its own fence.
+     */
     fun visible(): List<String> {
         val visible = lines.toMutableList()
         val nodes = CommonMark.children(blocks)

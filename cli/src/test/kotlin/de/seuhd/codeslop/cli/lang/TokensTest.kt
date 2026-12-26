@@ -101,6 +101,11 @@ class TokensTest {
     }
 
     @Test
+    fun `splits the arguments of a call in a file that ends with the start of type arguments`() {
+        assertThat(file("typescript", "f(a, b); async <").tokens.arguments(1)).hasSize(2)
+    }
+
+    @Test
     fun `resolves the aliases of Kotlin imports and drops the companion`() {
         val imports =
             file(
@@ -276,8 +281,7 @@ class TokensTest {
             "typescript: sql<Row, Args>`select 1`; y",
             "typescript: a<b; c>3",
             "kotlin: a<b; c>3",
-            "swift: a; <; c > d",
-            "typescript: a; async <"
+            "swift: a; <; c > d"
         ]
     )
     fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(row: String) {

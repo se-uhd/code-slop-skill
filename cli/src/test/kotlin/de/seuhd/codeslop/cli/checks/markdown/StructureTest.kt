@@ -140,7 +140,11 @@ class StructureTest {
         assertThat(
             changelog(" ## [1.0.0] - 2026-01-01", "a", "##  [0.9.0] - 2025-12-01", lastUncheckedRelease = "1.0.0")
         ).containsExactly("CHANGELOG.md:5 malformed-version-heading")
-        assertThat(changelog(*underlined, "a", "[v0.9.0]", "---", "a", lastUncheckedRelease = "1.0.0")).isEmpty()
+        assertThat(changelog(*underlined, "a", "", "[v0.9.0]", "---", "a", lastUncheckedRelease = "1.0.0")).isEmpty()
+        assertThat(changelog("## [1.1.0] - 2026-02-01", "", "[1.0.0]", "---", "a", lastUncheckedRelease = "1.0.0"))
+            .isEmpty()
+        assertThat(changelog(*underlined, "", "## [1.1.0] - 2026-02-01", "a", lastUncheckedRelease = "1.0.0"))
+            .containsExactly("CHANGELOG.md:6 version-out-of-order", "CHANGELOG.md:7 line-outside-bullet")
         assertThat(changelog("[Next]", "---", "", "## [1.0.0] - 2026-01-01", lastUncheckedRelease = "1.0.0"))
             .containsExactly("CHANGELOG.md:3 malformed-version-heading")
     }
@@ -151,7 +155,7 @@ class StructureTest {
         val release = arrayOf("", "## [1.0.0] - 2026-01-01", "", "### Added", "", "- a")
 
         assertThat(changelog("<!--", *template, "-->", *release)).isEmpty()
-        assertThat(changelog("```markdown", *template, "```", *release)).isEmpty()
+        assertThat(changelog("```markdown", *template, "    ```text", "```", *release)).isEmpty()
         assertThat(changelog("<p>Logo</p>", "  <!--", *template, "--> a", *release)).isEmpty()
         assertThat(changelog("````markdown", *template, "```text", "a", "```", "````", *release)).isEmpty()
         assertThat(changelog("~~~markdown", *template, "```text", "a", "```", "~~~", *release)).isEmpty()

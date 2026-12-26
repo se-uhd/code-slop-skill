@@ -398,7 +398,9 @@ class ReportIssuesTest {
             "&#160;%s: %s",
             "%s:<b title=\"b.kt>c.kt\"></b> %s",
             "[%s](https://a.b/c_(d) \"e)\"): %s",
-            "[%s](<#a(b>): %s"
+            "[%s](<#a(b>): %s",
+            "[%s]( #v 'e' ): %s",
+            "[%s](#v (e)): %s"
         ]
     )
     fun `reads a field with markup around its name, in a finding and outside each finding`(form: String) {
@@ -427,6 +429,9 @@ class ReportIssuesTest {
             "[Status: 200] is the first line of the answer.",
             "The type is\nFiles<String\nand more.",
             "It reads a List<String,\nand logs the pair 3 -> Status: 200.",
+            "The pair is n <m and\n3 -> Status: 200.",
+            "The type is <std::string\nand> Status: 200.",
+            "The tag is <b c=`x`\nd> Status: 200.",
             "Text with a ` mark\n200` Status: 200 on each request."
         ]
     )
@@ -440,23 +445,23 @@ class ReportIssuesTest {
     fun `reads a path that starts with underscores, the files below a bold name, and a last field before more text`() {
         val report =
             ReportIssues.ofReport(
-                "## 3. Issues\n\n### I1. A\n\n__Severity:__minor\nFiles:__init__.py:3\nStatus: *open*\nMore text.\n\n" +
+                "## 3. Issues\n\n### I1. A\n\n__Severity:__minor\n" +
+                    "Files:__init__.py:3 (`<!--`), b.kt:1\nStatus: *open*\nIt ends at `-->`.\n\n" +
                     "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/\\_\\_init__.py:3\n  - b.kt\n" +
                     "- **Status:** closed\n\n### I3. C\n\nSeverity: major\nFiles\\: src/\\_\\_init__.py:1,\n" +
-                    "  src/__main__.py:2, `i <n`, <!-- b.kt:1,\n  c.kt:1 --> `a\\_b.kt`\n" +
+                    "  src/__a__.py:2, `<n`, <!-- b.kt:1,\n  c.kt:1 --> `a\\_b.kt`\n" +
                     "  [Status](#v): open <!-- n\n  2 -->\nIt ends at `n > 0`.\n"
             )
 
         assertThat(report.rows()).isEmpty()
         assertThat(report.issues).containsExactly(
-            ReportIssue("I1", "A", "minor", listOf(Place("__init__.py", 3)), ReportIssues.OPEN),
+            ReportIssue("I1", "A", "minor", listOf(Place("__init__.py", 3), Place("b.kt", 1)), ReportIssues.OPEN),
             ReportIssue("I2", "B", "major", listOf(Place("src/__init__.py", 3), Place("b.kt")), "closed"),
             ReportIssue(
                 "I3",
                 "C",
                 "major",
-                listOf("i", "n", "a", "_b.kt").map { Place(it) } + Place("src/__init__.py", 1) +
-                    Place("src/__main__.py", 2),
+                listOf(Place("n"), Place("a"), Place("_b.kt"), Place("src/__init__.py", 1), Place("src/__a__.py", 2)),
                 "open"
             )
         )
@@ -494,7 +499,7 @@ class ReportIssuesTest {
     @ValueSource(
         strings = [
             "**I2. A** <b\nclass=\"x\">Status:</b> open",
-            "**I2. A** <b\nhidden>Status:</b> open",
+            "**I2. A** <x-b id=a\nhidden>Status:</x-b> open",
             "**I2. A** <b title=\"a\nb > c\">Status:</b> open",
             "**I2. A** <!--\na > b -->Status: open",
             "**I2. A**\nStatus<!-- a > b\n-->: open",
@@ -504,11 +509,12 @@ class ReportIssuesTest {
         ]
     )
     fun `refuses a field that goes over a line end or starts after a tag that does`(lines: String) {
-        val paragraph = ReportIssues.ofReport("## 3. Issues\n\n$lines\n")
-        val block = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$lines\n</div>\n")
+        val paragraph = ReportIssues.ofReport("## 3. Issues\n\n$lines\nFiles: a.kt:1\n")
+        val block = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$lines\nFiles: a.kt:1\n</div>\n")
+        val next = 3 + lines.lines().size
 
-        assertThat(paragraph.rows()).containsExactly("$FIELD@4")
-        assertThat(block.rows()).containsExactly("$FIELD@5")
+        assertThat(paragraph.rows()).containsExactly("$FIELD@4", "$FIELD@$next")
+        assertThat(block.rows()).containsExactly("$FIELD@5", "$FIELD@${next + 1}")
     }
 
     @ParameterizedTest

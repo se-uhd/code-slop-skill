@@ -314,7 +314,10 @@ class ReportIssues private constructor(
                     val [name, markup, value] = field.destructured
                     if ('\n' in markup) "$name:$value${breaks(markup)}" else field.value
                 }
-            val bare = Regex(TAG).replace(joined) { tag -> breaks(tag.value).ifEmpty { tag.value } }
+            val bare =
+                SPAN_OR_TAG.replace(joined) { part ->
+                    if (part.value.startsWith("`")) part.value else breaks(part.value).ifEmpty { part.value }
+                }
             return block.sourceSpans.map { it.lineIndex + 1 }.zip(bare.lines().zip(sources, ::listOf))
         }
 
@@ -379,7 +382,8 @@ class ReportIssues private constructor(
         private const val VALUE = """(?:"[^"]*"|'[^']*'|[^\s"'=<>`]++)"""
         private const val ATTRIBUTE = """\s++[a-zA-Z_:][\w.:-]*+(?:\s*+=\s*+$VALUE)?+"""
         private const val TAG = """<(?:!--(?:(?!<!--|-->)(?s:.))*+-->|/?[a-zA-Z][\w-]*+(?:$ATTRIBUTE)*+\s*+/?>)"""
-        private const val DESTINATION = """(?:<[^<>]*>|(?!<)(?:[^\s()]|\([^\s()]*\))*+)"""
+        private val SPAN_OR_TAG = Regex("""(?<!`)(`++)(?s:.)*?(?<!`)\1(?!`)|$TAG""")
+        private const val DESTINATION = """(?:<[^<>]*>|(?:[^\s()]|\([^\s()]*\))*+)"""
         private const val TITLE = """(?:"[^"]*"|'[^']*'|\([^()]*\))"""
         private const val TARGET = """](?:\(\s*+$DESTINATION(?:\s++$TITLE)?+\s*+\)|\[[^\[\]]*])"""
         private const val START = """(?:\[(?:[ xX]]|(?=[^\[\]]*+$TARGET))|[\s\p{Z}>*_~+-]|$TAG|&#?\w+;)*+"""

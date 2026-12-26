@@ -75,9 +75,10 @@ a reading time converted at a published reading rate, and never a measurement of
 
 A release heading has the form `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows a space and `[YANKED]` after
 the date. Each heading of the second level outside a list and a quote is a release heading, also an underlined one, and
-so is each other line `## <text>` outside a closed comment and a closed code block. A version is a number,
-further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
-`2026-11`, and `2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other versions are
+so is each other line `## <text>` outside a closed comment and a closed code block. A code block with a line that starts
+with its own fence counts as open, so a template with a nested code block needs a longer outer fence. A version is a
+number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`, `2026-11`, and
+`2026-11_rev1`. Two SemVer versions are ordered by the precedence of SemVer 2.0.0. Other versions are
 compared number by number from left to right, and a version that extends another one is newer, such as `2026-11_rev1`
 after `2026-11`. When the parts without digits differ, the dates of the headings determine the order. A heading that the
 check cannot parse gives one finding, and the check still reads its sections. In the releases up to
