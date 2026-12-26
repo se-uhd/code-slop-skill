@@ -41,7 +41,8 @@ class TestLevelsTest {
                 "private val orders = Mockito.mock(OrderService::class.java)",
                 "private val orders: OrderService = mock()",
                 "private val orders: OrderService = mockk(relaxed = true)",
-                "private val orders: OrderService = Mockito.mock()"
+                "private val orders: OrderService = Mockito.mock()",
+                "private val all: Orders = mock<OrderService>()"
             )
 
         assertThat(mocks.map { lines(MOCKS, INTEGRATION_PATH, integration(it)) }).allSatisfy {

@@ -74,14 +74,19 @@ tasks.test {
     inputs
         .files(
             listOf(
+                ".ai-slop/check_commit_format.py",
+                ".ai-slop/commit-format.json",
                 ".claude-plugin/marketplace.json",
                 ".claude/settings.json",
                 ".codex/hooks.json",
                 ".gitattributes",
                 ".github/workflows/report-outdated-version-pins.yml",
                 ".vale.ini",
+                "AGENTS.md",
                 "CHANGELOG.md",
+                "CLAUDE.md",
                 "README.md",
+                "cli/build.gradle.kts",
                 "config/code-slop.toml",
                 "docs/consumers/install.md",
                 "gradle.properties",
