@@ -95,6 +95,8 @@ in the README. Every release is also a Git tag.
   and no longer reports a suppression comment of such a file as unused.
 - `scan-tests` now fails on an integration test that mocks its subject with `mock()` or `mockk()` in a property with a
   declared type, as in `val orders: OrderService = mock()`.
+- `scan-tests` reads a loaded helper and the Kotlin production code in a folder that only another language declares as
+  generated, such as a Bash helper in `build/` or `vendor/`.
 - `check-push` writes "1 changed line" for a push that changes one line.
 
 ## [2026-12_rev7] - 2026-12-23

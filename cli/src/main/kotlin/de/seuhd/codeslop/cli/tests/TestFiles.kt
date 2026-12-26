@@ -78,7 +78,8 @@ class TestFiles(
 
     private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
 
-    private fun isGenerated(
+    /** Whether [language] declares [path] as generated. */
+    fun isGenerated(
         language: LanguageAdapter,
         path: String
     ): Boolean = generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }

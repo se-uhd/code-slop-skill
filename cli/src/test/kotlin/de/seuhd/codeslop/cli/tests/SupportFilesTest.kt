@@ -265,6 +265,19 @@ class SupportFilesTest {
             .containsExactly("tests/helper.bash:2 fragile-test")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["build", "vendor", "venv"])
+    fun `reads a loaded helper in a folder that only another language declares as generated`(folder: String) {
+        val repository = Repository(work)
+        repository.write("$folder/tests/a.bats", "load helper\n\n@test \"t\" {\n    [ -f x ]\n}\n")
+        repository.write("$folder/tests/helper.bash", "BATS_TEST_RETRIES=2\n")
+
+        val errors = Scanner(repository.root, Config.EMPTY).scan(null).errors
+
+        assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("$folder/tests/helper.bash:1 flaky-test")
+    }
+
     @Test
     fun `reports a retry in a helper that a bats test loads, but not a sleep or a read of the clock there`() {
         val root =

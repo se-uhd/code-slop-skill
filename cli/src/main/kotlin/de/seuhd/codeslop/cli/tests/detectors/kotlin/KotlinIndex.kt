@@ -22,7 +22,7 @@ internal class KotlinIndex private constructor(
 
     private val paths: List<String> by lazy {
         context.repositoryFiles.filter { path ->
-            SOURCES.any { path.endsWith(it) } && !context.testFiles.isGenerated(path)
+            SOURCES.any { path.endsWith(it) } && !context.testFiles.isGenerated(adapter, path)
         }
     }
 

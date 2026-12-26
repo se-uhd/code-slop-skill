@@ -195,6 +195,7 @@ class KotlinStructureTest {
                     "src/test/kotlin/Free.kt" to "class Free\n",
                     "src/main/java/shop/Legacy.java" to "package shop;\n\npublic interface Legacy {\n}\n",
                     "src/test/java/shop/LegacyTest.java" to "package shop;\n\nclass LegacyTest {\n}\n",
+                    "vendor/shop/src/main/kotlin/Own.kt" to "class Own\n",
                     "build/generated/Gen.kt" to "class Gen\n"
                 )
             )
@@ -209,6 +210,7 @@ class KotlinStructureTest {
         assertThat(index.declaring("shop.Legacy")).isEqualTo("src/main/java/shop/Legacy.java")
         assertThat(index.production("src/main/java/shop/Legacy.java")).isTrue()
         assertThat(index.production("src/test/java/shop/LegacyTest.java")).isFalse()
+        assertThat(index.declaring("Own")).isEqualTo("vendor/shop/src/main/kotlin/Own.kt")
         assertThat(index.declaring("Gen")).isNull()
         assertThat(index.productionNames).contains("Order", "total", "Legacy").doesNotContain("Utils", "Free")
         assertThat(index.around("src/test/kotlin/shop/deep/Steps.kt"))

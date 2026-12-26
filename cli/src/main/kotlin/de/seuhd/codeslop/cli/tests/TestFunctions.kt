@@ -37,8 +37,8 @@ class TestFunctions(
         val patterns = file.language.loads(file, testDirectory)
         return paths.filter { path ->
             path.substringAfterLast('.') in file.language.extensions && patterns.any { it.matches(path) } &&
-                !testFiles.isProduction(path) && !testFiles.isGenerated(path) && !testFiles.isTest(path) &&
-                !testFiles.mayBeSupport(path) && !leftOut(path)
+                !testFiles.isProduction(path) && !testFiles.isGenerated(file.language, path) &&
+                !testFiles.isTest(path) && !testFiles.mayBeSupport(path) && !leftOut(path)
         }
     }
 
