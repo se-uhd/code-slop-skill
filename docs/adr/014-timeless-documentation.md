@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-26
 
 ### Involved
 
@@ -77,6 +77,8 @@ passage in its document, with a brief that states the rules, their exemptions, t
   before it reports them.
 * No check fails a build on history in a document. Such history becomes a finding only in a run of `review-documents`,
   in an adversarial review, or, for a new Markdown file, in the question at the end of a turn.
-* A change of the brief must come with a measurement of the old and the new brief on the same commits.
+* The commit that changes the brief must give the reason for the change. Where a run can show the effect, the author
+  must also run the old and the new brief on the same documents and give both results in the commit message. For a
+  change with an effect that no run can show, the reason is enough.
 * With the question on, a turn that leaves a new Markdown file continues once more. A repository in which agents get
   their skills from `install-vendored-copy` must list `review-documents` in `[install] skills`.

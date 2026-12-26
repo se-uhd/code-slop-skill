@@ -23,6 +23,7 @@ in the README. Every release is also a Git tag.
 - The rule `workaround` accepts a limit of a tool as the reason for a workaround or a disabled inspection only when the
   newest release of the tool still has the limit.
 - The reviewers of a change test each reason that it gives for a workaround.
+- Before a release of code-slop, the skill `review-tests` has to run on all tests of the repository.
 - The tests of code-slop run without the Git configuration of the user, also under PIT.
 
 ### Fixed

@@ -15,7 +15,9 @@ re-publish a release. When a release has a wrong asset, publish a successor with
    `run-qodana.yml` on the head of `main` has to have passed too ([ADR 002](adr/002-checks-of-the-build.md)). The newest
    weekly run of `run-pitest.yml` on `main` has to have passed, and each pull request since then has passed
    `scripts/check-mutation-score.sh` or listed with its table the equivalent mutants that keep it below 90%
-   ([ADR 012](adr/012-mutants-on-the-changed-lines.md)).
+   ([ADR 012](adr/012-mutants-on-the-changed-lines.md)). The skill `review-tests` has to have run on all tests of this
+   repository since the last release, because `scan-tests` decides only some of the test rules, and the review of a
+   change reads only the changed tests. Each of its findings must be fixed or accepted with a reason.
 2. Choose the version: `YYYY-0M` for the first release of a month, then `YYYY-0M_rev1`, `YYYY-0M_rev2`, and so
    on.
 3. Set the version in `gradle.properties`, `plugins/code-slop/.claude-plugin/plugin.json`,
