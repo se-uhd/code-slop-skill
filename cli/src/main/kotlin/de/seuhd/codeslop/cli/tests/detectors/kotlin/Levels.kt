@@ -375,6 +375,7 @@ internal object Mocks {
             (type.properties + type.parameters)
                 .filter { member -> member.annotations.any { it in MOCKS } && member.type != null }
                 .map { it.type!! to tokens.line(it.index) }
+        val declared = type.properties.associate { it.initializer to it.type }
         val calls =
             file.calls
                 .filter { it.simpleName in MOCK_CALLS && it.link.index in type }
@@ -384,7 +385,10 @@ internal object Mocks {
                             .first()
                             .name == MOCKITO
                     )
-                }.mapNotNull { call -> mocked(tokens, call)?.let { it to call.line } }
+                }.mapNotNull { call ->
+                    val whole = declared[call.chain.start..call.chain.end].takeIf { call.rest.isEmpty() }
+                    (mocked(tokens, call) ?: whole)?.let { it to call.line }
+                }
         return (members + calls).sortedBy { it.second }
     }
 

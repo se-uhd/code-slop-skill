@@ -137,7 +137,8 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
 /**
  * `neverfail-test`: an integration test that mocks the class in its own name, or the implementation of
  * that class with the suffix `Impl`, such as `OrderService` in `OrderServiceIntegrationTest`. A mock is a property
- * with `@MockitoBean`, `@MockBean`, `@MockkBean`, `@Mock`, or `@MockK`, or a call of `mock` or `mockk`.
+ * with `@MockitoBean`, `@MockBean`, `@MockkBean`, `@Mock`, or `@MockK`, or a call of `mock` or `mockk`. A call without
+ * a type, such as `mock()`, mocks the declared type of the property that it initializes.
  */
 class JvmIntegrationTestMocksSubject : Detector {
     override val rule = "neverfail-test"

@@ -45,7 +45,10 @@ Michael Nygard proposed records of one or two pages that a reader can scan. A st
 replace a record shows which decision holds.\
 """
 fix = "Follow the template, and move details that do not fit into a separate document that the record links to."
-exemption = "A template without the section of the considered options needs no options."
+exemption = """
+A record without the section of the considered options needs no options when its template lacks the section or marks \
+it as optional.\
+"""
 references = [
   "nygard-adr",
   "Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it"]

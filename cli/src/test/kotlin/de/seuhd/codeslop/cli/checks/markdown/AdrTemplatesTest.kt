@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
 import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -122,27 +123,36 @@ class AdrTemplatesTest {
     }
 
     @Test
-    fun `a section that the template marks as optional in its heading does not need options`() {
+    fun `a record may leave out an optional section of options, and a record with the section needs the minimum`() {
         val template =
             "# ADR-NNNN: {TITLE}\n\n## Status\n\n{STATUS}\n\n## Date\n\n{DATE}\n\n## Context\n\n" +
                 "## Considered Options (optional)\n\n## Decision\n"
-        val record =
+        val record = { options: String ->
             "# ADR-0001: A choice\n\n## Status\n\nAccepted\n\n## Date\n\n2026-11-29\n\n## Context\n\nText.\n\n" +
-                "## Decision\n\nText."
+                "$options## Decision\n\nText."
+        }
+        val records =
+            mapOf(
+                "adr/0001-a.md" to record(""),
+                "adr/0002-b.md" to record("## Considered Options\n\n* One\n\n"),
+                "adr/0003-c.md" to record("## Considered Options\n\n* One\n* Two\n\n"),
+                "adr/0004-d.md" to record("").replace("2026-11-29", "{DATE}")
+            )
 
-        assertThat(check(template, mapOf("adr/0001-a.md" to record))).isEmpty()
-        assertThat(check(template, mapOf("adr/0001-a.md" to record.replace("2026-11-29", "{DATE}"))))
-            .containsExactly("adr/0001-a.md malformed-date")
+        assertThat(check(template, records, minOptions = 2))
+            .containsExactly("adr/0002-b.md wrong-number-of-options", "adr/0004-d.md malformed-date")
     }
 
     @Test
     fun `the four digits of MADR and adr-tools number the records, and a gap names the numbers with four digits`() {
+        val numbers = { paths: Set<String> ->
+            val message = AdrStructure.checkNumbering(paths).single().message
+            message.words().filter { it.all(Char::isDigit) }
+        }
+
         assertThat(AdrStructure.checkNumbering(setOf("adr/0001-a.md", "adr/0002-b.md"))).isEmpty()
-        assertThat(AdrStructure.checkNumbering(setOf("adr/0001-a.md", "adr/0003-c.md")).single().message)
-            .contains(" 0001 ", " 0003 ")
-        assertThat(AdrStructure.checkNumbering(setOf("adr/001-a.md", "adr/003-c.md")).single().message)
-            .contains(" 001 ", " 003 ")
-            .doesNotContain("0001")
+        assertThat(numbers(setOf("adr/0001-a.md", "adr/0003-c.md"))).containsOnly("0001", "0002", "0003")
+        assertThat(numbers(setOf("adr/001-a.md", "adr/003-c.md"))).containsOnly("001", "002", "003")
     }
 
     @ParameterizedTest
@@ -188,7 +198,8 @@ class AdrTemplatesTest {
         val template = { line: String -> "# Title\n\n## Status\n\n$line\n" }
         val record = { status: String -> "# A\n\n## Status\n\n$status\n" }
 
-        assertThat(check(template("Accepted"), mapOf("adr/001-a.md" to record("Approved")))).hasSize(1)
+        assertThat(check(template("Accepted"), mapOf("adr/001-a.md" to record("Approved"))))
+            .containsExactly("adr/001-a.md unknown-status")
         assertThat(check(template("Accepted"), mapOf("adr/001-a.md" to record("Accepted")))).isEmpty()
         assertThat(check(template("..."), mapOf("adr/001-a.md" to record("Approved")))).isEmpty()
     }
@@ -199,7 +210,8 @@ class AdrTemplatesTest {
         val record = mapOf("adr/001-a.md" to "# A\n\n## Status\n\nReplaced by ADR-9\n")
 
         assertThat(check(template("..."), record)).isEmpty()
-        assertThat(check(template("Accepted/Superseded by ADR-001"), record)).hasSize(1)
+        assertThat(check(template("Accepted/Superseded by ADR-001"), record))
+            .containsExactly("adr/001-a.md missing-status")
     }
 
     @Test
@@ -207,12 +219,14 @@ class AdrTemplatesTest {
         val template = { line: String -> "# Title\n\n## Status\n\n$line\n" }
         val record = mapOf("adr/001-a.md" to "# A\n\n## Status\n\nApproved\n")
         val message = { line: String -> issues(template(line), record).single().message }
-        val forms = { line: String -> message(line).split("ADR-NNN").size - 1 }
+        val forms = { line: String -> LATER_RECORD.findAll(message(line)).map { it.value }.toList() }
 
-        assertThat(forms("Accepted/Rejected")).isEqualTo(1)
-        assertThat(forms("Proposed/Accepted/Superseded")).isEqualTo(2)
-        assertThat(forms("Proposed/Accepted/Superseded by ADR-001")).isEqualTo(3)
-        assertThat(message("Accepted/Rejected")).doesNotContain("null")
+        assertThat(forms("Accepted/Rejected")).containsExactly("by [ADR-")
+        assertThat(forms("Proposed/Accepted/Superseded")).containsExactly("by [ADR-", "by [ADR-")
+        assertThat(forms("Proposed/Accepted/Superseded by ADR-001"))
+            .containsExactlyInAnyOrder("by [ADR-", "by [ADR-", "by ADR-")
+        assertThat(message("Accepted/Rejected")).doesNotContain("Superseded", "null")
+        assertThat(message("Proposed/Accepted/Superseded")).contains("Superseded")
     }
 
     @Test
@@ -230,9 +244,10 @@ class AdrTemplatesTest {
         val record = { status: String -> "---\n$status\n---\n\n# A\n\n## Context\n\nText." }
 
         assertThat(check(template, mapOf("adr/001-a.md" to record("status: 'draft'")))).isEmpty()
-        assertThat(check(template, mapOf("adr/001-a.md" to record("status: \"\"")))).hasSize(1)
+        assertThat(check(template, mapOf("adr/001-a.md" to record("status: \"\""))))
+            .containsExactly("adr/001-a.md missing-status")
         assertThat(check(template, mapOf("adr/001-a.md" to "---\nstatus: draft\n\n# A\n\n## Context\n\nText.")))
-            .hasSize(2)
+            .containsExactly("adr/001-a.md wrong-title", "adr/001-a.md missing-status")
     }
 
     @Test
@@ -241,7 +256,11 @@ class AdrTemplatesTest {
         val record = madr("status: superseded by ADR-0001\ndate: 2026-11-29").lines()
 
         assertThat(structure.check("adr/0002-b.md", record, setOf("adr/0001-a.md", "adr/0002-b.md"))).isEmpty()
-        assertThat(structure.check("adr/0002-b.md", record, setOf("other/0001-a.md", "adr/0002-b.md"))).hasSize(1)
+        assertThat(
+            structure
+                .check("adr/0002-b.md", record, setOf("other/0001-a.md", "adr/0002-b.md"))
+                .map { "${it.path} ${it.kind}" }
+        ).containsExactly("adr/0002-b.md missing-status")
     }
 
     @Test
@@ -269,11 +288,13 @@ class AdrTemplatesTest {
         assertThat(check(template, mapOf("adr/001-a.md" to record("## Context\n\n## Extra\n\n## Required\n"))))
             .isEmpty()
         assertThat(check(template, mapOf("adr/001-a.md" to record("## Hidden\n\n## Context\n\n## Required\n"))))
-            .hasSize(1)
-        assertThat(check(template, mapOf("adr/001-a.md" to record("## Context\n")))).hasSize(1)
+            .containsExactly("adr/001-a.md section-out-of-order")
+        assertThat(check(template, mapOf("adr/001-a.md" to record("## Context\n"))))
+            .containsExactly("adr/001-a.md section-out-of-order")
     }
 
     companion object {
+        private val LATER_RECORD = Regex("""\bby \[?ADR-""")
         private const val NYGARD =
             "# NUMBER. TITLE\n\nDate: DATE\n\n## Status\n\nSTATUS\n\n## Context\n\nThe issue.\n\n## Decision\n\n" +
                 "The change.\n\n## Consequences\n\nWhat becomes easier."

@@ -106,7 +106,8 @@ The check reads the structure of a record from the template:
 - the date below a heading `Date`, after `Date:` as in the template of Michael Nygard, or in the front matter key
   `date`. A front matter key may be missing when a comment in the front matter of the template calls the keys
   optional, as MADR does.
-- the options below `## Considered Options`.
+- the options below `## Considered Options`. Where the template marks this section as optional, a record without the
+  section needs no options.
 
 The check finds the headings as CommonMark does, outside lists and quotes. A line of text directly above `---` or `===`
 is a heading, and a blank line above `---` keeps the text a paragraph.

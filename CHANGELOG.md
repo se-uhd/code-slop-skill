@@ -32,6 +32,8 @@ in the README. Every release is also a Git tag.
 - Breaking: `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one. A line of text
   above `---` therefore needs a blank line between them.
 - `check-markdown` no longer reads a line in an HTML block or in a code block as a heading of an ADR.
+- `check-markdown` no longer reports `wrong-number-of-options` for an ADR without the section `## Considered Options`
+  when the template marks this section as optional.
 - `check-markdown` no longer reads a line in a closed comment or a closed code block as a heading of a changelog.
 - Breaking: `check-markdown` reports each version heading of a changelog that is not written as
   `## [<version>] - YYYY-MM-DD`, such as an underlined or an indented one or a line of text above `---`.
@@ -89,6 +91,10 @@ in the README. Every release is also a Git tag.
   `val kind = cart.type`.
 - The checks of fixed waits, of tests that read source text, of broad expected exceptions, and of skips take time linear
   in the depth of the calls and variables around them.
+- `scan-tests` runs no detector on a shell file with the note `unread-shell-file`, such as one that shfmt cannot parse,
+  and no longer reports a suppression comment of such a file as unused.
+- `scan-tests` now fails on an integration test that mocks its subject with `mock()` or `mockk()` in a property with a
+  declared type, as in `val orders: OrderService = mock()`.
 - `check-push` writes "1 changed line" for a push that changes one line.
 
 ## [2026-12_rev7] - 2026-12-23

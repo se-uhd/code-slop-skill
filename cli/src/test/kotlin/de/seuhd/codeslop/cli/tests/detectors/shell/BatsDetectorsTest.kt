@@ -157,8 +157,11 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
+        val function = "check() {\n    ! grep -q a log\n    echo\n}\n"
+
         assertThat(lines(BatsIgnoredNegation(), text)).containsExactly(2, 7, 10, 12, 13)
-        assertThat(Detection(root).lines(BatsIgnoredNegation(), "tests/helper.bash", text)).isEmpty()
+        assertThat(lines(BatsIgnoredNegation(), function)).containsExactly(2)
+        assertThat(Detection(root).lines(BatsIgnoredNegation(), "tests/helper.bash", function)).isEmpty()
     }
 
     @Test
@@ -232,8 +235,10 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(BatsSleep(), text)).containsExactly(2, 3, 6)
-        assertThat(lines(BatsDelayedAction(), text)).containsExactly(5)
+        val scan = RepositoryScan(root)
+
+        assertThat(scan.errors("fixed-wait", "tests/deploy.bats", text)).containsExactly(2, 3, 6)
+        assertThat(scan.candidates("fixed-wait", "tests/deploy.bats", text)).containsExactly(5)
     }
 
     @Test
@@ -351,10 +356,26 @@ class BatsDetectorsTest {
     }
 
     @Test
-    fun `notes a shell file that shfmt cannot parse, whose detectors read nothing`() {
-        val result = RepositoryScan(root).scan(mapOf("tests/a.bats" to "@test \"t\" {\n    echo \"open\n}\n"))
+    fun `notes a shell file that shfmt cannot parse, and reports no finding and no unused suppression comment in it`() {
+        val text =
+            $$"""
+            BATS_TEST_RETRIES=2
+            curl() {
+                out=${@: -2:1}
+            }
+            @test "t" {
+                # code-slop: allow fixed-wait the lock expires after a second
+                sleep 2
+                echo "OUTPUT
+            }
+            """.trimIndent()
 
-        assertThat(result.notes).anyMatch { it.contains("unread-shell-file") && it.contains("tests/a.bats") }
-        assertThat(result.errors).isEmpty()
+        val unread = RepositoryScan(root).scan(mapOf("tests/a.bats" to text))
+        val parsed = RepositoryScan(root).scan(mapOf("tests/a.bats" to text.replace("OUTPUT", "\"")))
+
+        assertThat(unread.notes).anyMatch { it.startsWith("tests/a.bats: [unread-shell-file]") }
+        assertThat(unread.errors + unread.candidates).isEmpty()
+        assertThat((parsed.errors + parsed.candidates).map { it.line to it.rule })
+            .containsExactlyInAnyOrder(1 to "flaky-test", 3 to "fragile-test")
     }
 }

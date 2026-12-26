@@ -190,6 +190,7 @@ class Scanner(
         support: Boolean = false,
         loaders: List<SourceFile> = emptyList()
     ): List<ScanIssue> {
+        if (file.language.id == SHELL && file.shellTree.failure != null) return emptyList()
         val suppressions = Suppressions(file, suppressionComment, classBodies = false)
         val invalid =
             suppressions.invalid.map {

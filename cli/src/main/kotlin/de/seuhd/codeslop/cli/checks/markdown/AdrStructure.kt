@@ -87,7 +87,7 @@ class AdrStructure(
     private fun optionIssues(prose: List<String>): List<Pair<String, String>> {
         val count = body(prose, OPTIONS).filter(::isBullet).size
         val max = settings.maxOptions
-        if (!template.options || !outside(count, max)) return emptyList()
+        if (!template.needsOptions(prose) || !outside(count, max)) return emptyList()
         val range = if (max == null) "at least ${settings.minOptions}" else "${settings.minOptions} to $max"
         return listOf(WRONG_NUMBER_OF_OPTIONS to "the ADR has $count considered options, not $range.")
     }
@@ -198,7 +198,6 @@ private class AdrTemplate(
     val status = place(STATUS)
     val date = place(DATE)
     val involved = headingOf(INVOLVED)
-    val options = sections.any { it.heading == OPTIONS }
     private val line = status?.let { read(it, lines, front) }
     private val statuses = line?.let(::statuses)
     private val successor = statuses?.firstOrNull { it.equals(SUPERSEDED, ignoreCase = true) }
@@ -215,6 +214,9 @@ private class AdrTemplate(
             }
         return matched && (next until sections.size).all { sections[it].optional }
     }
+
+    fun needsOptions(record: List<String>): Boolean =
+        sections.any { it.heading == OPTIONS && (!it.optional || OPTIONS in record) }
 
     fun skips(
         place: Place,
