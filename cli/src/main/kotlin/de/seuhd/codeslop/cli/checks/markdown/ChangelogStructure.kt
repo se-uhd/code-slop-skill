@@ -96,7 +96,7 @@ class ChangelogStructure(
         ) {
             endSection(index)
             val current = HEADING.matchEntire(title)?.let { Release(it.groupValues[1], it.groupValues[2]) }
-            if (current != null) release = current
+            if (current != null && (current.date.isNotEmpty() || !unchecked())) release = current
             val valid = current != null && valid(current.name, current.date)
             if (if (asWritten) !valid else !unchecked()) {
                 fail(

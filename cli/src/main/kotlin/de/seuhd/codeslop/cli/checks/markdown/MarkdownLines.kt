@@ -48,7 +48,7 @@ class MarkdownLines(
     /** Returns the lines without the closed comments and, if a line closes each of them, the fenced code blocks. */
     fun visible(): List<String> {
         val visible = lines.toMutableList()
-        val nodes = CommonMark.descendants(blocks)
+        val nodes = CommonMark.children(blocks)
         val fences = nodes.filterIsInstance<FencedCodeBlock>()
         if (fences.none(::unclosed)) fences.flatMap(::linesOf).forEach { visible[it] = "" }
         nodes.filterIsInstance<HtmlBlock>().map(::linesOf).forEach { range ->
@@ -60,7 +60,7 @@ class MarkdownLines(
     }
 
     private fun unclosed(block: FencedCodeBlock): Boolean {
-        val opening = Regex("(?m)^ {0,3}[${block.fenceCharacter}]{${block.openingFenceLength},}[ \t]*\\w")
+        val opening = Regex("(?m)^ {0,3}[${block.fenceCharacter}]{${block.openingFenceLength},}")
         return block.closingFenceLength == null || opening.containsMatchIn(block.literal)
     }
 

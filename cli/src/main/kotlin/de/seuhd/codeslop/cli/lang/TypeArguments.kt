@@ -67,8 +67,12 @@ private fun Tokens.startsType(index: Int): Boolean {
     val words = file.language.typeArgumentWords ?: return false
     val before = this[index - 1]
     return (before.kind == Token.Kind.SYMBOL && before.text !in BEFORE_OPERATOR) ||
-        (before.kind == Token.Kind.WORD && before.text in words && (adjacent(index) || line(index) != line(index + 1)))
+        (before.kind == Token.Kind.WORD && before.text in words && isKeyword(index - 1) && !isBlankAfter(index))
 }
+
+private fun Tokens.isKeyword(index: Int): Boolean = Chain.starts(this, index) && !isSymbol(index - 1, "#")
+
+private fun Tokens.isBlankAfter(index: Int): Boolean = file.text.getOrElse(this[index].end) { ' ' } == ' '
 
 private fun Tokens.closesTypes(
     open: Int,

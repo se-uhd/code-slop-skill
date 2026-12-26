@@ -33,7 +33,7 @@ depth of nested calls.
 The commas of type arguments do not separate the arguments of a call (`Tokens.pairAngles`). In formatted
 code, a `<` directly after a name starts type arguments, as in `Map<String, Int>`, and a `<` after a blank is a
 comparison. In TypeScript, a `<` also starts them directly after `!`, `)`, or `]`, after a symbol that cannot end a
-value, such as `(`, and after a word of `typeArgumentWords`, as in `async <T>`. `<<` is a shift.
+value, such as `(`, and after a keyword such as `async` if no blank follows (`typeArgumentWords`). `<<` is a shift.
 
 ### Test functions
 
@@ -51,7 +51,7 @@ no assertions of the test. The shell adapter resolves the paths of `load`, `sour
 shebang, and `bash` otherwise. The CLI runs the shfmt on the PATH, and `Shfmt.VERSION` names the version that
 `mise.toml` pins. When shfmt is missing, cannot parse a file, or runs longer than 60 seconds, the scan prints the note
 `unread-shell-file`, and the shell and Bats detectors read nothing in that file. The comment check reads shell code
-with a lexer of its own ([languages.md](languages.md#shell-lexer)).
+with its own lexer ([languages.md](languages.md#shell-lexer)).
 
 The Bats detectors judge each statement by its place in the tree. They report a check whose failure errexit ignores,
 such as a check before `&&` that does not end its body or a check before `|| true`, a declaration that hides the status

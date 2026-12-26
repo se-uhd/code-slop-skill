@@ -238,6 +238,7 @@ class ReportIssuesTest {
         assertThat(problems[0]).contains("I1", "Status")
         assertThat(problems[1]).contains("I2", "high")
         assertThat(problems[2]).contains("I3", "done")
+        assertThat(ReportIssues.ofReport(text.replace("done", "<b>open</b>")).rows()).isEqualTo(rows)
         assertThat(missing).containsExactly("report-without-issues@null")
         assertThat(twice.last()).isEqualTo("duplicate-issue-id@20")
         assertThat(unnamed.rows()).containsExactly("incomplete-issue@3", "incomplete-issue@11", "unknown-status@18")
@@ -333,7 +334,14 @@ class ReportIssuesTest {
     }
 
     @ParameterizedTest
-    @CsvSource("*, major", "`, major", "<b>, major", "<!--, incomplete-issue@3")
+    @CsvSource(
+        "*, major",
+        "`, major",
+        "<b>, major",
+        "'<br\n/>', major",
+        "<!--, incomplete-issue@3",
+        "](>x<Severity, incomplete-issue@3"
+    )
     fun `reads a line with a field name and 100,000 marks after it`(
         markup: String,
         expected: String
@@ -418,6 +426,7 @@ class ReportIssuesTest {
             "The build is green --> Status: closed",
             "[Status: 200] is the first line of the answer.",
             "The type is\nFiles<String\nand more.",
+            "It reads a List<String,\nand logs the pair 3 -> Status: 200.",
             "Text with a ` mark\n200` Status: 200 on each request."
         ]
     )
@@ -434,7 +443,8 @@ class ReportIssuesTest {
                 "## 3. Issues\n\n### I1. A\n\n__Severity:__minor\nFiles:__init__.py:3\nStatus: *open*\nMore text.\n\n" +
                     "### I2. B\n\n- **Severity:** major\n- **Files:**\n  - src/\\_\\_init__.py:3\n  - b.kt\n" +
                     "- **Status:** closed\n\n### I3. C\n\nSeverity: major\nFiles\\: src/\\_\\_init__.py:1,\n" +
-                    "  src/__main__.py:2, `a\\_b.kt`\n  [Status](#v): open\n"
+                    "  src/__main__.py:2, `i <n`, <!-- b.kt:1,\n  c.kt:1 --> `a\\_b.kt`\n" +
+                    "  [Status](#v): open <!-- n\n  2 -->\nIt ends at `n > 0`.\n"
             )
 
         assertThat(report.rows()).isEmpty()
@@ -445,7 +455,8 @@ class ReportIssuesTest {
                 "I3",
                 "C",
                 "major",
-                listOf(Place("a"), Place("_b.kt"), Place("src/__init__.py", 1), Place("src/__main__.py", 2)),
+                listOf("i", "n", "a", "_b.kt").map { Place(it) } + Place("src/__init__.py", 1) +
+                    Place("src/__main__.py", 2),
                 "open"
             )
         )
@@ -487,10 +498,12 @@ class ReportIssuesTest {
             "**I2. A** <b title=\"a\nb > c\">Status:</b> open",
             "**I2. A** <!--\na > b -->Status: open",
             "**I2. A**\nStatus<!-- a > b\n-->: open",
-            "**I2. A**\nStatus<b\nclass=\"x\"></b>: open"
+            "**I2. A**\nStatus<b\nclass=\"x\"></b>: open",
+            "**I2. A**\nStatus<b\nclass=\"x\"></b><!-- a\n-->: open",
+            "**I2. A**\nStatus\n: open"
         ]
     )
-    fun `refuses a field with a tag that starts on one line and ends on the next`(lines: String) {
+    fun `refuses a field that goes over a line end or starts after a tag that does`(lines: String) {
         val paragraph = ReportIssues.ofReport("## 3. Issues\n\n$lines\n")
         val block = ReportIssues.ofReport("## 3. Issues\n\n<div>\n$lines\n</div>\n")
 

@@ -309,14 +309,16 @@ class ReportIssues private constructor(
         ): List<Pair<Int, List<String>>> {
             val sources = block.sourceSpans.map { source(lines, it) }
             val text = sources.joinToString("\n")
-            val bare =
-                Regex(TAG).replace(text) { tag ->
-                    val breaks = tag.value.filter { it == '\n' }
-                    val rest = if (breaks.isEmpty()) null else REST.matchAt(text, tag.range.last + 1)
-                    if (breaks.isEmpty()) tag.value else rest?.value.orEmpty() + breaks
+            val joined =
+                SPREAD.replace(text) { field ->
+                    val [name, markup, value] = field.destructured
+                    if ('\n' in markup) "$name:$value${breaks(markup)}" else field.value
                 }
+            val bare = Regex(TAG).replace(joined) { tag -> breaks(tag.value).ifEmpty { tag.value } }
             return block.sourceSpans.map { it.lineIndex + 1 }.zip(bare.lines().zip(sources, ::listOf))
         }
+
+        private fun breaks(text: String): String = text.filter { it == '\n' }
 
         private fun html(
             lines: List<String>,
@@ -374,8 +376,12 @@ class ReportIssues private constructor(
         private val HEADING_LINE = Regex("""^ {0,3}#{1,6}(?:[ \t]|$)""")
         private val CONTINUATION = Regex("""^[ \t]{2,}""")
         private val ESCAPE = Regex("""(`[^`]*`)|\\(\p{Punct})""")
-        private const val TAG = """<(?:!--(?:(?!<!--|-->)(?s:.))*+-->|/?[a-zA-Z](?:"[^"]*"|'[^']*'|[^<>"'])*+>)"""
-        private const val TARGET = """](?:\((?:<[^<>]*>|"[^"]*"|\([^()]*\)|[^()"])*+\)|\[[^\[\]]*])"""
+        private const val VALUE = """(?:"[^"]*"|'[^']*'|[^\s"'=<>`]++)"""
+        private const val ATTRIBUTE = """\s++[a-zA-Z_:][\w.:-]*+(?:\s*+=\s*+$VALUE)?+"""
+        private const val TAG = """<(?:!--(?:(?!<!--|-->)(?s:.))*+-->|/?[a-zA-Z][\w-]*+(?:$ATTRIBUTE)*+\s*+/?>)"""
+        private const val DESTINATION = """(?:<[^<>]*>|(?!<)(?:[^\s()]|\([^\s()]*\))*+)"""
+        private const val TITLE = """(?:"[^"]*"|'[^']*'|\([^()]*\))"""
+        private const val TARGET = """](?:\(\s*+$DESTINATION(?:\s++$TITLE)?+\s*+\)|\[[^\[\]]*])"""
         private const val START = """(?:\[(?:[ xX]]|(?=[^\[\]]*+$TARGET))|[\s\p{Z}>*_~+-]|$TAG|&#?\w+;)*+"""
         private const val NAME = "(Severity|Files|Status)"
         private const val MARKUP = """(?:[\s\p{Z}*_~`]|$TARGET|$TAG)*+"""
@@ -384,7 +390,7 @@ class ReportIssues private constructor(
         private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
         private val SPAN_FIELD =
             Regex("""$START(`++)\s*+$NAME\s*+(?:\1$MARKUP$COLON|$COLON\s*+\1)$CLOSING(?![,;.)])(.*)""")
-        private val REST = Regex("""(?=$MARKUP$COLON)[^\n]*""")
+        private val SPREAD = Regex("""$NAME($MARKUP)$COLON([^\n]*)""")
         private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME$MARKUP$COLON""")
     }
 }

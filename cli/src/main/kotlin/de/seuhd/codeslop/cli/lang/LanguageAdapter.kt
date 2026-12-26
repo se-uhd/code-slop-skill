@@ -62,7 +62,7 @@ interface LanguageAdapter {
     /** Whether type arguments stand in angle brackets, as in `Map<String, Int>`. */
     val typeArguments: Boolean get() = false
 
-    /** The words after which a `<` starts type arguments, or null when a `<` starts them only after a name. */
+    /** The words after which a `<` starts type arguments if no blank follows it, or null when only names have them. */
     val typeArgumentWords: Set<String>? get() = null
 
     /**

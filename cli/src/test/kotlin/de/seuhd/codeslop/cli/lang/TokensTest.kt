@@ -265,6 +265,8 @@ class TokensTest {
             "typescript: x.new < 3; y > 2",
             "typescript: x?.as < 3; y > 2",
             "typescript: x.#new < 3; y > 2",
+            "typescript: x.new <\n  y; z > 2",
+            "typescript: x.#new <\n  y; z > 2",
             "typescript: async < 3; y > 2",
             "typescript: yield <T, U>(a: T) => a; y",
             "typescript: async <\n  T, U\n>(a: T) => a; y",
@@ -274,7 +276,8 @@ class TokensTest {
             "typescript: sql<Row, Args>`select 1`; y",
             "typescript: a<b; c>3",
             "kotlin: a<b; c>3",
-            "swift: a; <; c > d"
+            "swift: a; <; c > d",
+            "typescript: a; async <"
         ]
     )
     fun `splits arguments at the commas outside type arguments, but at each comma between comparisons`(row: String) {

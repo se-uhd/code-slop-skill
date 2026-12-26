@@ -70,6 +70,8 @@ class StructureTest {
     fun `a version that is not older than the version above it fails`() {
         assertThat(changelog("## [1.0.0] - 2026-01-01", "", "## [1.1.0] - 2026-02-01"))
             .containsExactly("CHANGELOG.md:5 version-out-of-order")
+        assertThat(changelog("## [1.0.0] - 2026-01-01", "", "## [1.0.0] - 2025-12-01"))
+            .containsExactly("CHANGELOG.md:5 version-out-of-order")
     }
 
     @Test
@@ -138,6 +140,7 @@ class StructureTest {
         assertThat(
             changelog(" ## [1.0.0] - 2026-01-01", "a", "##  [0.9.0] - 2025-12-01", lastUncheckedRelease = "1.0.0")
         ).containsExactly("CHANGELOG.md:5 malformed-version-heading")
+        assertThat(changelog(*underlined, "a", "[v0.9.0]", "---", "a", lastUncheckedRelease = "1.0.0")).isEmpty()
         assertThat(changelog("[Next]", "---", "", "## [1.0.0] - 2026-01-01", lastUncheckedRelease = "1.0.0"))
             .containsExactly("CHANGELOG.md:3 malformed-version-heading")
     }
@@ -151,6 +154,8 @@ class StructureTest {
         assertThat(changelog("```markdown", *template, "```", *release)).isEmpty()
         assertThat(changelog("<p>Logo</p>", "  <!--", *template, "--> a", *release)).isEmpty()
         assertThat(changelog("````markdown", *template, "```text", "a", "```", "````", *release)).isEmpty()
+        assertThat(changelog("~~~markdown", *template, "```text", "a", "```", "~~~", *release)).isEmpty()
+        assertThat(changelog("- a", "  ```sh", "  b", "", "```markdown", *template, "```", *release)).isEmpty()
     }
 
     @ParameterizedTest
@@ -162,7 +167,12 @@ class StructureTest {
 
     @ParameterizedTest
     @ValueSource(
-        strings = ["<!-- a\n## 1.0.0\n<!-- b -->", "```\n## 1.0.0\n```text\nb\n```", "```\n## 1.0.0\n```\nb\n```"]
+        strings = [
+            "<!-- a\n## 1.0.0\n<!-- b -->",
+            "```\n## 1.0.0\n``` {.sh}\nb\n```",
+            "```\n## 1.0.0\n- b\n  ```text\n  c\n  ```",
+            "```\n## 1.0.0\n```\nb\n```"
+        ]
     )
     fun `reads the versions between an open block and the end of a later one`(text: String) {
         assertThat(changelog(text)).contains("CHANGELOG.md:4 malformed-version-heading")
