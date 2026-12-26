@@ -312,7 +312,7 @@ class ReportIssues private constructor(
                 marks.replace(sources.joinToString("\n")) { mark ->
                     if (mark.value.startsWith("<")) breaks(mark.value).ifEmpty { mark.value } else mark.value
                 }
-            val joined = SPREAD.replace(unescaped(bare)) { it.value.replace('\n', ' ') + breaks(it.value) }
+            val joined = NAMED_LINE.replace(unescaped(bare)) { it.value.replace('\n', ' ') + breaks(it.value) }
             val texts = joined.lines().zip(sources.map(::unescaped), ::listOf)
             return block.sourceSpans.map { it.lineIndex + 1 }.zip(texts)
         }
@@ -337,7 +337,7 @@ class ReportIssues private constructor(
             line: Int,
             text: String
         ): Issue? {
-            val field = HTML_FIELD.find(text)
+            val field = NAMED_LINE.find(text)
             return when {
                 HEADING_LINE.containsMatchIn(text) -> {
                     problem(STRAY_HEADING, line, "the heading line \"${text.trim()}\" of an HTML block is no finding")
@@ -382,14 +382,14 @@ class ReportIssues private constructor(
         private const val TARGET = """](?:\(\s*+$DESTINATION(?:\s++$TITLE)?+\s*+\)|\[[^\[\]]*])"""
         private const val START = """(?:\[(?:[ xX]]|(?=[^\[\]]*+$TARGET))|[\s\p{Z}>*_~+-]|$TAG|&#?\w+;)*+"""
         private const val NAME = "(Severity|Files|Status)"
-        private const val MARKUP = """`*+(?:[\s\p{Z}*_~]|$TARGET|$TAG)*+"""
+        private const val MARK = """[\s\p{Z}*_~]|$TARGET|$TAG"""
+        private const val MARKUP = "`*+(?:$MARK)*+"
         private const val COLON = """(?::|&(?i:#0*58|#x0*3a|colon);)"""
         private const val CLOSING = """(?:\*|_++(?![\p{L}\p{N}])|$TAG)*+"""
         private val FIELD = Regex("$START$NAME$MARKUP$COLON$CLOSING(.*)")
         private val SPAN_FIELD =
             Regex("""$START(`++)\s*+$NAME\s*+(?:\1$MARKUP$COLON|$COLON\s*+\1)$CLOSING(?![,;.)])(.*)""")
-        private val SPREAD = Regex("""$NAME$MARKUP$COLON[^\n]*""")
-        private val HTML_FIELD = Regex("""(?<![\p{L}\p{N}])$NAME$MARKUP$COLON""")
+        private val NAMED_LINE = Regex("""(?<![\p{L}\p{N}])$NAME(?:`|$MARK)*+$COLON[^\n]*""")
     }
 }
 

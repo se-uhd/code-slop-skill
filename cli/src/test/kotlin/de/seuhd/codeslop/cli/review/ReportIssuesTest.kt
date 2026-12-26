@@ -545,7 +545,9 @@ class ReportIssuesTest {
             "Status\\: open",
             "Status<!-- a > b -->: open",
             "The finding I2 is still open. Status: open",
-            "Status\u00a0: open"
+            "Status\u00a0: open",
+            "`**Status**`: open",
+            "`<b>Status</b>`<br\n/>: open"
         ]
     )
     fun `refuses a field in an HTML block`(line: String) {
