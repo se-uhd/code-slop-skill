@@ -111,7 +111,6 @@ class GitHookScriptsTest {
         val head = repository.git("rev-parse", "HEAD")
         val url = "nope://oauth2:secret-token@example.invalid/repo.git"
         val hook = ProcessBuilder("sh", ".githooks/pre-push", "origin", url).directory(repository.root.toFile())
-        hook.environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
         val ended =
             hook.redirectErrorStream(true).finish(TIMEOUT, "refs/heads/main $head refs/heads/main ${"0".repeat(40)}\n")
         val notes = ended.output.lines().filter { it.startsWith("code-slop:") }

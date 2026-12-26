@@ -121,6 +121,7 @@ tasks.withType<Test>().configureEach {
             .map { it.toInt() }
             .orElse((Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1))
             .get()
+    withoutGitConfiguration()
 }
 
 dependencies {

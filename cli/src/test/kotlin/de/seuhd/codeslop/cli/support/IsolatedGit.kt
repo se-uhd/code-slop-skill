@@ -12,8 +12,6 @@ internal fun isolatedGit(
     ProcessBuilder(listOf("git", "-C", root.toString()) + args).apply {
         date?.let { environment()["GIT_AUTHOR_DATE"] = it }
         date?.let { environment()["GIT_COMMITTER_DATE"] = it }
-        environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
-        environment()["GIT_CONFIG_NOSYSTEM"] = "1"
         environment()["GIT_CONFIG_COUNT"] = CONFIG.size.toString()
         CONFIG.forEachIndexed { index, [key, value] ->
             environment()["GIT_CONFIG_KEY_$index"] = key

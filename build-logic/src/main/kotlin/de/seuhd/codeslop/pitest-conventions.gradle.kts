@@ -94,6 +94,7 @@ dependencies {
 // ADR-012 the file of line ranges is an input, so that Gradle does not take the result of other ranges from its cache
 tasks.named<PitestTask>("pitest") {
     inputs.files(pitestLines.map { listOf(it) }.orElse(emptyList())).withPropertyName("pitestLines")
+    withoutGitConfiguration()
 }
 
 // ADR-007 the two classpaths of the pitest task: PIT and the test runtime. One job of a CI run downloads them, and the

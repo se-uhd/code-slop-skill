@@ -43,8 +43,6 @@ class CommitHooksTest {
             .redirectErrorStream(true)
             .apply {
                 environment()["PATH"] = "${mise.parent}:/usr/bin:/bin"
-                environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
-                environment()["GIT_CONFIG_NOSYSTEM"] = "1"
             }.finish(TIMEOUT_SECONDS)
     }
 

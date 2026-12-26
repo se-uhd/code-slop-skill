@@ -92,6 +92,7 @@ tasks.test {
                 "scripts/check-detekt-kotlin-version.sh",
                 "scripts/check-java-versions.sh",
                 "scripts/check-models.sh",
+                "scripts/check-mutation-score.sh",
                 "scripts/check-qodana-linter-version.sh",
                 "scripts/check-tool-version-pins.sh",
                 "scripts/lint-markdown-files.sh",

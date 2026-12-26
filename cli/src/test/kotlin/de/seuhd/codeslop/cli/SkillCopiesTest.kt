@@ -45,8 +45,6 @@ class SkillCopiesTest {
                 .apply {
                     environment()["root"] = root.toString()
                     environment()["scratch"] = scratch.toString()
-                    environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
-                    environment()["GIT_CONFIG_NOSYSTEM"] = "1"
                 }.finish(TIMEOUT)
         check(ended.code == 0) { ended.output }
         return ended.output.trim()
