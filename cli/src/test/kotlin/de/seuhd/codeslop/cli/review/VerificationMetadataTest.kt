@@ -52,9 +52,12 @@ class VerificationMetadataTest {
     @Test
     fun `refuses two components with the same name and version in either file`() {
         val copy = component("code-slop-models", "2026-12_rev3", "c")
+        val later = component("code-slop-models", "2026-12_rev4", "c")
 
         assertThat(moves(file("", REV3, copy), file("", REV4))).isFalse()
         assertThat(moves(file("", REV3), file("", REV3, copy, REV4))).isFalse()
+        assertThat(moves(file("", REV3), file("", copy, REV3, REV4))).isFalse()
+        assertThat(moves(file("", REV3), file("", REV4, later))).isFalse()
     }
 
     @Test

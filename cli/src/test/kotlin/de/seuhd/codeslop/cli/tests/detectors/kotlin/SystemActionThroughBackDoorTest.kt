@@ -103,7 +103,8 @@ class SystemActionThroughBackDoorTest {
 
         assertThat(lines(PATH, test("orders.add(\"tea\")\n$request\n$checked"))).isEmpty()
         assertThat(lines(PATH, test("orders.add(\"tea\")\n\n$checked"))).isEmpty()
-        assertThat(lines(PATH, test("orders.add(\"tea\")\nThread.yield()\n$checked"))).isEmpty()
+        assertThat(lines(PATH, test("orders.add(\"tea\")\nThread.yield()\nassertThat(orders.all()).hasSize(1)")))
+            .isEmpty()
         assertThat(lines(PATH, test("val sent = $request\norders.add(\"tea\")\nassertThat(sent).isNotNull()")))
             .isEmpty()
         assertThat(lines(PATH, test("assertThrows<IllegalStateException> { orders.add($request.body!!) }"))).isEmpty()

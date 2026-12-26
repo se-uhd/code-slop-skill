@@ -43,7 +43,7 @@ class PushCheckExemptTest {
         exempt.commit("gradle.properties", "version=2\nthreshold=80\n")
         val threshold = check(exempt, bare, PushCheck.Update(REF, exempt.head(), REF, old))
 
-        assertThat(version.issues).isEmpty()
+        assertThat(version.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(threshold.issues.single().message).contains(exempt.head().take(12))
     }
 
@@ -67,7 +67,7 @@ class PushCheckExemptTest {
         val feature = check(exempt, bare, PushCheck.Update(REF, exempt.head(), REF, upstream))
 
         assertThat(exempt.repository.git("rev-parse", "$merged^")).isEqualTo(version)
-        assertThat(bump.issues).isEmpty()
+        assertThat(bump.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(feature.issues.map { it.path to it.kind }).containsExactly(REF to "commit-without-review-record")
     }
 
@@ -82,10 +82,10 @@ class PushCheckExemptTest {
         exempt.record(base, defect, report = exempt.report("full", "I1 major src/app.sh:1 open"))
         exempt.repository.git("switch", "-q", "-c", "other", base)
         val app = exempt.commit("src/app.sh", "echo $((1 / 0))\n")
-        exempt.record(base, app)
+        exempt.repository.git("push", "-q", "origin", "other:main")
         val version = exempt.commit("gradle.properties", "version=2\n")
 
-        val result = check(exempt, bare, PushCheck.Update(REF, version, REF, base))
+        val result = check(exempt, bare, PushCheck.Update(REF, version, REF, app))
 
         assertThat(exempt.tree(version)).isEqualTo(exempt.tree(defect))
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(REF to "open-issue")

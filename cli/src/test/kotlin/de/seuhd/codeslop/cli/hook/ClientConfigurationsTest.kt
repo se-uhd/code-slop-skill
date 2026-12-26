@@ -9,6 +9,8 @@ import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -159,9 +161,19 @@ class ClientConfigurationsTest {
         assertThat(codes).containsExactly(RUNS, RUNS)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["Bash", "PowerShell", "Monitor"])
+    fun `blocks a refused command of each tool of Claude Code that runs a shell command`(tool: String) {
+        val line = line(CLAUDE, tool)
+
+        val refused = exitCode(line, event(tool, mapOf("command" to "git push --no-verify")))
+        val other = exitCode(line, event(tool, mapOf("command" to "git push")))
+
+        assertThat(listOf(refused, other)).containsExactly(BLOCKS, RUNS)
+    }
+
     @Test
     fun `blocks each tool call of Claude Code that writes a Git configuration file or the code-slop folder`() {
-        val line = line(CLAUDE, "Edit")
         val git = path(".git/config")
         val keep = mapOf("old_string" to "bare = false", "new_string" to "bare = false\n\tautocrlf = false")
         val edits =
@@ -180,7 +192,7 @@ class ClientConfigurationsTest {
                 event("Write", mapOf("content" to "x")) to RUNS
             )
 
-        val codes = edits.map { [event, _] -> exitCode(line, event) }
+        val codes = edits.map { [event, _] -> exitCode(line(CLAUDE, "${event["tool_name"]}"), event) }
 
         assertThat(codes).isEqualTo(edits.map { it.second })
     }
@@ -217,13 +229,14 @@ class ClientConfigurationsTest {
             mapOf("session_id" to "s", "tool_input" to input, "cwd" to repository.root.toString())
         }
 
-        val codes =
-            listOf(
-                exitCode(line(CODEX, "apply_patch", "PostToolUse"), after(mapOf("command" to patch))),
-                exitCode(line(CLAUDE, "Edit", "PostToolUse"), after(mapOf("file_path" to test)))
-            )
+        val patched = exitCode(line(CODEX, "apply_patch", "PostToolUse"), after(mapOf("command" to patch)))
+        val edited =
+            listOf("Edit", "Write", "MultiEdit").map { tool ->
+                exitCode(line(CLAUDE, tool, "PostToolUse"), after(mapOf("file_path" to test)))
+            }
 
-        assertThat(codes).containsExactly(BLOCKS, BLOCKS)
+        assertThat(patched).isEqualTo(BLOCKS)
+        assertThat(edited).containsExactly(BLOCKS, BLOCKS, BLOCKS)
     }
 
     @Test
@@ -256,6 +269,10 @@ class ClientConfigurationsTest {
     @Test
     fun `lets each call run with a note that names jq when jq is missing`() {
         val bin = Files.createDirectories(work.resolve("bin"))
+        listOf("sh", "git", "cat").forEach { name ->
+            val tool = listOf("/usr/bin", "/bin").map { Path.of(it, name) }.first(Files::isExecutable)
+            Files.createSymbolicLink(bin.resolve(name), tool)
+        }
         val lines = listOf(CLAUDE, CODEX).flatMap(::lines).filter { "jq " in it }
         val event = event("Bash", mapOf("command" to "git push --no-verify")) + ("session_id" to "s")
 
@@ -264,7 +281,7 @@ class ClientConfigurationsTest {
         assertThat(lines).hasSize(JQ_LINES)
         assertThat(runs).allSatisfy { [run, call] ->
             assertThat(run.first).isEqualTo(RUNS)
-            assertThat(run.second).contains("jq")
+            assertThat(run.second).startsWith("code-slop:").contains("jq")
             assertThat(call).isNull()
         }
     }

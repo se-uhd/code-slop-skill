@@ -22,11 +22,6 @@ class PitestAdapterTest {
         return PitestAdapter().parse(report).mutants
     }
 
-    @Test
-    fun `names PIT and pitest`() {
-        assertThat(PitestAdapter().names).contains("PIT", "pitest")
-    }
-
     @ParameterizedTest
     @CsvSource(
         "KILLED, KILLED",

@@ -74,10 +74,11 @@ class LexerCasesTest {
 
     @Test
     fun `reads a language without block comments`() {
-        val parts = lex("# a\nx = '/* b */'", PythonLanguage())
+        val parts = lex("# a\nx = '/* b */' /* c */ y", PythonLanguage())
 
         assertThat(parts.comments).containsExactly("# a")
         assertThat(parts.strings).containsExactly("/* b */")
+        assertThat(parts.code).isEqualTo("   \nx = '       ' /* c */ y")
     }
 
     @Test

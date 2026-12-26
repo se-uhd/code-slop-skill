@@ -424,6 +424,7 @@ class KotlinDetectorsTest {
 
             fun waits() {
                 Thread.sleep(10); TimeUnit.SECONDS.sleep(1)
+                TimeUnit.SECONDS.sleep(1)
                 while (!ready()) {
                     Thread.sleep(10)
                 }
@@ -431,7 +432,7 @@ class KotlinDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(JvmReflection(), text)).containsExactly(1)
-        assertThat(lines(JvmSleep(), text)).containsExactly(4)
+        assertThat(lines(JvmSleep(), text)).containsExactly(4, 5)
     }
 
     @Test
@@ -466,9 +467,17 @@ class KotlinDetectorsTest {
     }
 
     @Test
-    fun `skips a call count in a loop, which counts the calls of one item`() {
-        val text = "fun checks() {\n    for (item in items) {\n        verify(store, times(1)).save(item)\n    }\n}\n"
+    fun `finds a call count of two in a loop, and not a call count of one`() {
+        val text =
+            """
+            fun checks() {
+                for (item in items) {
+                    verify(store, times(1)).save(item)
+                    verify(store, times(2)).load(item)
+                }
+            }
+            """.trimIndent()
 
-        assertThat(lines(MockitoInteractions(), text)).isEmpty()
+        assertThat(lines(MockitoInteractions(), text)).containsExactly(4)
     }
 }

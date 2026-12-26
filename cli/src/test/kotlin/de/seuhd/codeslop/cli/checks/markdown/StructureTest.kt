@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.checks.markdown
 
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -338,9 +339,10 @@ class StructureTest {
     fun `without a maximum of options, the message names the minimum`() {
         val open = AdrStructure(template, AdrSettings("doc/adr/template.md", 2))
 
-        assertThat(open.check("doc/adr/002-two.md", adr("Accepted", 1), adrs))
-            .singleElement()
-            .matches { it.kind == "wrong-number-of-options" && "at least 2" in it.message }
+        val issue = open.check("doc/adr/002-two.md", adr("Accepted", 1), adrs).single()
+
+        assertThat(issue.kind).isEqualTo("wrong-number-of-options")
+        assertThat(valuesIn(issue.message, "1", "2", "null")).containsExactly("1", "2")
     }
 
     @Test

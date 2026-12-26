@@ -6,8 +6,7 @@ class UsageException(
     cause: Throwable? = null,
     val kind: String = USAGE_ERROR
 ) : IllegalArgumentException(message, cause) {
-    companion object {
-        /** The kind of a usage error that has no kind of its own. */
+    private companion object {
         const val USAGE_ERROR = "usage-error"
     }
 }

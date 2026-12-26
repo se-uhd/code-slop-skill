@@ -109,9 +109,12 @@ class JsxLexerTest {
 
     @Test
     fun `does not read an element in a TypeScript file, where a cast looks the same`() {
-        val parts = lex("const n = <number>value; // c\n", "cast.test.ts")
+        val text = "const n = <number>value; f('</number>'); // c\n"
 
-        assertThat(parts.code).isEqualTo("const n = <number>value;     \n")
+        val parts = lex(text, "cast.test.ts")
+
+        assertThat(parts.code).isEqualTo(blanked(text, "</number>", "// c"))
+        assertThat(parts.strings).containsExactly("</number>")
         assertThat(parts.comments).containsExactly("// c")
     }
 

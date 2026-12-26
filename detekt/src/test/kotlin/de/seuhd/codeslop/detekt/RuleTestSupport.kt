@@ -23,12 +23,12 @@ internal fun Rule.lintSourceIn(
     repository: Path,
     code: String,
     vararg adrs: String
-): List<String> {
+): List<Finding> {
     val decisions = repository.resolve("doc/adr").createDirectories()
     adrs.forEach { decisions.resolve("$it-a-decision.md").createFile() }
     val source = repository.resolve("src").createDirectories().resolve("Test.kt")
     source.writeText(code)
-    return visitFile(compileForTest(source), LanguageVersionSettingsImpl.DEFAULT).map { it.message }
+    return visitFile(compileForTest(source), LanguageVersionSettingsImpl.DEFAULT)
 }
 
 internal class RuleConfig(

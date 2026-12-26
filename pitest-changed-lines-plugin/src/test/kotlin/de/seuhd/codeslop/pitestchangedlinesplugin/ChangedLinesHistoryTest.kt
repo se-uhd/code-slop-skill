@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.pitest.classinfo.ClassName
 import org.pitest.coverage.CoverageDatabase
 import org.pitest.coverage.TestInfo
@@ -166,16 +168,20 @@ class ChangedLinesHistoryTest {
         assertThat(run(second.history).reused).containsExactly("a/C:1", "a/C:2", "a/D:1")
     }
 
-    @Test
-    fun `takes a surviving mutant from the history but neither a timed-out mutant nor the end of a minion`() {
-        val survived = run(null, status = DetectionStatus.SURVIVED).history
+    @ParameterizedTest
+    @EnumSource(names = ["KILLED", "SURVIVED", "NO_COVERAGE", "NON_VIABLE"])
+    fun `takes a killed, surviving, uncovered, or invalid mutant from the history`(status: DetectionStatus) {
+        val earlier = run(null, status = status).history
 
-        val timedOut = run(null, status = DetectionStatus.TIMED_OUT).history
-        val ended = run(null, status = DetectionStatus.RUN_ERROR).history
+        assertThat(run(earlier).reused).containsExactly("a/C:1", "a/C:2", "a/D:1")
+    }
 
-        assertThat(run(survived).reused).hasSize(3)
-        assertThat(run(timedOut).reused).isEmpty()
-        assertThat(run(ended).reused).isEmpty()
+    @ParameterizedTest
+    @EnumSource(names = ["TIMED_OUT", "RUN_ERROR", "MEMORY_ERROR"])
+    fun `takes neither a timed-out mutant nor the end of a minion from the history`(status: DetectionStatus) {
+        val earlier = run(null, status = status).history
+
+        assertThat(run(earlier).reused).isEmpty()
     }
 
     @Test

@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -42,10 +43,15 @@ class BaselineGuardCheckTest {
 
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(
             Baseline.DEFAULT_PATH to "moved-baseline",
-            "ci/baseline.csv" to BaselineGuard.RAISED
+            "ci/baseline.csv" to "raised-baseline-count"
         )
         assertThat(result.issues.first().message).contains("ci/baseline.csv")
-        assertThat(result.issues.last().message).contains("fixed-wait", "src/a_test.go", "2 more", "HEAD")
+        assertThat(
+            result.issues
+                .last()
+                .message
+                .words()
+        ).contains("3", "fixed-wait", "src/a_test.go", "2", "HEAD")
         assertThat(OutputRows.kinds(result.notes.joinToString("\n")))
             .containsExactly("advice", "suppression-comment-example")
         assertThat(result.notes.first().words())
@@ -57,16 +63,23 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `does not name a commit or a path to restore when a baseline without a commit rose in place`() {
-        write(Baseline.DEFAULT_PATH, "rule,file,count\nneverfail-test,deploy.bats,1\n")
+    fun `gives no command and no setting to restore when a baseline without a commit rose in place`() {
+        write(Baseline.DEFAULT_PATH, "rule,file,count\nneverfail-test,deploy.bats,3\n")
+        val base =
+            BaselineGuard.State(null, Baseline.DEFAULT_PATH, "rule,file,count\nneverfail-test,deploy.bats,1\n")
 
-        val result = guard().check(BaselineGuard.State(null, Baseline.DEFAULT_PATH, null), "start")
+        val result = guard().check(base, "start")
 
-        assertThat(result.issues).singleElement().satisfies({
-            assertThat(it.path).isEqualTo(Baseline.DEFAULT_PATH)
-            assertThat(it.message).contains("neverfail-test", "deploy.bats", "1 more", "start")
-        })
-        assertThat(result.notes.first()).doesNotContain("git checkout", "[tests] baseline")
+        assertThat(result.issues.map { it.path to it.kind })
+            .containsExactly(Baseline.DEFAULT_PATH to "raised-baseline-count")
+        assertThat(
+            result.issues
+                .single()
+                .message
+                .words()
+        ).contains("3", "neverfail-test", "deploy.bats", "2", "start")
+        assertThat(valuesIn(result.notes.first(), "start", Baseline.DEFAULT_PATH, "git checkout", "[tests] baseline"))
+            .containsExactlyInAnyOrder("start", Baseline.DEFAULT_PATH)
         // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(
             result.notes.drop(1)
@@ -95,7 +108,7 @@ class BaselineGuardCheckTest {
 
     @Test
     fun `passes every entry against a base before the adoption of code-slop`() {
-        write(Baseline.DEFAULT_PATH, "rule,file,count\nfixed-wait,a.kt,3\n")
+        write("ci/baseline.csv", "rule,file,count\nfixed-wait,a.kt,3\n")
         write("code-slop.toml", "[tests]\nbaseline = \"ci/baseline.csv\"\n")
 
         val result = guard().check(BaselineGuard.State("0123456789abcdef", "ci/baseline.csv", null, false), "HEAD")
@@ -105,15 +118,26 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `names a base that set up code-slop without a baseline, and advises to delete the new baseline`() {
+    fun `names a base that set up code-slop without a baseline, and gives no command to restore a baseline`() {
         write(Baseline.DEFAULT_PATH, "rule,file,count\nfixed-wait,a.kt,1\n")
 
         val result = guard().check(BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, null), "HEAD")
 
-        assertThat(result.issues).singleElement().satisfies({
-            assertThat(it.message).contains("1 more", "HEAD", Baseline.DEFAULT_PATH)
-        })
-        assertThat(result.notes.first()).contains("Delete ${Baseline.DEFAULT_PATH}").doesNotContain("Restore")
+        val advice =
+            valuesIn(
+                result.notes.first(),
+                "HEAD",
+                Baseline.DEFAULT_PATH,
+                "git checkout",
+                "0123456789ab",
+                "[tests] baseline"
+            )
+
+        assertThat(result.issues.map { it.path to it.kind })
+            .containsExactly(Baseline.DEFAULT_PATH to "raised-baseline-count")
+        assertThat(valuesIn(result.issues.single().message, "1", "HEAD", Baseline.DEFAULT_PATH))
+            .containsExactlyInAnyOrder("1", "1", "HEAD", Baseline.DEFAULT_PATH)
+        assertThat(advice).containsExactlyInAnyOrder("HEAD", Baseline.DEFAULT_PATH)
     }
 
     @Test
@@ -204,15 +228,16 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `names the commit to restore the configuration from after a loosening`() {
+    fun `names the loosened configuration file and the base, and gives no command when the base lacks the file`() {
         write("code-slop.toml", "[hook]\ntests = false\n")
 
         val result = guard().check(BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, null), "HEAD")
 
         assertThat(result.issues.map { it.path to it.kind })
-            .containsExactly("code-slop.toml" to Loosening.LOOSENED)
+            .containsExactly("code-slop.toml" to "loosened-configuration")
         assertThat(result.issues.single().message).contains("HEAD", "[hook] tests = false")
         assertThat(OutputRows.kinds(result.notes.joinToString("\n"))).containsExactly("advice")
-        assertThat(result.notes.single()).contains("Restore code-slop.toml", "HEAD").doesNotContain("git checkout")
+        assertThat(valuesIn(result.notes.single(), "code-slop.toml", "HEAD", "git checkout", "0123456789ab"))
+            .containsExactlyInAnyOrder("code-slop.toml", "HEAD")
     }
 }

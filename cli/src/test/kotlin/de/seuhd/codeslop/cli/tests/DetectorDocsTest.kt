@@ -1,52 +1,45 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.catalog.Catalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The KDoc of a detector class that starts with a rule ID names the rule ID that the detectors of the class report. */
+/** The KDoc of a detector class, or else of its base class, starts with the rule ID that the detector reports. */
 class DetectorDocsTest {
     private val sources =
         // code-slop: allow testing-implementation-details the KDoc of a detector names the rule ID of its findings
         // for the reader, and only the source holds the KDoc
-        Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli")
+        Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors")
 
     @Test
-    fun `names in the KDoc of each detector class the rule ID that its detectors report`() {
-        val ids = Catalog.bundled.ids
-        val named =
+    fun `names at the start of the KDoc of each detector class the rule ID that the detector reports`() {
+        val ids =
             Files
                 .walk(sources)
                 .use { paths -> paths.filter { it.toString().endsWith(".kt") }.toList() }
-                .flatMap {
-                    heads(Files.readString(it))
-                }.filter { [_, id] -> id in ids }
+                .flatMap { firstIds(Files.readString(it)) }
+                .toMap()
 
-        val reported =
-            named
-                .associate { [name, id] ->
-                    val type = Class.forName(name)
-                    "$name: $id" to
-                        Detectors.all
-                            .filter(type::isInstance)
-                            .map { it.rule }
-                            .distinct()
-                }.filterValues { it.isNotEmpty() }
+        val documented =
+            Detectors.all.map { detector ->
+                val type =
+                    generateSequence<Class<*>>(detector.javaClass) { it.superclass }.firstOrNull { it.name in ids }
+                Triple(detector.javaClass.simpleName, ids[type?.name], detector.rule)
+            }
 
-        assertThat(reported).isNotEmpty().allSatisfy { head, rules ->
-            assertThat(rules).containsExactly(head.substringAfter(": "))
+        assertThat(documented).isNotEmpty().allSatisfy { [name, id, rule] ->
+            assertThat(id).describedAs(name).isEqualTo(rule)
         }
     }
 
-    private fun heads(text: String): List<Pair<String, String>> {
+    private fun firstIds(text: String): List<Pair<String, String?>> {
         val pack = PACKAGE.find(text)?.groupValues?.get(1) ?: return emptyList()
         return HEAD
             .findAll(text)
-            .mapNotNull { match ->
+            .map { match ->
                 val body = match.groupValues[1].trimStart { it.isWhitespace() || it == '*' }
-                FIRST_ID.find(body)?.let { "$pack.${match.groupValues[2]}" to it.groupValues[1] }
+                "$pack.${match.groupValues[2]}" to FIRST_ID.find(body)?.groupValues?.get(1)
             }.toList()
     }
 

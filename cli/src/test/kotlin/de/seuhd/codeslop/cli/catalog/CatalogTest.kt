@@ -58,7 +58,7 @@ class CatalogTest {
     }
 
     @Test
-    fun `reads the rule sets and the profiles of the plugin in the jar`() {
+    fun `reads the rule sets and the profiles of the plugin from the build directory`() {
         assertThat(Catalog.bundled["neverfail-test"]?.catalog).isEqualTo("tests")
         assertThat(Profile.bundled.map { it.id }).contains("kotlin/junit5")
     }

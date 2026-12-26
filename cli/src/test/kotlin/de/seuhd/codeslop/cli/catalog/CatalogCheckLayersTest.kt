@@ -5,6 +5,8 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationReport
+import de.seuhd.codeslop.cli.mutation.pitest.PitestAdapter
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -165,6 +167,17 @@ class CatalogCheckLayersTest {
 
         assertThat(issues().map { it.path to it.message.substringAfterLast(' ') })
             .containsExactlyInAnyOrder("rules/tests.toml" to "Fancytool", "rules/tests.toml" to "junit5")
+    }
+
+    @Test
+    fun `a general rule fails on each name of the mutation tool PIT`() {
+        write("mutation/pitest/README.md", "# PIT\n")
+        write("rules/tests.toml", rule("neverfail-test", extra = "principle = \"Run PIT or pitest.\"\n"))
+
+        val found = issues(tools = listOf(PitestAdapter()))
+
+        assertThat(found.map { it.path to it.kind }).containsOnly("rules/tests.toml" to "name-of-a-language-or-tool")
+        assertThat(found.flatMap { valuesIn(it.message, "PIT", "pitest") }).containsExactlyInAnyOrder("PIT", "pitest")
     }
 
     @Test

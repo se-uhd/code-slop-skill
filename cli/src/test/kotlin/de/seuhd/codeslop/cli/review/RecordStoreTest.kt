@@ -147,16 +147,20 @@ class RecordStoreTest {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val id = checkNotNull(reviews.record("$head^", head).id)
         val file = Git.commonDir(reviews.root)!!.resolve("code-slop/reviews/$id/record.json")
-        val written = Json.parse(Files.readString(file)) as Map<*, *>
+        val written = (Json.parse(Files.readString(file)) as Map<*, *>) - "hash"
         val stored = mapOf("witnessed" to true, "cost" to mapOf("subagents" to 1L, "minutes" to 12L, "tokens" to 1200L))
         val earlier =
             EARLIER_ORDER.associateWith { key -> stored[key] ?: written[if (key == "findings") "issues" else key] }
-        Files.writeString(file, Json.pretty(earlier + ("hash" to sha256(Json.write(earlier)))) + "\n")
-
         val store = RecordStore(Trees(reviews.root))
+        val invalid = { members: Map<*, *> ->
+            Files.writeString(file, Json.pretty(members + ("hash" to sha256(Json.write(members)))) + "\n")
+            store.all().second.map { it.id }
+        }
 
+        assertThat(invalid(written)).isEmpty()
+        assertThat(invalid(written + ("witnessed" to true))).containsExactly(id)
+        assertThat(invalid(earlier)).containsExactly(id)
         assertThat(store.read(id)).isInstanceOf(RecordStore.Invalid::class.java)
-        assertThat(store.all().second.map { it.id }).containsExactly(id)
     }
 
     @Test

@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.OutputRows
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -248,7 +249,8 @@ class CommentLineLengthTest {
         val exit = Cli(terminal).run(listOf("check-comments", "--root", repository.root.toString()))
 
         assertThat(exit).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).contains("[comments] max-line-length").doesNotContain("($RULE)")
+        assertThat(OutputRows.kinds(err.toString())).containsExactly("invalid-setting")
+        assertThat(err.toString()).contains("[comments] max-line-length")
     }
 
     @Test

@@ -60,7 +60,7 @@ class LanguagesTest {
 
         assertThat(Languages.of("build/a.min", languages) { error("read the text") }).isEqualTo(Named)
         assertThat(Languages.of("src/build/a.min", languages) { error("read the text") }).isEqualTo(Minimal)
-        assertThat(Languages.of("tools/Namefile", languages) { "#!/bin/sh" }).isEqualTo(Named)
+        assertThat(Languages.of("tools/Namefile", languages) { error("read the text") }).isEqualTo(Named)
         assertThat(Minimal.fileNames).isEmpty()
     }
 

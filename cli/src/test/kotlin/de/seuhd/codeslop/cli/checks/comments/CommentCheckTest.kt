@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.OutputRows
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -245,6 +246,8 @@ class CommentCheckTest {
             )
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.flatMap(OutputRows::kinds)).containsExactly("invalid-setting")
+        assertThat(result.failures.single()).contains("typed-characters-in-comments")
     }
 
     @Test
@@ -262,6 +265,7 @@ class CommentCheckTest {
             )
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.flatMap(OutputRows::kinds)).containsExactly("unsafe-path")
     }
 
     private companion object {

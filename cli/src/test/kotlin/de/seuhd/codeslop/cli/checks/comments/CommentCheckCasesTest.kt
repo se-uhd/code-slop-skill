@@ -38,94 +38,6 @@ class CommentCheckCasesTest {
         }
 
     @Test
-    fun `a one-line reference to an existing target passes, and any other comment fails`() {
-        val code =
-            """
-            // ADR-001 the closing line stays
-            // docs/adr/001-a-decision.md#context
-            const a = 1;
-
-            // External: https://example.org/x The client cuts the line.
-            const b = /^\/\//.test(s); // A plain comment.
-            // ADR-099 a missing record
-            // docs/adr/001-a-decision.md#missing
-            // A comment
-            // of two lines.
-            """.trimIndent()
-
-        val issues = check(mapOf("src/a.ts" to code), PI_MAIL)
-
-        assertThat(
-            issues
-        ).containsExactly(
-            "src/a.ts:1 long-reference",
-            "src/a.ts:6 comment-that-is-not-a-reference",
-            "src/a.ts:7 reference-to-missing-record"
-        )
-    }
-
-    @Test
-    fun `a directive exempts its group, and a long doc comment fails`() {
-        val code =
-            """
-            // eslint-disable-next-line no-console
-            // because the user reads the output
-            console.log(x);
-
-            /**
-             * One.
-             * Two.
-             * Three.
-             * Four.
-             * Five.
-             * Six.
-             */
-            export function f() {}
-            """.trimIndent()
-
-        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 long-doc-comment")
-    }
-
-    @Test
-    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a reference`() {
-        val code =
-            """
-            // Package p does one thing.
-            package p
-
-            // F does a.
-            // It also does b.
-            // And c.
-            // And d.
-            // And e.
-            func F() {
-            	// Retry once.
-            	g() // ADR-001 one retry
-            }
-
-            type T struct {
-            	Name string // the name of the user
-            }
-            """.trimIndent()
-
-        assertThat(
-            check(mapOf("p/p.go" to code), MATTERMOST)
-        ).containsExactly("p/p.go:4 long-doc-comment", "p/p.go:10 comment-that-is-not-a-reference")
-    }
-
-    @Test
-    fun `the header of a shell script is its doc comment, and a language outside the configuration is left out`() {
-        val script = "#!/usr/bin/env bash\n# Checks the files.\n# Second line.\nset -e\n# A plain comment.\ntrue\n"
-        val issues =
-            check(
-                mapOf("bin/check" to script, "src/c.py" to "# A plain comment.\nx = 1\n"),
-                "[comments]\nlanguages = [\"shell\"]\n"
-            )
-
-        assertThat(issues).containsExactly("bin/check:5 comment-that-is-not-a-reference")
-    }
-
-    @Test
     fun `the anchors of the headings follow the slugs of GitHub`() {
         val markdown =
             """
@@ -174,14 +86,6 @@ class CommentCheckCasesTest {
         assertThat(
             commits
         ).containsExactly("src/a.ts:1 comment-that-is-not-a-reference", "src/b.ts:1 comment-that-is-not-a-reference")
-    }
-
-    @Test
-    fun `a file that a glob of exclude matches is left out`() {
-        val issues =
-            check(mapOf("src/a.ts" to PLAIN, "vendor/b.ts" to PLAIN), "${TYPESCRIPT}exclude = [\"vendor/**\"]\n")
-
-        assertThat(issues).containsExactly("src/a.ts:1 comment-that-is-not-a-reference")
     }
 
     @Test

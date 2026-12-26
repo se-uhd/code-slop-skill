@@ -66,7 +66,7 @@ class DirectivesTest {
             "kotlin|a.kt|//region Parsing",
             "kotlin|a.kt|/* ktlint-disable no-multi-spaces */",
             "swift|a.swift|/* swiftlint:disable all */",
-            "lua|a.lua|---@diagnostic disable-next-line: undefined-global",
+            "lua|a.lua|--@diagnostic disable-next-line: undefined-global",
             "lua|a.lua|-- stylua: ignore",
             "shell|a.sh|# bats test_tags=slow"
         ]
@@ -79,6 +79,17 @@ class DirectivesTest {
         val code = "a\n$directive\nx\n\n${PLAIN.getValue(language)}\ny\n"
 
         assertThat(lines(mapOf(path to code), "[comments]\nlanguages = [\"$language\"]\n")).containsExactly("$path:5")
+    }
+
+    @Test
+    fun `a directive with the marker of a doc comment is no line of the doc comment below it`() {
+        val directive = "---@diagnostic disable-next-line: undefined-global"
+        val code = "$directive\n--- One.\n--- Two.\nx = 1\n\n--- One.\n--- Two.\n--- Three.\ny = 2\n"
+
+        val result = result(mapOf("a.lua" to code), "[comments]\nlanguages = [\"lua\"]\nmax-doc-lines = 2\n")
+
+        assertThat(result.issues.map { "${it.path}:${it.line} ${it.kind}" })
+            .containsExactly("a.lua:6 long-doc-comment")
     }
 
     @Test

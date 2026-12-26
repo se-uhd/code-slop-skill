@@ -52,7 +52,7 @@ class GitTreeTest {
         val tree = GitTree(repository.root, "HEAD")
 
         assertThat(tree.bytes("sub", strict = true)).isNull()
-        assertThat(tree.bytes("link")).isNull()
+        assertThat(tree.bytes("link", strict = true)).isNull()
         assertThat(tree.bytes("x")).isEqualTo("target".toByteArray())
     }
 

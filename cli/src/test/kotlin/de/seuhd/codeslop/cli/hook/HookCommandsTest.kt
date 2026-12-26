@@ -163,16 +163,16 @@ class HookCommandsTest {
 
     @Test
     fun `check-files exits 0 without a path, for a file that Git ignores, and outside a repository`() {
-        repository.write(".gitignore", "build/\n")
+        repository.write(".gitignore", "private/\n")
         repository.commit()
-        repository.write("build/$test", sleepy(10))
+        repository.write("private/$test", sleepy(10))
         val outside = Files.createDirectories(work.resolve("outside"))
         Files.writeString(outside.resolve("SleepyTest.kt"), sleepy(10))
 
         val results =
             listOf(
                 run("check-files"),
-                run("check-files", "build/$test"),
+                run("check-files", "private/$test"),
                 run("check-files", "SleepyTest.kt", dir = outside)
             )
 
@@ -303,12 +303,14 @@ class HookCommandsTest {
         val [block, end] = CheckResult.EXIT_ISSUES to CheckResult.EXIT_CLEAN
         val codes = listOf(first, same, next, fewer, unchanged).map { it.first }
         assertThat(codes).containsExactly(block, end, block, block, end)
-        assertThat(first.second).contains("[fixed-wait]").doesNotContain(HookCommands.NOT_A_SUBSET)
-        assertThat(same.second).contains("[fixed-wait]", HookCommands.NOT_A_SUBSET)
+        assertThat(OutputRows.placesAndKinds(first.second))
+            .startsWith("code-slop" to "blocking-issues", "$test:6" to "fixed-wait", "$test:10" to "fixed-wait")
+        assertThat(OutputRows.placesAndKinds(same.second))
+            .startsWith("code-slop" to "remaining-issues", "$test:6" to "fixed-wait", "$test:10" to "fixed-wait")
     }
 
     @Test
-    fun `check-changed-files does not block again for fewer findings on other lines, and its heading names why`() {
+    fun `check-changed-files does not block again for fewer findings on other lines, and lists them as remaining`() {
         repository.write(test, sleepy())
         repository.commit()
         repository.write(test, sleepy(10, 20))
@@ -321,7 +323,8 @@ class HookCommandsTest {
         assertThat(first.first).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(first.second).contains("$test:6: [fixed-wait]", "$test:10: [fixed-wait]")
         assertThat(moved.first).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(moved.second).contains("$test:7: [fixed-wait]", HookCommands.NOT_A_SUBSET)
+        assertThat(OutputRows.placesAndKinds(moved.second))
+            .startsWith("code-slop" to "remaining-issues", "$test:7" to "fixed-wait")
     }
 
     @Test

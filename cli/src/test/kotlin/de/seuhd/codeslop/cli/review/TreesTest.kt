@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.isolatedGit
+import de.seuhd.codeslop.cli.support.withProcessStarts
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -65,12 +66,17 @@ class TreesTest {
         git.git("commit", "-q", "--allow-empty", "--allow-empty-message", "--no-verify", "-m", "")
         val commits = listOf(first, merge, reviews.head())
 
-        val loaded = Trees(reviews.root).also { it.load(commits) }
+        val loaded = Trees(reviews.root)
+        val [read, processes] =
+            withProcessStarts {
+                loaded.load(commits)
+                commits.map { Triple(loaded.tree(it), loaded.parents(it), loaded.subject(it)) }
+            }
         val alone = Trees(reviews.root)
 
-        assertThat(commits.map { Triple(loaded.tree(it), loaded.parents(it), loaded.subject(it)) })
-            .isEqualTo(commits.map { Triple(alone.tree(it), alone.parents(it), alone.subject(it)) })
-        assertThat(commits.map { loaded.parents(it).size to loaded.subject(it) })
+        assertThat(processes).hasSizeLessThan(commits.size)
+        assertThat(read).isEqualTo(commits.map { Triple(alone.tree(it), alone.parents(it), alone.subject(it)) })
+        assertThat(read.map { [_, parents, subject] -> parents.size to subject })
             .containsExactly(0 to "chore: start", 2 to "merge: join\r them", 1 to "")
     }
 

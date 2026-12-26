@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.lang
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 class NavigationTest {
     private fun tokens(text: String) = SourceFile("x", Languages.byId("kotlin")!!, text).tokens
@@ -91,30 +93,24 @@ class NavigationTest {
         assertThat(listOf(1, 2, 3).map { tokens.enclosing(it) }).containsExactly(0, 0, null)
     }
 
-    @Test
-    fun `finds the same enclosing bracket as a walk back over the pairs, for any brackets`() {
-        val texts = listOf("a(b[c]d{e(f)g}h)i", "(a] b) c", "{ a ( b } c ) d", "]a(b", "((a)", "a)b(c]d}e{f", "[(])")
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        "a(b[c]d{e(f)g}h)i, - - 1 1 3 3 1 1 7 7 9 9 7 7 1 1 - - -",
+        "(a] b) c, - 0 0 - - - - -",
+        "{ a ( b } c ) d, - 0 0 2 2 - - - - -",
+        "]a(b, - - - 2 2 -",
+        "((a), - 0 1 1 0 -",
+        "a)b(c]d}e{f, - - - - 3 3 - - - - 9 9 -",
+        "[(]), - 0 1 - - -"
+    )
+    fun `finds the enclosing bracket at each token and after the last one, also when brackets cross or have no partner`(
+        text: String,
+        enclosing: String
+    ) {
+        val tokens = tokens(text)
 
-        for (text in texts) {
-            val tokens = tokens(text)
-            val walked = (0..tokens.size + 1).map { walk(tokens, it) }
-
-            assertThat((0..tokens.size + 1).map { tokens.enclosing(it) }).describedAs(text).isEqualTo(walked)
-        }
-    }
-
-    private fun walk(
-        tokens: Tokens,
-        index: Int
-    ): Int? =
-        tokens
-            .backward(index - 1)
-            .firstOrNull { tokens[it].text in OPEN || (tokens[it].text in CLOSE && tokens.pair(it) == null) }
-            ?.takeIf { tokens[it].text in OPEN }
-
-    private companion object {
-        val OPEN = setOf("(", "[", "{")
-        val CLOSE = setOf(")", "]", "}")
+        assertThat((0..tokens.size + 1).joinToString(" ") { tokens.enclosing(it)?.toString() ?: "-" })
+            .isEqualTo(enclosing)
     }
 
     @Test

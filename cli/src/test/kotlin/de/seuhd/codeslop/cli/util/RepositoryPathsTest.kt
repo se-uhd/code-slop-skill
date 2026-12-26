@@ -46,6 +46,8 @@ class RepositoryPathsTest {
 
     private fun names(): List<String> = Files.list(root).use { files -> files.map { "${it.fileName}" }.toList() }
 
+    private fun permissions(file: Path): String = PosixFilePermissions.toString(Files.getPosixFilePermissions(file))
+
     @Test
     fun `accepts a relative path and refuses an empty, an absolute, or a path with a dot segment`() {
         val refused = listOf("", "/etc/passwd", "../x", "a/../b", "./a", "a//b", "a/.", "a\\b", "a\u0000b")
@@ -86,15 +88,25 @@ class RepositoryPathsTest {
         val link = Files.createSymbolicLink(root.resolve("CLAUDE.md"), target)
 
         RepositoryPaths.write(link, "new\n")
-        RepositoryPaths.write(root.resolve("dir/run.sh"), "#!/bin/sh\n", "rwxr-xr-x")
 
         assertThat(Files.isSymbolicLink(link)).isTrue()
         assertThat(Files.readString(target)).isEqualTo("new\n")
-        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(target))).isEqualTo("rw-r-----")
-        assertThat(Files.isExecutable(root.resolve("dir/run.sh"))).isTrue()
+        assertThat(permissions(target)).isEqualTo("rw-r-----")
         Files.list(root).use { files ->
             assertThat(files.toList()).noneMatch { it.fileName.toString().endsWith(".tmp") }
         }
+    }
+
+    @Test
+    fun `gives a file the permissions that the caller names, and a new file rw-r--r-- when the caller names none`() {
+        val script = root.resolve("dir/run.sh")
+        val table = root.resolve("a.csv")
+
+        RepositoryPaths.write(script, "#!/bin/sh\n", "rwxr-xr-x")
+        RepositoryPaths.write(table, "new")
+
+        assertThat(permissions(script)).isEqualTo("rwxr-xr-x")
+        assertThat(permissions(table)).isEqualTo("rw-r--r--")
     }
 
     @Test

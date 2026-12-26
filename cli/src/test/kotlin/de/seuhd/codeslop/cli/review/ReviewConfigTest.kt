@@ -12,7 +12,7 @@ class ReviewConfigTest {
     private fun review(toml: String): ReviewConfig = ReviewConfig(Config(Toml.parse(toml)))
 
     @Test
-    fun `has the defaults of docs-checks without the table`() {
+    fun `has the defaults without the table`() {
         val review = review("")
 
         assertThat(review.required).isFalse()

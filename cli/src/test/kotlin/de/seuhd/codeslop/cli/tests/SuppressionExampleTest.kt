@@ -20,13 +20,15 @@ class SuppressionExampleTest {
 
     @Test
     fun `takes the example from the first error that is no error of a suppression comment`() {
-        val lines = plain.lines(root, listOf(error("a.kt", "suppression-comment"), error("a.kt", "neverfail-test")))
+        val errors = listOf("suppression-comment", "neverfail-test", "fixed-wait").map { error("a.kt", it) }
 
-        assertThat(lines).anyMatch { "// ${plain.directive("neverfail-test")}" in it }.noneMatch {
-            plain.directive("suppression-comment") in
-                it
-        }
-        assertThat(lines).anyMatch { "// ${plain.directive()}" in it }
+        val lines = plain.lines(root, errors)
+
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
+        assertThat(lines).satisfiesExactly(
+            { assertThat(it).contains("// code-slop: allow neverfail-test <reason>") },
+            { assertThat(it).contains("// code-slop: allow <rule ID> <reason>") }
+        )
     }
 
     @Test
@@ -35,7 +37,8 @@ class SuppressionExampleTest {
             plain.lines(root, listOf(error("a.kt", "suppression-comment"), error("b.kt", "suppression-comment")))
 
         assertThat(OutputRows.kinds(lines.joinToString("\n"))).containsExactly("suppression-comment-example")
-        assertThat(lines).singleElement().asString().contains("// ${plain.directive()}")
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
+        assertThat(lines).singleElement().asString().contains("// code-slop: allow <rule ID> <reason>")
     }
 
     @Test
@@ -44,20 +47,22 @@ class SuppressionExampleTest {
 
         val lines = adr.lines(root, listOf(error("a.kt", "suppression-comment"), error("t.bats", "fixed-wait")))
 
-        assertThat(adr.directive()).startsWith("ADR-NNN ").contains("<rule ID>")
-        assertThat(lines).hasSize(2)
-        assertThat(lines[0]).contains("// ${adr.directive()}")
-        assertThat(lines[1]).contains("# ${adr.directive("fixed-wait")}")
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
+        assertThat(lines).satisfiesExactly(
+            { assertThat(it).contains("// ADR-NNN code-slop: allow <rule ID> <reason>") },
+            { assertThat(it).contains("# ADR-NNN code-slop: allow fixed-wait <reason>") }
+        )
     }
 
     @Test
     fun `does not show a form of a suppression comment after errors of other rules`() {
         val lines = plain.lines(root, listOf(error("a.kt", "fixed-wait")))
 
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(lines)
             .singleElement()
             .asString()
-            .contains("// ${plain.directive("fixed-wait")}")
+            .contains("// code-slop: allow fixed-wait <reason>")
             .doesNotContain("<rule ID>")
     }
 
@@ -67,6 +72,7 @@ class SuppressionExampleTest {
 
         val lines = plain.lines(root, listOf(error("check", "fixed-wait")))
 
-        assertThat(lines).singleElement().asString().contains("-- ${plain.directive("fixed-wait")}")
+        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
+        assertThat(lines).singleElement().asString().contains("-- code-slop: allow fixed-wait <reason>")
     }
 }

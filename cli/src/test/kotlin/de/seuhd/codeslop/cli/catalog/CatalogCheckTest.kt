@@ -47,10 +47,11 @@ class CatalogCheckTest {
     ): List<Issue> =
         CatalogCheck(Resources(plugin), detectors.toList(), emptyList(), Languages.all).check(documents).issues
 
-    private fun issues(
-        vararg detectors: Detector,
-        documents: Map<String, String> = documents(*detectors)
-    ): List<String> = found(*detectors, documents = documents).map { it.copy(kind = "").toString() }
+    private fun List<Issue>.withValues(vararg values: String): List<Triple<String, String, Set<String>>> =
+        map { Triple(it.path, it.kind, valuesIn(it.message, *values).toSet()) }
+
+    private fun issues(vararg detectors: Detector): List<String> =
+        found(*detectors).map { it.copy(kind = "").toString() }
 
     private fun rule(
         id: String,
@@ -98,21 +99,24 @@ class CatalogCheckTest {
                 variation("symlink-traversal", "A link outside the root", "judgment", "default = \"never\"\n")
         )
 
-        val issues = found().filter { "default" in it.message }
-
-        assertThat(issues.map { it.kind }).containsOnly("invalid-rule-field")
-        val expected =
-            listOf(
-                listOf("rules/review.toml", "defect", "maybe"),
-                listOf("rules/review.toml", "defect", "A wrong value"),
-                listOf("rules/review.toml", "injection", "A path outside the root"),
-                listOf("rules/review.toml", "injection", "A link outside the root")
+        val issues =
+            found().withValues(
+                "default",
+                "defect",
+                "maybe",
+                "A wrong value",
+                "injection",
+                "A path outside the root",
+                "A link outside the root"
             )
-        assertThat(
-            issues.map {
-                listOf(it.path) + valuesIn(it.message, expected.flatten())
-            }
-        ).containsExactlyInAnyOrderElementsOf(expected)
+
+        val rules = "rules/review.toml"
+        assertThat(issues).containsExactlyInAnyOrder(
+            Triple(rules, "invalid-rule-field", setOf("default", "defect", "maybe")),
+            Triple(rules, "invalid-rule-field", setOf("default", "defect", "A wrong value")),
+            Triple(rules, "invalid-rule-field", setOf("default", "injection", "A path outside the root")),
+            Triple(rules, "invalid-rule-field", setOf("default", "injection", "A link outside the root"))
+        )
         val catalog = Catalog.load(Resources(plugin))
         assertThat(listOf("injection", "path-traversal", "defect").map(catalog::enabledByDefault))
             .containsExactly(true, true, true)
@@ -132,14 +136,14 @@ class CatalogCheckTest {
                 "[[native]]\ncovers = []\n"
         )
 
-        val issues = issues(Fake("neverfail-test", "kotlin/junit5")).filter { "tool" in it }
-        val kinds = found(Fake("neverfail-test", "kotlin/junit5")).filter { "tool" in it.message }.map { it.kind }
+        val issues =
+            found(Fake("neverfail-test", "kotlin/junit5"))
+                .withValues("lint", "neverfail-test", "A focused test", "A skipped test")
 
-        assertThat(kinds).containsExactlyInAnyOrder("detector-of-tool-variation", "tool-without-name")
-
-        assertThat(issues).satisfiesExactlyInAnyOrder(
-            { assertThat(it).startsWith("profiles/kotlin/junit5/profile.toml: ").contains("lint", "A focused test") },
-            { assertThat(it).startsWith("profiles/kotlin/junit5/profile.toml: ").doesNotContain("lint") }
+        val profile = "profiles/kotlin/junit5/profile.toml"
+        assertThat(issues).containsExactlyInAnyOrder(
+            Triple(profile, "detector-of-tool-variation", setOf("lint", "neverfail-test", "A focused test")),
+            Triple(profile, "tool-without-name", emptySet())
         )
     }
 
@@ -149,20 +153,25 @@ class CatalogCheckTest {
         write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"X9\"\n")
 
         val issues =
-            issues(
-                Fake("neverfail-test", "kotlin/junit5"),
-                Fake("callback-assertion-never-runs", "kotlin/other")
-            )
-
-        assertThat(
             found(Fake("neverfail-test", "kotlin/junit5"), Fake("callback-assertion-never-runs", "kotlin/other"))
-                .map { it.kind }
-        ).contains("detector-of-unknown-rule", "unknown-profile-reference", "detector-without-examples")
-        assertThat(issues).anyMatch { "unknown rule callback-assertion-never-runs" in it }
-        assertThat(issues).anyMatch { "unknown profile kotlin/other" in it }
-        assertThat(issues).anyMatch { "unknown rule X9" in it }
-        assertThat(issues).anyMatch { "no bad and good example of neverfail-test" in it }
-        assertThat(issues).anyMatch { "no detector of undiscovered-test" in it }
+                .withValues(
+                    "callback-assertion-never-runs",
+                    "kotlin/other",
+                    "X9",
+                    "neverfail-test",
+                    "undiscovered-test"
+                )
+
+        val detector = Fake::class.java.name
+        val profile = "profiles/kotlin/junit5/profile.toml"
+        assertThat(issues).containsExactlyInAnyOrder(
+            Triple(detector, "detector-of-unknown-rule", setOf("callback-assertion-never-runs")),
+            Triple(detector, "detector-of-unknown-rule", setOf("kotlin/other")),
+            Triple(profile, "unknown-profile-reference", setOf("X9")),
+            Triple(profile, "detector-without-examples", setOf("neverfail-test")),
+            Triple(profile, "deterministic-variation-without-entry", setOf("neverfail-test")),
+            Triple(profile, "deterministic-variation-without-entry", setOf("undiscovered-test"))
+        )
     }
 
     @Test
@@ -220,11 +229,17 @@ class CatalogCheckTest {
                 Fake("fixed-wait", "kotlin/junit5")
             )
 
-        val gaps = issues(*detectors).filter { "not applicable" in it }
-        val all = issues(*detectors, Fake("fixed-wait", Detector.ANY)).filter { "not applicable" in it }
+        val gaps = found(*detectors).withValues("neverfail-test", "fixed-wait")
+        val all = found(*detectors, Fake("fixed-wait", Detector.ANY))
 
-        assertThat(gaps.map { it.substringBefore(':') })
-            .containsExactly("profiles/kotlin/assertj/profile.toml", "profiles/kotlin/jvm/profile.toml")
+        assertThat(gaps).containsExactly(
+            Triple(
+                "profiles/kotlin/assertj/profile.toml",
+                "deterministic-variation-without-entry",
+                setOf("fixed-wait")
+            ),
+            Triple("profiles/kotlin/jvm/profile.toml", "deterministic-variation-without-entry", setOf("fixed-wait"))
+        )
         assertThat(all).isEmpty()
     }
 
@@ -253,15 +268,26 @@ class CatalogCheckTest {
                 Fake("flaky-test", "typescript/node")
             )
 
-        val issues = issues(*detectors)
-        val node = issues.filter { it.startsWith("profiles/typescript/node/profile.toml: ") }
+        val issues =
+            found(*detectors).withValues(
+                "fixed-wait",
+                "flaky-test",
+                "A sleep",
+                "A wait",
+                "A clock",
+                "A seed",
+                "A coin",
+                "A die"
+            )
 
-        assertThat(issues).hasSameSizeAs(node).hasSize(5)
-        assertThat(node).anyMatch { "fixed-wait" in it && "\"" !in it && "(" !in it }
-        assertThat(node).anyMatch { "\"A coin\"" in it && "flaky-test" in it }
-        assertThat(node).anyMatch { "\"A die\"" in it }
-        assertThat(node).anyMatch { "fixed-wait (A sleep)" in it && "not applicable" in it }
-        assertThat(node).anyMatch { "flaky-test (A seed)" in it && "not applicable" in it }
+        val node = "profiles/typescript/node/profile.toml"
+        assertThat(issues).containsExactlyInAnyOrder(
+            Triple(node, "unknown-variation-title", setOf("fixed-wait")),
+            Triple(node, "unknown-variation-title", setOf("flaky-test", "A coin")),
+            Triple(node, "unknown-variation-title", setOf("A die")),
+            Triple(node, "deterministic-variation-without-entry", setOf("fixed-wait", "A sleep")),
+            Triple(node, "deterministic-variation-without-entry", setOf("flaky-test", "A seed"))
+        )
     }
 
     @Test
@@ -273,14 +299,10 @@ class CatalogCheckTest {
                 variation(null, "A console", "deterministic")
         )
 
-        val issues = issues(Fake("flaky-test", Detector.ANY))
-
-        assertThat(found(Fake("flaky-test", Detector.ANY)).map { it.path to it.kind }).contains(
-            "rules/tests.toml" to "detector-of-judgment-rule",
-            "rules/tests.toml" to "deterministic-variation-of-baseline-rule"
+        assertThat(found(Fake("flaky-test", Detector.ANY)).withValues("flaky-test", "fragile-test")).contains(
+            Triple("rules/tests.toml", "detector-of-judgment-rule", setOf("flaky-test")),
+            Triple("rules/tests.toml", "deterministic-variation-of-baseline-rule", setOf("fragile-test"))
         )
-        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: flaky-test: ") && "detector" in it }
-        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: fragile-test: ") && "baseline" in it }
     }
 
     @Test
@@ -291,10 +313,8 @@ class CatalogCheckTest {
                 variation(null, "A seed", "judgment") + variation(null, "A clock", "judgment")
         )
 
-        assertThat(issues().filter { "\"A seed\"" in it }).singleElement().matches { "flaky-test" in it }
-        assertThat(found().filter { "\"A seed\"" in it.message }.map { it.path to it.kind })
-            .containsExactly("rules/" to "duplicate-variation-title")
-        assertThat(issues()).noneMatch { "\"A clock\"" in it }
+        assertThat(found().withValues("flaky-test", "A seed", "A clock"))
+            .containsExactly(Triple("rules/", "duplicate-variation-title", setOf("flaky-test", "A seed")))
     }
 
     @Test
@@ -324,18 +344,21 @@ class CatalogCheckTest {
         )
         write("profiles/kotlin/jvm/profile.toml", entry("asserts-only-own-setup"))
 
-        val issues = issues(Fake("asserts-only-own-setup", "kotlin/jvm"))
+        val issues =
+            found(Fake("asserts-only-own-setup", "kotlin/jvm"))
+                .withValues(
+                    "neverfail-test",
+                    "determinstic",
+                    "undiscovered-test",
+                    "detection",
+                    "asserts-only-own-setup"
+                )
 
-        assertThat(found(Fake("asserts-only-own-setup", "kotlin/jvm")).map { it.kind })
-            .contains("invalid-rule-field", "detector-of-judgment-rule")
-        assertThat(issues).anyMatch {
-            it.startsWith("rules/tests.toml: neverfail-test:") &&
-                "'determinstic'" in it
-        }
-        assertThat(issues).anyMatch { it.startsWith("rules/tests.toml: undiscovered-test:") && "detection" in it }
-        assertThat(
-            issues
-        ).anyMatch { it.startsWith("rules/tests.toml: asserts-only-own-setup:") && "detector" in it }
+        assertThat(issues).containsExactlyInAnyOrder(
+            Triple("rules/tests.toml", "invalid-rule-field", setOf("neverfail-test", "detection", "determinstic")),
+            Triple("rules/tests.toml", "invalid-rule-field", setOf("undiscovered-test", "detection")),
+            Triple("rules/tests.toml", "detector-of-judgment-rule", setOf("asserts-only-own-setup"))
+        )
     }
 
     @Test
@@ -404,32 +427,31 @@ class CatalogCheckTest {
         write("rules/references.toml", "[[reference]]\nid = \"testsmells\"\ncitation = \"c\"\nurl = \"u\"\n")
         write("profiles/kotlin/jvm/profile.toml", "[[native]]\ntool = \"t\"\nreferences = [\"junit-guide-typo\"]\n")
 
-        val issues = issues()
-
-        assertThat(found().map { it.kind }).containsOnly("unknown-reference")
-        assertThat(issues).hasSize(2)
-        assertThat(issues).anySatisfy {
-            assertThat(it).startsWith("rules/tests.toml: neverfail-test: ").contains("testsmels")
-        }
-        assertThat(issues).anySatisfy {
-            assertThat(it).startsWith("profiles/kotlin/jvm/profile.toml: ").contains("junit-guide-typo")
-        }
+        assertThat(found().withValues("neverfail-test", "testsmels", "junit-guide-typo")).containsExactlyInAnyOrder(
+            Triple("rules/tests.toml", "unknown-reference", setOf("neverfail-test", "testsmels")),
+            Triple("profiles/kotlin/jvm/profile.toml", "unknown-reference", setOf("junit-guide-typo"))
+        )
     }
 
     @Test
-    fun `renders the table of a rule set without categories and reports a document that it does not render`() {
+    fun `renders the table of a rule set without categories`() {
         write("rules/models.toml", rule("model-order-dependent-flows", "judgment", "principle = \"Model the flow.\"\n"))
 
-        val documents = documents()
+        val document = documents().getValue(CatalogDocs.PATH)
 
-        val document = documents.getValue(CatalogDocs.PATH)
         assertThat(document).contains("## models").doesNotContain("Model the flow.")
         assertThat(MarkdownTable.rows(document, "model-order-dependent-flows"))
             .containsExactly(listOf("model-order-dependent-flows", "A rule", "judgment", ""))
-        val stale = issues(documents = documents + ("docs/catalog/comments.md" to "old"))
+    }
 
-        assertThat(
-            stale
-        ).singleElement().asString().startsWith("docs/catalog/comments.md: ").doesNotContain("write-catalog-documents")
+    @Test
+    fun `names writeCatalogDocuments for an outdated document but not for a document that no rule set generates`() {
+        write("rules/models.toml", rule("model-order-dependent-flows", "judgment"))
+        val documents = mapOf("docs/catalog/rules.md" to "old", "docs/catalog/comments.md" to "old")
+
+        assertThat(found(documents = documents).withValues("writeCatalogDocuments")).containsExactlyInAnyOrder(
+            Triple("docs/catalog/rules.md", "outdated-catalog-document", setOf("writeCatalogDocuments")),
+            Triple("docs/catalog/comments.md", "outdated-catalog-document", emptySet())
+        )
     }
 }

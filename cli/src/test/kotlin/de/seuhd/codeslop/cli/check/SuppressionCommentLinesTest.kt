@@ -31,7 +31,7 @@ class SuppressionCommentLinesTest {
     }
 
     @Test
-    fun `a reason starts on the second line, and its words count for the two words of a reason`() {
+    fun `a reason can start on the second line, and a suppression comment without a reason is invalid`() {
         val wrapped = bare.read(listOf("code-slop: allow neverfail-test", "the fake answers late"))
         val alone = bare.read(listOf("code-slop: allow neverfail-test"))
 

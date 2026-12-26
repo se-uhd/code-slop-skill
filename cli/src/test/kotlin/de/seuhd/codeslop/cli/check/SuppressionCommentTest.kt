@@ -35,11 +35,17 @@ class SuppressionCommentTest {
         val directives =
             listOf(
                 "code-slop: allow",
+                "code-slop: allow the fake answers late",
                 "code-slop: allow X9 some reason here",
                 "code-slop: allow-file neverfail-test"
             ).map { bare.parse(it) }
 
-        assertThat(directives).allMatch { it is SuppressionComment.Invalid }
+        assertThat(directives.map { (it as? SuppressionComment.Invalid)?.kind }).containsExactly(
+            "suppression-comment-without-rule-id",
+            "suppression-comment-without-rule-id",
+            "suppression-comment-with-unknown-rule-id",
+            "suppression-comment-without-reason"
+        )
     }
 
     @Test

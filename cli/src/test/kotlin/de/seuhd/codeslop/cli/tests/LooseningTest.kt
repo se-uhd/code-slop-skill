@@ -65,11 +65,11 @@ class LooseningTest {
 
         assertThat(values(base, current))
             .containsExactly(
-                listOf("off", "flaky-test"),
-                listOf("adds", "b/**", "[rules.fragile-test] exclude"),
-                listOf("raises", "[rules.fragile-test] min-words", "3", "4"),
-                listOf("drops", "MIN_", "[rules.neverfail-test] prefixes"),
-                listOf("drops", "LIMIT_", "[rules.neverfail-test] prefixes")
+                listOf("flaky-test"),
+                listOf("b/**", "[rules.fragile-test] exclude"),
+                listOf("[rules.fragile-test] min-words", "3", "4"),
+                listOf("MIN_", "[rules.neverfail-test] prefixes"),
+                listOf("LIMIT_", "[rules.neverfail-test] prefixes")
             )
     }
 
@@ -83,7 +83,7 @@ class LooseningTest {
                 "[rules.flaky-test]\nenabled = false\nreason = \"the fake server answers late\"\n"
 
         assertThat(values(base, current))
-            .containsExactly(listOf("off", "flaky-test"), listOf("off", "keep-a-changelog"))
+            .containsExactly(listOf("flaky-test"), listOf("keep-a-changelog"))
     }
 
     @Test
@@ -93,7 +93,7 @@ class LooseningTest {
 
         assertThat(changes(variation, "")).isEmpty()
         assertThat(changes("", variation)).isEmpty()
-        assertThat(values(variation, rule)).containsExactly(listOf("off", "flaky-test"))
+        assertThat(values(variation, rule)).containsExactly(listOf("flaky-test"))
     }
 
     @Test
@@ -104,7 +104,7 @@ class LooseningTest {
 
         val other = "[rules.flaky-test]\nmin-words = 2\nprefixes = [\"A_\"]\n"
 
-        assertThat(values("", current)).containsExactly(listOf("raises", "[rules.fragile-test] min-words", "3", "6"))
+        assertThat(values("", current)).containsExactly(listOf("[rules.fragile-test] min-words", "3", "6"))
         assertThat(changes(other, "[rules.flaky-test]\nmin-words = 9\n")).isEmpty()
     }
 
@@ -133,11 +133,12 @@ class LooseningTest {
     fun `finds an old Bash replaced by a new one or removed, and passes a new Bash that becomes old`() {
         val old = "[tests.bats]\nbash = \"3.2.57\"\n"
 
-        assertThat(changes(old, "[tests.bats]\nbash = \"5.2\"\n")).singleElement().asString().contains("bash to 5.2")
-        assertThat(changes(old, "")).singleElement().asString().contains("removes", "[tests.bats] bash")
+        assertThat(values(old, "[tests.bats]\nbash = \"5.2\"\n"))
+            .containsExactly(listOf("[tests.bats] bash", "5.2"))
+        assertThat(values(old, "")).containsExactly(listOf("[tests.bats] bash"))
         assertThat(changes(old, "[tests.bats]\nbash = \"4.0\"\n")).isEmpty()
         assertThat(changes("[tests.bats]\nbash = \"4.1\"\n", old)).isEmpty()
-        assertThat(changes("[tests.bats]\nbash = \"4\"\n", "")).singleElement()
+        assertThat(values("[tests.bats]\nbash = \"4\"\n", "")).containsExactly(listOf("[tests.bats] bash"))
     }
 
     @Test
@@ -145,8 +146,8 @@ class LooseningTest {
         val old = "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"3.2\"\n"
         val newer = "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"5.2\"\n"
 
-        assertThat(changes(old, "")).singleElement().asString().contains("removes [tests.bats.bash-files]")
-        assertThat(changes(old, newer)).singleElement().asString().contains("mac-*.bats\" to 5.2")
+        assertThat(values(old, "")).containsExactly(listOf("[tests.bats.bash-files]", "tests/mac-*.bats"))
+        assertThat(values(old, newer)).containsExactly(listOf("[tests.bats.bash-files]", "tests/mac-*.bats", "5.2"))
         assertThat(changes(old, "[tests.bats]\nbash = \"3.2\"\n")).isEmpty()
         assertThat(changes(old, "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"4.0\"\n")).isEmpty()
         assertThat(changes(newer, "")).isEmpty()
@@ -160,8 +161,8 @@ class LooseningTest {
                 "reason = \"the e2e helpers\"\n"
 
         assertThat(values(base, current)).containsExactly(
-            listOf("adds", "withText", "[tests.queries] calls"),
-            listOf("adds", "toBeVisible", "[tests.queries] present")
+            listOf("withText", "[tests.queries] calls"),
+            listOf("toBeVisible", "[tests.queries] present")
         )
         assertThat(changes(current, base)).isEmpty()
     }
@@ -192,7 +193,7 @@ class LooseningTest {
     fun `reads a value of the wrong type in the base as absent, and refuses one in the working tree`() {
         val sleep = "[rules.flaky-test]\nenabled = "
 
-        assertThat(values("$sleep\"false\"\n", "${sleep}false\n")).containsExactly(listOf("off", "flaky-test"))
+        assertThat(values("$sleep\"false\"\n", "${sleep}false\n")).containsExactly(listOf("flaky-test"))
         assertThat(changes("[hook]\ntests = \"false\"\n", "[hook]\ntests = false\n"))
             .singleElement()
             .asString()
@@ -213,7 +214,7 @@ class LooseningTest {
         val issues = Loosening.issues(repository.root, head, "HEAD")
 
         assertThat(issues.map { it.path to it.kind }).containsExactly("code-slop.toml" to Loosening.LOOSENED)
-        assertThat(issues.single().message.words()).containsSubsequence("HEAD", "off", "flaky-test")
+        assertThat(issues.single().message.words()).contains("HEAD", "flaky-test")
         assertThat(issues.single().line).isNull()
     }
 
@@ -262,16 +263,17 @@ class LooseningTest {
     private companion object {
         val VALUES =
             listOf(
-                "off",
-                "adds",
-                "raises",
-                "drops",
+                "null",
                 "flaky-test",
                 "keep-a-changelog",
                 "b/**",
                 "3",
                 "4",
+                "5.2",
                 "6",
+                "[tests.bats] bash",
+                "[tests.bats.bash-files]",
+                "tests/mac-*.bats",
                 "[rules.fragile-test] exclude",
                 "[rules.fragile-test] min-words",
                 "MIN_",

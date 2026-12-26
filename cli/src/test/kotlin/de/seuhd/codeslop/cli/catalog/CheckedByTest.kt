@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.catalog
 
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -28,10 +29,7 @@ class CheckedByTest {
         return CatalogCheck(resources, emptyList(), emptyList(), Languages.all, Implementations(root))
             .check(documents)
             .issues
-            .filter { "checked-by" in it.message }
     }
-
-    private fun issues(rules: String): List<String> = found(rules).map { it.copy(kind = "").toString() }
 
     private fun rule(
         id: String,
@@ -48,23 +46,26 @@ class CheckedByTest {
             rule("comment-is-a-reference", "\"check-comments\", \"detekt:LineComment\"") +
                 rule("short-doc-comment", "\"test:detekt/src/test/kotlin/a/LineCommentTest.kt\", \"profiles\"")
 
-        assertThat(issues(rules)).isEmpty()
+        assertThat(found(rules)).isEmpty()
     }
 
     @Test
     fun `a rule without the field and an entry that names nothing fail`() {
         write("models/src/main/kotlin/a/Tlc.kt", "package a\n\nclass Tlc\n")
+        val entries = listOf("detekt:Missing", "check-nothing", "models:Tlc", "test:detekt/src/test/a/MissingTest.kt")
         val rules =
-            rule("comment-is-a-reference", null) +
-                rule("short-reference", "\"detekt:Missing\", \"check-nothing\", \"models:Tlc\"")
+            rule("comment-is-a-reference", null) + rule("short-reference", entries.joinToString { "\"$it\"" })
 
-        val issues = issues(rules)
+        val issues = found(rules)
 
-        assertThat(found(rules).map { it.kind }).containsOnly("missing-checked-by")
-        assertThat(issues).hasSize(4)
-        assertThat(issues[0]).startsWith("rules/comments.toml: comment-is-a-reference: ").contains("checked-by")
-        assertThat(issues[1]).startsWith("rules/comments.toml: short-reference: ").contains("detekt:Missing")
-        assertThat(issues[2]).startsWith("rules/comments.toml: short-reference: ").contains("check-nothing")
-        assertThat(issues[3]).startsWith("rules/comments.toml: short-reference: ").contains("models:Tlc")
+        assertThat(issues.map { it.path to it.kind }).containsOnly("rules/comments.toml" to "missing-checked-by")
+        val values = entries + listOf("comment-is-a-reference", "short-reference", "checked-by")
+        assertThat(issues.map { valuesIn(it.message, values).toSet() }).containsExactlyInAnyOrder(
+            setOf("comment-is-a-reference", "checked-by"),
+            setOf("short-reference", "checked-by", "detekt:Missing"),
+            setOf("short-reference", "checked-by", "check-nothing"),
+            setOf("short-reference", "checked-by", "models:Tlc"),
+            setOf("short-reference", "checked-by", "test:detekt/src/test/a/MissingTest.kt")
+        )
     }
 }

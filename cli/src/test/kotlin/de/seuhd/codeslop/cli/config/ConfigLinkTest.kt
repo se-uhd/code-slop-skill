@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.config
 import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.UnsafePathException
@@ -10,6 +11,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -47,14 +50,27 @@ class ConfigLinkTest {
         assertThat(Config.load(repository.root).string("tests.baseline")).isEqualTo("shared.csv")
     }
 
-    @Test
-    fun `each command fails on a configuration that links out of the repository`() {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "check-markdown",
+            "check-comments",
+            "scan-tests",
+            "update-baseline",
+            "check-baseline HEAD",
+            "install-vendored-copy",
+            "check-vendored-copy",
+            "suggest-tools"
+        ]
+    )
+    fun `each command fails when the configuration that it reads on disk links out of the repository`(command: String) {
         Files.createSymbolicLink(repository.root.resolve("code-slop.toml"), outside)
-        val root = repository.root.toString()
+        val args = command.split(' ')
 
-        assertThat(run("check-markdown", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(run("scan-tests", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(run("install", "--check", "--root", root)).isEqualTo(CheckResult.EXIT_FAILURE)
+        val [code, err] = run(*args.toTypedArray(), "--root", repository.root.toString())
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(OutputRows.placesAndKinds(err)).containsExactly("code-slop ${args.first()}" to "unsafe-path")
     }
 
     @Test
@@ -123,17 +139,15 @@ class ConfigLinkTest {
         assertThat(Config.committed(root, "refs/heads/none")).isSameAs(Config.EMPTY)
     }
 
-    private fun run(
-        vararg args: String,
-        input: String = ""
-    ): Int {
+    private fun run(vararg args: String): Pair<Int, String> {
+        val err = ByteArrayOutputStream()
         val terminal =
             Terminal(
                 PrintStream(ByteArrayOutputStream()),
-                PrintStream(ByteArrayOutputStream()),
+                PrintStream(err),
                 work,
-                ByteArrayInputStream(input.toByteArray())
+                ByteArrayInputStream(ByteArray(0))
             )
-        return Cli(terminal).run(args.toList())
+        return Cli(terminal).run(args.toList()) to err.toString()
     }
 }

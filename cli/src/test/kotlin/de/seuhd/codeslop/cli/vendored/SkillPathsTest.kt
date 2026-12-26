@@ -69,7 +69,9 @@ class SkillPathsTest {
 
         val copies = DIRS.flatMap { dir -> skills.map { root.resolve("$dir/$it") } }
         (copies + skills.map { plugin.resolve("skills/$it") }).forEach { dir ->
-            SPAN.findAll(text(dir)).map { it.groupValues[1] }.forEach { path ->
+            val paths = SPAN.findAll(text(dir)).map { it.groupValues[1] }.toList()
+            assertThat(paths).describedAs("the paths in %s", dir).isNotEmpty()
+            paths.forEach { path ->
                 assertThat(dir.resolve(path).normalize()).describedAs("%s in %s", path, dir).exists()
             }
         }

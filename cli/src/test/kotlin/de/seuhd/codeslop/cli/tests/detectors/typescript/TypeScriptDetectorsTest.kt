@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.typescript
 
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
+import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -115,8 +116,12 @@ class TypeScriptDetectorsTest {
             """.trimIndent()
         val imports = "import { promisify } from \"node:util\"\nimport { scheduler } from \"node:timers/promises\"\n"
 
-        assertThat(lines(NodeSleep(), imports + text).map { it - 2 }).containsExactly(1, 2, 3, 9, 10)
-        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7, 13, 14)
+        val scan = RepositoryScan(root)
+
+        assertThat(scan.errors("fixed-wait", "cart.test.ts", imports + text).map { it - 2 })
+            .containsExactly(1, 2, 3, 9, 10)
+        assertThat(scan.candidates("fixed-wait", "cart.test.ts", imports + text).map { it - 2 })
+            .containsExactly(4, 5, 6, 7, 13, 14)
     }
 
     @Test

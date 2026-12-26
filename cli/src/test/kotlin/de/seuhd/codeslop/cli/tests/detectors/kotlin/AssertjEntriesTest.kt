@@ -16,12 +16,13 @@ class AssertjEntriesTest {
     private val scan by lazy { RepositoryScan(root) }
 
     @Test
-    fun `leaves out a helper of the tests and the assertion of Hamcrest`() {
+    fun `leaves out a helper of the tests and the assertions of Hamcrest and Truth`() {
         val text =
             """
             import org.assertj.core.api.Assertions.assertThat
             import org.hamcrest.MatcherAssert
             import org.hamcrest.Matchers.containsString
+            import com.google.common.truth.Truth
             import com.google.common.truth.Truth.assertThat as truth
 
             class StatusTest {
@@ -29,13 +30,14 @@ class AssertjEntriesTest {
                 fun status() {
                     assertThatStatusIs(response, 200)
                     MatcherAssert.assertThat(body, containsString("ok"))
+                    Truth.assertThat(body)
                     truth(body)
                     assertThat(body)
                 }
             }
             """.trimIndent()
 
-        assertThat(scan.errors("neverfail-test", path, text)).containsExactly(12)
+        assertThat(scan.errors("neverfail-test", path, text)).containsExactly(14)
     }
 
     @Test
@@ -56,8 +58,10 @@ class AssertjEntriesTest {
                 }
             }
             """.trimIndent()
+        val bound = "import com.google.common.truth.Truth.assertThat\n$text"
 
         assertThat(scan.errors("neverfail-test", path, text)).containsExactly(7, 9, 11)
+        assertThat(scan.errors("neverfail-test", path, bound)).containsExactly(10, 12)
     }
 
     @Test

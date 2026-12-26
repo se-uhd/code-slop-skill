@@ -61,10 +61,12 @@ class ProfileExamplesTest {
     }
 
     @Test
-    fun `the example path of each language with a profile of tests is a test file of the language`() {
-        val languages = PROFILES.filter { it.kind == Profile.TESTS }.map { it.language }.toSet()
+    fun `the example path of each language with test files is a test file of the language`() {
+        val languages = Languages.all.filter { it.testPatterns.isNotEmpty() }
 
-        assertThat(Languages.all.filter { it.id in languages }).hasSameSizeAs(languages).allSatisfy { language ->
+        assertThat(languages.map { it.id })
+            .containsAll(PROFILES.filter { it.kind == Profile.TESTS }.map { it.language })
+        assertThat(languages).allSatisfy { language ->
             val path = language.exampleTestPath.orEmpty()
             assertThat(language.testPatterns).describedAs(language.id).anyMatch { it.containsMatchIn(path) }
         }

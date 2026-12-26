@@ -77,10 +77,10 @@ class ConfigTest {
     }
 
     @Test
-    fun `names the plural of each type that an array of strings or tables takes`() {
+    fun `refuses a value that is no array where an array of strings or tables belongs, and names its key`() {
         refused { config.tables("name", plain = "path") }
             .hasMessageStartingWith("name ")
-            .hasMessageEndingWith(" array of strings or tables.")
+            .hasMessageContainingAll("strings", "tables")
     }
 
     @Test

@@ -4,7 +4,6 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
-import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.tests.SuppressionExample
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -70,7 +69,7 @@ class CommitScanTest {
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(
             OutputRows.placesAndKinds(result.issues.joinToString("\n"))
-        ).containsExactly(gone to Scanner.UNREADABLE)
+        ).containsExactly(gone to "unreadable-test-file")
         assertThat(OutputRows.kinds(result.notes.joinToString("\n"))).containsExactly("advice")
         assertThat(result.notes.joinToString())
             .contains("[tests] exclude")

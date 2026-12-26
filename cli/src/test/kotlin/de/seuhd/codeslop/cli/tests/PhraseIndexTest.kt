@@ -19,32 +19,30 @@ class PhraseIndexTest {
     private val index = PhraseIndex(phrases.map(::Phrase))
 
     @Test
-    fun `finds a text that holds a phrase or that a phrase holds, as a comparison with every phrase does`() {
-        val texts =
-            listOf(
-                "Error: the user does not exist.",
-                "user does not",
-                "the user does not exist anymore",
-                "die Überweisung ist fehlgeschlagen",
-                "Überweisung ist",
-                "read (see the docs) first",
-                "see the docs",
-                "an order needs at least one",
-                "the user's cart",
-                "an x-ray of the cart",
-                "ray of the",
-                "the users do not exist",
-                "he user does not exist",
-                "nothing in common",
-                "x: the order is empty",
-                "does it exist",
-                "not the user",
-                "the order is"
+    fun `finds a text that holds a phrase or that a phrase holds, at the boundaries of words`() {
+        val expected =
+            mapOf(
+                "Error: the user does not exist." to true,
+                "user does not" to true,
+                "the user does not exist anymore" to true,
+                "die Überweisung ist fehlgeschlagen" to true,
+                "Überweisung ist" to true,
+                "read (see the docs) first" to true,
+                "see the docs" to true,
+                "an order needs at least one" to true,
+                "the user's cart" to true,
+                "an x-ray of the cart" to true,
+                "ray of the" to true,
+                "the users do not exist" to false,
+                "he user does not exist" to false,
+                "nothing in common" to false,
+                "x: the order is empty" to true,
+                "does it exist" to false,
+                "not the user" to false,
+                "the order is" to true
             )
 
-        val expected = texts.map { text -> phrases.any { Phrases.contains(text, it) || Phrases.contains(it, text) } }
-
-        assertThat(texts.map(index::matches)).isEqualTo(expected).contains(true, false)
+        assertThat(expected.mapValues { index.matches(it.key) }).isEqualTo(expected)
     }
 
     @Test

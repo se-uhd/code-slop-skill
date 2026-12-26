@@ -38,6 +38,9 @@ class PushCheckTest {
 
     private fun kinds(rows: List<String>): List<String> = OutputRows.kinds(rows.joinToString("\n"))
 
+    private fun codeAndNotes(result: CheckResult): Pair<Int, List<Pair<String?, String>>> =
+        result.exitCode to OutputRows.placesAndKinds(result.notes.joinToString("\n"))
+
     private fun check(
         other: Reviews,
         bare: Path,
@@ -67,10 +70,7 @@ class PushCheckTest {
 
         val result = push()
 
-        assertThat(result.issues).isEmpty()
-        assertThat(
-            OutputRows.placesAndKinds(result.notes.single())
-        ).containsExactly("refs/heads/main" to "reviewed-push")
+        assertThat(codeAndNotes(result)).isEqualTo(COVERED)
         assertThat(result.notes.single()).contains(id.take(12), "(full)")
     }
 
@@ -105,7 +105,7 @@ class PushCheckTest {
         val closed = push()
 
         assertThat(open.messages()).anyMatch { "I1" in it && "review-rework ${full.id}" in it }
-        assertThat(closed.issues).isEmpty()
+        assertThat(codeAndNotes(closed)).isEqualTo(COVERED)
     }
 
     @Test
@@ -128,7 +128,7 @@ class PushCheckTest {
         assertThat(alone.issues.map { it.path to it.kind }).containsExactly("refs/heads/main" to "open-issue")
         assertThat(alone.messages().single())
             .contains("I1", "review-rework ${full.id}", "short-lines = 100", "review-diff --previous ${full.id}")
-        assertThat(both.issues).isEmpty()
+        assertThat(codeAndNotes(both)).isEqualTo(COVERED)
     }
 
     @Test
@@ -193,7 +193,7 @@ class PushCheckTest {
         val again = reviews.record(fix, back, ReviewRecord.FOLLOW_UP, reopened, pass.id)
 
         assertThat(again.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(back)}")
-        assertThat(push(fix).issues).isEmpty()
+        assertThat(codeAndNotes(push(fix))).isEqualTo(COVERED)
         assertThat(push(back).messages()).anyMatch { "I1" in it && "review-rework ${again.id}" in it }
     }
 
@@ -224,7 +224,7 @@ class PushCheckTest {
         val refused = push(first).issues.single()
 
         assertThat(refused.kind).isEqualTo("commit-without-review-record")
-        assertThat(refused.message).contains(" 1 changed line: ")
+        assertThat(refused.message.words()).containsSubsequence("short", "1", "$base..$first")
         assertThat(push(head).messages()).anyMatch { "I1" in it }
     }
 
@@ -240,7 +240,7 @@ class PushCheckTest {
         val result = push()
 
         assertThat(git.git("rev-list", "--count", "$base..HEAD")).isEqualTo("2")
-        assertThat(result.issues).isEmpty()
+        assertThat(codeAndNotes(result)).isEqualTo(COVERED)
     }
 
     @Test
@@ -248,7 +248,7 @@ class PushCheckTest {
         val base = connect()
         git.write("src/app.sh", "echo two\n")
         git.write("src/new.sh", "echo new\n")
-        reviews.record(base, ReviewRange.WORKTREE)
+        reviews.record(base, "worktree")
         git.commit("feat: add the new script\n\n- Add the script")
 
         val reviewed = push()
@@ -256,7 +256,7 @@ class PushCheckTest {
         git.git("commit", "-q", "--amend", "--no-verify", "--no-edit", "-a")
         val changed = push()
 
-        assertThat(reviewed.issues).isEmpty()
+        assertThat(codeAndNotes(reviewed)).isEqualTo(COVERED)
         assertThat(changed.messages().single()).contains(reviews.head().take(12))
     }
 
@@ -265,7 +265,7 @@ class PushCheckTest {
         val base = connect()
         git.write("src/app.sh", "echo two\n")
         git.write("src/new.sh", "echo new\n")
-        reviews.record(base, ReviewRange.WORKTREE)
+        reviews.record(base, "worktree")
         git.commit("feat: add the new script\n\n- Add the script")
         val head = reviews.head()
         val report = reviews.report("open", "I1 major src/app.sh:1 open")
@@ -312,7 +312,7 @@ class PushCheckTest {
         val result = push()
 
         assertThat(apart.issues.map { it.kind }).containsExactly("commit-without-review-record")
-        assertThat(result.issues).isEmpty()
+        assertThat(codeAndNotes(result)).isEqualTo(COVERED)
         assertThat(result.notes.single()).contains(RecordStore.short(checkNotNull(next.id)))
     }
 
@@ -322,13 +322,13 @@ class PushCheckTest {
         val first = reviews.commit("src/app.sh", "echo two\n")
         git.git("push", "-q", "origin", "main")
         git.write("src/app.sh", "echo three\n")
-        reviews.record(first, ReviewRange.WORKTREE)
+        reviews.record(first, "worktree")
         git.git("commit", "-q", "--amend", "--no-verify", "--no-edit", "-a")
 
         val result = push()
 
         assertThat(git.git("rev-parse", "HEAD^")).isEqualTo(base)
-        assertThat(result.issues).isEmpty()
+        assertThat(codeAndNotes(result)).isEqualTo(COVERED)
     }
 
     @Test
@@ -350,7 +350,7 @@ class PushCheckTest {
 
         val merged = push()
 
-        assertThat(squashed.issues).isEmpty()
+        assertThat(codeAndNotes(squashed)).isEqualTo(COVERED)
         assertThat(
             merged.issues
                 .single()
@@ -366,12 +366,12 @@ class PushCheckTest {
         val update = PushCheck.Update("refs/heads/main", head, "refs/heads/main", ZERO)
 
         val before = PushCheck(reviews.root).check(listOf(update), bare.toString())
-        reviews.record(ReviewRange.EMPTY, head)
+        reviews.record("empty", head)
         val after = PushCheck(reviews.root).check(listOf(update), bare.toString())
 
         assertThat(before.issues.map { it.path to it.kind })
             .containsExactly("refs/heads/main" to "commit-without-review-record")
-        assertThat(after.issues).isEmpty()
+        assertThat(codeAndNotes(after)).isEqualTo(COVERED)
     }
 
     @Test
@@ -379,10 +379,13 @@ class PushCheckTest {
         val plain = Reviews(work.resolve("first"), "[tests]\n")
         val bare = plain.remote()
         plain.commit("code-slop.toml", "[review]\nrequired = true\n")
-        val head = plain.commit("src/app.sh", "echo two\n")
+        plain.commit("src/app.sh", "echo two\n")
+        val head = plain.commit("code-slop.toml", "[review]\nrequired = false\n")
 
         val result = check(plain, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", ZERO))
 
+        assertThat(result.issues.map { it.path to it.kind })
+            .containsExactly("refs/heads/main" to "commit-without-review-record")
         assertThat(result.messages().single()).contains(head.take(12))
     }
 
@@ -414,8 +417,9 @@ class PushCheckTest {
         reviews.record(base, head)
         val after = PushCheck(reviews.root).check(listOf(update), remote.toString())
 
-        assertThat(before.messages().single()).contains("${head.take(12)} (").doesNotContain("${base.take(12)} (")
-        assertThat(after.issues).isEmpty()
+        assertThat(before.messages().single()).contains("${head.take(12)} (", "$base..$head")
+        assertThat(codeAndNotes(after))
+            .isEqualTo(CheckResult.EXIT_CLEAN to listOf("refs/heads/feature" to "reviewed-push"))
     }
 
     @Test
@@ -432,8 +436,9 @@ class PushCheckTest {
         val update = PushCheck.Update("refs/heads/main", plain.head(), "refs/heads/main", before)
         val on = PushCheck(plain.root).check(listOf(update), bare.toString())
 
-        assertThat(off.messages()).hasSize(1)
-        assertThat(on.issues).isEmpty()
+        assertThat(off.issues.map { it.path to it.kind })
+            .containsExactly("refs/heads/main" to "commit-without-review-record")
+        assertThat(on.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 
     @Test
@@ -511,7 +516,7 @@ class PushCheckTest {
 
         val result = check(fork, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", old))
 
-        assertThat(result.issues).isEmpty()
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 
     @Test
@@ -541,6 +546,38 @@ class PushCheckTest {
     }
 
     @Test
+    fun `fails when Git cannot read the configuration of the commit of the remote, and names the commit`() {
+        val base = connect()
+        val clone =
+            reviews.partialClone(work.resolve("clone"), work.resolve("fetched")) {
+                reviews.commit("code-slop.toml", "[review]\nrequired = true\nshort-lines = 50\n")
+                git.git("push", "-q", "origin", "main")
+            }
+        val update = PushCheck.Update("refs/heads/main", base, "refs/heads/main", reviews.head())
+
+        val result = PushCheck(clone).check(listOf(update), remote.toString())
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(kinds(result.failures)).containsExactly("unreadable-configuration-file")
+        assertThat(result.failures.single()).contains(reviews.head().take(12), "git fetch")
+    }
+
+    @Test
+    fun `ignores a record whose report changed after it was written, and names the record in a note`() {
+        val base = connect()
+        val id = checkNotNull(reviews.record(base, reviews.commit("src/app.sh", "echo two\n")).id)
+        Files.writeString(reviews.root.resolve(".git/code-slop/reviews/$id/report.md"), "# Edited\n")
+
+        val result = push()
+
+        assertThat(result.issues.map { it.path to it.kind })
+            .containsExactly("refs/heads/main" to "commit-without-review-record")
+        assertThat(codeAndNotes(result))
+            .isEqualTo(CheckResult.EXIT_ISSUES to listOf(null to "invalid-review-record"))
+        assertThat(result.notes.single()).contains(RecordStore.short(id))
+    }
+
+    @Test
     fun `asks for a short review below short-lines lines since the parent of the run, and a full one from there`() {
         remote
         val big = reviews.commit("src/big.sh", "echo big\n".repeat(120))
@@ -551,8 +588,8 @@ class PushCheckTest {
         val at = reviews.commit("src/at.sh", "echo at\n".repeat(100))
         val full = push()
 
-        assertThat(short.messages().single()).contains("short review", "$big..$below")
-        assertThat(full.messages().single()).contains("full review", "$below..$at")
+        assertThat(short.messages().single().words()).containsSubsequence("short", "99", "$big..$below")
+        assertThat(full.messages().single().words()).containsSubsequence("full", "100", "$below..$at")
     }
 
     @Test
@@ -580,6 +617,7 @@ class PushCheckTest {
     }
 
     private companion object {
+        val COVERED = CheckResult.EXIT_CLEAN to listOf("refs/heads/main" to "reviewed-push")
         val ZERO = "0".repeat(40)
     }
 }

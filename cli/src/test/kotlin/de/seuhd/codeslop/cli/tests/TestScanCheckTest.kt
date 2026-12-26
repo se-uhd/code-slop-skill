@@ -1,10 +1,12 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.Commands
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -67,19 +69,23 @@ class TestScanCheckTest {
         repository.write(first, "fun a() {\n}\n")
         repository.write(Baseline.DEFAULT_PATH, "rule,file,count\nfixed-wait,$first,1\n")
 
-        assertThat(check(CheckTarget.Files(emptyList())).places()).containsExactly(Baseline.DEFAULT_PATH to null)
+        val result = check(CheckTarget.Files(emptyList()))
+
+        assertThat(result.places()).containsExactly(Baseline.DEFAULT_PATH to null)
+        assertThat(result.issues.map { it.kind }).containsExactly("stale-baseline-entry")
     }
 
     @Test
     fun `fails on a test file that it cannot read`() {
         val result = check(CheckTarget.Files(listOf(Path.of(first))))
 
-        assertThat(result.failures).hasSize(1)
+        assertThat(OutputRows.placesAndKinds(result.failures.joinToString("\n")))
+            .containsExactly(first to "unreadable-test-file")
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 
     @Test
     fun `runs under the name of its subcommand`() {
-        assertThat(TestScanCheck().name).isEqualTo("scan-tests")
+        assertThat(TestScanCheck().name).isEqualTo("scan-tests").isIn(Commands.ALL.map { it.name })
     }
 }

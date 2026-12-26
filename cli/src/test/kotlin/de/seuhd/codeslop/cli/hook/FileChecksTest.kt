@@ -168,8 +168,9 @@ class FileChecksTest {
 
         val failure = result.issues.single { it.line == null }
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(failure.path).isEmpty()
-        assertThat(failure.toString()).isEqualTo("[${failure.kind}] ${failure.message}")
+        assertThat(failure.path to failure.kind).isEqualTo("" to "invalid-setting")
+        assertThat(failure.message).startsWith("[tests] heuristics")
+        assertThat(result.failures).isEmpty()
     }
 
     @Test

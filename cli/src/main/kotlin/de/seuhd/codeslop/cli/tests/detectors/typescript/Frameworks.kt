@@ -436,6 +436,10 @@ class NodePositionalArguments :
     ),
     SupportDetector
 
+/**
+ * `production-logic-in-test`: a test that writes its own golden file, snapshot, or fixture, such as
+ * `writeFileSync("golden.json", actual)`.
+ */
 class NodeFileWrite :
     PatternDetector(
         "production-logic-in-test",

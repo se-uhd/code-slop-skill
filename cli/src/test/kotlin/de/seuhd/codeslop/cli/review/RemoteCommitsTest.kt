@@ -84,16 +84,23 @@ class RemoteCommitsTest {
     }
 
     @Test
-    fun `names the remote of a check without a default branch without the user information of its URL`() {
+    fun `names no user information of the URL where git ls-remote fails or where the remote has no default branch`() {
         val commit = reviews.head()
         val update = PushCheck.Update("refs/heads/topic", commit, "refs/heads/topic", "0".repeat(40))
-        val url = "https://oauth2:secret-token@example.org/repo.git"
+        val url = "nope://oauth2:secret-token@example.invalid/repo.git"
+        val remotes = RemoteCommits(Trees(reviews.root))
 
-        val source = RemoteCommits(Trees(reviews.root)).source(update, mapOf("refs/heads/topic" to commit), url)
+        val rows =
+            listOf(remotes.source(update, url), remotes.source(update, mapOf("refs/heads/topic" to commit), url))
+                .map { it.failure.orEmpty() }
 
-        assertThat(OutputRows.placesAndKinds(source.failure.orEmpty()))
-            .containsExactly("refs/heads/topic" to "remote-without-default-branch")
-        assertThat(source.failure).contains("https://example.org/repo.git").doesNotContain("secret-token", "oauth2")
+        assertThat(rows.flatMap(OutputRows::placesAndKinds)).containsExactly(
+            "refs/heads/topic" to "unreachable-remote",
+            "refs/heads/topic" to "remote-without-default-branch"
+        )
+        assertThat(rows).allSatisfy {
+            assertThat(it).contains("nope://example.invalid/repo.git").doesNotContain("secret-token", "oauth2")
+        }
         assertThat(listOf("git@example.org:repo.git", "/srv/repo.git").map(RemoteCommits::redacted))
             .containsExactly("git@example.org:repo.git", "/srv/repo.git")
     }
@@ -107,8 +114,12 @@ class RemoteCommitsTest {
 
         val again = remotes.source(update, work.resolve("missing.git").toString())
 
-        assertThat((sources + again).map { it.failure != null }).containsExactly(true, false, true)
-        assertThat(sources[1].commits).isEmpty()
+        assertThat(listOf(sources[0], again).flatMap { OutputRows.placesAndKinds(it.failure.orEmpty()) })
+            .containsExactly(
+                "refs/heads/topic" to "unreachable-remote",
+                "refs/heads/topic" to "unreachable-remote"
+            )
+        assertThat(sources[1]).isEqualTo(RemoteCommits.Source(emptyList()))
     }
 
     @Test

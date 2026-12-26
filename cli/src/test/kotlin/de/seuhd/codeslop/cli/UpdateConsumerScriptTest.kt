@@ -9,7 +9,7 @@ import java.nio.file.Path
 
 /**
  * `scripts/update-consumer.py <repository> <release directory>` without `--no-install`, with a stub of `java` on the
- * `PATH` that records its arguments and exits with the code that a test gives it.
+ * `PATH` that records its arguments, copies `mise.toml`, and exits with the code that a test gives it.
  */
 class UpdateConsumerScriptTest {
     @TempDir
@@ -23,6 +23,8 @@ class UpdateConsumerScriptTest {
 
     private val calls: Path get() = work.resolve("calls")
 
+    private val pinAtCall: Path get() = work.resolve("mise-at-call.toml")
+
     private fun run(javaExit: Int): Int {
         Files.createDirectories(repository)
         Files.writeString(
@@ -33,7 +35,10 @@ class UpdateConsumerScriptTest {
         Files.createDirectories(jar.parent)
         Files.writeString(jar, "the bytes of the jar")
         val java = Files.createDirectories(work.resolve("bin")).resolve("java")
-        Files.writeString(java, $$"#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CALLS\"\nexit $$javaExit\n")
+        Files.writeString(
+            java,
+            $$"#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CALLS\"\ncp \"$PIN\" \"$PIN_AT_CALL\"\nexit $$javaExit\n"
+        )
         java.toFile().setExecutable(true)
         val release = work.resolve("release").toString()
         return ProcessBuilder("python3", "-I", script.toString(), repository.toString(), release)
@@ -41,6 +46,8 @@ class UpdateConsumerScriptTest {
             .apply {
                 environment()["PATH"] = "${java.parent}:${System.getenv("PATH")}"
                 environment()["CALLS"] = calls.toString()
+                environment()["PIN"] = repository.resolve("mise.toml").toString()
+                environment()["PIN_AT_CALL"] = pinAtCall.toString()
             }.finish(TIMEOUT_SECONDS)
             .code
     }
@@ -53,6 +60,7 @@ class UpdateConsumerScriptTest {
         assertThat(Files.readAllLines(calls))
             .containsExactly("-jar", jar.toString(), "install-vendored-copy", "--root", repository.toString())
         assertThat(repository.resolve("mise.toml")).content().doesNotContain("0".repeat(SHA256_LENGTH))
+        assertThat(pinAtCall).hasSameTextualContentAs(repository.resolve("mise.toml"))
     }
 
     @Test

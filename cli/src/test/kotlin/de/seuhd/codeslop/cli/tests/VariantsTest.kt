@@ -80,26 +80,26 @@ class VariantsTest {
         val scan = Scanner(root, config, files = paths).scan(paths).let { it.errors + it.tolerated }
         val comments = CommentCheck().check(CheckRequest(root, config, CheckTarget.Files(paths.map(Path::of))))
         return scan.map { Error(it.path, it.line, it.rule) } +
-            comments.issues.map { Error(it.path, it.line ?: 0, rule(it.message)) }
+            comments.issues.map { Error(it.path, it.line ?: 0, CHECKS.getValue(it.kind)) }
     }
 
     private companion object {
         val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
         private const val KEY = """[a-z]+(?:-[a-z]+)+"""
         val MARKER = Regex("""variant (\S+) (miss )?($KEY(?:,$KEY)*)""")
-        val RULE = Regex("""\(($KEY|\[comments] [a-z-]+)(?::[^()]*)?\)\.?$""")
 
         // ADR-018 the fixtures name a check of the comment convention by its name in [comments] rules
         private val CHECKS =
             mapOf(
-                "[comments] references" to "comment-is-a-reference",
-                "[comments] max-reference-lines" to "short-reference",
-                "[comments] max-doc-lines" to "short-doc-comment",
-                "[comments] rules" to "contract-has-doc-comment",
-                "[comments] max-line-length" to "short-comment-lines"
+                "comment-that-is-not-a-reference" to "comment-is-a-reference",
+                "reference-to-missing-record" to "comment-is-a-reference",
+                "reference-to-missing-document" to "comment-is-a-reference",
+                "reference-to-missing-heading" to "comment-is-a-reference",
+                "long-reference" to "short-reference",
+                "long-doc-comment" to "short-doc-comment",
+                "contract-without-doc-comment" to "contract-has-doc-comment",
+                "long-comment-line" to "short-comment-lines"
             )
-
-        fun rule(message: String): String = checkNotNull(RULE.find(message)).groupValues[1].let { CHECKS[it] ?: it }
 
         @JvmStatic
         fun fixtures(): List<String> =

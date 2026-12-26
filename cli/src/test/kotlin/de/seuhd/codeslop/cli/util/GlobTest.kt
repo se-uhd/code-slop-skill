@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.util
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
@@ -29,10 +28,5 @@ class GlobTest {
         matches: Boolean
     ) {
         assertThat(Glob(pattern).matches(path)).isEqualTo(matches)
-    }
-
-    @Test
-    fun `prints its pattern`() {
-        assertThat(Glob("src/**/*.kt")).hasToString("src/**/*.kt")
     }
 }

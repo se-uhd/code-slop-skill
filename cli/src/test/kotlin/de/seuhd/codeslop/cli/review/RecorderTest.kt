@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.util.Git
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -38,7 +39,7 @@ class RecorderTest {
         assertThat(listOf(record.base.commit, record.head.commit)).containsExactly(base, head)
         assertThat(record.issues.map { "${it.id} ${it.state}" }).containsExactly("I1 open", "I2 open")
         assertThat(record.time).isEqualTo("2026-12-05T10:00:00Z")
-        assertThat(reviews.repository.git("rev-parse", "${RecordStore.REFS}${outcome.id}")).isEqualTo(head)
+        assertThat(reviews.repository.git("rev-parse", "refs/code-slop/reviews/${outcome.id}")).isEqualTo(head)
     }
 
     @Test
@@ -71,7 +72,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `refuses a report whose finding lacks a line, and keeps sections 6 and 8 out`() {
+    fun `refuses a report whose finding lacks the line Status, and gives the place of the finding`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         val report = work.resolve("bad.md")
@@ -80,10 +81,13 @@ class RecorderTest {
         val outcome = reviews.record(base, head, report = report.toString())
 
         assertThat(outcome.id).isNull()
+        assertThat(outcome.result.issues.map { Triple(it.path, it.line, it.kind) })
+            .containsExactly(Triple(report.toString(), 3, "incomplete-issue"))
         assertThat(
             outcome.result.issues
                 .single()
                 .message
+                .words()
         ).contains("I1", "Status")
     }
 
@@ -113,15 +117,18 @@ class RecorderTest {
         reviews.repository.write("src/app.sh", "echo one\necho two\n")
         reviews.repository.write("src/big.py", "y = 2\n".repeat(400))
 
-        val untracked = reviews.record(worktree, ReviewRange.WORKTREE, ReviewRecord.SHORT)
+        val untracked = reviews.record(worktree, "worktree", ReviewRecord.SHORT)
 
         assertThat(small.result.issues).isEmpty()
         assertThat(small.id).isEqualTo("${exempt.tree(base)}-${exempt.tree(head)}")
+        assertThat(untracked.result.issues.map { it.path to it.kind })
+            .containsExactly("--type" to "short-review-over-line-limit")
         assertThat(
             untracked.result.issues
                 .single()
                 .message
-        ).contains("401 changed lines")
+                .words()
+        ).contains("401")
     }
 
     @Test
@@ -142,7 +149,8 @@ class RecorderTest {
             both.result.issues
                 .single()
                 .message
-        ).contains("106 changed lines", "short-lines = 100")
+                .words()
+        ).containsSubsequence("106", "short-lines", "100")
     }
 
     @Test
@@ -195,7 +203,8 @@ class RecorderTest {
             over.result.issues
                 .single()
                 .message
-        ).contains("100 changed lines", "short-lines = 100", "--previous")
+                .words()
+        ).containsSubsequence("100", "short-lines", "100", "--previous")
         assertThat(again.result.issues).isEmpty()
         assertThat(stored(again.id).previous).isEqualTo(follow.id)
     }
@@ -210,15 +219,15 @@ class RecorderTest {
             .resolve("docs/build.sh")
             .toFile()
             .setExecutable(true)
-        val full = reviews.record(base, ReviewRange.WORKTREE, report = reviews.report("full", "I1 major a.bats:1 open"))
-        val ref = reviews.repository.git("rev-parse", "${RecordStore.REFS}${full.id}")
+        val full = reviews.record(base, "worktree", report = reviews.report("full", "I1 major a.bats:1 open"))
+        val ref = reviews.repository.git("rev-parse", "refs/code-slop/reviews/${full.id}")
         reviews.repository.write("tests/app.bats", (listOf("echo fixed\n") + lines.drop(1)).joinToString(""))
         val closed = reviews.report("closed", "I1 major a.bats:1 closed")
         val recorder = Recorder(reviews.root)
 
-        val after = recorder.plan(ref, ReviewRange.WORKTREE, full.id)
-        val plain = recorder.plan(ref, ReviewRange.WORKTREE)
-        val worktree = reviews.record(ref, ReviewRange.WORKTREE, ReviewRecord.FOLLOW_UP, closed, full.id)
+        val after = recorder.plan(ref, "worktree", full.id)
+        val plain = recorder.plan(ref, "worktree")
+        val worktree = reviews.record(ref, "worktree", ReviewRecord.FOLLOW_UP, closed, full.id)
         val commit = reviews.commit("src/app.sh", "echo two\n")
         val committed = reviews.record(ref, commit, ReviewRecord.FOLLOW_UP, closed, full.id)
 
@@ -261,10 +270,10 @@ class RecorderTest {
         reviews.repository.git("add", "src/staged.sh")
         reviews.repository.write(".env", "TOKEN=1\n")
 
-        val outcome = reviews.record(base, ReviewRange.WORKTREE)
+        val outcome = reviews.record(base, "worktree")
 
         val record = stored(outcome.id)
-        val ref = reviews.repository.git("rev-parse", "${RecordStore.REFS}${outcome.id}")
+        val ref = reviews.repository.git("rev-parse", "refs/code-slop/reviews/${outcome.id}")
         assertThat(record.worktree).isTrue()
         assertThat(record.untracked.keys).containsExactly("src/new.sh")
         assertThat(reviews.tree(ref)).isEqualTo(record.head.tree).isNotEqualTo(reviews.tree(base))
@@ -273,7 +282,7 @@ class RecorderTest {
     }
 
     @Test
-    fun `leaves out a record whose file or report changed after it was written`() {
+    fun `leaves out a record whose report changed after it was written`() {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val id = reviews.record("$head^", head).id!!
         val folder = Git.commonDir(reviews.root)!!.resolve("code-slop/reviews/$id")

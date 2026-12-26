@@ -35,7 +35,7 @@ class CheckResultTest {
         assertThat(Issue("commit 1234567", null, "x").toString()).isEqualTo("commit 1234567: x")
         assertThat(Issue("a.md", 3, "x", kind = "long-file").toString().split(' '))
             .containsExactly("a.md:3:", "[long-file]", "x")
-        assertThat(Issue("", null, "x", kind = "advice").kind).isEqualTo("advice")
+        assertThat(Issue("", null, "x", kind = "advice").toString()).isEqualTo("[advice] x")
         assertThat(row("advice", "x")).isEqualTo("[advice] x")
     }
 

@@ -20,11 +20,15 @@ class FinishTest {
         val pids = work.resolve("pids")
         val shell = ProcessBuilder("sh", "-c", $$"echo $$ > \"$PIDS\"; sleep 600 & echo $! >> \"$PIDS\"; wait")
         shell.environment()["PIDS"] = pids.toString()
+        val started = { if (Files.exists(pids)) Files.readAllLines(pids) else emptyList() }
 
-        assertThatThrownBy { shell.finish(1) }.isInstanceOf(IllegalStateException::class.java)
+        val running = shell.begin()
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT)
+        while (started().size < 2 && System.nanoTime() < end) Thread.onSpinWait()
+        assertThatThrownBy { running.finish(1) }.isInstanceOf(IllegalStateException::class.java)
 
         val alive =
-            Files.readAllLines(pids).map { pid ->
+            started().map { pid ->
                 ProcessHandle.of(pid.toLong()).map { it.onExit().get(TIMEOUT, TimeUnit.SECONDS).isAlive }.orElse(false)
             }
         assertThat(alive).containsExactly(false, false)

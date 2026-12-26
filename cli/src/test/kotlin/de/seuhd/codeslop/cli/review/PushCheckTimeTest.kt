@@ -52,7 +52,7 @@ class PushCheckTimeTest {
         assertThat(refused.issues.map { it.path to it.kind }).containsExactly(REF to "commit-without-review-record")
         assertThat(refused.issues.single().message).contains("$base..${commits.last()}")
         assertThat(record.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(commits.last())}")
-        assertThat(passed.issues).isEmpty()
+        assertThat(passed.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(places(passed.notes)).containsExactly(REF to "reviewed-push")
         assertThat(listOf(refusedProcesses, passedProcesses)).allSatisfy {
             assertThat(it).hasSizeLessThanOrEqualTo(GIT_PROCESSES)
@@ -74,10 +74,10 @@ class PushCheckTimeTest {
         val [checked, rangeProcesses] = withProcessStarts { PushCheck(reviews.root).range(range) }
         val [pushed, pushedProcesses] = push(commits.last(), base, url)
 
-        assertThat(checked.issues).isEmpty()
+        assertThat(listOf(checked, pushed).map { it.exitCode }).containsOnly(CheckResult.EXIT_CLEAN)
         assertThat(places(checked.notes)).containsExactly(range to "reviewed-push")
         assertThat(checked.notes.single()).contains(RecordStore.short(checkNotNull(next.id)), "(full)")
-        assertThat(pushed.issues).isEmpty()
+        assertThat(places(pushed.notes)).containsExactly(REF to "reviewed-push")
         assertThat(listOf(rangeProcesses, pushedProcesses)).allSatisfy {
             assertThat(it).hasSizeLessThanOrEqualTo(GIT_PROCESSES)
         }

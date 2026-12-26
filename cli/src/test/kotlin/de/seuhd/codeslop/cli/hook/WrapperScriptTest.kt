@@ -99,7 +99,7 @@ class WrapperScriptTest {
 
     @Test
     fun `a jar whose checksum no tool on the PATH computes gets a note instead of a run and exit code 2`() {
-        java(exitCode = 2)
+        java(exitCode = 0)
         val tools = tools(WRAPPER_SCRIPT_TOOLS)
 
         val local = run(sha256(jar), path = tools)
@@ -107,7 +107,7 @@ class WrapperScriptTest {
 
         assertThat(local.first).isEqualTo(2)
         assertThat(local.second).startsWith("code-slop:").doesNotContain("-jar")
-        assertThat(ci.first).isEqualTo(2)
+        assertThat(ci).isEqualTo(local)
     }
 
     @Test
@@ -138,7 +138,7 @@ class WrapperScriptTest {
         assertThat(output)
             .startsWith("code-slop:")
             .contains(folder.toString(), "jar there")
-            .doesNotContain("CODE_SLOP_JAR to", "gradle :cli:shadowJar", "-jar")
+            .doesNotContain("CODE_SLOP_JAR to", "-jar")
     }
 
     @Test
@@ -274,7 +274,17 @@ class WrapperScriptTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = [".mise.toml", ".config/mise.toml", "mise/config.toml", "table"])
+    @ValueSource(
+        strings = [
+            "mise.toml",
+            ".mise.toml",
+            "mise/config.toml",
+            ".mise/config.toml",
+            ".config/mise.toml",
+            ".config/mise/config.toml",
+            "table"
+        ]
+    )
     fun `finds the pin in each configuration file of mise, also as a table of its own`(spelling: String) {
         java(exitCode = 0)
         val checksum = sha256(jar)

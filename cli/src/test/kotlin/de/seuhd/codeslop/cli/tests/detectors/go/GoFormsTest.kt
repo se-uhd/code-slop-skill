@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms that the second adversarial review of the Go detectors found. */
+/** The less common syntactic forms that the Go detectors find, such as a sleep after a dot import. */
 class GoFormsTest {
     @TempDir
     lateinit var root: Path

@@ -68,7 +68,8 @@ class LoadsTest {
                 "vendor/bats-assert/load.bash",
                 "tests/dynamic.bash",
                 "tests/other.bash",
-                "helper.bash"
+                "helper.bash",
+                "outside.bash"
             )
 
         assertThat(loaded("tests/deploy.bats", text, paths)).containsExactly(
@@ -116,9 +117,10 @@ class LoadsTest {
     fun `reads the path of source as the shell file spells it, with its quotes`() {
         val quoted = ShellLanguage.sourcePattern(shellWord($$"\"$BATS_TEST_DIRNAME\"/lib.sh"), "tests/mac", "tests/mac")
         val library = ShellLanguage.sourcePattern(shellWord($$"\"$ROOT/lib\""), "tests", "tests", "/report.jq")
+        val paths = listOf("tests/mac/lib.sh", "tests/linux/lib.sh", "lib/report.jq", "other/report.jq")
 
-        assertThat(quoted?.matches("tests/mac/lib.sh")).isTrue()
-        assertThat(library?.matches("lib/report.jq")).isTrue()
+        assertThat(paths.filter { quoted?.matches(it) == true }).containsExactly("tests/mac/lib.sh")
+        assertThat(paths.filter { library?.matches(it) == true }).containsExactly("lib/report.jq")
     }
 
     @Test
@@ -327,16 +329,20 @@ class LoadsTest {
     fun `matches a path with many adjacent or separated expansions in linear time`() {
         val adjacent = (1..ADJACENT).joinToString("") { $$"$V$$it" }
         val separated = (1..ADJACENT).joinToString("-") { $$"$V$$it" }
-        val long = "lib/${"a".repeat(LONG_NAME)}.bash"
-        val dashed = "lib/${"a-".repeat(LONG_NAME)}b.bash"
+        val long = "lib/${"a".repeat(LONG_NAME)}"
+        val dashed = "lib/${"a-".repeat(LONG_NAME)}b"
 
         val [found, work] =
             withCpuTime {
-                loaded("tests/a.bats", $$"source \"$ROOT/lib/$${adjacent}.sh\"\n", listOf(long)) +
-                    loaded("tests/a.bats", $$"source \"$ROOT/lib/$${separated}.sh\"\n", listOf(dashed))
+                loaded("tests/a.bats", $$"source \"$ROOT/lib/$${adjacent}.sh\"\n", listOf("$long.bash", "$long.sh")) +
+                    loaded(
+                        "tests/a.bats",
+                        $$"source \"$ROOT/lib/$${separated}.sh\"\n",
+                        listOf("$dashed.bash", "$dashed.sh")
+                    )
             }
 
-        assertThat(found).isEmpty()
+        assertThat(found).containsExactly("$long.sh", "$dashed.sh")
         assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
     }
 
@@ -361,7 +367,7 @@ class LoadsTest {
 
     @Test
     fun `joins a path over a backslash at the end of a line and drops each slash after the directory of the test`() {
-        val paths = listOf("tests/helper.bash", "lib.sh", "opt/helper.bash")
+        val paths = listOf("tests/helper.bash", "lib.sh", "opt/helper.bash", "tests/opt/helper.bash")
 
         assertThat(loaded("tests/a.bats", "load hel\\\nper\n", paths)).containsExactly("tests/helper.bash")
         assertThat(loaded("tests/a.bats", $$"source \"$BATS_TEST_DIRNAME\"/\\\n../lib.sh\n", paths))
@@ -451,7 +457,8 @@ class LoadsTest {
 
     @Test
     fun `resolves load from the directory of the sourcing file, with an expansion as any name`() {
-        val paths = listOf("tests/helpers/asserts.bash", "tests/asserts.bash", "tests/helpers/x.bash", "abs/x.bash")
+        val absolute = listOf("abs/x.bash", "tests/abs/x.bash")
+        val paths = listOf("tests/helpers/asserts.bash", "tests/asserts.bash", "tests/helpers/x.bash") + absolute
         val helper = $$"load \"${BASH_SOURCE%/*}/asserts\"\nload \"helpers/$1\"\nload /abs/x\n"
 
         assertThat(loaded("tests/helpers/common.bash", helper, paths, test = "tests/a.bats"))
@@ -471,7 +478,8 @@ class LoadsTest {
     fun `does not load a file for a load of an absolute path, of the directory of the test, or out of the root`(
         line: String
     ) {
-        val paths = listOf("tests/helper.bash", "lib/common.sh", "load.bash", "outside.bash")
+        val wrong = listOf("tests/usr/lib/bats-support/load.bash", "tests.bash", "outside.bash")
+        val paths = listOf("tests/helper.bash", "lib/common.sh", "load.bash") + wrong
 
         assertThat(loaded("tests/a.bats", "$line\n", paths)).isEmpty()
     }

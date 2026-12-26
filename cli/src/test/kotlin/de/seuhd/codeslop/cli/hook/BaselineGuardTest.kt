@@ -2,11 +2,11 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.finish
 import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.tests.BaselineCommands
-import de.seuhd.codeslop.cli.tests.Loosening
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -132,12 +132,13 @@ class BaselineGuardTest {
         val result = edit("code-slop.toml")
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(result.issues.map { it.path to it.kind }).containsOnly("code-slop.toml" to Loosening.LOOSENED)
+        assertThat(result.issues.map { it.path to it.kind }).containsOnly("code-slop.toml" to "loosened-configuration")
         assertThat(result.issues.map { it.message.words() }).satisfiesExactly(
             { assertThat(it).containsSequence("off", "neverfail-test") },
             { assertThat(it).containsSequence("[suppressions]", "after") }
         )
-        assertThat(result.notes.joinToString()).contains("stricter", "-- code-slop.toml")
+        assertThat(OutputRows.placesAndKinds(result.notes.joinToString("\n"))).containsExactly(null to "advice")
+        assertThat(result.notes.single()).contains("-- code-slop.toml")
     }
 
     @Test

@@ -9,12 +9,16 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 
 class LineCommentTest {
-    private val rule = LineComment(Config.empty)
-
     @TempDir
     private lateinit var repository: Path
 
-    private fun findings(code: String): List<String> = rule.lintSourceIn(repository, code, "010", "017")
+    private fun linesAndAdrs(
+        code: String,
+        rule: LineComment = LineComment(Config.empty)
+    ): List<Pair<Int, String>> =
+        rule.lintSourceIn(repository, code, "010", "017").map { finding ->
+            finding.entity.location.source.line to ADR.findAll(finding.message).joinToString { it.value }
+        }
 
     @Test
     fun `LineComment accepts a reference with a text to an ADR and an external constraint of up to three lines`() {
@@ -23,7 +27,7 @@ class LineCommentTest {
                 "val both = 2\n\n// External: https://example.org/issue The library fails\n// for an empty list, " +
                 "which the caller\n// cannot rule out.\nval list = listOf(1)"
 
-        assertEquals(emptyList<String>(), findings(code))
+        assertEquals(emptyList<Pair<Int, String>>(), linesAndAdrs(code))
     }
 
     @Test
@@ -32,14 +36,17 @@ class LineCommentTest {
             "// ADR-010\nval a = 1\n\n// ADR-010, ADR-017\nval b = 2\n\n// ADR-011 a text\nval c = 3\n\n" +
                 "// ADR-010 a text, ADR-999 another\nval d = 4\n\n// ADR-0101 four digits\nval e = 5"
 
-        assertEquals(listOf(FORMAT, FORMAT, UNKNOWN, UNKNOWN, UNKNOWN), findings(code).map { it.take(PREFIX) })
+        assertEquals(
+            listOf(1 to NO_ADR, 4 to NO_ADR, 7 to "ADR-011", 10 to "ADR-999", 13 to "ADR-0101"),
+            linesAndAdrs(code)
+        )
     }
 
     @Test
     fun `LineComment reports other line comments and block comments`() {
         val code = "// Sets the limit.\nval limit = 70\n\n/* A block. */\nval other = 1\n\nval x = 1 // why"
 
-        assertEquals(3, findings(code).size)
+        assertEquals(listOf(1 to NO_ADR, 4 to NO_ADR, 7 to NO_ADR), linesAndAdrs(code))
     }
 
     @Test
@@ -48,7 +55,17 @@ class LineCommentTest {
             "// External: https://example.org a\n// b\n// c\n// d\nval x = 1\n\n// ADR-010 the limit\n// The limit." +
                 "\nval y = 2"
 
-        assertEquals(2, findings(code).size)
+        assertEquals(listOf(1 to NO_ADR, 7 to NO_ADR), linesAndAdrs(code))
+    }
+
+    @Test
+    fun `LineComment reads the line limit for constraints and suppression comments from the configuration`() {
+        val strict = LineComment(RuleConfig(mapOf("maxLines" to 1)))
+        val code =
+            "// External: https://example.org a\nval a = 1\n\n// External: https://example.org a\n// b\nval b = 2\n\n" +
+                "// ADR-010 code-slop: allow fixed-sleep the server\n// answers late\nval c = 3"
+
+        assertEquals(listOf(4 to NO_ADR, 8 to NO_ADR), linesAndAdrs(code, strict))
     }
 
     @Test
@@ -58,7 +75,7 @@ class LineCommentTest {
                 "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
                 "/* A block comment. code-slop: follows */\nval c = 3"
 
-        assertEquals(listOf(FORMAT, FORMAT, FORMAT), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR, 4 to NO_ADR, 8 to NO_ADR), linesAndAdrs(code))
     }
 
     @Test
@@ -67,7 +84,7 @@ class LineCommentTest {
             "// ADR-010 code-slop: allow boundary-from-production-constant the constant is the requirement\n" +
                 "val b = 2"
 
-        assertEquals(emptyList<String>(), findings(code))
+        assertEquals(emptyList<Pair<Int, String>>(), linesAndAdrs(code))
     }
 
     @Test
@@ -77,7 +94,7 @@ class LineCommentTest {
                 "val b = 2\n\n// ADR-010 code-slop: allow-file fixed-sleep the server\n// answers late\n" +
                 "// on purpose\nval c = 3"
 
-        assertEquals(emptyList<String>(), findings(code))
+        assertEquals(emptyList<Pair<Int, String>>(), linesAndAdrs(code))
     }
 
     @Test
@@ -86,7 +103,7 @@ class LineCommentTest {
             "// ADR-010 code-slop: allow fixed-sleep the server\n// answers\n// late\n// on purpose\nval a = 1\n\n" +
                 "// ADR-010 the server\n// answers\n// late\n// on purpose\nval b = 2"
 
-        assertEquals(listOf(FORMAT, FORMAT), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR, 7 to NO_ADR), linesAndAdrs(code))
     }
 
     @Test
@@ -95,33 +112,33 @@ class LineCommentTest {
             "// ADR-010 the limit\n// The limit.\nval a = 1\n\n" +
                 "// ADR-099 code-slop: allow fixed-sleep the server\n// answers late\nval b = 2"
 
-        assertEquals(listOf(FORMAT, UNKNOWN), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR, 5 to "ADR-099"), linesAndAdrs(code))
     }
 
     @Test
     fun `LineComment reports an external constraint that a block comment continues`() {
         val code = "// External: https://example.org/issue The library fails\n/* for an empty list. */\nval list = 1"
 
-        assertEquals(listOf(FORMAT), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR), linesAndAdrs(code))
     }
 
     @Test
     fun `LineComment accepts a reference whose text is one word or starts with a number`() {
         val code = "// ADR-010 limits\nval a = 1\n\n// ADR-010 2 checks\nval b = 2"
 
-        assertEquals(emptyList<String>(), findings(code))
+        assertEquals(emptyList<Pair<Int, String>>(), linesAndAdrs(code))
     }
 
     @Test
     fun `LineComment reports a reference whose text has no word`() {
-        assertEquals(listOf(FORMAT), findings("// ADR-010 -\nval a = 1").map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR), linesAndAdrs("// ADR-010 -\nval a = 1"))
     }
 
     @Test
     fun `LineComment reports an external constraint in a block comment`() {
         val code = "/* External: https://example.org/issue The library fails for an empty list. */\nval list = 1"
 
-        assertEquals(listOf(FORMAT), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to NO_ADR), linesAndAdrs(code))
     }
 
     @Test
@@ -132,7 +149,7 @@ class LineCommentTest {
 
         val code = "// ADR-011 the diagram\nval a = 1\n\n// ADR-012 the record\nval b = 2"
 
-        assertEquals(listOf(UNKNOWN, UNKNOWN), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(1 to "ADR-011", 4 to "ADR-012"), linesAndAdrs(code))
     }
 
     @Test
@@ -144,7 +161,7 @@ class LineCommentTest {
             "// ADR-0001 the record\nval a = 1\n\n// ADR-001 the same record\nval b = 2\n\n" +
                 "// ADR-0002 the next\nval c = 3"
 
-        assertEquals(listOf(UNKNOWN), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(7 to "ADR-0002"), linesAndAdrs(code))
     }
 
     @Test
@@ -158,21 +175,18 @@ class LineCommentTest {
 
         val code = "// ADR-021 the decision\nval a = 1\n\n// ADR-010 the limit\nval b = 2"
 
-        assertEquals(listOf(UNKNOWN), configured.lintSourceIn(repository, code, "010").map { it.take(PREFIX) })
+        assertEquals(listOf(4 to "ADR-010"), linesAndAdrs(code, configured))
     }
 
     @Test
     fun `LineComment reports every reference to an ADR when no folder of ADRs exists`() {
         val configured = LineComment(RuleConfig(mapOf("adrDirectory" to "missing")))
 
-        val findings = configured.lintSourceIn(repository, "// ADR-010 the limit\nval a = 1", "010")
-
-        assertEquals(listOf(UNKNOWN), findings.map { it.take(PREFIX) })
+        assertEquals(listOf(1 to "ADR-010"), linesAndAdrs("// ADR-010 the limit\nval a = 1", configured))
     }
 
     private companion object {
-        const val PREFIX = 12
-        val FORMAT = "Delete the comment.".take(PREFIX)
-        val UNKNOWN = "The reference names".take(PREFIX)
+        const val NO_ADR = ""
+        val ADR = Regex("""ADR-\d+""")
     }
 }

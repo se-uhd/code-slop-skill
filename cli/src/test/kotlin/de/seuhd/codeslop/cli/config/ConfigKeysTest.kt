@@ -75,6 +75,7 @@ class ConfigKeysTest {
         val source = "config/code-slop.toml"
 
         val problems = ConfigKeys.problems(values, source)
+        val problem = ConfigKeys.problems(values, table = "review").single()
 
         assertThat(problems).hasSize(3).allSatisfy { assertThat(it).startsWith(source) }
         assertThat(problems.map { valuesIn(it, "vendor", "[review]", "witnessed", "2", "[tests]", "exclude", "x") })
@@ -83,8 +84,8 @@ class ConfigKeysTest {
                 listOf("[review]", "witnessed"),
                 listOf("2", "[tests]", "exclude", "x")
             )
-        assertThat(ConfigKeys.problems(values, table = "review").map { it.substringBefore(" has") })
-            .containsExactly("[review]")
+        assertThat(problem).startsWith("[review] ")
+        assertThat(valuesIn(problem, "[review]", "witnessed")).containsExactly("[review]", "witnessed")
     }
 
     private companion object {

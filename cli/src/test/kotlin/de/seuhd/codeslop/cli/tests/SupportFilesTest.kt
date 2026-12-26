@@ -102,10 +102,9 @@ class SupportFilesTest {
 
     @Test
     fun `leaves out a loaded file that an entry of exclude names, and still counts the checks of its functions`() {
-        val helper =
-            $$"assert_output() {\n  local expected=$(printf '%s' \"$1\")\n  [ \"$output\" = \"$expected\" ]\n}\n"
+        val helper = LOST_CHECK + $$"has_output() {\n  [ \"$output\" = \"$1\" ]\n}\n"
         val test =
-            "setup() {\n  load 'test_helper/bats-assert/load'\n}\n@test \"x\" {\n  run echo hi\n  assert_output hi\n}\n"
+            "setup() {\n  load 'test_helper/bats-assert/load'\n}\n@test \"x\" {\n  run echo hi\n  has_output hi\n}\n"
         val root =
             Repository(work)
                 .apply {
@@ -114,9 +113,12 @@ class SupportFilesTest {
                 }.root
         val exclude = "[tests]\nexclude = [{ path = \"test/test_helper/**\", reason = \"a copy of bats-assert\" }]\n"
 
-        val result = Scanner(root, Config(Toml.parse(exclude))).scan(null)
+        val read = Scanner(root, Config.EMPTY).scan(null)
+        val excluded = Scanner(root, Config(Toml.parse(exclude))).scan(null)
 
-        assertThat(result.errors).isEmpty()
+        assertThat(read.errors.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("test/test_helper/bats-assert/load.bash:2 neverfail-test")
+        assertThat(excluded.errors).isEmpty()
     }
 
     @Test
@@ -158,7 +160,12 @@ class SupportFilesTest {
 
     @ParameterizedTest
     @ValueSource(
-        strings = ["skills-dir = [\".claude/skills\"]", "plugin-dir = \"/opt/code-slop\"", "plugin-dir = \"\""]
+        strings = [
+            "skills-dir = [\".claude/skills\"]",
+            "plugin-dir = \"/opt/code-slop\"",
+            "plugin-dir = \"\"",
+            "plugin-dir = \".claude/code-slop\""
+        ]
     )
     fun `reads every loaded file with a table install that install refuses, and does not take a file as a copy`(
         entry: String
@@ -305,7 +312,10 @@ class SupportFilesTest {
         val exclude = "[tests]\nexclude = [{ path = \"tests/nas-acme/**\", reason = \"the stubs of acme\" }]\n"
         val excluded = Config(Toml.parse(exclude))
 
-        assertThat(Scanner(root, InstallLayout.config()).scan(listOf("tests/nas-acme/iptables")).candidates).hasSize(1)
+        val named = Scanner(root, InstallLayout.config()).scan(listOf("tests/nas-acme/iptables")).candidates
+
+        assertThat(named.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("tests/nas-acme/iptables:2 fragile-test")
         assertThat(Scanner(root, excluded).scan(null).candidates).isEmpty()
     }
 

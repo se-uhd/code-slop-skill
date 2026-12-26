@@ -22,13 +22,11 @@ class MutationPackagesTest {
         }
 
     @Test
-    fun `the command line does not import a mutation adapter, and no mutation package imports the command line`() {
-        val mutation =
-            Files.walk(sources.resolve("mutation")).use { paths ->
-                paths.filter { it.toString().endsWith(".kt") }.toList()
-            }
+    fun `no code outside the mutation packages imports an adapter, and no mutation package imports the command line`() {
+        val files = Files.walk(sources).use { paths -> paths.filter { it.toString().endsWith(".kt") }.toList() }
+        val [mutation, others] = files.partition { it.startsWith(sources.resolve("mutation")) }
 
-        assertThat(imports(sources.resolve("Main.kt"), ADAPTER)).isEmpty()
+        assertThat(others).isNotEmpty().allSatisfy { assertThat(imports(it, ADAPTER)).isEmpty() }
         assertThat(mutation).isNotEmpty().allSatisfy { assertThat(imports(it, COMMAND_LINE)).isEmpty() }
     }
 

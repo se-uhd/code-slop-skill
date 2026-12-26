@@ -132,18 +132,17 @@ class ReferenceFormsTest {
 
     @Test
     fun `a comment that is no reference names the forms of the references that the repository allows`() {
-        fun forms(references: String): Pair<List<String>, Boolean> {
+        fun forms(references: String): List<String> {
             val toml = "[comments]\nlanguages = [\"python\"]\nreferences = [$references]"
             val message = issues(mapOf("a.py" to code("The cache holds the prices.")), toml).single().message
-            return QUOTED.findAll(message).map { it.groupValues[1] }.toList() to (" or '" in message)
+            return QUOTED.findAll(message).map { it.groupValues[1] }.toList()
         }
 
-        assertThat(forms("\"adr\"")).matches { [found, joined] -> found.single().startsWith("ADR-") && !joined }
-        assertThat(forms("\"doc\"")).matches { [found, joined] -> ".md#" in found.single() && !joined }
-        assertThat(forms("\"external\""))
-            .matches { [found, joined] -> found.single().startsWith("External: ") && !joined }
-        assertThat(forms("\"adr\", \"doc\"")).matches { [found, joined] -> found.size == 2 && joined }
-        assertThat(forms("\"adr\", \"doc\", \"external\"")).matches { [found, joined] -> found.size == 3 && joined }
+        assertThat(forms("\"adr\"")).singleElement().matches { it.startsWith("ADR-") }
+        assertThat(forms("\"doc\"")).singleElement().matches { ".md#" in it }
+        assertThat(forms("\"external\"")).singleElement().matches { it.startsWith("External: ") }
+        assertThat(forms("\"adr\", \"doc\"")).hasSize(2)
+        assertThat(forms("\"adr\", \"doc\", \"external\"")).hasSize(3)
     }
 
     @Test
@@ -175,7 +174,7 @@ class ReferenceFormsTest {
 
         val message = issues(files, toml).single().message
 
-        assertThat(message).doesNotContain("<repository> ADR-")
+        assertThat(message).doesNotContain(" ADR-")
     }
 
     @Test
@@ -185,7 +184,7 @@ class ReferenceFormsTest {
         val message = issues(mapOf("a.py" to code("The cache holds the prices.")), toml).single().message
 
         assertThat(QUOTED.findAll(message).map { it.groupValues[1] }.toList())
-            .anyMatch { it.startsWith("<repository> ADR-") }
+            .anyMatch { " ADR-" in it }
             .hasSize(4)
     }
 

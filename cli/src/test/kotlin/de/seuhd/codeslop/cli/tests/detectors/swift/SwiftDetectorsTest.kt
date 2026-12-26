@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.swift
 
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
+import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -133,7 +134,11 @@ class SwiftDetectorsTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.done.fulfill() }
             """.trimIndent()
 
-        assertThat(lines(XctestSleep(), text)).containsExactly(1, 2, 3)
-        assertThat(lines(XctestDelayedAction(), text)).containsExactly(4, 5, 6, 10, 14)
+        val scan = RepositoryScan(root)
+        val path = "Tests/CartTests.swift"
+
+        assertThat(scan.errors("fixed-wait", path, "import XCTest\n$text").map { it - 1 }).containsExactly(1, 2, 3)
+        assertThat(scan.candidates("fixed-wait", path, "import XCTest\n$text").map { it - 1 })
+            .containsExactly(4, 5, 6, 10, 14)
     }
 }

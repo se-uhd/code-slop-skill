@@ -252,6 +252,18 @@ class ReviewCommandsTest {
     }
 
     @Test
+    fun `check-push exits with 2 on a range whose base is no commit, and names the range on stderr`() {
+        val range = "${"0".repeat(40)}..${reviews.head()}"
+
+        val checked = run("check-push", range)
+
+        assertThat(checked.first).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(checked.second).isEmpty()
+        assertThat(OutputRows.placesAndKinds(checked.third)).containsExactly(null to "invalid-commit-range")
+        assertThat(checked.third).contains(range)
+    }
+
+    @Test
     fun `show-review-plan plans a follow-up or a full review after the record of --previous, and needs that record`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
@@ -289,25 +301,21 @@ class ReviewCommandsTest {
     @Test
     fun `runs the jar that the commit of the remote pins, and fails when that jar is missing`() {
         val bare = reviews.remote()
-        val data = work.resolve("mise")
         val head = pin(sha256(installed()))
         reviews.repository.git("push", "-q", "origin", "main")
         val next = reviews.commit("src/app.sh", "echo two\n")
         val line = "refs/heads/main $next refs/heads/main $head\n"
+        val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
 
-        val delegated =
-            run(
-                "check-push",
-                "origin",
-                bare.toString(),
-                input = line,
-                env =
-                    mapOf("MISE_DATA_DIR" to data.toString())
-            )
+        val refused = run("check-push", "origin", bare.toString(), input = line, env = env)
         val missing = run("check-push", "origin", bare.toString(), input = line)
+        reviews.record(head, next)
+        val passed = run("check-push", "origin", bare.toString(), input = line, env = env)
 
-        assertThat(delegated.first).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(delegated.third.lines().first()).startsWith("[delegated-check] ")
+        assertThat(refused.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(passed.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(listOf(refused, passed).map { OutputRows.kinds(it.third) })
+            .containsOnly(listOf("delegated-check"))
         assertThat(missing.first).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.kinds(missing.third)).containsExactly("missing-pinned-jar")
         assertThat(missing.third).contains("2027-01")
@@ -320,14 +328,15 @@ class ReviewCommandsTest {
         reviews.repository.git("push", "-q", "origin", "main")
         pin("1".repeat(64), "2026-12_rev3")
         val next = reviews.commit("src/app.sh", "echo two\n")
+        reviews.record(old, next)
         val line = "refs/heads/main $next refs/heads/main $old\n"
         val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
 
         val push = run("check-push", "origin", bare.toString(), input = line, env = env)
 
-        assertThat(push.first).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(push.second).isEmpty()
-        assertThat(push.third).contains("jar")
+        assertThat(OutputRows.kinds(push.third)).containsExactly("delegated-check")
     }
 
     @Test

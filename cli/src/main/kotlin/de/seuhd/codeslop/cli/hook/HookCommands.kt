@@ -116,7 +116,7 @@ object HookCommands {
     private const val BLOCKING_ISSUES = "blocking-issues"
     private const val REMAINING_ISSUES = "remaining-issues"
     private const val SESSION = "--session"
-    internal const val NOT_A_SUBSET =
+    private const val NOT_A_SUBSET =
         "and check-changed-files does not block again, because they are not a strict subset of the findings of its " +
             "last block"
 }

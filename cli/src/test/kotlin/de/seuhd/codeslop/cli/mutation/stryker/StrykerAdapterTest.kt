@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.mutation.stryker
 import de.seuhd.codeslop.cli.mutation.Mutant
 import de.seuhd.codeslop.cli.mutation.MutantStatus
 import de.seuhd.codeslop.cli.mutation.MutationReport
+import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.support.OutputRows
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -76,6 +78,14 @@ class StrykerAdapterTest {
             )
 
         assertThat(report.tests).containsExactly("x", "y", "z")
+    }
+
+    @Test
+    fun `the summary of a report without test files does not list the tests that pass with every mutant`() {
+        val report = parse(file("""{"status":"Killed","killedBy":["x"],"coveredBy":["x","y"]}"""))
+
+        assertThat(OutputRows.kinds(Summary.of(report).format()))
+            .containsExactly("mutant-count", "mutation-score", "unknown-mutant-killing-tests")
     }
 
     @Test

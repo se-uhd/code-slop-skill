@@ -7,7 +7,9 @@ import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.support.HANG_SECONDS
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.support.withCpuTime
+import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
@@ -59,9 +61,10 @@ class ScannerTest {
         val one = Scanner(repository.root, Config.EMPTY, languages = listOf(KotlinLanguage())).scan(null).notes
         val none = Scanner(repository.root, Config.EMPTY, languages = listOf(CommentLanguages.YAML)).scan(null).notes
 
-        assertThat(one.single()).contains("in Kotlin.").doesNotContain(", and")
-        assertThat(OutputRows.kinds(none.joinToString("\n"))).containsExactly("no-test-file")
-        assertThat(none.single()).doesNotContain("reads tests in")
+        assertThat(OutputRows.kinds((one + none).joinToString("\n"))).containsExactly("no-test-file", "no-test-file")
+        assertThat(valuesIn(one.single(), "Kotlin", "[tests] include")).containsExactly("Kotlin", "[tests] include")
+        assertThat(one.single()).doesNotContain(", and Kotlin")
+        assertThat(valuesIn(none.single(), "Kotlin", "[tests] include")).isEmpty()
     }
 
     @Test
@@ -456,8 +459,12 @@ class ScannerTest {
             )
         val scanner = Scanner(repository.root, Config.EMPTY)
 
-        assertThat(scanner.scan(listOf(path), baseline).baselineIssues).isEmpty()
-        assertThat(scanner.scan(null, baseline).baselineIssues).hasSize(1)
+        val named = scanner.scan(listOf(path), baseline).baselineIssues
+        val full = scanner.scan(null, baseline).baselineIssues
+
+        assertThat(named).isEmpty()
+        assertThat(full.map { it.path to it.kind }).containsExactly("code-slop-baseline.csv" to "stale-baseline-entry")
+        assertThat(full.single().message.words()).contains("1", "fixed-wait", path, "0")
     }
 
     @Test
@@ -486,7 +493,7 @@ class ScannerTest {
         val result = Scanner(repository.root, Config.EMPTY).scan(listOf(path))
 
         assertThat(OutputRows.placesAndKinds(result.failures.joinToString("\n")))
-            .containsExactly(path to Scanner.UNREADABLE)
+            .containsExactly(path to "unreadable-test-file")
     }
 
     @Test
@@ -507,7 +514,7 @@ class ScannerTest {
         assertThat(OutputRows.placesAndKinds(full.notes.joinToString("\n"))).contains(link to "skipped-symbolic-link")
         assertThat(named.errors).isEmpty()
         assertThat(OutputRows.placesAndKinds(named.failures.joinToString("\n")))
-            .containsExactly(deleted to Scanner.UNREADABLE)
+            .containsExactly(deleted to "unreadable-test-file")
         assertThat(OutputRows.placesAndKinds(named.notes.joinToString("\n"))).contains(link to "skipped-symbolic-link")
     }
 

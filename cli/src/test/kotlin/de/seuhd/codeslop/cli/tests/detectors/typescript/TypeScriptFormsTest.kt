@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms from the second adversarial review that the TypeScript detectors find, each next to a form that passes. */
+/** The less common syntactic forms that the TypeScript detectors find, such as a skip by an option. */
 class TypeScriptFormsTest {
     @TempDir
     lateinit var root: Path

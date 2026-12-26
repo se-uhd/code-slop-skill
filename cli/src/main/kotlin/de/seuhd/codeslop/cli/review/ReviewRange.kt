@@ -43,9 +43,9 @@ class ReviewRange(
     val target: String? = snapshot?.reviewed ?: last
 
     companion object {
-        /** The value of `--head` for a review of the working tree, and of `--base` for a review from the empty tree. */
-        const val WORKTREE = "worktree"
+        /** The value of `--base` for a review from the empty tree. */
         const val EMPTY = "empty"
+        private const val WORKTREE = "worktree"
         private const val MESSAGE = "code-slop: the reviewed working tree"
     }
 }

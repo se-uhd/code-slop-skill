@@ -12,9 +12,8 @@ import java.nio.file.Path
 import java.time.Duration
 
 /**
- * Edge cases of the test level rules. A level comes from a name, a tag, a folder, or the KDoc, and a value comes from a
- * response, a client of the production code, a store, a port, or a property. A wait and a setup precondition check
- * nothing.
+ * Edge cases of the test level rules. A value comes from a response, a client of the production code, a store, a port,
+ * or a property. A wait and a setup precondition check nothing.
  */
 class LevelEdgesTest {
     @TempDir

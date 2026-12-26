@@ -116,9 +116,9 @@ class RecordStore(
                 "${base.take(SHORT)}-${head.take(SHORT)}$number"
             } ?: id
 
-        /** The folder for the records in the code-slop state directory, and the prefix of the refs to their heads. */
+        /** The folder for the records in the code-slop state directory. */
         const val FOLDER = "reviews"
-        const val REFS = "refs/code-slop/reviews/"
+        private const val REFS = "refs/code-slop/reviews/"
         private const val RECORD = "record.json"
         private const val LOCK = "$FOLDER.lock"
         private const val TEMPORARY = "record-"

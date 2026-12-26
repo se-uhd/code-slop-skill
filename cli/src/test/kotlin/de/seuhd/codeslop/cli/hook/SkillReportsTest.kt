@@ -1,6 +1,5 @@
 package de.seuhd.codeslop.cli.hook
 
-import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
@@ -151,17 +150,6 @@ class SkillReportsTest {
         repository.write(report, "# Review of the tests of the change\n")
 
         assertThat(repository.git("status", "--porcelain", "--untracked-files=all")).contains(report)
-    }
-
-    @Test
-    fun `check-files after the edit of a report checks nothing`() {
-        val repository = repository()
-        run(repository.root, command())
-        repository.write(report, "# Review of the tests of the change\n")
-
-        val output = FileChecks(repository.root).check(listOf(repository.root.resolve(report)), null)
-
-        assertThat(output).isEqualTo(CheckResult())
     }
 
     private companion object {

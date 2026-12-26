@@ -85,7 +85,7 @@ class WeakeningTest {
         val result = weakening(repository.root, InstallLayout.config(), "HEAD", listOf(BATS)).blocking()
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(result.issues.map { it.path }).containsExactly(BATS)
+        assertThat(result.issues.map { it.path to it.kind }).containsExactly(BATS to "failed-comparison")
     }
 
     @Test
@@ -210,9 +210,13 @@ class WeakeningTest {
         Files.createSymbolicLink(repository.root.resolve("tests/helper.bash"), Path.of("../lib/checks.sh"))
         repository.commit()
 
-        repository.write(LINKED_TEST, LINKED_CALLS.replace("    check_ok\n", ""))
+        repository.write(LINKED_TEST, LINKED_CALLS.replace(LINKED_CALL, ""))
+        val withoutCall = weakened(LINKED_TEST)
+        repository.write(LINKED_TEST, LINKED_CALLS.replace(STATUS, ""))
+        val withoutAssertion = weakened(LINKED_TEST)
 
-        assertThat(weakened(LINKED_TEST)).isEmpty()
+        assertThat(withoutCall).isEmpty()
+        assertThat(withoutAssertion).containsExactly(LINKED_TEST)
     }
 
     @Test
@@ -222,9 +226,13 @@ class WeakeningTest {
         repository.write(LINKED_TEST, calls)
         repository.commit()
 
-        repository.write(LINKED_TEST, calls.replace(STATUS, ""))
+        repository.write(LINKED_TEST, "# checked\n$calls")
+        val withCall = weakened(LINKED_TEST)
+        repository.write(LINKED_TEST, calls.replace(LINKED_CALL, ""))
+        val withoutCall = weakened(LINKED_TEST)
 
-        assertThat(weakened(LINKED_TEST)).containsExactly(LINKED_TEST)
+        assertThat(withCall).isEmpty()
+        assertThat(withoutCall).containsExactly(LINKED_TEST)
     }
 
     @Test
@@ -232,15 +240,17 @@ class WeakeningTest {
         val calls = $$"@test \"x\" {\n    run true\n    [ \"$status\" -eq 0 ]\n    [ -n \"$output\" ]\n}\n"
         repository.write("suites/full.bats", calls)
         repository.write("suites/empty.bats", "@test \"x\" {\n    run true\n}\n")
-        Files.createDirectories(repository.root.resolve("tests"))
-        val link = repository.root.resolve("tests/main.bats")
-        Files.createSymbolicLink(link, Path.of("../suites/full.bats"))
+        repository.write("tests/file.bats", calls)
+        Files.createSymbolicLink(repository.root.resolve("tests/link.bats"), Path.of("../suites/full.bats"))
         repository.commit()
 
-        Files.delete(link)
-        Files.createSymbolicLink(link, Path.of("../suites/empty.bats"))
+        val tests = listOf("tests/file.bats", "tests/link.bats")
+        tests.map(repository.root::resolve).forEach {
+            Files.delete(it)
+            Files.createSymbolicLink(it, Path.of("../suites/empty.bats"))
+        }
 
-        assertThat(weakened("tests/main.bats")).isEmpty()
+        assertThat(weakened(*tests.toTypedArray())).isEmpty()
     }
 
     @ParameterizedTest
@@ -252,7 +262,8 @@ class WeakeningTest {
         repository.write(LINKED_TEST, SIZED_CALLS)
         repository.commit()
 
-        repository.write(LINKED_TEST, if (removed) SIZED_CALLS.replace(STATUS, "") else "# checked\n$SIZED_CALLS")
+        val changed = if (removed) SIZED_CALLS.replace("    check_large\n", "") else "# checked\n$SIZED_CALLS"
+        repository.write(LINKED_TEST, changed)
 
         assertThat(weakened(LINKED_TEST)).isEqualTo(if (removed) listOf(LINKED_TEST) else emptyList())
     }
@@ -260,6 +271,8 @@ class WeakeningTest {
     @Test
     fun `does not count a function of a copy of install, so a test that stops calling one does not lose a check`() {
         VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
+        val text = Files.readString(repository.root.resolve(HOOK))
+        repository.write(HOOK, "$text\n$CHECKED_RUN")
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
@@ -272,7 +285,7 @@ class WeakeningTest {
     fun `does not count a function of the copy of an older release that the change replaces by the copy of this one`() {
         VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         val text = Files.readString(repository.root.resolve(HOOK))
-        repository.write(HOOK, "$text# older\n")
+        repository.write(HOOK, "$text\n$CHECKED_RUN")
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
@@ -512,9 +525,8 @@ class WeakeningTest {
         repository.write(HOOK_TEST, HOOK_CALLS)
         repository.commit()
 
-        val moved = $$"$$text\nchecked_run() {\n    run true\n    [ \"$status\" -eq 0 ]\n}\n"
-        repository.write(HOOK, moved)
-        repository.write(HOOK_TEST, HOOK_CALLS.replace("    run true\n$STATUS", "    checked_run\n"))
+        repository.write(HOOK, "$text\n$CHECKED_RUN")
+        repository.write(HOOK_TEST, HOOK_CALLS.replace("    run true\n$STATUS", CALL))
 
         assertThat(weakened(HOOK_TEST)).containsExactly(HOOK_TEST)
     }
@@ -537,8 +549,8 @@ class WeakeningTest {
     fun `does not count the assertions of a copy of install in the base either`() {
         VendoredCopy(repository.root, InstallLayout.config(), version = BuildVersion.CURRENT).write()
         val text = Files.readString(repository.root.resolve(HOOK))
-        repository.write(HOOK, $$"$$text\nchecked_run() {\n    run true\n    [ \"$status\" -eq 0 ]\n}\n")
-        repository.write(HOOK_TEST, HOOK_CALLS.replace("    run true\n$STATUS", "    checked_run\n"))
+        repository.write(HOOK, "$text\n$CHECKED_RUN")
+        repository.write(HOOK_TEST, HOOK_CALLS.replace("    run true\n$STATUS", CALL))
         repository.commit()
 
         assertThat(weakened(HOOK_TEST)).isEmpty()
@@ -548,8 +560,9 @@ class WeakeningTest {
         const val TIMEOUT = 60L
         const val HOOK = InstallLayout.WRAPPER_SCRIPT
         const val HOOK_TEST = "tests/hooks.bats"
-        const val CALL = "    committed a b\n"
+        const val CALL = "    checked_run\n"
         const val STATUS = $$"    [ \"$status\" -eq 0 ]\n"
+        const val CHECKED_RUN = "checked_run() {\n    run true\n$STATUS}\n"
         const val HOOK_CALLS =
             $$"load_hook() {\n    source \"$REPO_DIR/.claude/code-slop/hooks/$1\"\n}\n@test \"x\" {\n" +
                 $$"    load_hook run-code-slop.sh\n    run true\n    [ \"$status\" -eq 0 ]\n" + CALL + "}\n"
@@ -562,7 +575,7 @@ class WeakeningTest {
                 "    check_ok\n    check_large\n}\n"
         const val LINKED_TEST = "tests/linked.bats"
         const val LINKED_CHECKS = $$"check_ok() {\n    [ \"$status\" -eq 0 ]\n    [ -n \"$output\" ]\n}\n"
-        const val LINKED_CALLS =
-            "setup() {\n    load helper\n}\n@test \"x\" {\n    run true\n$STATUS    check_ok\n}\n"
+        const val LINKED_CALL = "    check_ok\n"
+        const val LINKED_CALLS = "setup() {\n    load helper\n}\n@test \"x\" {\n    run true\n$STATUS$LINKED_CALL}\n"
     }
 }

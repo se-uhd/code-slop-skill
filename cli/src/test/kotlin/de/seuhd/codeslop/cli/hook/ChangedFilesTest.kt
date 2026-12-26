@@ -6,9 +6,9 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.tests.SuppressionExample
-import de.seuhd.codeslop.cli.tests.Weakening
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -125,12 +125,13 @@ class ChangedFilesTest {
         repository.commit()
         repository.write(closed, "class ClosedTest\n")
         Files.setPosixFilePermissions(repository.root.resolve(closed), emptySet())
-        repository.write(large, "class LargeTest\n" + "// ${"padding ".repeat(12)}\n".repeat(LARGE_LINES))
+        repository.write(large, sleepy + "// ${"padding ".repeat(12)}\n".repeat(LARGE_LINES))
 
         val outcome = check()
 
         assertThat(outcome.blocks).isTrue()
-        assertThat(outcome.issues.map { it.path }).contains(closed).doesNotContain(large)
+        assertThat(OutputRows.placesAndKinds(issues(outcome)))
+            .contains(closed to "unreadable-test-file", "$large:6" to "fixed-wait")
     }
 
     @Test
@@ -246,7 +247,7 @@ class ChangedFilesTest {
         val outcome = check(session = null)
 
         assertThat(outcome.blocks).isTrue()
-        assertThat(outcome.issues).anyMatch { it.path == lost && Weakening.RULE in it.message }
+        assertThat(outcome.issues.map { it.path to it.kind }).contains(lost to "failed-comparison")
         assertThat(outcome.notes).noneMatch { directive in it }
     }
 

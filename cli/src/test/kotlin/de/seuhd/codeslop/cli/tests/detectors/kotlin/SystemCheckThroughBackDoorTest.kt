@@ -408,10 +408,13 @@ class SystemCheckThroughBackDoorTest {
 
                 lateinit var requests: Requests
 
+                lateinit var client: TestRestTemplate
+
                 @Test
                 fun `an order adds a line`() {
                     assertThat(Pair(orders.all(), mockMvc.perform(get("/orders")))).isNotNull()
-                    assertThat(Pair(orders.all(), RestTemplate().getForObject("/x", String::class.java))).isNotNull()
+                    assertThat(Pair(orders.all(), RestTemplate().headForHeaders("/orders"))).isNotNull()
+                    assertThat(Pair(orders.all(), client.headForHeaders("/orders"))).isNotNull()
                     assertThat(Pair(orders.all(), requests.count())).isNotNull()
                     assertThat(Pair(orders.all(), Requests().count())).isNotNull()
                 }
@@ -443,6 +446,9 @@ class SystemCheckThroughBackDoorTest {
                 @Autowired
                 lateinit var cleaner: Cleaner
 
+                @Autowired
+                lateinit var client: TestRestTemplate
+
                 @BeforeEach
                 fun clean() {
                     assertThat(orders.all()).isEmpty()
@@ -461,6 +467,8 @@ class SystemCheckThroughBackDoorTest {
 
                 @Test
                 fun `a payment adds a line`() {
+                    seeds.load(orders.all())
+                    client.postForEntity("/payments", "tea", String::class.java)
                     assertThat(payments.all()).hasSize(1)
                     assertThat(cleaner.cleaned()).isTrue()
                     assertThat(orders).isNotNull()
@@ -539,13 +547,15 @@ class SystemCheckThroughBackDoorTest {
         val served =
             "import org.springframework.boot.test.web.client.TestRestTemplate\n\n" +
                 "@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)\n$plain"
-        val listening = "@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)\n$plain"
+        val mocked = served.replace("RANDOM_PORT", "MOCK")
+        val quiet = served.substringAfter("\n\n")
         val production = mapOf("src/main/kotlin/shop/system/Clock.kt" to "class Clock")
 
         assertThat(lines("src/test/kotlin/system/OrderTest.kt", plain)).containsExactly(7)
         assertThat(lines("src/test/kotlin/shop/systemtest/OrderTest.kt", plain)).containsExactly(7)
         assertThat(lines("src/test/kotlin/OrderTest.kt", served)).containsExactly(10)
-        assertThat(lines("src/test/kotlin/OrderTest.kt", listening)).isEmpty()
+        assertThat(lines("src/test/kotlin/OrderTest.kt", mocked)).isEmpty()
+        assertThat(lines("src/test/kotlin/OrderTest.kt", quiet)).isEmpty()
         assertThat(lines("src/test/kotlin/OrderTest.kt", plain)).isEmpty()
         assertThat(lines("src/test/kotlin/shop/system/OrderTest.kt", plain, production)).isEmpty()
     }

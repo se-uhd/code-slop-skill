@@ -5,7 +5,7 @@ package de.seuhd.codeslop.cli.util
  * `*` any characters except `/`, and `?` one such character. A glob without `/` matches a file name in any directory.
  */
 class Glob(
-    private val pattern: String
+    pattern: String
 ) {
     private val regex: Regex = Regex(toRegex(if ('/' in pattern) pattern else "**/$pattern"))
 
@@ -40,6 +40,4 @@ class Glob(
         }
         return out.toString()
     }
-
-    override fun toString(): String = pattern
 }

@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.mutation
 
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -76,15 +77,16 @@ class SummaryTest {
     }
 
     @Test
-    fun `prints the percentages, the tests without a kill, and the place of each survivor`() {
-        val text =
-            summary(
-                mutant(MutantStatus.KILLED, killingTests = listOf("kills")),
-                mutant(MutantStatus.SURVIVED, file = "lib/a.kt", line = 7),
-                tests = listOf("idle")
-            ).format()
+    fun `prints the counts, the percentages, the tests without a kill, and the place of each survivor`() {
+        val killed = mutant(MutantStatus.KILLED, killingTests = listOf("kills"))
+        val survivor = mutant(MutantStatus.SURVIVED, file = "lib/a.kt", line = 7)
+        val uncovered = mutant(MutantStatus.NO_COVERAGE)
 
-        assertThat(text).containsPattern("""50[.,]0%""")
+        val text = summary(killed, killed, killed, survivor, uncovered, uncovered, tests = listOf("idle")).format()
+
+        val [counts, percentages] = text.lines()
+        assertThat(valuesIn(counts, "1", "2", "3", "6")).containsExactly("6", "3", "1", "2")
+        assertThat(valuesIn(percentages.replace(',', '.'), "50.0%", "75.0%")).containsExactly("50.0%", "75.0%")
         assertThat(OutputRows.placesAndKinds(text)).containsExactly(
             null to "mutant-count",
             null to "mutation-score",

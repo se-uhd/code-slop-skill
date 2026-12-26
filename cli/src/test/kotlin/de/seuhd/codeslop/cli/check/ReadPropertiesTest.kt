@@ -47,11 +47,9 @@ class ReadPropertiesTest {
     }
 
     @Test
-    fun `a language gives its names and the path of an example test, or none`() {
+    fun `a language gives its names, or its ID when it declares no names`() {
         val languages: List<LanguageAdapter> = listOf(PythonLanguage(), KotlinLanguage(), CommentLanguages.APPLESCRIPT)
 
-        assertThat(languages.map { it.exampleTestPath })
-            .containsExactly("test_example.py", "src/test/kotlin/ExampleTest.kt", null)
         assertThat(languages.map { it.names })
             .containsExactly(listOf("Python"), listOf("Kotlin"), listOf("applescript"))
         val plain =

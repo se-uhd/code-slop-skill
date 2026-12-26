@@ -35,6 +35,8 @@ class CheckedFilesTest {
                 ".claude/skills/review-tests/SKILL.md",
                 "tools/code-slop/hooks/run-code-slop.sh",
                 "web/fixtures/a.ts",
+                "web/__fixtures__/a.ts",
+                "pkg/testdata/a.go",
                 "cli/src/test/resources/a.kt",
                 "dist/app.js"
             ).filter(files::reads)

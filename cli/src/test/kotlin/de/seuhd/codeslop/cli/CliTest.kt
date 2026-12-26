@@ -29,6 +29,7 @@ class CliTest {
     private val sleepy =
         "import org.junit.jupiter.api.Test\n\nclass SleepyTest {\n    @Test\n    fun x() {\n" +
             "        Thread.sleep(10)\n    }\n}\n"
+    private val report = Path.of(CliTest::class.java.getResource("/mutation/pitest/mutations.xml")!!.toURI()).toString()
 
     private fun run(
         vararg args: String,
@@ -48,11 +49,10 @@ class CliTest {
         assertThat(out.toString().removePrefix("code-slop ")).isNotBlank()
     }
 
-    @Test
-    fun `fails with the usage on an unknown command, also a command of an earlier release`() {
-        val codes = listOf("nonsense", "version", "check-commit", "install", "mutation").map { run(it) }
-
-        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+    @ParameterizedTest
+    @ValueSource(strings = ["nonsense", "version", "check-commit", "install", "mutation"])
+    fun `fails with the usage on an unknown command, also a command of an earlier release`(command: String) {
+        assertThat(run(command)).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("Usage:")
     }
 
@@ -124,11 +124,9 @@ class CliTest {
         val code = run("install-vendored-copy", "--root", repository.root.toString())
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString().trim().lines())
-            .singleElement()
-            .asString()
-            .contains(".claude")
-            .doesNotContain("Exception")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("code-slop install-vendored-copy" to "unreadable-file")
+        assertThat(err.toString()).containsPattern("""/\.claude\S*: \S""").doesNotContain("Exception")
     }
 
     @Test
@@ -167,9 +165,10 @@ class CliTest {
 
         assertThat(run("scan-tests", "--nonsense")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(run("summarize-mutants", "--tool")).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(
-            err.toString().lines().filter { it.isNotBlank() }
-        ).hasSize(2).allMatch { it.startsWith("code-slop ") }
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop scan-tests" to "unknown-option",
+            "code-slop summarize-mutants" to "missing-option-value"
+        )
     }
 
     @ParameterizedTest
@@ -178,7 +177,9 @@ class CliTest {
         val code = run(command, "stray")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).contains("[${UsageException.USAGE_ERROR}] $command ", "stray")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("code-slop $command" to "usage-error")
+        assertThat(err.toString()).contains("] $command ", "stray")
     }
 
     @Test
@@ -188,7 +189,6 @@ class CliTest {
         repository.commit()
         repository.write("README.md", "y\n")
         repository.commit()
-        val report = Path.of(CliTest::class.java.getResource("/mutation/pitest/mutations.xml")!!.toURI()).toString()
         val calls =
             listOf(
                 listOf("suggest-tools"),
@@ -197,10 +197,16 @@ class CliTest {
             )
 
         val known = calls.map { run(*it.toTypedArray()) }
+        err.reset()
         val unknown = calls.map { run(*(it + "--bogus").toTypedArray()) }
 
         assertThat(known).doesNotContain(CheckResult.EXIT_FAILURE)
         assertThat(unknown).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop suggest-tools" to "unknown-option",
+            "code-slop check-push" to "unknown-option",
+            "code-slop summarize-mutants" to "unknown-option"
+        )
     }
 
     @Test
@@ -214,9 +220,9 @@ class CliTest {
             }
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString().lines().filter { it.isNotBlank() })
+        assertThat(OutputRows.placesAndKinds(err.toString()))
             .hasSize(3)
-            .allMatch { it.startsWith("code-slop summarize-mutants:") }
+            .containsOnly("code-slop summarize-mutants" to "usage-error")
     }
 
     @Test
@@ -225,7 +231,8 @@ class CliTest {
         repository.write("code-slop.toml", "[tests\n")
 
         assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).startsWith("code-slop scan-tests:")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("code-slop scan-tests" to "invalid-configuration")
     }
 
     @Test
@@ -298,12 +305,15 @@ class CliTest {
         repository.commit()
 
         val scan = run("scan-tests", "--root", repository.root.toString())
-        val guard = run("scan-tests", "--root", repository.root.toString(), "check-baseline", "HEAD")
+        val guard = run("check-baseline", "HEAD", "--root", repository.root.toString())
 
         assertThat(listOf(scan, guard)).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString().lines().filter { it.isNotBlank() })
-            .hasSize(2)
-            .allMatch { it.startsWith("code-slop scan-tests:") && "code-slop.toml and config/code-slop.toml" in it }
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop scan-tests" to "several-configuration-files",
+            "code-slop check-baseline" to "several-configuration-files"
+        )
+        assertThat(errors().map { valuesIn(it, "code-slop.toml", "config/code-slop.toml") })
+            .containsOnly(listOf("code-slop.toml", "config/code-slop.toml"))
     }
 
     @Test
@@ -320,7 +330,7 @@ class CliTest {
         val code = run("check-markdown", "--root", repository.root.toString(), "missing.md")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).isNotBlank()
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly("missing.md" to "missing-file")
         assertThat(out.toString()).isEmpty()
     }
 
@@ -410,9 +420,7 @@ class CliTest {
 
     @Test
     fun `summarizes the report of a mutation tool`() {
-        val report = Path.of(CliTest::class.java.getResource("/mutation/pitest/mutations.xml")!!.toURI())
-
-        assertThat(run("summarize-mutants", "--tool", "pitest", report.toString())).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(run("summarize-mutants", "--tool", "pitest", report)).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(out.toString()).contains("a/b/Price.kt:14", "a.b.PriceTest.[method:prints()]")
     }
 
@@ -423,12 +431,15 @@ class CliTest {
                 run("summarize-mutants", "--tool", "nonsense", "report.xml"),
                 run("summarize-mutants", "report.xml"),
                 run("summarize-mutants", "--tool", "pitest"),
-                run("summarize-mutants", "--tool", "pitest", "a.xml", "b.xml")
+                run("summarize-mutants", "--tool", "pitest", report, report)
             )
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
         assertThat(out.toString()).isEmpty()
-        assertThat(err.toString().lines().first()).contains("pitest", "stryker", "gremlins")
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .hasSize(4)
+            .containsOnly("code-slop summarize-mutants" to "usage-error")
+        assertThat(errors().first()).contains("pitest", "stryker", "gremlins")
     }
 
     @Test
@@ -440,9 +451,11 @@ class CliTest {
             )
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString().lines().filter { it.isNotBlank() })
-            .hasSize(2)
-            .allMatch { it.startsWith("code-slop ") && "missing" in it }
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop check-markdown" to "unreadable-file",
+            "code-slop scan-tests" to "unreadable-file"
+        )
+        assertThat(errors()).allMatch { "missing" in it }
     }
 
     @Test
@@ -458,7 +471,13 @@ class CliTest {
             )
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).contains("--fixx", "--drafts", "nosuch.md", "nosuch.kt")
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop check-markdown" to "unknown-option",
+            "code-slop check-comments" to "unknown-option",
+            "nosuch.md" to "missing-file",
+            "nosuch.kt" to "missing-file"
+        )
+        assertThat(err.toString()).contains("--fixx", "--drafts")
     }
 
     private companion object {

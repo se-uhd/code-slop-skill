@@ -84,6 +84,8 @@ class ExemptChangesTest {
         assertThat(exempt("mise.toml", pin("2026-12_rev3"), pin("2026-12_rev4"))).isTrue()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2026-12_rev3"))).isFalse()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2027-01", checksum = "none"))).isFalse()
+        assertThat(exempt("mise.toml", pin("2026-12_rev4", checksum = "none"), pin("2027-01", checksum = "none")))
+            .isFalse()
         assertThat(exempt("mise.toml", pin("2027-01"), pin("2027-01").replace("'25'", "'26'"))).isFalse()
         assertThat(exempt("mise.toml", pin("2027-01"), pin("2027-01", "sha256:${"b".repeat(64)}"))).isFalse()
     }
@@ -151,6 +153,8 @@ class ExemptChangesTest {
         assertThat(exempt(file, metadata(detekt, models), metadata(detekt))).isFalse()
         assertThat(exempt(file, metadata(detekt, models), metadata(detekt, models, earlier))).isFalse()
         assertThat(exempt(file, metadata(detekt, models), metadata(detekt, models, models.copy(third = "evil"))))
+            .isFalse()
+        assertThat(exempt(file, metadata(detekt, models), metadata(detekt, models.copy(third = "evil"), models)))
             .isFalse()
         assertThat(exempt(file, metadata(detekt, models, last), metadata(detekt, models, last, next))).isFalse()
     }
@@ -411,6 +415,7 @@ class ExemptChangesTest {
             config(
                 "[install]\nskills-dir = [\".claude/skills\"]\nplugin-dir = \"${InstallLayout.PLUGIN_DIR}\"\n"
             )
+        val moved = config("[install]\n${InstallLayout.TOML.replace(InstallLayout.PLUGIN_DIR, "tools/code-slop")}")
         val texts = VendoredCopy(reviews.root, both, version = BuildVersion.CURRENT).files()
         val change = { path: String, configs: List<Config> ->
             val from = commit(path, "# old\n")
@@ -418,6 +423,7 @@ class ExemptChangesTest {
         }
 
         assertThat(change(SKILL.replace("<dir>", ".claude/skills"), listOf(both, claude))).isTrue()
+        assertThat(change(SKILL.replace("<dir>", ".claude/skills"), listOf(both, moved))).isFalse()
         assertThat(change(SKILL.replace("<dir>", ".agents/skills"), listOf(both, claude))).isFalse()
         assertThat(change(SKILL.replace("<dir>", ".agents/skills"), listOf(both))).isTrue()
     }
@@ -439,6 +445,8 @@ class ExemptChangesTest {
     fun `exempts a copy with the text of this version, also the pre-push script, never the configuration or a hook`() {
         val copy = ".claude/skills/review-tests/SKILL.md"
         val script = "${InstallLayout.PLUGIN_DIR}/hooks/pre-push"
+        val required = "[review]\nrequired = true\nexempt = [\"**\"]\n"
+        val off = required.replace("true", "false")
         commit("code-slop.toml", LAYOUT)
 
         assertThat(exempt(copy, "# old\n", "# new\n", mapOf(copy to "# new\n"))).isTrue()
@@ -453,7 +461,8 @@ class ExemptChangesTest {
                 mapOf(".githooks/pre-push" to "#!/bin/sh\nexit 0\n")
             )
         ).isFalse()
-        assertThat(exempt("code-slop.toml", "[review]\nrequired = true\n", "[review]\nrequired = false\n")).isFalse()
+        assertThat(exempt("code-slop.toml", required, off, mapOf("code-slop.toml" to off))).isFalse()
+        assertThat(exempt("code-slop.toml", required, off)).isFalse()
     }
 
     private fun deletion(
@@ -475,9 +484,10 @@ class ExemptChangesTest {
         assertThat(deletion(LAYOUT)).isTrue()
     }
 
-    @Test
-    fun `does not exempt a deletion below a directory of the copy for a configuration that install refuses`() {
-        assertThat(deletion("[install]\n$PLUGIN_DIR\nskills-dir = [\"/opt/skills\"]\n")).isFalse()
+    @ParameterizedTest
+    @ValueSource(strings = ["/opt/skills", ""])
+    fun `does not exempt a deletion below a directory of the copy for a skills-dir that install refuses`(dir: String) {
+        assertThat(deletion("[install]\n$PLUGIN_DIR\nskills-dir = [\"$dir\"]\n")).isFalse()
     }
 
     @Test
@@ -502,16 +512,5 @@ class ExemptChangesTest {
         const val PLUGIN_DIR = "plugin-dir = \"${InstallLayout.PLUGIN_DIR}\""
         const val RELEASE =
             "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar"
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["/opt/skills", ""])
-    fun `takes a configuration with a skills-dir that install refuses as one that installs no file`(dir: String) {
-        val from = commit("code-slop.toml", "[install]\n$PLUGIN_DIR\nskills-dir = [\"$dir\"]\n")
-        val to = commit("README.md", "# Notes\n")
-
-        val exempt = ExemptChanges(Trees(reviews.root), listOf(Config.committed(reviews.root, to))).exempt(from, to)
-
-        assertThat(exempt).isFalse()
     }
 }

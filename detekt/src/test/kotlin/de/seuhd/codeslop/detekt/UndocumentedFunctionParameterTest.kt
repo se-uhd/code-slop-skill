@@ -49,11 +49,14 @@ class UndocumentedFunctionParameterTest {
 
             /** A simple calculator. */
             class Simple : Calculator {
-                override fun add(a: Int, b: Int): Int {
+                init {
                     /** Doubles. */
                     fun twice(x: Int) = 2 * x
-                    return twice(a) / 2 + negate(-b)
+                    println(twice(1))
                 }
+
+                /** Adds two numbers. */
+                override fun add(a: Int, b: Int): Int = a - negate(b)
 
                 /** Negates. */
                 private fun negate(x: Int) = -x

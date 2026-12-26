@@ -2,11 +2,14 @@ package de.seuhd.codeslop.cli
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
 
 class OptionsTest {
     private val valued = setOf("--root", "--config")
     private val known = setOf("--check")
+
+    private fun refusal(parse: () -> Options): String? = (catchThrowable { parse() } as? UsageException)?.kind
 
     @Test
     fun `reads a value after its option or after an equals sign`() {
@@ -30,8 +33,8 @@ class OptionsTest {
         val options = Options.parse(listOf("--root", "a", "b"), valued)
 
         assertThat(options.positional).containsExactly("b")
-        assertThatThrownBy { Options.parse(listOf("--anything"), valued) }.isInstanceOf(UsageException::class.java)
-        assertThatThrownBy { Options.parse(listOf("--other=x"), valued) }.isInstanceOf(UsageException::class.java)
+        assertThat(refusal { Options.parse(listOf("--anything"), valued) }).isEqualTo("unknown-option")
+        assertThat(refusal { Options.parse(listOf("--other=x"), valued) }).isEqualTo("unknown-option")
     }
 
     @Test
@@ -54,9 +57,7 @@ class OptionsTest {
 
     @Test
     fun `rejects an unknown flag and an option without its value`() {
-        assertThatThrownBy { Options.parse(listOf("--nonsense"), valued, known) }
-            .isInstanceOf(UsageException::class.java)
-        assertThatThrownBy { Options.parse(listOf("a", "--root"), valued, known) }
-            .isInstanceOf(UsageException::class.java)
+        assertThat(refusal { Options.parse(listOf("--nonsense"), valued, known) }).isEqualTo("unknown-option")
+        assertThat(refusal { Options.parse(listOf("a", "--root"), valued, known) }).isEqualTo("missing-option-value")
     }
 }

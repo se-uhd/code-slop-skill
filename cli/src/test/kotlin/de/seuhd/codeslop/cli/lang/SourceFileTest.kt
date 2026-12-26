@@ -36,10 +36,10 @@ class SourceFileTest {
 
     @Test
     fun `finds the bracket that closes a bracket and skips the brackets of strings and comments`() {
-        val text = "f(a[b{c}], \")\") // )\n"
+        val text = "f(a[b{c}], \")\" /* ) */)\n"
         val file = kotlin(text)
 
-        assertThat(file.closing(1)).isEqualTo(14)
+        assertThat(file.closing(1)).isEqualTo(22)
         assertThat(file.closing(3)).isEqualTo(8)
         assertThat(file.closing(5)).isEqualTo(7)
     }

@@ -78,6 +78,7 @@ class PinnedJarTest {
         assertThat(listOf(listOf(old, newer), listOf(newer, old)).map { jars.stricter(it)?.version })
             .containsOnly("2027-01")
         assertThat(jars.stricter(listOf(plain))).isNull()
+        assertThat(jars.stricter(listOf(plain, old))).isNull()
         assertThat(jars.stricter(listOf(old))?.version).isEqualTo("2026-12_rev3")
     }
 

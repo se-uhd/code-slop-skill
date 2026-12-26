@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.lang.shell
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.support.HANG_SECONDS
+import de.seuhd.codeslop.cli.support.valuesIn
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -18,6 +19,9 @@ class ShellTreeTest {
         text: String,
         path: String = "tests/x.bats"
     ): ShellTree = SourceFile(path, ShellLanguage(), text).shellTree
+
+    private fun ShellTree.namesWhere(place: (ShellStatement) -> Boolean): List<String?> =
+        commands.filter { place(it.statement) }.map { it.name }
 
     @Test
     fun `reads no tree without shfmt or from a text that shfmt cannot parse, and says why`() {
@@ -36,15 +40,18 @@ class ShellTreeTest {
     @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `stops a shfmt that does not finish, and reads a failed temporary folder as a failure`() {
         val shfmt = work.resolve("shfmt")
-        Files.writeString(shfmt, "#!/bin/sh\nsleep 30\n")
+        Files.writeString(shfmt, "#!/bin/sh\nexec sleep 30\n")
         shfmt.toFile().setExecutable(true)
         val file = Files.writeString(work.resolve("file"), "")
+        val before = ProcessHandle.current().children().toList()
 
         val hung = Shfmt.read("x.sh", "echo\n", shfmt.toString(), seconds = 1)
+        val after = ProcessHandle.current().children().toList()
         val folder = Shfmt.read("x.sh", "echo\n", temporary = file)
 
+        assertThat(after).isSubsetOf(before)
         assertThat(hung.json).isNull()
-        assertThat(hung.failure).contains("1")
+        assertThat(valuesIn(hung.failure.orEmpty(), "1")).containsExactly("1")
         assertThat(folder.json).isNull()
         assertThat(folder.failure).doesNotContain(Shfmt.EXECUTABLE + " is")
     }
@@ -115,16 +122,17 @@ class ShellTreeTest {
         val text =
             "@test \"t\" {\n  if grep -q a f; then b; fi\n  ( sleep 1; c ) &\n  x=$(date)\n  d && e\n}\nf() { g; }\n"
         val tree = tree(text)
-        val byName = tree.commands.associateBy { it.name }
+        val function = tree.functions.single()
+        val substitution = tree.substitutions.single().first
 
         assertThat(tree.tests.map { it.name }).containsExactly("t")
-        assertThat(tree.functions.map { it.name }).containsExactly("f")
-        assertThat(byName.getValue("grep").statement.condition).isTrue()
-        assertThat(byName.getValue("sleep").statement.background).isTrue()
-        assertThat(byName.getValue("date").statement.substitution).isSameAs(tree.substitutions.single().first)
-        assertThat(byName.getValue("e").statement.last).isTrue()
-        assertThat(byName.getValue("d").statement.last).isFalse()
-        assertThat(byName.getValue("g").statement.owner).isSameAs(tree.functions.single().declaration)
+        assertThat(function.name).isEqualTo("f")
+        assertThat(tree.namesWhere { it.condition }).containsExactly("grep")
+        assertThat(tree.namesWhere { it.background }).containsExactly("sleep", "c")
+        assertThat(tree.namesWhere { it.substitution != null }).containsExactly("date")
+        assertThat(tree.namesWhere { it.substitution === substitution }).containsExactly("date")
+        assertThat(tree.namesWhere { it.last }).containsExactly("e", "g")
+        assertThat(tree.namesWhere { it.owner === function.declaration }).containsExactly("g")
         assertThat(tree.substitutions.map { it.second?.name }).containsExactly("date")
     }
 

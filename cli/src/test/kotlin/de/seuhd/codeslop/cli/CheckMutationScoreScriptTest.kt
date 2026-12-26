@@ -43,11 +43,13 @@ class CheckMutationScoreScriptTest {
 
     private fun mutation(
         status: String,
-        index: Int
+        index: Int,
+        type: String = "a.AKt",
+        line: Int = 3
     ): String =
         "<mutation detected='${status != "SURVIVED"}' status='$status' numberOfTestsRun='1'><sourceFile>A.kt" +
-            "</sourceFile><mutatedClass>a.AKt</mutatedClass><mutatedMethod>f</mutatedMethod><methodDescription>()I" +
-            "</methodDescription><lineNumber>3</lineNumber><mutator>MATH</mutator><indexes><index>$index</index>" +
+            "</sourceFile><mutatedClass>$type</mutatedClass><mutatedMethod>f</mutatedMethod><methodDescription>()I" +
+            "</methodDescription><lineNumber>$line</lineNumber><mutator>MATH</mutator><indexes><index>$index</index>" +
             "</indexes><blocks><block>0</block></blocks><killingTest/><description>mutant</description></mutation>"
 
     private fun report(vararg mutations: String): String =
@@ -121,7 +123,8 @@ class CheckMutationScoreScriptTest {
 
     @Test
     fun `reruns only the classes and the lines of the timed-out mutants, without the history`() {
-        run(report(mutation("TIMED_OUT", 1), mutation("KILLED", 2)), report(mutation("SURVIVED", 1)))
+        val killed = mutation("KILLED", 2, type = "a.Other", line = 9)
+        run(report(mutation("TIMED_OUT", 1), killed), report(mutation("SURVIVED", 1)))
 
         val rerun = pitestRuns().last().split(' ')
 
@@ -135,7 +138,7 @@ class CheckMutationScoreScriptTest {
 
     @Test
     fun `fails and keeps the report of the first run when the rerun fails`() {
-        val run = run(report(mutation("TIMED_OUT", 1), mutation("KILLED", 2)), report(mutation("TIMED_OUT", 1)), 1)
+        val run = run(report(mutation("TIMED_OUT", 1), mutation("KILLED", 2)), report(mutation("SURVIVED", 1)), 1)
 
         assertThat(run.exit).describedAs(run.output).isEqualTo(1)
         assertThat(allClasses(run.output)).containsExactly(2, 2, 0, 0)

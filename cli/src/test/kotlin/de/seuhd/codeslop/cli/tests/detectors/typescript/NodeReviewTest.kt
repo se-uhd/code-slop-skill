@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The node:test forms and test fakes that the review of pi-mattermost found. */
+/** The node:test forms and the test fakes that the detectors find, each next to a form that passes. */
 class NodeReviewTest {
     @TempDir
     lateinit var root: Path
@@ -131,12 +131,15 @@ class NodeReviewTest {
         val library = mapOf("src/build.ts" to "export const MAX_ROWS = 10\n")
 
         val issues = Detection(root).issues(NodeBoundaryConstant(), "test/a.test.ts", text, production)
-        val absolute = "import { MAX_ROWS } from 'src/build.ts'\nf(MAX_ROWS)\n"
-        val top = Detection(root).lines(NodeBoundaryConstant(), "a.test.ts", absolute, library)
+        val top =
+            listOf("./src/build.ts", "src/build.ts").map { module ->
+                val compared = "import { MAX_ROWS } from '$module'\nassert.equal(size(), MAX_ROWS)\n"
+                Detection(root).lines(NodeBoundaryConstant(), "a.test.ts", compared, library)
+            }
 
         assertThat(issues.map { it.line }).containsExactly(5)
         assertThat(issues.single().message).contains("MAX_FIELD_BYTES")
-        assertThat(top).isEmpty()
+        assertThat(top).containsExactly(listOf(2), emptyList())
     }
 
     @Test

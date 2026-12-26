@@ -34,6 +34,21 @@ class SnapshotsTest {
     }
 
     @Test
+    fun `leaves out the untracked secret files of rule 3 of review-repo, also in a folder`() {
+        repository.write("a.txt", "a\n")
+        repository.commit()
+        val secrets =
+            listOf(".env", ".env.local", "tls/server.pem", "tls/server.key", "tls/store.p12", "id_rsa", ".netrc")
+                .plus(listOf("my-secrets.toml", "aws-credentials.json"))
+        (secrets + "notes.txt").forEach { repository.write(it, "untracked\n") }
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.untracked.keys).containsExactly("notes.txt")
+        assertThat(files(snapshot.reviewed)).containsExactlyInAnyOrder("a.txt", "notes.txt")
+    }
+
+    @Test
     fun `adds files with their modes to a tree, and gives no tree for a blob that the repository lacks`() {
         repository.write("a.txt", "a\n")
         repository.commit()

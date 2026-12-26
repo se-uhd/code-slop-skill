@@ -165,18 +165,18 @@ class ScanTestsCommandTest {
         err.reset()
 
         val updated = run("update-baseline")
-        val updateErr = err.toString().lines().filter { it.isNotBlank() }
+        val updateErr = err.toString()
         val kept = baseline()
         Files.delete(repository.root.resolve(Baseline.DEFAULT_PATH))
         err.reset()
         val created = run("update-baseline")
-        val createErr = err.toString().lines().filter { it.isNotBlank() }
+        val createErr = err.toString()
 
         assertThat(before).containsExactlyInAnyOrder("fixed-wait,$path,2", "fixed-wait,$unread,1")
         assertThat(kept).isEqualTo(before)
         assertThat(listOf(updated, created)).containsOnly(CheckResult.EXIT_FAILURE)
         assertThat(listOf(updateErr, createErr)).allSatisfy {
-            assertThat(it).singleElement().asString().startsWith("$unread: ")
+            assertThat(OutputRows.placesAndKinds(it)).containsExactly(unread to "unreadable-test-file")
         }
         assertThat(Files.exists(repository.root.resolve(Baseline.DEFAULT_PATH))).isFalse()
     }
@@ -277,9 +277,12 @@ class ScanTestsCommandTest {
 
     @Test
     fun `fails on an error that the baseline does not allow`() {
-        repository.write(path, sleeps(1))
+        repository.write(path, sleeps(2))
+        repository.write(Baseline.DEFAULT_PATH, "rule,file,count\nfixed-wait,$path,1\n")
 
         assertThat(run()).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("$path:2" to "fixed-wait", "$path:3" to "fixed-wait")
     }
 
     @Test
@@ -325,7 +328,7 @@ class ScanTestsCommandTest {
         run("--warnings")
 
         assertThat(plain).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(err.toString()).contains("$path:2:")
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsOnly("$path:2" to "fixed-wait")
         assertThat(printed).doesNotContain("[flaky-test]")
         assertThat(out.toString()).contains("$path:3: [flaky-test]")
     }
@@ -344,7 +347,7 @@ class ScanTestsCommandTest {
     fun `fails on a test file that it cannot read`() {
         assertThat(run("src/test/kotlin/Missing.kt")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.placesAndKinds(err.toString()))
-            .containsExactly("src/test/kotlin/Missing.kt" to Scanner.UNREADABLE)
+            .containsExactly("src/test/kotlin/Missing.kt" to "unreadable-test-file")
     }
 
     @Test
@@ -352,7 +355,7 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
 
         assertThat(run(repository.root.resolve(path).toString())).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(err.toString()).startsWith("$path:2:")
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly("$path:2" to "fixed-wait")
     }
 
     @Test
@@ -366,7 +369,7 @@ class ScanTestsCommandTest {
 
         assertThat(exit).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.placesAndKinds(err.toString()))
-            .containsExactly("src/test/kotlin/Missing.kt" to Scanner.UNREADABLE)
+            .containsExactly("src/test/kotlin/Missing.kt" to "unreadable-test-file")
         assertThat(OutputRows.placesAndKinds(out.toString()))
             .endsWith(Baseline.DEFAULT_PATH to "tolerated-error-count")
         assertThat(
@@ -453,6 +456,9 @@ class ScanTestsCommandTest {
         val moved = Config(mapOf("tests" to mapOf("baseline" to "config/tolerated.csv")))
 
         assertThat(run(moved, "check-baseline", "HEAD")).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly("config/tolerated.csv" to "raised-baseline-count")
+        assertThat(err.toString().words()).containsSubsequence("2", "fixed-wait", path, "HEAD", "1")
     }
 
     @Test
@@ -464,7 +470,11 @@ class ScanTestsCommandTest {
         out.reset()
 
         assertThat(run("check-baseline", "HEAD")).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(out.toString()).contains("HEAD", Baseline.DEFAULT_PATH)
+        assertThat(OutputRows.placesAndKinds(out.toString())).containsExactly("HEAD" to "setup-without-baseline")
+        assertThat(out.toString()).contains(Baseline.DEFAULT_PATH)
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly(Baseline.DEFAULT_PATH to "raised-baseline-count")
+        assertThat(err.toString().words()).containsSubsequence("1", "fixed-wait", path, "HEAD", "0")
     }
 
     @Test
