@@ -6,9 +6,9 @@ import java.nio.file.Files
 
 /** Writes the working tree of [trees] as a tree, and the commits and refs that keep a reviewed tree from `git gc`. */
 class Snapshots(
-    trees: Trees
+    private val trees: Trees
 ) {
-    private val root = trees.root
+    private val root by lazy { Git.toplevel(trees.root) ?: trees.root }
 
     /**
      * A snapshot of the working tree: the [tree] of the tracked and staged files, the [untracked] files with their blob
@@ -22,23 +22,26 @@ class Snapshots(
     )
 
     /**
-     * The [Worktree] of the tracked and staged files and of the untracked files that Git lists, except secret files.
-     * A new index from HEAD has no stat data, so Git hashes every file again, even one that changed within a second.
+     * The [Worktree] of the tracked and staged files and of the untracked files, except secret files and repositories.
+     * A copy of the index without its stat data makes Git hash every file again, even one that changed within a second.
+     * Throws an [IllegalStateException] with the message of Git when Git cannot add a file.
      */
     fun worktree(): Worktree =
         withIndex { env ->
-            Git.exec(root, listOf("read-tree", "HEAD"), env = env)
-            Git.exec(root, listOf("add", "-u"), env = env)
-            val staged = Git.paths(root, "diff", "--cached", "--name-only", "--diff-filter=A", "-z").orEmpty()
-            val present = staged.filter { Files.exists(root.resolve(it)) }
-            if (present.isNotEmpty()) Git.exec(root, listOf("add", "--") + present, env = env)
-            val tree = writeTree(env)
-            val untracked = untracked()
-            if (untracked.isNotEmpty()) {
-                val paths = untracked.keys.joinToString("\u0000", postfix = "\u0000")
-                Git.exec(root, listOf("add", "--pathspec-from-file=-", "--pathspec-file-nul"), paths, env)
-            }
-            Worktree(tree, untracked, if (untracked.isEmpty()) tree else writeTree(env))
+            val index = output(emptyMap(), listOf("ls-files", "-s", "-z")).bytes
+            output(env, listOf("update-index", "-z", "--index-info"), index)
+            git(env, listOf("add", "-u"))
+            val files = listOf("--pathspec-from-file=-", "--pathspec-file-nul")
+            val changed = output(env, listOf("diff", "--name-only", "--diff-filter=MTU", "-z")).bytes
+            val update = listOf("-c", "core.sparseCheckout=false", "add", "-u") + files
+            if (changed.isNotEmpty()) output(env, update, changed)
+            val tree = git(env, listOf("write-tree"))
+            val others = git(env, listOf("ls-files", "-z", "--others", "--exclude-standard")).split('\u0000')
+            val add = listOf("add", "--sparse") + files
+            git(env, add, others.filterNot { it.endsWith('/') || secret(it) }.joinToString("\u0000"))
+            val reviewed = git(env, listOf("write-tree"))
+            val untracked = trees.entries(reviewed) - trees.entries(tree).keys
+            Worktree(tree, untracked.mapValues { it.value.substringAfterLast(' ') }, reviewed)
         }
 
     /** A file to add to a tree: its path, its mode, such as `100644`, and the object ID of its content. */
@@ -56,7 +59,7 @@ class Snapshots(
         withIndex { env ->
             val entries = files.joinToString("") { "${it.mode} ${it.blob}\t${it.path}\u0000" }
             Git.exec(root, listOf("read-tree", tree), env = env)
-            Git.exec(root, listOf("update-index", "-z", "--index-info"), entries, env)
+            Git.exec(root, listOf("update-index", "-z", "--index-info"), entries.toByteArray(), env)
             Git.exec(root, listOf("write-tree"), env = env)?.takeIf { it.code == 0 }?.text
         }
 
@@ -70,16 +73,22 @@ class Snapshots(
         }
     }
 
-    private fun writeTree(env: Map<String, String>): String {
-        val tree = Git.exec(root, listOf("write-tree"), env = env)?.takeIf { it.code == 0 }?.text
-        return checkNotNull(tree) { "git write-tree failed in $root" }
-    }
+    private fun git(
+        env: Map<String, String>,
+        args: List<String>,
+        input: String = ""
+    ): String = output(env, args, input.toByteArray()).text
 
-    private fun untracked(): Map<String, String> {
-        val paths = Git.paths(root, "ls-files", "-z", "--others", "--exclude-standard").orEmpty().filterNot(::secret)
-        if (paths.isEmpty()) return emptyMap()
-        val hashes = Git.exec(root, listOf("hash-object", "--stdin-paths"), input = paths.joinToString("\n"))
-        return paths.zip(hashes?.text?.lines().orEmpty()).toMap()
+    private fun output(
+        env: Map<String, String>,
+        args: List<String>,
+        input: ByteArray? = null
+    ): Git.Output {
+        val output = Git.exec(root, args, input, env)
+        check(output?.code == 0) {
+            "git ${args.joinToString(" ")} failed in $root: ${output?.error?.lines()?.joinToString("; ")}"
+        }
+        return output
     }
 
     /** Creates a commit of [tree] with [parents] outside every branch, for the ref of a review record to keep. */

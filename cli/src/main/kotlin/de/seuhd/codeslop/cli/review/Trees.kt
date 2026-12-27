@@ -8,7 +8,7 @@ class Trees(
     val root: Path
 ) {
     val emptyTree: String by lazy {
-        Git.exec(root, listOf("hash-object", "-t", "tree", "--stdin"), input = "")?.text ?: EMPTY_SHA1
+        Git.exec(root, listOf("hash-object", "-t", "tree", "--stdin"))?.text ?: EMPTY_SHA1
     }
 
     fun commit(revision: String): String? = Git.run(root, "rev-parse", "-q", "--verify", "$revision^{commit}")
@@ -45,7 +45,7 @@ class Trees(
         val args = listOf("rev-list", "--no-walk=unsorted", "--format=%T %P%x00%s", "--stdin")
         val lines =
             Git
-                .exec(root, args, input = unknown.joinToString("\n"))
+                .exec(root, args, input = unknown.joinToString("\n").toByteArray())
                 ?.takeIf { it.code == 0 }
                 ?.text
                 ?.split('\n')

@@ -168,7 +168,7 @@ class PushCheck(
             }
         val lines =
             Git
-                .exec(root, args, input = (listOf(local) + excluded.map { "^$it" }).joinToString("\n"))
+                .exec(root, args, input = (listOf(local) + excluded.map { "^$it" }).joinToString("\n").toByteArray())
                 ?.takeIf { it.code == 0 }
                 ?.text
                 ?.lines()

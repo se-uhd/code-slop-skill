@@ -215,6 +215,7 @@ class RecorderTest {
         val lines = (1..150).map { "echo $it\n" }
         reviews.repository.write("tests/app.bats", lines.joinToString(""))
         reviews.repository.write("docs/build.sh", "echo build\n")
+        Files.createSymbolicLink(reviews.root.resolve("docs/z-link"), Path.of("build.sh"))
         reviews.root
             .resolve("docs/build.sh")
             .toFile()
@@ -237,7 +238,7 @@ class RecorderTest {
         assertThat(after.lines).contains("lines: 2", "type: follow-up")
         assertThat(categories(after.lines))
             .containsExactly("functional-correctness", "robustness", "root-cause", "tests")
-        assertThat(plain.lines).contains("lines: 151", "type: full")
+        assertThat(plain.lines).contains("lines: 152", "type: full")
     }
 
     @Test

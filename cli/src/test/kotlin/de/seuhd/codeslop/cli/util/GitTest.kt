@@ -75,7 +75,7 @@ class GitTest {
 
     @Test
     fun `gives the exit code of a command that ends before it reads its input`() {
-        val output = Git.exec(repository.root, listOf("no-such-command"), input = "x".repeat(10_000_000))
+        val output = Git.exec(repository.root, listOf("no-such-command"), input = ByteArray(10_000_000))
 
         assertThat(output?.code).isEqualTo(1)
     }

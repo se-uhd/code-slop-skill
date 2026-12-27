@@ -21,26 +21,27 @@ full review may have, and a short review cannot have. The other rows of the two 
 | `write-review-record` | `review-records-not-required`, and for a refusal `unknown-review-type`, `follow-up-without-previous-record`, `short-review-with-previous-record`, `unreadable-report`, `unknown-commit`, `unusable-previous-record`, `report-without-issues`, `incomplete-issue`, `unknown-severity`, `unknown-status`, `duplicate-issue-id`, `unrecognized-issue-heading`, `field-outside-issue`, `duplicate-issue-field`, `unclosed-fence`, `short-review-over-line-limit`, `follow-up-over-line-limit`, `previous-record-of-another-tree`, and `issue-without-status` |
 | `show-review-plan` | `unknown-commit` and `unusable-previous-record`; the lines of the plan keep their labels, such as `type:` |
 
+When Git cannot add a file of the working tree, both commands exit with 2 and an `internal-error` row.
+
 ### Plan of a review
 
 `show-review-plan --base <commit> --head <commit or worktree> [--previous <record>]` prints the plan of a review before
 its subagents start. The line `target:` gives the target of the review: the head commit, or for the working tree the
-tree of its tracked, staged, and untracked files without the secret files. The line `lines:` gives the changed lines
-without the exempt changes and with the untracked files, the line `type:` the review type that these lines call for, and
-the line `categories:` the rule categories of the reviewers that the changed files need. With `--previous`, the plan
-counts the changed lines as `write-review-record` counts them for a follow-up, and the review type below the limit is
-`follow-up`. The plan reads `[review]` from the configuration of HEAD, as `write-review-record` does.
+tree of its tracked and staged files and of its untracked files, except secret files and repositories. The line `lines:`
+gives the changed lines without the exempt changes and with the untracked files, the line `type:` the review type that
+these lines call for, and the line `categories:` the rule categories of the reviewers that the changed files need. With
+`--previous`, the plan counts the changed lines of a follow-up, and the review type below the limit is `follow-up`. The
+plan counts the lines and reads `[review]` from the configuration of HEAD, as `write-review-record` does.
 
 ### Record store and lock
 
 A record and the copy of its report are in `<git-common-dir>/code-slop/reviews/<id>/` (`RecordStore`), outside the
 worktree, so that `gradle clean`, `git clean`, and the next review keep them. The local ref
 `refs/code-slop/reviews/<id>` keeps the head from `git gc`. A record of the working tree takes as its head the tree of
-the tracked and staged files, through a copy of the index. For the ref, it creates a commit of that tree with HEAD as
-its parent, and it records the untracked files with the object IDs of their content, without the secret files that
-rule 3 of `review-repo` names, such as `.env` or `*.pem`. The record holds the base and the head of the reviewed change,
-each as a commit and its tree, and each finding of section 3 of the report. With `--previous`, the base is that of the
-previous record.
+the tracked and staged files. For the ref, it creates a commit of that tree with HEAD as its parent, and it records the
+untracked files with the object IDs of their content, without the secret files that rule 3 of `review-repo` names, such
+as `.env` or `*.pem`. The record holds the base and the head of the reviewed change, each as a commit and its tree, and
+each finding of section 3 of the report. With `--previous`, the base is that of the previous record.
 
 `write-review-record` writes a record only where the push guard applies (`ReviewRequirement.applies`): where the
 configuration of HEAD, of the upstream commit, or of the default branch of a remote requires review records
@@ -48,22 +49,21 @@ configuration of HEAD, of the upstream commit, or of the default branch of a rem
 `review-records-not-required`. On a branch that is older than `[review] required = true` of the default branch, it
 therefore writes the record that `check-push` needs.
 
-`write-review-record` holds the lock `<git-common-dir>/code-slop/reviews.lock` while it reads and writes the records,
-so two runs at once do not take one ID. It writes a new record into a temporary folder beside `reviews/` and moves the
+`write-review-record` holds the lock `<git-common-dir>/code-slop/reviews.lock` while it reads and writes the records, so
+two runs at once do not take one ID. It writes a new record into a temporary folder beside `reviews/` and moves the
 folder into place in one step, which fails when a record of that ID exists. A command that reads the records therefore
-never reads a part of a record, and a write that stops halfway leaves no folder without `record.json` in `reviews/`,
-which the push check would name as an invalid record. Under the lock, each write first removes the temporary folders
-that an interrupted write left.
+never reads a part of a record, and a write that stops halfway leaves no folder without `record.json` in `reviews/`.
+Under the lock, each write first removes the temporary folders that an interrupted write left.
 
 ### `record.json`
 
-`record.json` is JSON with one member per line, so that people and the skills can read it: `id`, `kind`, `previous`
-(the record before a follow-up or a full review with `--previous`), `time`, `base` and `head` (each with `commit` and
-`tree`), `worktree` (whether the head is the working tree), `untracked` (the untracked files of such a review),
-`issues`, `report` (the SHA-256 of `report.md`), and `hash`, which covers these members. Each finding has `id`, `title`,
-`severity`, `places` (each as `path`, `path:start`, or `path:start-end`), and `state`, which holds its status. The
-reason for a risk acceptance stays in the report. The ref of the record points to the head commit, or to the commit of
-the reviewed working tree, which the next review with `--previous` uses as its base.
+`record.json` is JSON with one member per line: `id`, `kind`, `previous` (the record before a follow-up or a full review
+with `--previous`), `time`, `base` and `head` (each with `commit` and `tree`), `worktree` (whether the head is the
+working tree), `untracked` (the untracked files of such a review), `issues`, `report` (the SHA-256 of `report.md`), and
+`hash`, which covers these members. Each finding has `id`, `title`, `severity`, `places` (each as `path`, `path:start`,
+or `path:start-end`), and `state`, which holds its status. The reason for a risk acceptance stays in the report. The ref
+of the record points to the head commit, or to the commit of the reviewed working tree, which the next review with
+`--previous` uses as its base.
 
 A record whose file or report changed after `write-review-record` wrote it counts as missing: `check-push` ignores it
 with a note, and `--previous` cannot name it. A record of an earlier release holds other members, so its hash does not

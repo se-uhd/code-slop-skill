@@ -99,6 +99,14 @@ in the README. Every release is also a Git tag.
 - `scan-tests` reads a loaded helper and the Kotlin production code in a folder that only another language declares as
   generated, such as a Bash helper in `build/` or `vendor/`.
 - `check-push` writes "1 changed line" for a push that changes one line.
+- A review of the working tree holds each staged file, such as one that `git mv` renamed or that Git ignores.
+- A review of the working tree holds each file outside a sparse checkout, and each untracked file beside a link or a
+  nested repository.
+- `show-review-plan` and `write-review-record` fail with the message of Git when Git cannot add a file of the working
+  tree.
+- A record of the working tree leaves out the secret files in a folder that replaced a staged file.
+- A follow-up review of the working tree no longer counts every untracked file again when one of them is a link.
+- `scan-tests` exits with 2 when the memory does not hold the syntax tree of a shell file.
 
 ## [2026-12_rev7] - 2026-12-23
 

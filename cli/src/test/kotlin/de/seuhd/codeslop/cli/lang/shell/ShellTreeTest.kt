@@ -3,12 +3,14 @@ package de.seuhd.codeslop.cli.lang.shell
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.support.HANG_SECONDS
 import de.seuhd.codeslop.cli.support.valuesIn
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 
 /** The syntax tree of a shell file from shfmt: its statements, commands, words, functions, and Bats tests. */
 class ShellTreeTest {
@@ -28,9 +30,13 @@ class ShellTreeTest {
         val file = SourceFile("tests/x.bats", ShellLanguage(), "run a\n")
         val missing = ShellTree.of(file, "shfmt-that-is-missing")
         val broken = tree("echo \"open\n")
+        val shfmt = Files.writeString(work.resolve("shfmt"), "#!/bin/sh\necho '{'\n")
+        shfmt.toFile().setExecutable(true)
+        val unreadable = ShellTree.of(file, shfmt.toString())
 
         assertThat(missing.failure).contains("shfmt-that-is-missing", Shfmt.VERSION)
         assertThat(missing.commands).isEmpty()
+        assertThat(unreadable.failure).isNotNull()
         assertThat(broken.failure).contains("tests/x.bats:1:6")
         assertThat(broken.statements).isEmpty()
         assertThat(tree("run a\n").failure).isNull()
@@ -54,6 +60,18 @@ class ShellTreeTest {
         assertThat(valuesIn(hung.failure.orEmpty(), "1")).containsExactly("1")
         assertThat(folder.json).isNull()
         assertThat(folder.failure).doesNotContain(Shfmt.EXECUTABLE + " is")
+    }
+
+    @Test
+    fun `finds the commands between two places of a long file without a search through all commands`() {
+        val long = tree("run a\n".repeat(10_000))
+        val places = listOf(long.commands.first().start, long.commands.last().start)
+
+        val [found, work] =
+            withCpuTime { (1..100_000).flatMap { places.map { long.commands(it, it + 1).size } } }
+
+        assertThat(found).containsOnly(1)
+        assertThat(work).isLessThan(Duration.ofSeconds(1))
     }
 
     @Test

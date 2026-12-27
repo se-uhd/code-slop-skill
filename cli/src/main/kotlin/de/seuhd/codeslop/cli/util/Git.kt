@@ -32,19 +32,15 @@ object Git {
     fun run(
         dir: Path,
         vararg args: String
-    ): String? = run(dir, args.toList(), input = null)
+    ): String? = exec(dir, args.toList())?.takeIf { it.code == 0 }?.text
 
-    private fun run(
-        dir: Path,
-        args: List<String>,
-        input: String?
-    ): String? = exec(dir, args, input)?.takeIf { it.code == 0 }?.text
-
-    /** The exit code and the output [bytes] of a Git run, and the output [text] without the final line feeds. */
+    /** The exit code, the output [bytes], and the messages ([error]) of a Git run, and the output as [text]. */
     class Output(
         val code: Int,
-        val bytes: ByteArray
+        val bytes: ByteArray,
+        val error: String = ""
     ) {
+        /** The output without the final line feeds. */
         val text: String get() = String(bytes).trimEnd('\n')
     }
 
@@ -56,29 +52,31 @@ object Git {
     fun exec(
         dir: Path,
         args: List<String>,
-        input: String? = null,
+        input: ByteArray? = null,
         env: Map<String, String> = emptyMap(),
         hooks: Boolean = false
     ): Output? {
         if (!Files.isDirectory(dir)) return null
         val output = Files.createTempFile("code-slop-git", ".out")
+        val errors = Files.createTempFile("code-slop-git", ".err")
         return try {
             val process =
                 runCatching {
                     ProcessBuilder(listOf("git", "-C", dir.toString()) + args)
-                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(errors.toFile())
                         .redirectOutput(output.toFile())
                         .also { if (!hooks) it.environment().putAll(LITERAL) }
                         .also { it.environment().putAll(env) }
                         .start()
                 }.getOrNull()
             try {
-                process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } }
+                process?.outputStream?.use { stream -> input?.let { stream.write(it) } }
             } catch (_: IOException) {
             }
-            process?.let { Output(it.waitFor(), Files.readAllBytes(output)) }
+            process?.let { Output(it.waitFor(), Files.readAllBytes(output), String(Files.readAllBytes(errors)).trim()) }
         } finally {
             Files.deleteIfExists(output)
+            Files.deleteIfExists(errors)
         }
     }
 
@@ -107,7 +105,7 @@ object Git {
         val input = relative.joinToString("") { "./$it\u0000" }
         val args = listOf("check-ignore", "--stdin", "-z", "-v", "--no-index")
         val fields =
-            exec(root, args, input, PLAIN)
+            exec(root, args, input.toByteArray(), PLAIN)
                 ?.takeIf { it.code == 0 }
                 ?.text
                 ?.split('\u0000')

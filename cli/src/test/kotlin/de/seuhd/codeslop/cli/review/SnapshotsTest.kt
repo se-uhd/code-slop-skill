@@ -1,9 +1,13 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.util.Git
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -31,6 +35,195 @@ class SnapshotsTest {
 
         assertThat(files(snapshot.tree)).containsExactlyInAnyOrder("a.txt", ":s*?[")
         assertThat(files(snapshot.reviewed)).containsExactlyInAnyOrder("a.txt", ":s*?[", "sx[", ":u*?[")
+    }
+
+    private fun link(
+        path: String,
+        target: String
+    ) {
+        Files.createSymbolicLink(repository.root.resolve(path), Path.of(target))
+    }
+
+    @Test
+    fun `holds a renamed file, a staged file that Git ignores, and a staged link without a target`() {
+        repository.write(".gitignore", "bin/\n")
+        repository.write("old.txt", "text\n".repeat(40))
+        repository.commit()
+        repository.git("mv", "old.txt", "new.txt")
+        repository.write("bin/run.sh", "echo\n")
+        link("broken", "missing")
+        repository.git("add", "-f", "bin/run.sh", "broken")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+        val fromFolder = Snapshots(Trees(repository.root.resolve("bin"))).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactlyInAnyOrder(".gitignore", "new.txt", "bin/run.sh", "broken")
+        assertThat(fromFolder).isEqualTo(snapshot)
+    }
+
+    @Test
+    fun `holds each untracked file beside a link to a folder, a link without a target, and a nested repository`() {
+        repository.write("a.txt", "a\n")
+        repository.commit()
+        link("b-folder", "docs")
+        link("c-broken", "missing")
+        Repository(repository.root.resolve("d-nested")).also { it.write("d.txt", "d\n") }.commit()
+        val text = repository.write("docs/e.txt", "e\n")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.untracked.keys).containsExactlyInAnyOrder("b-folder", "c-broken", "docs/e.txt")
+        assertThat(snapshot.untracked["docs/e.txt"]).isEqualTo(repository.git("hash-object", text.toString()))
+        assertThat(repository.git("cat-file", "-p", snapshot.untracked.getValue("b-folder"))).isEqualTo("docs")
+        assertThat(files(snapshot.reviewed)).containsExactlyInAnyOrder("a.txt", "b-folder", "c-broken", "docs/e.txt")
+    }
+
+    @Test
+    fun `holds the untracked, the changed, and the other files outside a sparse checkout`() {
+        repository.write("src/a.txt", "a\n")
+        listOf("other/absent.txt", "other/b.txt", "other/c.txt").forEach { repository.write(it, "b\n") }
+        repository.commit()
+        repository.git("sparse-checkout", "set", "src")
+        repository.write("other/b.txt", "changed\n")
+        link("other/c.txt", "b.txt")
+        repository.write("other/new.txt", "new\n")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.reviewed))
+            .containsExactlyInAnyOrder("src/a.txt", "other/absent.txt", "other/b.txt", "other/c.txt", "other/new.txt")
+        assertThat(repository.git("show", "${snapshot.tree}:other/b.txt")).isEqualTo("changed")
+        assertThat(repository.git("show", "${snapshot.tree}:other/c.txt")).isEqualTo("b.txt")
+    }
+
+    @Test
+    fun `holds a file of an unfinished merge outside a sparse checkout`() {
+        repository.write("src/a.txt", "a\n")
+        repository.write("other/b.txt", "b\n")
+        repository.commit()
+        repository.git("branch", "side")
+        listOf("side", "main").forEach { branch ->
+            repository.git("checkout", "-q", branch)
+            repository.write("other/b.txt", "$branch\n")
+            repository.commit()
+        }
+        repository.git("sparse-checkout", "set", "src")
+        assertThatThrownBy { repository.git("merge", "side") }.hasMessageContaining("other/b.txt")
+        repository.write("other/b.txt", "main\n")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.tree).isEqualTo(repository.git("rev-parse", "HEAD^{tree}"))
+    }
+
+    @Test
+    fun `holds the files of two renames of an unfinished merge outside a sparse checkout`() {
+        repository.write("src/a.txt", "a\n")
+        repository.write("other/b.txt", "b\n".repeat(20))
+        repository.commit()
+        repository.git("branch", "side")
+        listOf("side", "main").forEach { branch ->
+            repository.git("checkout", "-q", branch)
+            repository.git("mv", "other/b.txt", "other/$branch.txt")
+            repository.commit()
+        }
+        repository.git("sparse-checkout", "set", "src")
+        assertThatThrownBy { repository.git("merge", "side") }.hasMessageContaining("other/b.txt")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactlyInAnyOrder("src/a.txt", "other/main.txt", "other/side.txt")
+    }
+
+    @Test
+    fun `leaves out the secret and the ignored files of a folder in the place of a conflicted file`() {
+        repository.write(".gitignore", "*.log\n")
+        repository.write("src/a.txt", "a\n")
+        repository.write("other/config", "b\n")
+        repository.commit()
+        repository.git("branch", "side")
+        listOf("side", "main").forEach { branch ->
+            repository.git("checkout", "-q", branch)
+            repository.write("other/config", "$branch\n")
+            repository.commit()
+        }
+        repository.git("sparse-checkout", "set", "src")
+        assertThatThrownBy { repository.git("merge", "side") }.hasMessageContaining("other/config")
+        Files.delete(repository.root.resolve("other/config"))
+        listOf("main.txt", ".env", "debug.log").forEach { repository.write("other/config/$it", "x\n") }
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactlyInAnyOrder(".gitignore", "src/a.txt")
+        assertThat(snapshot.untracked).containsOnlyKeys("other/config/main.txt")
+    }
+
+    @Test
+    fun `holds a submodule with a changed file in a folder that Git ignores`() {
+        repository.write(".gitignore", "vendor/\n")
+        val module = Repository(repository.root.resolve("vendor/lib"))
+        module.write("main.txt", "main\n")
+        module.commit()
+        repository.git("add", "-f", "vendor/lib")
+        repository.commit()
+        module.write("main.txt", "changed\n")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactlyInAnyOrder(".gitignore", "vendor/lib")
+    }
+
+    @Test
+    fun `keeps the name of a tracked file that is not valid UTF-8`() {
+        repository.write("src/a.txt", "a\n")
+        repository.commit()
+        val entry = "100644 ${repository.git("rev-parse", "HEAD:src/a.txt")}\tother/caf\u00e9.txt\u0000"
+        Git.exec(repository.root, listOf("update-index", "-z", "--index-info"), entry.toByteArray(Charsets.ISO_8859_1))
+        repository.git("commit", "-q", "--no-verify", "-m", "test")
+        assertThat(repository.git("ls-tree", "--name-only", "HEAD:other")).isEqualTo("\"caf\\351.txt\"")
+        repository.git("sparse-checkout", "set", "src")
+        repository.git("read-tree", "-m", "-u", "HEAD")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.tree).isEqualTo(repository.git("rev-parse", "HEAD^{tree}"))
+    }
+
+    @Test
+    fun `reads a folder in the place of a staged file or of a removed submodule as untracked files`() {
+        repository.write(".gitignore", "*.log\n")
+        listOf("former", "module").forEach { folder ->
+            Repository(repository.root.resolve(folder)).also { it.write("main.txt", "main\n") }.commit()
+        }
+        repository.commit()
+        repository.git("rm", "-q", "--cached", "former")
+        repository.root
+            .resolve("former/.git")
+            .toFile()
+            .deleteRecursively()
+        Files.delete(repository.write("service", "file\n").also { repository.git("add", "service") })
+        listOf("former/.env", "former/x.log", "service/.env", "service/new.txt").forEach { repository.write(it, "x\n") }
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactlyInAnyOrder(".gitignore", "module")
+        assertThat(snapshot.untracked.keys).containsExactlyInAnyOrder("former/main.txt", "service/new.txt")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["changed.txt", "staged.txt", "untracked.txt"])
+    fun `fails with the name of a file that Git cannot read`(name: String) {
+        repository.write("changed.txt", "a\n")
+        repository.commit()
+        repository.write("changed.txt", "new text\n")
+        repository.write("staged.txt", "staged\n")
+        repository.git("add", "staged.txt")
+        repository.write("untracked.txt", "untracked\n")
+        Files.setPosixFilePermissions(repository.root.resolve(name), emptySet())
+
+        assertThatThrownBy { Snapshots(Trees(repository.root)).worktree() }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining(name)
     }
 
     @Test

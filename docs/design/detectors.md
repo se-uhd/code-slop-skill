@@ -46,12 +46,12 @@ no assertions of the test. The shell adapter resolves the paths of `load`, `sour
 
 ## Shell files
 
-`scan-tests` reads a shell file, a Bats file included, through the syntax tree that `shfmt --to-json` prints
-(`ShellTree`, `Shfmt`). The dialect is `bats` for a `.bats` file or a bats shebang, `zsh` for a `.zsh` file or a zsh
-shebang, and `bash` otherwise. The CLI runs the shfmt on the PATH, and `Shfmt.VERSION` names the version that
-`mise.toml` pins. When shfmt is missing, cannot parse a file, or runs longer than 60 seconds, the scan prints the note
-`unread-shell-file`, and the shell and Bats detectors read nothing in that file. The comment check reads shell code
-with its own lexer ([languages.md](languages.md#shell-lexer)).
+`scan-tests` reads shell and Bats files through the syntax tree that `shfmt --to-json` prints (`ShellTree`, `Shfmt`).
+The dialect is `bats` for a `.bats` file or a bats shebang, `zsh` for a `.zsh` file or a zsh shebang, and `bash`
+otherwise. The CLI runs the shfmt on the PATH. When shfmt is missing, cannot parse a file, or runs longer than 60
+seconds, the scan prints the note `unread-shell-file`, and the shell and Bats detectors read nothing there. Without the
+memory for a tree, the scan exits with 2. The comment check reads shell code with its own lexer
+([languages.md](languages.md#shell-lexer)).
 
 The Bats detectors judge each statement by its place in the tree. They report a check whose failure errexit ignores,
 such as a check before `&&` that does not end its body or a check before `|| true`, a declaration that hides the status

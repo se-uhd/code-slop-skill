@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -60,6 +62,32 @@ class ReviewCommandsTest {
         } finally {
             started.forEach(Running::close)
         }
+    }
+
+    @Test
+    fun `both commands for the working tree end with exit code 2 when Git cannot read a file of it`() {
+        val base = reviews.head()
+        val closed = reviews.repository.write("src/closed.sh", "echo\n")
+        Files.setPosixFilePermissions(closed, emptySet())
+        val range = listOf("--root", reviews.root.toString(), "--base", base, "--head", "worktree")
+        val report = reviews.report("full", "I1 major src/app.sh:1 open")
+        val write = listOf("write-review-record", "--type", "full", "--report", report)
+
+        val runs =
+            listOf(listOf("show-review-plan"), write).map { command ->
+                val err = ByteArrayOutputStream()
+                val terminal =
+                    Terminal(
+                        PrintStream(ByteArrayOutputStream()),
+                        PrintStream(err),
+                        reviews.root,
+                        InputStream.nullInputStream()
+                    )
+                Cli(terminal).run(command + range) to OutputRows.kinds(err.toString())
+            }
+
+        assertThat(runs).containsOnly(CheckResult.EXIT_FAILURE to listOf("internal-error"))
+        assertThat(RecordStore(Trees(reviews.root)).all().first).isEmpty()
     }
 
     @Test

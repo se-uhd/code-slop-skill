@@ -68,12 +68,22 @@ class ShellTree private constructor(
         fun of(
             file: SourceFile,
             executable: String = Shfmt.EXECUTABLE
-        ): ShellTree {
-            val output = Shfmt.read(file.path, file.text, executable)
-            val root = output.json?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
-            val failure = output.failure ?: "shfmt printed no syntax tree".takeIf { root == null }
-            return ShellTree(file, failure, root)
-        }
+        ): ShellTree =
+            try {
+                val output = Shfmt.read(file.path, file.text, executable)
+                val root = output.json?.let(::parse)
+                val failure = output.failure ?: "shfmt printed no syntax tree".takeIf { root == null }
+                ShellTree(file, failure, root)
+            } catch (e: OutOfMemoryError) {
+                throw IllegalStateException("the memory does not hold the syntax tree of ${file.path}", e)
+            }
+
+        private fun parse(json: String): Map<*, *>? =
+            try {
+                Json.parse(json) as? Map<*, *>
+            } catch (_: Json.JsonException) {
+                null
+            }
     }
 }
 

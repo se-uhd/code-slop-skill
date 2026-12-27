@@ -104,7 +104,7 @@ class Diffs(
     ): String? = if (revision == emptyTree) null else Git.run(root, "rev-parse", "-q", "--verify", "$revision:$path")
 
     /** The object ID that Git gives [text] as a file. */
-    fun hash(text: String): String? = Git.exec(root, listOf("hash-object", "--stdin"), input = text)?.text
+    fun hash(text: String): String? = Git.exec(root, listOf("hash-object", "--stdin"), input = text.toByteArray())?.text
 
     private companion object {
         // External: https://git-scm.com/docs/git-diff#_other_diff_formats a line of --numstat holds the added lines,
