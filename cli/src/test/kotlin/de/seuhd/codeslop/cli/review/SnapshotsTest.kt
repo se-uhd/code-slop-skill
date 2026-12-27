@@ -190,6 +190,36 @@ class SnapshotsTest {
     }
 
     @Test
+    fun `leaves out an absent file of an unfinished merge with a name that is not valid UTF-8`() {
+        repository.write("src/a.txt", "a\n")
+        repository.commit()
+        repository.git("sparse-checkout", "set", "src")
+        val blob = repository.git("rev-parse", "HEAD:src/a.txt")
+        val entries =
+            (1..3).joinToString("") { "100644 $blob $it\tother/caf\u00e9.txt\u0000" }.toByteArray(Charsets.ISO_8859_1)
+        Git.exec(repository.root, listOf("update-index", "-z", "--index-info"), entries)
+        assertThat(repository.git("ls-files", "-u")).contains("caf\\351.txt")
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(files(snapshot.tree)).containsExactly("src/a.txt")
+    }
+
+    @Test
+    fun `reads an ignore file outside a sparse checkout from the index`() {
+        repository.write(".gitignore", "*.log\n")
+        repository.write("src/a.txt", "a\n")
+        repository.write("other/.gitignore", "build/\n!keep.log\n")
+        repository.commit()
+        repository.git("sparse-checkout", "set", "src")
+        listOf("other/build/out.txt", "other/keep.log").forEach { repository.write(it, "x\n") }
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.untracked).containsOnlyKeys("other/keep.log")
+    }
+
+    @Test
     fun `reads a folder in the place of a staged file or of a removed submodule as untracked files`() {
         repository.write(".gitignore", "*.log\n")
         listOf("former", "module").forEach { folder ->

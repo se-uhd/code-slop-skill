@@ -36,8 +36,8 @@ class Snapshots(
             val update = listOf("-c", "core.sparseCheckout=false", "add", "-u") + files
             if (changed.isNotEmpty()) output(env, update, changed)
             val tree = git(env, listOf("write-tree"))
-            val others = git(env, listOf("ls-files", "-z", "--others", "--exclude-standard")).split('\u0000')
-            val add = listOf("add", "--sparse") + files
+            val others = git(emptyMap(), listOf("ls-files", "-z", "--others", "--exclude-standard")).split('\u0000')
+            val add = listOf("add", "-f", "--sparse") + files
             git(env, add, others.filterNot { it.endsWith('/') || secret(it) }.joinToString("\u0000"))
             val reviewed = git(env, listOf("write-tree"))
             val untracked = trees.entries(reviewed) - trees.entries(tree).keys
