@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.shell.ShellCommand
 import de.seuhd.codeslop.cli.lang.word
 
@@ -13,6 +14,7 @@ internal object CallInputs {
     private val EXPANSION = Regex("""^"?\$\{?(\w+)}?"?$""")
     private val SHELL_VALUES = setOf("grep", "egrep", "fgrep", "rg", "printf", "echo")
     private const val QUOTES = "\"'"
+    private val CLOSING = setOf(")", "]")
     private val BUILDERS =
         setOf(
             "fmt.Sprintf",
@@ -56,9 +58,9 @@ internal object CallInputs {
         )
 
     /**
-     * The arguments, without labels, of the calls inside [values] of [file] that pass a value to the system under test.
-     * The arguments of a search of [library], of a value builder such as `listOf`, and of a call in the matcher of an
-     * assertion chain of [assertions] do not count.
+     * The inputs in [values] of [file]: each key, such as `"a"` in `row["a"]`, and each argument of a call, except of
+     * a search of [library], of a value builder such as `listOf`, and of a call in the matcher of an assertion chain of
+     * [assertions].
      */
     fun of(
         file: SourceFile,
@@ -80,8 +82,17 @@ internal object CallInputs {
         val matched = Ranges(expected)
         return calls
             .filter { call -> call.link.index !in matched && call !in searches && call.name !in BUILDERS }
-            .flatMap { call -> call.arguments.map { unlabeled(file.tokens, it) } }
+            .flatMap { call -> call.arguments.map { unlabeled(file.tokens, it) } } + keys(file.tokens, within)
     }
+
+    private fun keys(
+        tokens: Tokens,
+        within: Ranges
+    ): List<IntRange> =
+        tokens.indices
+            .filter { it in within && it > 0 && tokens.isSymbol(it, "[") && tokens[it - 1].end == tokens[it].start }
+            .filter { tokens.word(it - 1) != null || tokens[it - 1].text in CLOSING }
+            .flatMap { tokens.literals.among(tokens.inside(it)) }
 
     /**
      * The arguments of the commands in the command substitutions inside [values], except commands that search or print,

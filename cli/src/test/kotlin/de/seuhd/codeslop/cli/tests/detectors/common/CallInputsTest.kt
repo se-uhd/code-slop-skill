@@ -138,6 +138,39 @@ class CallInputsTest {
     }
 
     @Test
+    fun `takes a key that looks up a value as an input, and keeps a text in a list and beside a key`() {
+        val python =
+            """
+            def test_rows():
+                assert rows["Hello from the variant module"] == 3
+                assert rows()[f"{group}: Hello from the variant module"] == 3
+                assert rows["today"]["Hello from the variant module"] == 3
+                assert rows["today"] == "Hello from the variant module"
+                assert rows == ["Hello from the variant module"]
+                assert rows in ["Hello from the variant module"]
+                assert re.search(r"Hello from the variant module", rows["today"])
+            """.trimIndent()
+        val kotlin =
+            """
+            class RowsTest {
+                @Test
+                fun rows() {
+                    assertThat(rows["Hello from the variant module"]).isEqualTo(3)
+                    assertThat(rows["today"]).isEqualTo("Hello from the variant module")
+                }
+            }
+            """.trimIndent()
+        val production =
+            mapOf(
+                "shop/greet.py" to "GREETING = \"Hello from the variant module\"\n",
+                "src/main/kotlin/Greet.kt" to "val greeting = \"Hello from the variant module\"\n"
+            )
+
+        assertThat(scan.errors("fragile-test", "tests/test_rows.py", python, production)).containsExactly(5, 6, 7, 8)
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/RowsTest.kt", kotlin, production)).containsExactly(5)
+    }
+
+    @Test
     fun `takes the text of a command substitution of Bats as an input, but not that of grep or printf`() {
         val production = mapOf("bin/order.sh" to "echo \"the shop is empty\"\n")
         val text =
