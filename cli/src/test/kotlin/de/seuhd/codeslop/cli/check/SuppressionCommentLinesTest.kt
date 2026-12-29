@@ -1,11 +1,13 @@
 package de.seuhd.codeslop.cli.check
 
+import com.sun.management.ThreadMXBean
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.lang.management.ManagementFactory
 
 /** Suppression comments that continue on the following lines of the same comment. */
 class SuppressionCommentLinesTest {
@@ -37,6 +39,22 @@ class SuppressionCommentLinesTest {
 
         assertThat(allow(wrapped.single()).reason).isEqualTo("the fake answers late")
         assertThat(alone.single().directive).isInstanceOf(SuppressionComment.Invalid::class.java)
+    }
+
+    @Test
+    fun `reads a comment of many lines with memory that grows as the comment does`() {
+        val threads = ManagementFactory.getThreadMXBean() as ThreadMXBean
+        val allocated = { lines: Int ->
+            val file = SourceFile("src/test/kotlin/ATest.kt", Languages.byId("kotlin")!!, "// a line\n".repeat(lines))
+            val start = threads.currentThreadAllocatedBytes
+            bare.directives(file)
+            threads.currentThreadAllocatedBytes - start
+        }
+
+        val short = allocated(LINES)
+        val long = allocated(4 * LINES)
+
+        assertThat(long).isLessThan(8 * short)
     }
 
     @Test
@@ -121,5 +139,9 @@ class SuppressionCommentLinesTest {
         val found = directives(text)
 
         assertThat(found.map { it.first to it.last }).containsExactly(2 to 3)
+    }
+
+    private companion object {
+        const val LINES = 5_000
     }
 }

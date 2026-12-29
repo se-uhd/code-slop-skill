@@ -89,16 +89,16 @@ class SuppressionComment(
      */
     fun directives(file: SourceFile): List<Found> =
         comments(file).flatMap { comment ->
-            find(comment.text, file.language.syntax, comment.afterCode).map {
+            find(comment.text.toString(), file.language.syntax, comment.afterCode).map {
                 it.copy(first = comment.line + it.first, last = comment.line + it.last)
             }
         }
 
     private class Comment(
         val line: Int,
-        val text: String,
+        val text: StringBuilder,
         val afterCode: Boolean,
-        val end: Int
+        var end: Int
     )
 
     private fun comments(file: SourceFile): List<Comment> {
@@ -110,13 +110,12 @@ class SuppressionComment(
             val own = !afterCode && (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw) == null
             val end = if (own) file.lineOf(maxOf(span.start, span.end - 1)) else -1
             val last = comments.lastOrNull()
-            comments +=
-                if (own && last != null && last.end == line - 1) {
-                    comments.removeLast()
-                    Comment(last.line, last.text + "\n" + raw, afterCode = false, end = end)
-                } else {
-                    Comment(line, raw, afterCode, end)
-                }
+            if (own && last != null && last.end == line - 1) {
+                last.text.append('\n').append(raw)
+                last.end = end
+            } else {
+                comments += Comment(line, StringBuilder(raw), afterCode, end)
+            }
         }
         return comments
     }

@@ -141,6 +141,8 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- A scan of a file with a very long comment no longer copies the whole comment for each of its lines. A file of 2 MB
+  scans in 0.5 instead of 5.2 seconds.
 - `check-markdown` finds the code blocks as CommonMark does, such as a block whose fence is longer than a fence in it.
 - `check-markdown` no longer skips the lines after such a block or reads the code as text.
 - Breaking: `check-markdown` finds each heading of an ADR as CommonMark does, such as an underlined one. A line of text
