@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.Issue
+import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -14,10 +15,10 @@ import java.nio.file.Path
 
 /**
  * `workaround` in diff mode: what a change since the [tree] weakens in the paths given to [issues], relative to [root]
- * (ADR 034): fewer assertions or more skips in its test files together, a deleted test file, and a lower or removed
- * threshold ([Thresholds]) of a build file. The `[diff]` tables of the [profiles] that apply define the syntax. A call
- * of a test function with an assertion in its body counts as an assertion ([TestFunctions]), and a [SkipDetector]
- * decides whether a skip gives a reason. [BaselineGuard] checks the baseline.
+ * (ADR 034): fewer assertions or more skips in one of its test files, a deleted test file, a new back door in a system
+ * test, and a lower or removed threshold ([Thresholds]) of a build file. The `[diff]` tables of the [profiles] that
+ * apply define the syntax. A call of a test function with an assertion in its body counts as an assertion
+ * ([TestFunctions]), and a [SkipDetector] decides whether a skip gives a reason. [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
@@ -29,14 +30,18 @@ class Weakening(
     private class Counts(
         val before: Int,
         val after: Int
-    )
+    ) {
+        constructor(before: SourceFile?, after: SourceFile?, count: (SourceFile) -> Int) :
+            this(before?.let(count) ?: 0, after?.let(count) ?: 0)
+    }
 
     private class TestChange(
         val path: String,
         val added: Boolean,
         val deleted: Boolean,
         val assertions: Counts,
-        val skips: Counts
+        val skips: Counts,
+        val backDoors: Counts
     )
 
     private val vendored by lazy { VendoredCopy.of(root, config, BuildVersion.CURRENT) }
@@ -81,7 +86,9 @@ class Weakening(
         }
         val removesCode = deleted.any { it !in buildFiles && baseFiles.production(it)?.sourceCode == true }
         val lowered = builds.filterNot { removesCode && it.path in deleted }.flatMap { lowered(it, builds) }
-        val issues = listOf(failed, fewerAssertions(tests, removesCode), moreSkips(tests), lowered).flatten()
+        val issues =
+            listOf(failed, fewerAssertions(tests, removesCode), moreSkips(tests), newBackDoors(tests), lowered)
+                .flatten()
         return issues.sortedBy { it.path }
     }
 
@@ -108,35 +115,38 @@ class Weakening(
         removesCode: Boolean
     ): List<Issue> {
         val exempt = removesCode || tests.any { it.added }
-        val counted = tests.filterNot { it.deleted && exempt }
-        if (counted.sumOf { it.assertions.after } >= counted.sumOf { it.assertions.before }) return emptyList()
-        return counted.filter { it.assertions.after < it.assertions.before }.map { test ->
+        val lost = tests.filter { it.assertions.after < it.assertions.before && !(it.deleted && exempt) }
+        return lost.map { test ->
             val before = test.assertions.before
             if (test.deleted) {
                 val message =
                     "The change lowers the number of assertions from $before to 0, because it deletes the test file. " +
-                        "It deletes no production code and adds no test file. Restore the tests."
+                        "It deletes no production code and adds no test file. $RESTORE"
                 Issue(test.path, null, message, kind = DELETED_TEST)
             } else {
                 val message =
-                    "The change lowers the number of assertions from $before to ${test.assertions.after}, and the " +
-                        "changed test files together have fewer than before. Restore the checks."
+                    "The change lowers the number of assertions from $before to ${test.assertions.after}. $RESTORE"
                 Issue(test.path, null, message, kind = FEWER_ASSERTIONS)
             }
         }
     }
 
     // ADR-034 a skip in a new test file turns off no earlier test
-    private fun moreSkips(tests: List<TestChange>): List<Issue> {
-        val counted = tests.filterNot { it.added }
-        if (counted.sumOf { it.skips.after } <= counted.sumOf { it.skips.before }) return emptyList()
-        return counted.filter { it.skips.after > it.skips.before }.map { test ->
+    private fun moreSkips(tests: List<TestChange>): List<Issue> =
+        tests.filter { !it.added && it.skips.after > it.skips.before }.map { test ->
             val message =
                 "The change raises the number of skips without a reason that scan-tests accepts from " +
                     "${test.skips.before} to ${test.skips.after}. Fix the test instead of skipping it, or give the " +
                     "skip its reason."
             Issue(test.path, null, message, kind = MORE_SKIPS)
         }
+
+    // ADR-036 a subagent judges whether the system test needs the back door
+    private fun newBackDoors(tests: List<TestChange>): List<Issue> {
+        val moved = tests.any { it.deleted }
+        return tests
+            .filter { it.backDoors.after > it.backDoors.before && !(it.added && moved) }
+            .map { Issue(it.path, null, BACK_DOOR, kind = NEW_BACK_DOOR) }
     }
 
     // ADR-034 a threshold that another build file of the change takes over is not removed
@@ -188,10 +198,8 @@ class Weakening(
                     before?.let { syntax.assertions(applying, it, baseFunctions) } ?: 0,
                     after?.let { syntax.assertions(applying, it, context.functions) } ?: 0
                 ),
-                Counts(
-                    before?.let { syntax.skips(applying, it) } ?: 0,
-                    after?.let { syntax.skips(applying, it) } ?: 0
-                )
+                Counts(before, after) { syntax.skips(applying, it) },
+                Counts(before, after) { syntax.backDoors(applying, it) }
             )
         }
 
@@ -220,6 +228,29 @@ class Weakening(
         private const val FEWER_ASSERTIONS = "fewer-assertions"
         private const val DELETED_TEST = "deleted-test-file"
         private const val MORE_SKIPS = "more-skipped-tests"
+        private const val NEW_BACK_DOOR = "new-back-door"
         private const val LOWERED_THRESHOLD = "lowered-threshold"
+        private const val RESTORE = "Restore each check that is lost."
+        private const val JUDGE =
+            "A count does not show whether a check is lost, because a check can move to another test file, a helper, " +
+                "or a base class. Have a subagent, or a person who did not write the change, read the diff and " +
+                "decide for each finding [$FEWER_ASSERTIONS], [$DELETED_TEST], and [$MORE_SKIPS] whether the tests " +
+                "still check everything that they checked before. Restore only what is lost, and tell the user the " +
+                "reason for each other finding."
+        private const val BACK_DOOR =
+            "The change gives the system test another component of the application, another call of a component, or " +
+                "another access to a database."
+        private const val JUDGE_BACK_DOOR =
+            "Have a subagent, or a person who did not write the change, read every changed system test, also one " +
+                "without a finding [$NEW_BACK_DOOR], and judge its action and its checks by the rule " +
+                "back-door-manipulation: whether a request of a client could run the action or show the result. If " +
+                "so, use the request. If not, give the reason with the word gray-box in the doc comment. Keep a " +
+                "call that only prepares the state or waits for a state."
+        private val JUDGED =
+            mapOf(setOf(FEWER_ASSERTIONS, DELETED_TEST, MORE_SKIPS) to JUDGE, setOf(NEW_BACK_DOOR) to JUDGE_BACK_DOOR)
+
+        /** The advice to have each finding of a count judged, or an empty list when [issues] holds none. */
+        fun advice(issues: List<Issue>): List<String> =
+            JUDGED.filterKeys { kinds -> issues.any { it.kind in kinds } }.values.map { row("advice", it) }
     }
 }

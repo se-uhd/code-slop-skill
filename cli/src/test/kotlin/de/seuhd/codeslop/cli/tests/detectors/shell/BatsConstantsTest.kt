@@ -82,10 +82,11 @@ class BatsConstantsTest {
                 assert_equal "$(timeout_of "$SEND_SECONDS")" 60
                 [ -n "$(timeout_of "$SEND_SECONDS")" ]
                 grep -q "$(say timed_out "$SEND_SECONDS")" log
+                cmp log <(head -n "$SEND_SECONDS" all)
             }
             """.trimIndent()
 
-        assertThat(lines(test)).containsExactly(5, 6, 7)
+        assertThat(lines(test)).containsExactly(5, 6, 7, 9)
     }
 
     @Test

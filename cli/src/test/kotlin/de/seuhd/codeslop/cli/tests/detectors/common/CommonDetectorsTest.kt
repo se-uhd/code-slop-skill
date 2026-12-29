@@ -61,7 +61,6 @@ class CommonDetectorsTest {
                 $$"assertThat(message(n)).isEqualTo(\"The cart holds ${\"${n} items and no more.\"}\")\n"
 
         assertThat(lines(TextSpelledTwice(), text)).containsExactly(1, 2, 4)
-        assertThat(lines(ProseInAssertion(), text)).containsExactly(3)
     }
 
     @Test
@@ -170,17 +169,5 @@ class CommonDetectorsTest {
         val issues = Detection(root).issues(TextSpelledTwice(), path, asserted, production)
 
         assertThat(issues.first().message).contains("\"$full\"")
-    }
-
-    @Test
-    fun `finds prose in an assertion from a number of words that the production code does not spell out`() {
-        val text =
-            "assertThat(note).isEqualTo(\"The order ships on the next working day\")\n" +
-                "assertThat(message(3)).isEqualTo(\"The cart holds 3 items and no more.\")\n"
-
-        assertThat(lines(ProseInAssertion(), text)).containsExactly(1)
-        assertThat(
-            lines(ProseInAssertion(), asserted, config = minWords("fragile-test", 2))
-        ).containsExactly(5)
     }
 }

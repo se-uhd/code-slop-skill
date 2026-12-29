@@ -266,6 +266,16 @@ fetched = "2026-12-18"
 quotes = ["Divergent change occurs when one module is often changed ... for different reasons"]
 
 [[reference]]
+id = "fowler-speculative-generality"
+citation = "Martin Fowler and Kent Beck. Bad Smells in Code: Speculative Generality. Refactoring, 2nd edition, chapter 3."
+url = "https://www.informit.com/articles/article.aspx?p=2952392&seqNum=15"
+fetched = "2026-12-27"
+quotes = [
+  "thus add all sorts of hooks and special cases to handle things",
+  "The machinery just gets in the way, so get rid of it.",
+]
+
+[[reference]]
 id = "ruff-commented-out-code"
 citation = "Ruff. Rule ERA001: commented-out-code."
 url = "https://docs.astral.sh/ruff/rules/commented-out-code/"

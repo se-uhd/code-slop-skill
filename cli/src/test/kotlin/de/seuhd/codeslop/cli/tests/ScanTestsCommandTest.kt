@@ -500,11 +500,9 @@ class ScanTestsCommandTest {
         out.reset()
         run(after)
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(
             plain
         ).contains("# code-slop: allow fixed-wait <reason>", "// code-slop: allow fixed-wait <reason>")
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
         assertThat(out.toString()).contains("// ADR-NNN code-slop: allow fixed-wait <reason>")
     }
 

@@ -448,26 +448,4 @@ class SuppliedTextsTest {
 
         assertThat(scan.errors("fragile-test", "app/notice_test.go", text, production)).containsExactly(12)
     }
-
-    @Test
-    fun `leaves a text that the test supplies out of the incidental prose as well`() {
-        val text =
-            """
-            class EchoTest {
-                @Test
-                fun echoes() {
-                    val out = echo("a sentence that no document defines at all")
-                    assertEquals("a sentence that no document defines at all", out)
-                }
-
-                @Test
-                fun states() {
-                    assertEquals("a sentence that no document defines at all", state())
-                }
-            }
-            """.trimIndent()
-
-        assertThat(scan.candidates("fragile-test", "src/test/kotlin/EchoTest.kt", text))
-            .containsExactly(10)
-    }
 }

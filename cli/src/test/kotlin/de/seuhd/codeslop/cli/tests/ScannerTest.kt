@@ -353,15 +353,6 @@ class ScannerTest {
     }
 
     @Test
-    fun `accepts a test function with an expression body that declares Unit`() {
-        val text =
-            "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +
-                "    @Test\n    fun b(): Int = 1\n}\n"
-
-        assertThat(scanFile(path, text)).containsExactly("neverfail-test" to 8)
-    }
-
-    @Test
     fun `ends a function of a bats test whose brace opens on the next line`() {
         val text =
             "@test \"a\" {\n    helper()\n    {\n        echo x\n    }\n    run deploy\n" +
@@ -516,15 +507,6 @@ class ScannerTest {
         assertThat(OutputRows.placesAndKinds(named.failures.joinToString("\n")))
             .containsExactly(deleted to "unreadable-test-file")
         assertThat(OutputRows.placesAndKinds(named.notes.joinToString("\n"))).contains(link to "skipped-symbolic-link")
-    }
-
-    @Test
-    fun `reports prose in an assertion as a warning`() {
-        val prose = "the cart holds three items and no more"
-        val result = scan("fun a() {\n    assertThat(text()).isEqualTo(\"$prose\")\n}\n")
-
-        assertThat(result.errors).isEmpty()
-        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("fragile-test" to 2)
     }
 
     @Test

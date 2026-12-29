@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.support.InstallLayout
+import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.tests.Weakening
@@ -17,8 +18,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
- * `workaround` compares the changed test files together: a loss of assertions in one file against the gains of the
- * others, a deleted test file against the rest of the change, and the skips of all of them.
+ * `workaround` compares each changed test file alone, and a deleted test file with the rest of the change.
  */
 class WeakenedTestFilesTest {
     @TempDir
@@ -40,32 +40,20 @@ class WeakenedTestFilesTest {
 
     private fun kinds(vararg paths: String): List<Pair<String, String>> = issues(*paths).map { it.path to it.kind }
 
-    @ParameterizedTest
-    @CsvSource("2, true", "3, true", "1, false")
-    fun `passes when another changed test file gains at least the lost assertions`(
-        gained: Int,
-        passes: Boolean
-    ) {
-        repository.write(FIRST, bats(LOST + 1))
+    @Test
+    fun `reports lost assertions and a new skip, whatever another test file gains or loses`() {
+        repository.write(FIRST, bats(LOST + 1, skips = 1))
         repository.write(SECOND, bats(1))
         repository.commit()
         repository.write(FIRST, bats(1))
-        repository.write(SECOND, bats(1 + gained))
+        repository.write(SECOND, bats(LOST + 1, skips = 1))
+        repository.write(ADDED, bats(LOST, skips = 1))
 
-        val found = kinds(FIRST, SECOND)
+        val found = issues(FIRST, SECOND, ADDED)
 
-        assertThat(found).isEqualTo(if (passes) emptyList() else listOf(FIRST to "fewer-assertions"))
-    }
-
-    @Test
-    fun `passes when a new test file holds the lost assertions`() {
-        repository.write(FIRST, bats(LOST + 1))
-        repository.commit()
-        repository.write(FIRST, bats(1))
-        repository.write(ADDED, bats(LOST))
-
-        assertThat(kinds(FIRST, ADDED)).isEmpty()
-        assertThat(kinds(FIRST)).containsExactly(FIRST to "fewer-assertions")
+        assertThat(found.map { it.path to it.kind })
+            .containsExactly(FIRST to "fewer-assertions", SECOND to "more-skipped-tests")
+        assertThat(found.map { valuesIn(it.message, NUMBERS) }).containsExactly(listOf("3", "1"), listOf("0", "1"))
     }
 
     @Test
@@ -86,24 +74,21 @@ class WeakenedTestFilesTest {
     }
 
     @Test
-    fun `reports a deleted test file with its assertions once, and only while no other test file gains as many`() {
+    fun `reports a deleted test file with its assertions, whatever another changed test file gains or loses`() {
         repository.write(FIRST, bats(LOST))
         repository.write(SECOND, bats(3))
         repository.commit()
         delete(FIRST)
 
         val alone = issues(FIRST)
-        repository.write(SECOND, bats(4))
-        val partly = kinds(FIRST, SECOND)
         repository.write(SECOND, bats(5))
-        val moved = kinds(FIRST, SECOND)
+        val gained = kinds(FIRST, SECOND)
         repository.write(SECOND, bats(1))
         val both = kinds(FIRST, SECOND)
 
         assertThat(alone.map { it.path to it.kind }).containsExactly(FIRST to "deleted-test-file")
         assertThat(valuesIn(alone.single().message, NUMBERS)).containsExactly("2", "0")
-        assertThat(partly).containsExactly(FIRST to "deleted-test-file")
-        assertThat(moved).isEmpty()
+        assertThat(gained).containsExactly(FIRST to "deleted-test-file")
         assertThat(both).containsExactly(FIRST to "deleted-test-file", SECOND to "fewer-assertions")
     }
 
@@ -172,37 +157,6 @@ class WeakenedTestFilesTest {
     }
 
     @Test
-    fun `reports no skip that moves to another test file, and one more skip where it is new`() {
-        repository.write(FIRST, bats(1, skips = 1))
-        repository.write(SECOND, bats(1))
-        repository.commit()
-        repository.write(FIRST, bats(1))
-        repository.write(SECOND, bats(1, skips = 1))
-
-        val moved = kinds(FIRST, SECOND)
-        repository.write(SECOND, bats(1, skips = 2))
-        val added = issues(FIRST, SECOND)
-
-        assertThat(moved).isEmpty()
-        assertThat(added.map { it.path to it.kind }).containsExactly(SECOND to "more-skipped-tests")
-        assertThat(valuesIn(added.single().message, NUMBERS)).containsExactly("0", "2")
-    }
-
-    @Test
-    fun `counts the skips of a deleted test file as moved, and does not count those of a new test file`() {
-        repository.write(FIRST, bats(1, skips = 1))
-        repository.write(SECOND, bats(1))
-        repository.commit()
-        delete(FIRST)
-        repository.write(SECOND, bats(2, skips = 1))
-        repository.write(ADDED, bats(1, skips = 1))
-
-        assertThat(kinds(FIRST, SECOND)).isEmpty()
-        assertThat(kinds(FIRST, SECOND, ADDED)).isEmpty()
-        assertThat(kinds(ADDED)).isEmpty()
-    }
-
-    @Test
     fun `names a file that it cannot read and still compares the others`() {
         listOf(FIRST, SECOND, THIRD).forEach { repository.write(it, bats(LOST)) }
         repository.commit()
@@ -217,6 +171,24 @@ class WeakenedTestFilesTest {
             SECOND to "failed-comparison",
             THIRD to "fewer-assertions"
         )
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "fewer-assertions, 1",
+        "more-skipped-tests, 1",
+        "deleted-test-file, 1",
+        "new-back-door, 1",
+        "lowered-threshold, 0"
+    )
+    fun `advises a judgment only after a finding of a count`(
+        kind: String,
+        rows: Int
+    ) {
+        val advice = Weakening.advice(listOf(Issue(FIRST, null, "message", kind = kind)))
+
+        assertThat(advice.flatMap(OutputRows::kinds)).isEqualTo(List(rows) { "advice" })
+        assertThat(advice.filterNot { "[$kind]" in it }).isEmpty()
     }
 
     private companion object {

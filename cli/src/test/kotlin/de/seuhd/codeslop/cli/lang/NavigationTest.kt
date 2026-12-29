@@ -131,15 +131,6 @@ class NavigationTest {
     }
 
     @Test
-    fun `finds the last index before an index that matches, without the index itself`() {
-        val tokens = tokens("a(b)(c")
-        val open = { index: Int -> tokens.isSymbol(index, "(") }
-
-        assertThat(listOf(9, 6, 5, 4, 1, 0).map { tokens.lastBefore(it, open) }).containsExactly(4, 4, 4, 1, null, null)
-        assertThat(tokens("").lastBefore(1) { true }).isNull()
-    }
-
-    @Test
     fun `reads the text of a word, and nothing for a symbol, a string, a number, or outside the stream`() {
         val tokens = tokens("a ( \"s\" 1")
 

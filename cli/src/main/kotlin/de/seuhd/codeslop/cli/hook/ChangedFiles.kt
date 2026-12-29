@@ -58,7 +58,8 @@ class ChangedFiles(
         val known = weakened.map { it.path to it.kind }
         val earlier = if (compared) earlier(config, changed, start) else emptyList()
         val others = left + earlier.filter { (it.path to it.kind) !in known }
-        val notes = listOf(result.notes, GitHooks.notes(root, config), uncommitted()).flatten()
+        val notes =
+            listOf(result.notes, Weakening.advice(own), GitHooks.notes(root, config), uncommitted()).flatten()
         val documents = if (config.bool("hook.$DOCUMENTS") == true) created(changed, start) else emptyList()
         return Outcome(own, notes, unusable(root, config) + changed.failures, others, documents)
     }

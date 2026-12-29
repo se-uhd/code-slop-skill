@@ -18,15 +18,15 @@ class SuppliedPartsTest {
 
     private fun compared(
         test: String,
-        production: String = ""
+        production: String
     ): List<String> {
         val path = "test/a.test.ts"
         Files.createDirectories(root.resolve("src"))
-        Files.writeString(root.resolve("src/a.ts"), production)
+        Files.writeString(root.resolve("src/a.ts"), "export const a = '$production'\n")
         val file = SourceFile(path, Languages.of(path) { test }!!, test)
         val testFiles = TestFiles(root, Config.EMPTY)
         val context = ScanContext(root, Config.EMPTY, testFiles, emptyList(), listOf(path, "src/a.ts"))
-        return AssertedTexts.of(file, context, 1, spelled = false).map { it.second }
+        return AssertedTexts.of(file, context).map { it.second }
     }
 
     @Test
@@ -35,16 +35,16 @@ class SuppliedPartsTest {
             "test('a', () => {\n  run('Error: the key sk-1 is invalid')\n" +
                 "  assert.equal(out(), 'Error: the key [redacted] is invalid')\n})\n"
 
-        assertThat(compared(test)).containsExactly("[redacted] is invalid")
+        assertThat(compared(test, "the value [redacted] is invalid")).containsExactly("[redacted] is invalid")
     }
 
     @Test
     fun `keeps a text that a literal after the check holds, and the text as written when nothing is supplied`() {
         val after = "test('a', () => {\n  assert.equal(out(), 'the cart is empty')\n  run('the cart is empty')\n})\n"
-        val escaped = "test('a', () => {\n  assert.equal(out(), 'one line\\ntwo lines')\n})\n"
+        val escaped = "test('a', () => {\n  assert.equal(out(), 'here is one line\\ntwo lines')\n})\n"
 
-        assertThat(compared(after)).containsExactly("the cart is empty")
-        assertThat(compared(escaped)).containsExactly("one line\\ntwo lines")
+        assertThat(compared(after, "the cart is empty")).containsExactly("the cart is empty")
+        assertThat(compared(escaped, "here is one line")).containsExactly("here is one line\\ntwo lines")
     }
 
     @Test
@@ -54,7 +54,7 @@ class SuppliedPartsTest {
                 "  assert.equal(out(), 'the channel is archived now')\n})\n"
         val local = "test('b', () => {\n  const expected = 'the cart is empty'\n  assert.equal(out(), expected)\n})\n"
 
-        assertThat(compared(test, "export const a = 'the channel is archived'\n")).isEmpty()
-        assertThat(compared(local)).containsExactly("the cart is empty")
+        assertThat(compared(test, "the channel is archived")).containsExactly("the channel is archived now")
+        assertThat(compared(local, "the cart is empty")).containsExactly("the cart is empty")
     }
 }

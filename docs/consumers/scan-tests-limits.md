@@ -38,16 +38,19 @@ The existing profiles miss these forms:
 
 ## Losses that the comparison with the base misses
 
-`check-changed-files` and `scan-commit-tests` add up the assertions and the skips of all changed test files
-([ADR 034](../adr/034-losses-over-all-changed-tests.md)), so these losses pass:
+`check-changed-files` and `scan-commit-tests` count the assertions and the skips of each changed test file
+([ADR 034](../adr/034-changes-that-weaken-tests.md)), so these losses pass:
 
-- a removed assertion, when another changed test file gains at least as many;
+- a removed assertion, when the same file gains at least as many;
 - a deleted test file, when the same change deletes or renames a production file or adds a test file;
 - an assertion that the change removes from a helper file, when it leaves the test files that call the helper as they
   are;
+- an assertion or a skip in a Python test;
 - a threshold of a Gradle script below a slashy string that spans several lines or follows `assert`, when the string
   holds `/*` or ends in `$/`;
 - a skip in a new test file, which only the scan reports, and only without a reason.
 
-A skip in a form that no detector reads counts as one without a reason, such as `test.skip(condition, "reason")` of
-Playwright.
+The reviewers of `review-diff` and `review-tests-diff` look for these losses too. A skip in a form that no detector
+reads counts as one without a reason, such as `test.skip(condition, "reason")` of Playwright. A check that moves to
+another test file or into a helper that the comparison does not read gives a finding although it is not lost, so the
+commands advise to have a subagent judge each finding of a count.

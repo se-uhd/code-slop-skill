@@ -59,7 +59,6 @@ class BaselineGuardCheckTest {
             .containsSequence("git", "checkout", "0123456789ab", "--", Baseline.DEFAULT_PATH)
             .containsSubsequence("[tests]", "baseline", Baseline.DEFAULT_PATH)
             .noneMatch { "0123456789abc" in it }
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(result.notes.last()).contains("// code-slop: allow fixed-wait <reason>")
     }
 
@@ -81,7 +80,6 @@ class BaselineGuardCheckTest {
         ).contains("3", "neverfail-test", "deploy.bats", "2", "start")
         assertThat(valuesIn(result.notes.first(), "start", Baseline.DEFAULT_PATH, "git checkout", "[tests] baseline"))
             .containsExactlyInAnyOrder("start", Baseline.DEFAULT_PATH)
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(
             result.notes.drop(1)
         ).singleElement().asString().contains("# code-slop: allow neverfail-test <reason>")

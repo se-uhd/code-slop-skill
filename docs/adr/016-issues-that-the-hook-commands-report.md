@@ -69,7 +69,7 @@ change and may then start to fix.
   bullets below a deleted heading of a changelog, and `check-files` does not report it. `scan-tests`, `check-markdown`,
   and `check-comments` also read every line, so a repository that passes them holds no older finding there outside its
   baseline. The command scans the test files and the support files among them, looks for losses in them and in the
-  deleted files ([ADR 034](034-losses-over-all-changed-tests.md)), and compares the baseline with that of HEAD
+  deleted files ([ADR 034](034-changes-that-weaken-tests.md)), and compares the baseline with that of HEAD
   (ADR 008). With `[hook] stop-texts`, it also runs `check-markdown` and `check-comments` on these files.
 * `record-changed-files --session <id>` runs at the start of a session, because the agent has already changed files when
   its first turn ends. For each worktree, it keeps the SHA-256 of each changed file and a mark for each deleted one

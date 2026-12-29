@@ -114,6 +114,8 @@ val testSlot = gradle.sharedServices.registerIfAbsent("testSlot", TestSlot::clas
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // External: https://docs.junit.org/6.1.3/running-tests/discovery-issues.html fails on a test that never runs
+    systemProperty("junit.platform.discovery.issue.severity.critical", "INFO")
     usesService(testSlot)
     maxParallelForks =
         providers

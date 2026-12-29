@@ -1,4 +1,3 @@
-de.seuhd.codeslop.cli.tests.detectors.common.ProseInAssertion
 de.seuhd.codeslop.cli.tests.detectors.common.TextSpelledTwice
 de.seuhd.codeslop.cli.tests.detectors.go.GoBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.go.GoClock
@@ -20,9 +19,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjWeakAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5BroadException
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5CatchesAssertionError
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5DisabledWithoutReason
-de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5RejectedTest
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
-de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5UnknownReturn
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
@@ -32,8 +29,6 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatching
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatchingAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSleep
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSourceText
-de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSystemActionThroughBackDoor
-de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSystemCheckThroughBackDoor
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoInteractions
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoVerifyWithoutCall
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockkInteractions
@@ -45,9 +40,7 @@ de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsBoundaryConstant
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsDelayedAction
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsElapsedSeconds
-de.seuhd.codeslop.cli.tests.detectors.shell.BatsExpectedFromModule
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsIgnoredNegation
-de.seuhd.codeslop.cli.tests.detectors.shell.BatsJqSelfComparison
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsMaskedStatus
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsNegatedGrep
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsPositionalArguments
@@ -73,7 +66,6 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.NodePositionalArguments
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeSleep
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestAnyError
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestCallCounts
-de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestMockTimers
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestSkippedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestTrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTimer

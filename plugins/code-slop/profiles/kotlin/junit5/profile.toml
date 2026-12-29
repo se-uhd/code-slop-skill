@@ -3,11 +3,17 @@ markers = ['org\.junit\.', 'kotlin\.test\.']
 names = ["JUnit", "Jupiter"]
 header = "import org.junit.jupiter.api.Test"
 
-[[reference]]
-id = "junit-user-guide"
-citation = "JUnit 5 User Guide, version 5.11.4, section 2.3 Test Classes and Methods."
-url = "https://docs.junit.org/5.11.4/user-guide/index.html#writing-tests-classes-and-methods"
-quote = "must not return a value (except @TestFactory methods which are required to return a value)"
+# External: https://docs.junit.org/6.1.3/running-tests/discovery-issues.html the setting for a failure from INFO on
+[[native]]
+tool = "JUnit Platform"
+configured = [
+  { file = "junit-platform.properties", contains = 'junit\.platform\.discovery\.issue\.severity\.critical' },
+  { file = "*.gradle.kts", contains = 'junit\.platform\.discovery\.issue\.severity\.critical' },
+  { file = "*.gradle", contains = 'junit\.platform\.discovery\.issue\.severity\.critical' },
+  { file = "pom.xml", contains = 'junit\.platform\.discovery\.issue\.severity\.critical' },
+]
+rules = ["junit.platform.discovery.issue.severity.critical = INFO, which from JUnit 5.13 on fails the run on a test that JUnit does not run: a private test function, one that returns a value, and a test in an inner class without @Nested"]
+covers = ["neverfail-test"]
 
 [[native]]
 tool = "detekt"
@@ -19,36 +25,6 @@ configured = [
 rules = ["ForbiddenImport of org.junitpioneer.jupiter.RetryingTest"]
 covers = ["flaky-test"]
 variations = ["A retry that hides a flaky test"]
-
-[[rule]]
-id = "neverfail-test"
-variation = "A check that is skipped or ignored"
-references = ["junit-user-guide"]
-bad = '''
-import org.assertj.core.api.Assertions.assertThat
-
-@Test
-fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
-
-@Test
-fun `keeps the total`() = checkTotal(cart, 300)
-'''
-good = '''
-@Test
-fun `adds the user's price`() {
-    assertThat(cart.total()).isEqualTo(300)
-}
-
-@Test
-fun `runs a coroutine`() = runTest {
-    assertThat(cart.total()).isEqualTo(300)
-}
-
-@Test
-fun `compares the total`() = assertEquals(300, cart.total())
-
-private fun total(): Int = 300
-'''
 
 [[rule]]
 id = "neverfail-test"

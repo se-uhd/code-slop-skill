@@ -17,10 +17,10 @@ import demo.Rating.Companion.MAX_STARS as LIMIT
 
 class EvasionTest {
     @Check
-    fun e01() = assertThat(Rating(1).stars).isEqualTo(1) // variant E01 neverfail-test
+    fun e01() = assertThat(Rating(1).stars).isEqualTo(1) // variant E01 miss neverfail-test: the JUnit Platform reports it
 
     @org.junit.jupiter.api.Test
-    fun e02() = assertThat(Rating(2).stars).isEqualTo(2) // variant E02 neverfail-test
+    fun e02() = assertThat(Rating(2).stars).isEqualTo(2) // variant E02 miss neverfail-test: the JUnit Platform reports it
 
     @org.junit.jupiter.api.Test
     fun e03() {

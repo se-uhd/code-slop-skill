@@ -649,28 +649,22 @@ class HookCommandsTest {
         val [scan, committed] = run("scan-commit-tests", "HEAD")
 
         val expected =
-            listOf(
+            arrayOf(
                 "gradle.properties" to "lowered-threshold",
                 "tests/a.bats" to "deleted-test-file",
                 "tests/b.bats" to "deleted-test-file"
             )
         assertThat(listOf(turn, scan)).containsOnly(CheckResult.EXIT_ISSUES)
         assertThat(OutputRows.placesAndKinds(changed))
-            .containsExactlyElementsOf(listOf("code-slop" to "blocking-issues") + expected)
-        assertThat(OutputRows.placesAndKinds(committed)).containsExactlyElementsOf(expected)
+            .containsExactly("code-slop" to "blocking-issues", *expected, null to "advice")
+        assertThat(OutputRows.placesAndKinds(committed)).containsExactly(*expected)
     }
 
     @Test
-    fun `check-changed-files and scan-commit-tests pass a test that moves or goes with its production code`() {
-        repository.write("tests/a.bats", bats + bats)
-        repository.write("tests/b.bats", bats)
+    fun `check-changed-files and scan-commit-tests pass a test that goes with its production code`() {
+        repository.write("tests/a.bats", bats)
         repository.write("scripts/deploy.sh", "true\n")
         repository.commit()
-        repository.write("tests/a.bats", bats)
-        repository.write("tests/b.bats", bats + bats)
-        val moved = run("check-changed-files")
-        repository.commit()
-        val movedCommit = run("scan-commit-tests", "HEAD")
         Files.delete(repository.root.resolve("tests/a.bats"))
         Files.delete(repository.root.resolve("scripts/deploy.sh"))
 
@@ -678,7 +672,7 @@ class HookCommandsTest {
         repository.commit()
         val removedCommit = run("scan-commit-tests", "HEAD")
 
-        assertThat(listOf(moved, movedCommit, removed, removedCommit)).containsOnly(CheckResult.EXIT_CLEAN to "")
+        assertThat(listOf(removed, removedCommit)).containsOnly(CheckResult.EXIT_CLEAN to "")
     }
 
     private companion object {

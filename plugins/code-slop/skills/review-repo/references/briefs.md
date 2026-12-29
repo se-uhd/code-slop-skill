@@ -104,8 +104,8 @@ Return your result as your final message, with these sections:
    - Rule: <the rule ID of rules/review.toml or rules/tests.toml, or the test convention, quoted>
    - Evidence: the commands and their output, or the quoted lines and their cost for a reader
    - Requirement: the document, the decision, or the contract that the code breaks, or "none stated"
-   - Fix: the change that removes the cause of the defect where the cause starts. Do not propose a workaround, a
-     weaker check, or a detour.
+   - Fix: the smallest change that removes the cause of the defect where the cause starts. It can be the removal of code
+     that no requirement needs. Do not propose a workaround, a weaker check, or a detour.
 2. Questions: each with its place and the intention that it is about.
 3. What held up: one line for each attempt that did not break the code.
 4. Not read: the parts of the scope that you did not read.
@@ -231,6 +231,8 @@ For each finding:
    - No input reaches the code, or an earlier check, a type, or the caller excludes the input.
    - According to a document or an architecture decision record, the behavior is intended.
    - The file checks.txt already reports it.
+   - In a change, <the base of the first review of the change> has the same defect, and the change does not claim to fix
+     it, fix the same cause at another place, or make it worse.
    - The expected behavior comes from taste and not from a requirement, or the cost for a reader is not concrete.
    - The fix breaks a stated requirement.
 3. Check that the fix removes the cause of the defect. If the fix only hides the defect, weakens a check, or goes
@@ -284,5 +286,5 @@ Return your result as your final message, with these sections:
    - Reason: one or two sentences, and for "closed in part" the part that remains
    - Reproduction: the commands that you ran and their output
 2. New findings, in the form that a reviewer uses, with the IDs of their rule categories.
-3. What held up, and Not read, as a reviewer writes them.
+3. What held up, Not read, and Outside the diff, as a reviewer writes them.
 ```

@@ -202,16 +202,6 @@ id = "flaky-test"
 variation = "A retry that hides a flaky test"
 reason = "go test does not retry a failed test."
 
-[[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test checks a result through a back door"
-reason = "A Go test builds the components of the application itself, without a dependency injection framework. A reviewer judges whether a value comes through the interface."
-
-[[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test runs its action through a back door"
-reason = "A Go test builds the components of the application itself, without a dependency injection framework. A reviewer judges which call is the action."
-
 [diff]
 assertions = ['\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(']
 skips = ['\bt\.Skip\w*\s*\(']

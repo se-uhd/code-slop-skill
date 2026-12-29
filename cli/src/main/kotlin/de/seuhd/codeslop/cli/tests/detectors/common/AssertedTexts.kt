@@ -29,8 +29,6 @@ internal object AssertedTexts {
     private val CLOSING = setOf(")", "]", "}")
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
-    private val OPTION_OR_NAME = Regex("""(?:^|[\s"'(=])--?[A-Za-z]|(?<![$\w{])(?=\w*[A-Za-z])\w*_\w*""")
-
     private const val GO = "go"
     private const val SHELL = "shell"
     private const val ASSERT = "assert"
@@ -44,29 +42,22 @@ internal object AssertedTexts {
     const val PRODUCTION_TEXT_MIN_WORDS = 3
 
     /**
-     * The asserted string literals of [file] with a text that matches a phrase of the production code. Without
-     * [spelled], the literals with prose of at least [minWords] words that does not match a phrase. A template counts
-     * once, at its first literal, with the first part that gives the result. Text from the test itself does not count.
+     * The asserted string literals of [file] with a text that matches a phrase of the production code. A template
+     * counts once, at its first literal, with the first part that matches. Text from the test itself does not count.
      */
     fun of(
         file: SourceFile,
-        context: ScanContext,
-        minWords: Int,
-        spelled: Boolean
+        context: ScanContext
     ): List<Pair<Span, String>> {
-        val productionMinWords = context.ruleConfig(PRODUCTION_TEXT).int("min-words") ?: PRODUCTION_TEXT_MIN_WORDS
+        val minWords = context.ruleConfig(PRODUCTION_TEXT).int("min-words") ?: PRODUCTION_TEXT_MIN_WORDS
         val literals = literals(file, context).filter { [_, parts] -> parts.any { Phrases.words(it.text) >= minWords } }
         if (literals.isEmpty()) return emptyList()
-        val production = context.phraseIndex(file.language.id, productionMinWords)
-        val asserted =
-            literals
-                .map { [span, parts] -> span to parts.flatMap { it.compared(production) } }
-                .filter { [_, texts] -> texts.any { Phrases.words(it) >= minWords } }
-        return asserted.mapNotNull { [span, texts] ->
-            val matched = texts.firstOrNull { Phrases.words(it) >= productionMinWords && production.matches(it) }
-            val long = texts.firstOrNull { Phrases.words(it) >= minWords && !OPTION_OR_NAME.containsMatchIn(it) }
-            val text = if (spelled) matched else long.takeIf { matched == null }
-            text?.let { span to it }
+        val production = context.phraseIndex(file.language.id, minWords)
+        return literals.mapNotNull { [span, parts] ->
+            parts
+                .flatMap { it.compared(production) }
+                .firstOrNull { Phrases.words(it) >= minWords && production.matches(it) }
+                ?.let { span to it }
         }
     }
 

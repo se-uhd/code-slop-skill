@@ -25,24 +25,6 @@ internal object Kotlin {
     // ends with a dot before the name of the function, and a nullable one with `?.`, which the lexer reads as one token
     private val RECEIVER_SYMBOLS = listOf(".", "?.", "?")
 
-    private val MODIFIERS =
-        setOf(
-            "public",
-            "internal",
-            "private",
-            "protected",
-            "open",
-            "override",
-            "suspend",
-            "inline",
-            "final",
-            "abstract",
-            "operator",
-            "infix",
-            "tailrec",
-            "external"
-        )
-
     /** The annotations in [file], including each annotation of a bracketed group such as `@[Test Tag("x")]`. */
     fun annotations(file: SourceFile): List<Annotation> {
         val tokens = file.tokens
@@ -83,40 +65,10 @@ internal object Kotlin {
             index += 2
         }
         if (segments.isEmpty()) return null
-        val open = (index + 1).takeIf { tokens.isSymbol(it, "(") && tokens.line(it) == tokens.line(index) }
+        val open = (index + 1).takeIf { tokens.partner(it) > it && tokens.isSymbol(it, "(") && tokens.line(it) == line }
         val end = open?.let { tokens.partner(it) + 1 } ?: (index + 1)
         return Annotation(file.imports.resolve(segments.joinToString(".")), at, open, end)
     }
-
-    /** The index of the `fun` that the annotations and modifiers from [from] belong to, or null. */
-    fun function(
-        file: SourceFile,
-        from: Int
-    ): Int? = declaration(file, from)?.takeIf { file.tokens.isWord(it, "fun") }
-
-    /** The index of the first token from [from] that is neither an annotation nor a function modifier, or null. */
-    fun declaration(
-        file: SourceFile,
-        from: Int
-    ): Int? {
-        val tokens = file.tokens
-        return generateSequence(from) { index ->
-            when {
-                tokens.isSymbol(index, "@") -> annotationsAt(file, index).lastOrNull()?.end
-                tokens.word(index) in MODIFIERS -> index + 1
-                else -> null
-            }
-        }.takeWhile { it in tokens.indices }
-            .lastOrNull()
-    }
-
-    /** Whether the modifiers from [from] up to the declaration at [declaration] include [modifier]. */
-    fun modified(
-        tokens: Tokens,
-        from: Int,
-        declaration: Int,
-        modifier: String
-    ): Boolean = (from until declaration).any { tokens.isWord(it, modifier) }
 
     fun reason(
         tokens: Tokens,

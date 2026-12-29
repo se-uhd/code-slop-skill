@@ -59,6 +59,8 @@ class SuppressionScopeTest {
                 out = describe()
 
                 assert out == "the order of the shop is empty"
+                assert describe($QUOTES
+            a customer$QUOTES) == "the order of the shop is empty"
 
 
             def test_cart():
@@ -69,6 +71,10 @@ class SuppressionScopeTest {
             """.trimIndent()
 
         assertThat(issues(mapOf("shop/texts.py" to production, "tests/test_texts.py" to text), "tests/test_texts.py"))
-            .containsExactly("fragile-test" to 12)
+            .containsExactly("fragile-test" to 14)
+    }
+
+    private companion object {
+        const val QUOTES = "\"\"\""
     }
 }

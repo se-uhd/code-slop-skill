@@ -69,13 +69,14 @@ data class Profile(
      * Each match of [assertions] in the code of a test file is an assertion, and each match of [skips] is a skip, which
      * counts unless a `SkipDetector` accepts its reason. A change must not lower or remove a threshold: a number in one
      * of the [buildFiles], globs of scripts with names of their own, whose name marks a threshold, or one of the
-     * [thresholds] of a tool.
+     * [thresholds] of a tool. A change can also give a system test one of the [backDoors].
      */
     data class Diff(
         val assertions: List<Regex>,
         val skips: List<Regex>,
         val buildFiles: List<String>,
-        val thresholds: List<ToolThresholds> = emptyList()
+        val thresholds: List<ToolThresholds> = emptyList(),
+        val backDoors: BackDoors = BackDoors(emptyList(), emptyList())
     ) {
         /** Whether the profile lists what a test file can lose in a change, so that it covers a rule of `diff`. */
         val declared: Boolean get() = assertions.isNotEmpty() || skips.isNotEmpty()
@@ -89,6 +90,12 @@ data class Profile(
                     config.strings("build-files").orEmpty(),
                     config.tables("thresholds").map { tool ->
                         ToolThresholds(tool.strings("files").orEmpty(), tool.strings("keys").orEmpty().map(::Regex))
+                    },
+                    config.table("back-doors").let { table ->
+                        BackDoors(
+                            table.strings("files").orEmpty(),
+                            table.strings("syntax").orEmpty().map { Regex(it, RegexOption.MULTILINE) }
+                        )
                     }
                 )
         }
@@ -98,6 +105,12 @@ data class Profile(
     data class ToolThresholds(
         val files: List<String>,
         val keys: List<Regex>
+    )
+
+    /** The [syntax] that gives a system test, a file that one of the globs [files] matches, a component or a store. */
+    data class BackDoors(
+        val files: List<String>,
+        val syntax: List<Regex>
     )
 
     /**

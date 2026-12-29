@@ -240,7 +240,6 @@ class BaselineGuardTest {
 
         val notes = ChangedFiles(repository.root).check(null).notes.joinToString()
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
         assertThat(notes).contains("// ADR-NNN code-slop: allow fixed-wait <reason>")
     }
 

@@ -76,7 +76,7 @@ lists, prints the row `failed-git-call`, and exits with 2.
 `StartState` compares the path of each finding with this record. A file in the record counts as changed when its hash
 differs, also when it equals HEAD now, and another file when it differs from HEAD, whether or not Git lists it. A
 folder counts when a listed file in it does. Without a record of the worktree, every file counts. `StartState.tree` is
-the state that `workaround` compares with ([ADR 034](../adr/034-losses-over-all-changed-tests.md)). The command prints
+the state that `workaround` compares with ([ADR 034](../adr/034-changes-that-weaken-tests.md)). The command prints
 the other findings last, under the row `issues-outside-the-session`.
 
 ## Git hooks that Git does not run
@@ -121,10 +121,11 @@ only some of the changes, its findings can therefore differ from those of the co
 `different-working-tree` names each test file and each loaded file of the commit that differs in the working tree. A
 file of the commit that the working tree lacks is not a deleted file, so the comparison with the parent leaves it out.
 
-Git ignores the exit code of `post-commit`, so a finding comes with a row of the kind `advice` to fix the tests and
-amend the commit, or to add the suppression comment where the finding is of a rule of the scan, which such a comment can
-cover. A test file that the scan cannot read is a finding as well, such as a file that the process may not open, or a
-file that the working tree no longer holds. A suppression comment cannot cover such a file, so the advice is instead to
-make it a regular file that code-slop may open and amend the commit, or to leave it out of the scan with a glob of
-`[tests] exclude`. No command limits the size of a file or the time of a Git call. In a hook of an agentic coding tool,
-the hook timeout of that tool ends a command that runs too long.
+Git ignores the exit code of `post-commit`, so a finding of a rule of the scan comes with a row of the kind `advice` to
+fix the tests and amend the commit, or to add the suppression comment that covers it. No such comment covers a finding
+of the comparison with the parent, for which ADR 034 describes the advice. A test file that the scan cannot read is a
+finding as well, such as a file that the process may not open, or a file that the working tree no longer holds. A
+suppression comment cannot cover such a file, so the advice is instead to make it a regular file that code-slop may open
+and amend the commit, or to leave it out of the scan with a glob of `[tests] exclude`. No command limits the size of a
+file or the time of a Git call. In a hook of an agentic coding tool, the hook timeout of that tool ends a command that
+runs too long.

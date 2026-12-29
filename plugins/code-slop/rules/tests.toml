@@ -105,8 +105,8 @@ The value or the call that the test checks comes from the test itself, and the s
 to the assertion. The test asserts a value that it stubbed or constructed, verifies a call that it made itself or \
 that only the double received, or replaces the behavior under test with a mock or a spy. An integration \
 test replaces the component that it is named after with a mock, such as a mock of `OrderService` in \
-`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it is in a \
-folder `integration`. A test that assigns a timeout, a wait, or another setting of the unit under test never runs \
+`OrderServiceIntegrationTest`. The name of an integration test, or of its superclass, ends in `IntegrationTest` or \
+`IT`. A test that assigns a timeout, a wait, or another setting of the unit under test never runs \
 the unit with the value that production uses. The setup can also miss the failing case: a scripted client never \
 sends a request twice, a double drops the arguments that a rule is about, or the test changes the state before the \
 code reaches the guard under test.\
@@ -125,9 +125,11 @@ public interface. Extend the fixture or the double so that it produces and recor
 observable event, such as the first request, before the test changes the state.\
 """
 judgment = """
-A mock of another component that an integration needs, such as the repository of a data service. Whether a double \
-drops the data that a rule needs, which the detectors report as a warning, whether an asserted value comes only from \
-the setup, and whether a fixture or the timing of the test can produce the failing case.\
+A mock of another component that an integration needs, such as the repository of a data service, and a mock of the \
+integrated component in a test that only its folder, a tag, or a comment marks as an integration test. Whether a double \
+drops the data that a rule needs, which the detectors report as a warning, whether a program in a string of the test, \
+such as a filter for JSON, compares a value with itself, whether an asserted value comes only from the setup, and \
+whether a fixture or the timing of the test can produce the failing case.\
 """
 references = ["fowler-mocks"]
 
@@ -155,9 +157,10 @@ the condition before the value, record a value in a callback or a double and ass
 only the error that the code throws. Assert the status of every request whose response the test reads.\
 """
 judgment = """
-Whether a condition reads a value from the system under test, whether a callback runs, whether the production code \
-catches the failure of an assertion in a double, and whether a test checks the status of the request that loads its \
-input. No detector reports these forms yet.\
+Whether the runner runs each test, unless it fails on a test that it does not run, whether a condition reads a value \
+from the system under test, whether a callback runs, whether the production code catches the failure of an assertion \
+in a double, and whether a test checks the status of the request that loads its input. No detector reports these \
+forms yet.\
 """
 references = ["testsmells", "xunit-conditional-test-logic"]
 
@@ -240,7 +243,8 @@ references = []
 
 [[rule.variation]]
 title = "The test compares incidental prose"
-detection = "heuristic"
+detection = "judgment"
+detection-reason = '''Only a review reports the findings of this variation. Whether a document defines a text needs a reader, and the assertion shows the text.'''
 principle = '''An assertion compares a sentence that no document defines.'''
 rationale = '''A rewording breaks the test while the behavior stays the same.'''
 fix = '''Assert the part that the behavior defines, such as a value or an identifier, and leave the wording to a review.'''
@@ -365,7 +369,8 @@ references = ["xunit-test-logic-in-production"]
 [[rule.variation]]
 id = "back-door-manipulation"
 title = "A system test checks a result through a back door"
-detection = "deterministic"
+detection = "judgment"
+detection-reason = '''Only a review reports the findings of this variation. Whether a request could show the result, and whether the reason for a gray-box test holds, needs a reader.'''
 principle = """
 A system test checks a value that it reads from a component of the application or from a store, such as a \
 database, instead of through the client interface. A component is a domain or data port, or another production \
@@ -380,7 +385,7 @@ that the code wrote. A change to the internals fails the test while the behavior
 """
 fix = """
 Read the result with a request, as a client does. Keep the back door only where no request can show the result, and \
-give the reason in the doc comment of the test, which then declares it a gray-box test.\
+give the reason with the word gray-box in the doc comment of the test.\
 """
 exemption = """
 A doc comment on the test or its class with the word gray-box and a reason before or after it. Examples of a reason \
@@ -388,33 +393,26 @@ are a fault that a spy injects, a state or a race that no request can produce, a
 interface. A comment that only names the back door, such as the component or the database, does not declare a \
 gray-box test.\
 """
-judgment = """
-Whether the reason for a gray-box test holds. A value that comes both from a component and from a request, and a \
-check through a helper in another file, also need a reader.\
-"""
 references = ["xunit-back-door-manipulation"]
 
 [[rule.variation]]
 id = "back-door-manipulation"
 title = "A system test runs its action through a back door"
-detection = "deterministic"
+detection = "judgment"
+detection-reason = '''Only a review reports the findings of this variation. Which call is the action, and whether a request could run it, needs a reader.'''
 principle = """
 A system test performs its action under test by calling a component of the application instead of sending a \
-request, such as a scenario step that calls a domain service. The command `scan-tests` reports only a test that \
-does not send a request. A component call before the action only prepares the state and is not a finding.\
+request, such as a scenario step that calls a domain service. A component call before the action only prepares the \
+state and is not a finding.\
 """
 rationale = '''The test skips the interface and passes with a bug in the mapping, the validation, or the access rules of the endpoint.'''
 fix = """
-Send the request that a client sends. Keep the call only where no request can run the action, and give the reason in \
-the doc comment of the test, which then declares it a gray-box test.\
+Send the request that a client sends. Keep the call only where no request can run the action, and give the reason \
+with the word gray-box in the doc comment of the test.\
 """
 exemption = """
 A doc comment on the test or its class with the word gray-box and a reason before or after it, such as startup code \
 without an interface.\
-"""
-judgment = """
-An action through a component after a request that prepares the state, and whether the reason for a gray-box test \
-holds.\
 """
 references = ["xunit-back-door-manipulation"]
 
@@ -487,9 +485,8 @@ references = []
 [[rule.variation]]
 id = "order-dependent-test"
 title = "Order dependence between tests"
-detection = "heuristic"
-baseline = true
-detection-reason = '''A detector finds the files that replace a part of the runtime, such as the timers, with a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook before its tests starts a new double. One double for all tests in the file is not a finding. Whether a test leaves state behind for a later double depends on the system under test, such as a timer that the test clears after resetting its double. A repository therefore keeps the findings in its baseline or only reports them.'''
+detection = "judgment"
+detection-reason = '''Only a review reports the findings of this variation. Whether a test leaves state behind for a later one depends on the system under test, such as a timer that the test clears after resetting its double.'''
 principle = '''Tests share mutable state, depend on an order, or read data that an earlier test left behind.'''
 rationale = '''A test fails when it runs alone or in another order, and a failure of one test can fail a later test as well.'''
 fix = '''Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an object from an earlier test after its reset, such as a pending timer. Before the reset, stop the system under test so that it clears each timer, and name the call that stops it in the suppression comment. Alternatively, all tests in the file can share one double that the file resets only after its last test. Each test then has to clear its timers, because a pending timer from an earlier test can fire in a later test. Running each test in its own process also keeps the tests apart.'''

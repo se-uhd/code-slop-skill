@@ -30,11 +30,11 @@ class ReviewTest {
     private val projectDir = File(".")
 
     @Test
-    private fun privateTest() { // variant K01 neverfail-test
+    private fun privateTest() { // variant K01 miss neverfail-test: the JUnit Platform reports it
         assertThat(Rating(1).stars).isEqualTo(2)
     }
 
-    inner class NotNested { // variant K02 neverfail-test
+    inner class NotNested { // variant K02 miss neverfail-test: the JUnit Platform reports it
         @Test
         fun neverRuns() {
             assertThat(Rating(1).stars).isEqualTo(2)
@@ -49,7 +49,7 @@ class ReviewTest {
         }
     }
 
-    @[Test] fun bracketed() = assertThat(Rating(1).stars).isEqualTo(2) // variant K03 neverfail-test
+    @[Test] fun bracketed() = assertThat(Rating(1).stars).isEqualTo(2) // variant K03 miss neverfail-test: the JUnit Platform reports it
 
     @Test
     fun assumptions() {

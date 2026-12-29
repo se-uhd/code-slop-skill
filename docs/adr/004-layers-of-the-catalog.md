@@ -42,7 +42,7 @@ hold each rule once per language, and a change of a rule would have to change ea
   good example. It lists the rules and variations that do not apply, each with a reason, and the tools that already
   decide a variation ([ADR 022](022-tools-that-the-profiles-name.md)). Its `[diff]` table names the syntax of assertions
   and skips and the build files and the keys of the tools whose thresholds the variation "A change that weakens a check"
-  of `workaround` compares in a change ([ADR 034](034-losses-over-all-changed-tests.md)). A profile without `markers`
+  of `workaround` compares in a change ([ADR 034](034-changes-that-weaken-tests.md)). A profile without `markers`
   applies to every test file of its language, so its entries hold for the whole language.
 * Detectors and mutation adapters are `java.util.ServiceLoader` services, so a new one is a class and a line in its
   service file, and `RegistryTest` fails when the line is missing. The detectors of a language import no detector of

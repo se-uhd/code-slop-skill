@@ -35,29 +35,11 @@ class LoopsTest {
     }
 
     @Test
-    fun `finds a loop of any kind around an offset, also one over a collection that polls nothing`() {
-        val text = "for (const x of xs) here(x);\n[1, 2].forEach((x) => {\n  inside(x);\n});\nafter();"
+    fun `does not take a member named for, while, or do for a loop`() {
+        val text = "const key = Symbol.for(\"launcher\")\nfirst()\nstream.do(log); second()\nx.while(y)\nthird()"
         val file = SourceFile("a.ts", TypeScriptLanguage(), text)
 
-        assertThat(file.loops.repeats(text.indexOf("here"))).isTrue()
-        assertThat(file.loops.polling(text.indexOf("here"))).isFalse()
-        assertThat(file.loops.repeats(text.indexOf("inside"))).isTrue()
-        assertThat(file.loops.repeats(text.indexOf("after"))).isFalse()
-        assertThat(file.loops.repeats(text.length)).isFalse()
-    }
-
-    @Test
-    fun `does not take a member named for, while, or do for a loop, or a do loop with false for a repeated one`() {
-        val members = "const key = Symbol.for(\"launcher\")\nfirst()\nstream.do(log); second()\nx.while(y)\nthird()"
-        val once = "do {\n  once()\n} while (false)\nfor (const x of xs) {\n  do {\n    nested()\n  } while (false)\n}"
-        val membersFile = SourceFile("a.ts", TypeScriptLanguage(), members)
-        val onceFile = SourceFile("b.ts", TypeScriptLanguage(), once)
-
-        assertThat(listOf("first", "second", "third").map { membersFile.loops.repeats(members.indexOf(it)) })
-            .containsOnly(false)
-        assertThat(membersFile.loops.polling(members.indexOf("second"))).isFalse()
-        assertThat(onceFile.loops.repeats(once.indexOf("once"))).isFalse()
-        assertThat(onceFile.loops.repeats(once.indexOf("nested"))).isTrue()
+        assertThat(listOf("first", "second", "third").map { file.loops.polling(text.indexOf(it)) }).containsOnly(false)
     }
 
     @Test

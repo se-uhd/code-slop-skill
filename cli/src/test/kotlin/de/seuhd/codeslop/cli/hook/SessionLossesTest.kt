@@ -32,7 +32,7 @@ class SessionLossesTest : RecordedSession() {
         assertThat(before.code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(before.rows).containsExactly(otherHeading, build to "lowered-threshold")
         assertThat(after.code).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(after.rows).startsWith(blockHeading, build to "lowered-threshold")
+        assertThat(after.rows).containsExactly(blockHeading, build to "lowered-threshold")
     }
 
     @Test
@@ -49,7 +49,8 @@ class SessionLossesTest : RecordedSession() {
 
         assertThat(before).isEqualTo(Run(CheckResult.EXIT_CLEAN, "", listOf(otherHeading, other to deleted)))
         assertThat(after.code).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(after.rows).containsExactly(blockHeading, own to deleted, otherHeading, other to deleted)
+        assertThat(after.rows)
+            .containsExactly(blockHeading, own to deleted, null to "advice", otherHeading, other to deleted)
     }
 
     private fun checks(vararg names: String): String =
@@ -58,43 +59,57 @@ class SessionLossesTest : RecordedSession() {
         }
 
     @Test
-    fun `compares the test files with the start of the session, so an earlier loss does not count for a moved test`() {
+    fun `only shows a loss from before the session, and blocks on one of the session beside a gain of another test`() {
         val third = "src/test/kotlin/ThirdTest.kt"
         for (path in listOf(own, other, third)) repository.write(path, checks("a", "b", "c"))
         repository.commit()
         repository.write(other, checks("a", "b"))
         start()
 
-        repository.write(own, checks("a", "b"))
         repository.write(third, checks("a", "b", "c", "d"))
-        val moved = endTurn()
-        repository.write(third, checks("a", "b", "c"))
+        val gained = endTurn()
+        repository.write(own, checks("a", "b"))
         val lost = endTurn()
 
-        assertThat(moved)
+        assertThat(gained)
             .isEqualTo(Run(CheckResult.EXIT_CLEAN, "", listOf(otherHeading, other to "fewer-assertions")))
         assertThat(lost.code).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(lost.rows)
-            .containsExactly(blockHeading, own to "fewer-assertions", otherHeading, other to "fewer-assertions")
+        assertThat(lost.rows).containsExactly(
+            blockHeading,
+            own to "fewer-assertions",
+            null to "advice",
+            otherHeading,
+            other to "fewer-assertions"
+        )
     }
 
     @Test
     fun `compares with the start of the session also after a soft reset of an earlier commit`() {
-        val third = "src/test/kotlin/ThirdTest.kt"
-        for (path in listOf(own, other, third)) repository.write(path, checks("a", "b", "c"))
+        repository.write(other, checks("a"))
         repository.commit()
-        repository.write(other, checks("a", "b"))
+        repository.write(own, checks("a"))
         repository.commit()
-        repository.write(other, checks("a", "b") + "\n")
+        repository.write(own, checks("a") + "\n")
         start()
 
         repository.git("reset", "-q", "--soft", "HEAD~1")
-        repository.write(own, checks("a", "b"))
-        repository.write(third, checks("a", "b", "c", "d"))
-        val moved = endTurn()
+        Files.delete(repository.root.resolve(other))
+        val result = endTurn()
 
-        assertThat(moved)
-            .isEqualTo(Run(CheckResult.EXIT_CLEAN, "", listOf(otherHeading, other to "fewer-assertions")))
+        assertThat(result.code).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(result.rows).containsExactly(blockHeading, other to deleted, null to "advice")
+    }
+
+    @Test
+    fun `does not list a loss from before the session once the session changes the file without a loss`() {
+        repository.write(other, checks("a", "b", "c"))
+        repository.commit()
+        repository.write(other, checks("a", "b"))
+        start()
+
+        repository.write(other, checks("a", "b") + "\n")
+
+        assertThat(endTurn()).isEqualTo(Run(CheckResult.EXIT_CLEAN, "", emptyList()))
     }
 
     @Test
@@ -208,7 +223,7 @@ class SessionLossesTest : RecordedSession() {
         val untracked = endTurn("s-2")
 
         assertThat(committed.code).isEqualTo(CheckResult.EXIT_ISSUES)
-        assertThat(committed.rows).containsExactly(blockHeading, other to deleted)
+        assertThat(committed.rows).containsExactly(blockHeading, other to deleted, null to "advice")
         assertThat(untracked.rows).startsWith(blockHeading, own to deleted)
     }
 

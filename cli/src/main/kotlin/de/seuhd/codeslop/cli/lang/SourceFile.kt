@@ -57,7 +57,8 @@ class SourceFile(
 
     /**
      * The last line of the block that [head] opens by its indentation, as in Python: the lines after [last], the last
-     * line of the head, that are indented deeper than [head]. A blank line or a comment line does not end the block.
+     * line of the head, that are indented deeper than [head]. A blank line, a comment line, or a line that continues a
+     * text does not end the block.
      */
     fun indentedEnd(
         head: Int,
@@ -67,9 +68,11 @@ class SourceFile(
         return (last + 1..codeLines.size)
             .asSequence()
             .filter { codeLines[it - 1].isNotBlank() }
-            .takeWhile { indentation(codeLines[it - 1]) > indent }
+            .takeWhile { it in continued || indentation(codeLines[it - 1]) > indent }
             .lastOrNull() ?: last
     }
+
+    private val continued: Set<Int> by lazy { strings.flatMap { lineOf(it.start) + 1..lineOf(it.end) }.toSet() }
 
     private fun indentation(line: String): Int = line.takeWhile { it == ' ' || it == '\t' }.length
 

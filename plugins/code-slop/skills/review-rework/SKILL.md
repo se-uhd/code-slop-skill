@@ -64,5 +64,5 @@ the claims of the fixes, and each finding that the fixes leave as it is, with th
    The record starts at the base of the record `<record id>` and takes the status of each finding from the report. The
    rest of step 8 of `review-diff` applies here.
 
-6. **Answer.** Do step 9 of `review-diff` with `--previous <record id>`, which also says what the status `accepted`
-   means for a push.
+6. **Answer.** Do step 9 of `review-diff` with `--previous <record id>`, which also says when to stop the rework and
+   what the status `accepted` means for a push.

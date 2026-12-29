@@ -25,36 +25,6 @@ class KotlinFormsTest {
     ) = Detection(root).lines(detector, path, text, production)
 
     @Test
-    fun `finds a private test, a test of an inner class without Nested, and a test in an annotation group`() {
-        val text =
-            """
-            @Test
-            private fun hidden() {
-            }
-            inner class Plain {
-                @Test
-                fun neverRuns() {
-                }
-            }
-            @Nested
-            inner class Grouped {
-                @Test
-                fun runs() {
-                }
-            }
-            inner class Helper {
-                fun help() {}
-            }
-            @[Test Tag("fast")] fun grouped() = 1
-            @Test
-            internal fun visible() {
-            }
-            """.trimIndent()
-
-        assertThat(lines(Junit5RejectedTest(), text)).containsExactly(2, 4, 18)
-    }
-
-    @Test
     fun `finds an assumption that always skips and an abort without a reason`() {
         val text =
             """

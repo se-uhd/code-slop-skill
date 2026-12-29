@@ -80,7 +80,7 @@ annotations, and the review skills read the same form when they judge a reason.
   a reference has one line, a reference with a suppression comment on its first line has up to three lines, as
   `// External: <url> <reason>` does.
 * A suppression comment covers a finding of `scan-tests` or `check-comments`. It covers no finding of the comparison
-  with an earlier state ([ADR 034](034-losses-over-all-changed-tests.md)), because a change must not exempt itself from
+  with an earlier state ([ADR 034](034-changes-that-weaken-tests.md)), because a change must not exempt itself from
   that comparison. Neither does it cover a finding of a Markdown file, of the configuration, or of a suppression
   comment, or a failure to read or to compare a file.
 * A change that removes `[suppressions] after`, adds a pattern to it, or adds a tag to `[tests.go] exempt-build-tags` is

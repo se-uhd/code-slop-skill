@@ -197,12 +197,27 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
 
 9. **Answer.** Do step 8 of `review-repo`, and give the review type and the record ID, or the reason why no record
    exists. List each question of section 6 of the report in one line, because the record does not hold the questions.
-   For each finding that is open or closed in part, name the next step: Fix it and run the skill `review-rework`
-   with the record ID, or give that follow-up the reason to accept it. With `--previous`, a finding with the status
-   `accepted` no longer stops a push, because the verifier confirmed its reason. A finding whose reason the verifier
-   does not confirm stays open, and only the maintainer can push the change, from a terminal with
-   `git push --no-verify`. Tell the user so, and never push that way yourself. Suggest the skill `review-tests-diff`
-   when the change has tests that the reviewers did not judge. Suggest the skill `review-diff` of ai-slop when the
-   change has text that a person reads, such as a message of the code, a help text, or a document. Suggest the skill
-   `review-documents` when the change adds entries to a record of events, such as a test log or a file of review
-   findings.
+   Name the defects of the section "Outside the diff", and ask the user whether a separate change should fix them. For
+   each finding that is open or closed in part, name the next step, and change the code only when the user asked for
+   the fixes too:
+   - When no requirement needs the code with the defect, take this code out (`speculative-generality`).
+   - Otherwise, fix the cause with the smallest change, without a new feature, a new option, or code for another case.
+   - Leave the finding as it is only when the user agrees, and give the follow-up the reason to accept it.
+
+   When several findings are about the same code, look for one change that removes their shared cause.
+
+   When a fix changes code, run the version without it and the new one in scratch copies before the next review. Use the
+   inputs in the evidence of the report and other inputs of the changed code, such as those of its tests. An input that
+   worked before and fails now is a defect of the fix. Correct it first.
+
+   Then run the skill `review-rework` with the record ID. With `--previous`, stop when a new finding is about code that
+   the rework added. Compare the whole change since the base of its first review with its claims and the request of the
+   user, name the code that no requirement needs, and ask the user before you change anything.
+
+   With `--previous`, a finding with the status `accepted` no longer stops a push, because the verifier confirmed its
+   reason. A finding whose reason the verifier does not confirm stays open, and only the maintainer can push the change,
+   from a terminal with `git push --no-verify`. Tell the user so, and never push that way yourself. Suggest the skill
+   `review-tests-diff` when the change has tests that the reviewers did not judge. Suggest the skill `review-diff` of
+   ai-slop when the change has text that a person reads, such as a message of the code, a help text, or a document.
+   Suggest the skill `review-documents` when the change adds entries to a record of events, such as a test log or a file
+   of review findings.

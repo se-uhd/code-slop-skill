@@ -1,10 +1,12 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.HANG_SECONDS
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.detectors.Detection
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
@@ -147,9 +149,26 @@ class KotlinDetectorsTest {
             @Test
             fun `rejects a zero price`() {
             }
+            @[Test Disabled] fun `rejects a price in another currency`() {
+            }
             """.trimIndent()
 
-        assertThat(lines(Junit5DisabledWithoutReason(), text)).containsExactly(5, 9)
+        assertThat(lines(Junit5DisabledWithoutReason(), text)).containsExactly(5, 9, 13)
+    }
+
+    @Test
+    @Timeout(value = HANG_SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun `ends on an annotation in a group while the brackets of two calls are open`() {
+        val text = "check(\n@[Test Disabled( ] fun pays() {}\n"
+
+        assertThat(lines(Junit5DisabledWithoutReason(), text)).containsExactly(2)
+    }
+
+    @Test
+    fun `finds a disabled test without a reason through an import alias`() {
+        val text = "import org.junit.jupiter.api.Disabled as Off\n\n@Off\n@Test\nfun pays() {}\n"
+
+        assertThat(lines(Junit5DisabledWithoutReason(), text)).containsExactly(3)
     }
 
     @Test
@@ -174,65 +193,6 @@ class KotlinDetectorsTest {
 
         assertThat(lines(MockitoInteractions(), mockito)).containsExactly(1, 2, 5)
         assertThat(lines(MockkInteractions(), mockk)).containsExactly(1, 2, 3)
-    }
-
-    @Test
-    fun `finds a test function that returns a value`() {
-        val text =
-            """
-            @Test
-            fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
-            @Test
-            fun `keeps a block body`() {
-            }
-            @ParameterizedTest
-            fun counts(): Int {
-                return 1
-            }
-            @RepeatedTest(2)
-            fun `declares Unit`(): Unit {
-            }
-            @Test
-            fun `runs a coroutine`() = runTest {
-            }
-            @Test
-            fun blocks() = runBlocking<Unit> {
-            }
-            @Test
-            fun ends() = Unit
-            @Test
-            fun `returns a list`(): List<String> {
-                return emptyList()
-            }
-            @Test
-            fun broken(
-            """.trimIndent()
-
-        assertThat(lines(Junit5RejectedTest(), assertj + text).map { it - 4 }).containsExactly(2, 7, 22)
-    }
-
-    @Test
-    fun `ignores a test annotation that no function follows`() {
-        assertThat(lines(Junit5RejectedTest(), "class A {\n    @Test\n}\n")).isEmpty()
-    }
-
-    @Test
-    fun `reads a return type at the end of the file`() {
-        assertThat(lines(Junit5RejectedTest(), "@Test\nfun pending(): Int")).containsExactly(2)
-        assertThat(lines(Junit5RejectedTest(), "@Test\nfun pending(): Unit")).isEmpty()
-    }
-
-    @Test
-    fun `finds a test function that returns a value after other annotations and modifiers`() {
-        val text =
-            """
-            @Test
-            @DisplayName("adds the price")
-            internal fun adds() = assertThat(cart.total()).isEqualTo(300)
-            @Test @Tag("slow") fun waits() = assertThat(cart.await()).isTrue()
-            """.trimIndent()
-
-        assertThat(lines(Junit5RejectedTest(), assertj + text).map { it - 4 }).containsExactly(3, 4)
     }
 
     @Test

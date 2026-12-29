@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.tests.SuppressionExample
 import de.seuhd.codeslop.cli.tests.TestScanCheck
+import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.GitTree
 import java.nio.file.Files
@@ -50,7 +51,7 @@ class CommitScan(
         return issues.withAdvice(advice.takeIf { issues.issues.any(Issue::suppressible) }) +
             CheckResult(failures = scan.failures + weakenings.failures).blocking().withAdvice(unread) + baseline +
             CheckResult(
-                notes = listOfNotNull(different(commit, files, config)),
+                notes = Weakening.advice(weakenings.issues) + listOfNotNull(different(commit, files, config)),
                 failures = unusable(root, config, if (first) commit else parent)
             )
     }

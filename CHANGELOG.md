@@ -30,6 +30,11 @@ in the README. Every release is also a Git tag.
 - The rule `workaround` accepts a limit of a tool as the reason for a workaround or a disabled inspection only when the
   newest release of the tool still has the limit.
 - The reviewers of a change test each reason that it gives for a workaround.
+- The rule `speculative-generality` asks to delete code for a case that no requirement names.
+- A review of a change lists a defect that the base has in the same way outside the diff, where it does not stop a push.
+- `review-diff` and `review-rework` ask for the smallest fix of a finding, and stop when a new finding is about code
+  that the rework added.
+- `review-diff` and `review-rework` ask to compare the version without a fix and the new one before the next review.
 - Before a release of code-slop, the skill `review-tests` has to run on all tests of the repository.
 - The tests of code-slop run without the Git configuration of the user, also under PIT.
 - The documents, the rules, and the skills give the reason for more decisions, and reasons that a check refuted are
@@ -94,16 +99,33 @@ in the README. Every release is also a Git tag.
   `loosened-configuration`.
 - Breaking: `overcoupled-test` fails when an assertion compares a call count in `node:test` with another value than 0 or
   1. It no longer warns on other reads of a call count.
-- `check-changed-files` and `scan-commit-tests` report `fewer-assertions` only when all changed test files together have
-  fewer assertions than before.
+- After `fewer-assertions`, `more-skipped-tests`, or `deleted-test-file`, `check-changed-files` and `scan-commit-tests`
+  advise to have a subagent judge whether a check is lost, and to restore only what is lost.
+- Only a review reports a system test in Kotlin that checks a result or runs its action through a back door.
+- Only a review reports a repeated mock of the timers in `node:test` and compared prose.
+- Only a review reports a Bats test that takes its expected value from a jq module of the production code, or that
+  compares a jq expression with itself.
+- Breaking: A baseline entry for such a finding is no longer needed, and a full scan fails until `update-baseline` has
+  removed it.
+- Breaking: A suppression comment that covers only such a finding of `fragile-test`, `neverfail-test`, or
+  `production-logic-in-test` is an `unused-suppression-comment` and has to be deleted.
+- Breaking: `check-changed-files` and `scan-commit-tests` report a change that adds a spy bean, a database, or an
+  injected field other than a client to a system test in Kotlin as `new-back-door`.
+- `new-back-door` also reports an added call on a name that ends in `Service` or `Repository`.
+- The advice on `new-back-door` asks to have a subagent read every changed system test and judge whether a request of a
+  client could do the same.
+- `scan-tests` no longer reports a test function that JUnit does not run, such as one that returns a value. The profile
+  names the setting `junit.platform.discovery.issue.severity.critical = INFO`, with which JUnit 5.13 and later fails.
+- `scan-tests` takes a Kotlin test for an integration test only by its name or the name of its superclass.
+- The tests of code-slop fail when JUnit does not run one of them.
 - `check-changed-files` and `scan-commit-tests` count a skip for `more-skipped-tests` only when `scan-tests` does not
-  accept its reason, and they add up these skips over all changed test files.
+  accept its reason.
 - With `record-changed-files`, `check-changed-files` compares the tests and the thresholds with the start of the session
   instead of HEAD, so a loss from before the session does not block.
 - Breaking: `check-changed-files` and `scan-commit-tests` report a threshold that a build file no longer holds as
   `lowered-threshold`, unless another build file of the change gains the key with at least the same value.
-- Breaking: `check-changed-files` and `scan-commit-tests` report a deleted test file as `deleted-test-file` when the
-  assertions fall and the change deletes no production code and adds no test file.
+- Breaking: `check-changed-files` and `scan-commit-tests` report a deleted test file with an assertion as
+  `deleted-test-file` when the change deletes no production code and adds no test file.
 - Breaking: A hook configuration has to call `record-changed-files` at the event `SessionStart` for the sources
   `startup` and `clear`. Without this call, every changed file blocks the end of a turn, as before.
 - Breaking: The hook command for the end of a turn has to pass output that does not block in the field `systemMessage`,
@@ -141,14 +163,15 @@ in the README. Every release is also a Git tag.
 - `write-review-record` reads a severity and a status in `*` or `_`, such as `Status: *open*`.
 - `write-review-record` reads a field in an item of a task list, such as `- [ ] Status: open`.
 - `write-review-record` refuses each line of an HTML block with a field name before a colon, also after other text.
-- `scan-tests` follows a value through each destructuring of Kotlin 2.5, such as `val [row, count] = read()` and
-  `(val row) = read()`.
 - `scan-tests --warnings` no longer reports `isNotNull()` and `isNotEmpty()` before another link of the same chain, as
   in `assertThat(items).isNotEmpty().allSatisfy { ... }`.
 - `scan-tests --warnings` reports `isNotEmpty()` only after a function such as `assertThat(x)` or after `then(x)` of
   `BDDAssertions`, and no longer on a Kotlin collection, as in `filter { it.isNotEmpty() }`.
-- A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until it is
-  deleted.
+- In `scan-tests`, a suppression comment above a Python test also covers a text that ends in the first column and the
+  code after it.
+- `scan-tests` ends on a Kotlin file in which the brackets of a call and of an annotation in a group are still open.
+- Breaking: A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until
+  it is deleted.
 - `scan-tests` accepts an AssertJ assertion that the lambda of `also`, `let`, `run`, or `apply` uses in any way other
   than `println(it)`, as in `let { a -> a.isEqualTo(b) }`. Another argument, such as `::verify`, counts as a use.
 - In `also` and `let`, the named parameter counts as a use, or each `it` in a lambda without one, also when it is

@@ -116,11 +116,9 @@ class LoadsTest {
     @Test
     fun `reads the path of source as the shell file spells it, with its quotes`() {
         val quoted = ShellLanguage.sourcePattern(shellWord($$"\"$BATS_TEST_DIRNAME\"/lib.sh"), "tests/mac", "tests/mac")
-        val library = ShellLanguage.sourcePattern(shellWord($$"\"$ROOT/lib\""), "tests", "tests", "/report.jq")
-        val paths = listOf("tests/mac/lib.sh", "tests/linux/lib.sh", "lib/report.jq", "other/report.jq")
+        val paths = listOf("tests/mac/lib.sh", "tests/linux/lib.sh")
 
         assertThat(paths.filter { quoted?.matches(it) == true }).containsExactly("tests/mac/lib.sh")
-        assertThat(paths.filter { library?.matches(it) == true }).containsExactly("lib/report.jq")
     }
 
     @Test

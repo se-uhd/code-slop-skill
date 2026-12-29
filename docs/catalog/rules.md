@@ -37,6 +37,7 @@ Edit those files instead.
 | divergent-change | Split a part with divergent change into parts that have one purpose each | judgment |  |
 | divergent-change | Variation of divergent-change: Give each part one responsibility, and keep each requirement in one part | judgment |  |
 | dead-code | Delete dead code | judgment |  |
+| speculative-generality | Delete code for a case that no requirement names | judgment |  |
 | magic-literal | Replace each magic literal with a named constant | judgment |  |
 | architectural-violation | Remove each architectural violation from the dependencies | judgment |  |
 | architectural-violation | Variation of architectural-violation: Make parts work together through narrow, explicit interfaces | judgment |  |
@@ -68,7 +69,7 @@ Edit those files instead.
 | neverfail-test | Variation of neverfail-test: A misleading name or subject | judgment |  |
 | fragile-test | Make the fragile test fail only when the behavior that it names breaks | judgment |  |
 | fragile-test | Variation of fragile-test: The test repeats a text that the production code spells out | heuristic, baseline | all languages, shell/bats, typescript/node |
-| fragile-test | Variation of fragile-test: The test compares incidental prose | heuristic | all languages |
+| fragile-test | Variation of fragile-test: The test compares incidental prose | judgment |  |
 | sensitive-equality | Variation of fragile-test: Sensitive equality | deterministic | go/testify, go/testing |
 | overcoupled-test | Variation of fragile-test: The test checks calls, call counts, or call order where the outcome is observable | heuristic, baseline | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/node-test, typescript/vitest |
 | fragile-test | Variation of fragile-test: The test checks the structure of an output that is not a contract | judgment |  |
@@ -81,14 +82,14 @@ Edit those files instead.
 | testing-implementation-details | Variation of fragile-test: The test reaches into internals | deterministic | kotlin/jvm, typescript/node |
 | testing-implementation-details | Variation of fragile-test: The test searches the source text where it could test the behavior | deterministic | kotlin/jvm |
 | test-logic-in-production | Variation of fragile-test: Production code that exists only for tests | judgment |  |
-| back-door-manipulation | Variation of fragile-test: A system test checks a result through a back door | deterministic | kotlin/jvm |
-| back-door-manipulation | Variation of fragile-test: A system test runs its action through a back door | deterministic | kotlin/jvm |
+| back-door-manipulation | Variation of fragile-test: A system test checks a result through a back door | judgment |  |
+| back-door-manipulation | Variation of fragile-test: A system test runs its action through a back door | judgment |  |
 | flaky-test | Make the flaky test deterministic | judgment |  |
 | fixed-wait | Variation of flaky-test: A fixed wait | deterministic | go/testing, kotlin/jvm, shell/bats, swift/xctest, typescript/node |
 | flaky-test | Variation of flaky-test: A retry that hides a flaky test | deterministic | shell/bats, typescript/vitest |
 | flaky-test | Variation of flaky-test: An uncontrolled wall clock, time zone, or locale | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
 | flaky-test | Variation of flaky-test: Randomness without a seed | judgment |  |
-| order-dependent-test | Variation of flaky-test: Order dependence between tests | heuristic, baseline | typescript/node-test |
+| order-dependent-test | Variation of flaky-test: Order dependence between tests | judgment |  |
 | flaky-test | Variation of flaky-test: An external resource | judgment |  |
 | flaky-test | Variation of flaky-test: Parallel tests that share state | judgment |  |
 | untested-requirement | Test the untested requirement | judgment |  |

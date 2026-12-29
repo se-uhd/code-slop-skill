@@ -97,19 +97,16 @@ class ShellLanguage : LanguageAdapter {
         }
 
         /**
-         * The pattern of the paths that [word] and [suffix] after it, such as `/report.jq`, name in a file in
-         * [directory] for a test in [testDirectory], relative to the start of the word ([ShellStart]) or in any folder.
-         * Null for a path out of the root.
+         * The pattern of the paths that [word] names in a file in [directory] for a test in [testDirectory], relative
+         * to the start of the word ([ShellStart]) or in any folder. Null for a path out of the root.
          */
         fun sourcePattern(
-            word: ShellWord?,
+            word: ShellWord,
             directory: String,
-            testDirectory: String,
-            suffix: String = ""
+            testDirectory: String
         ): Regex? {
-            val start = word?.let(ShellStart::of)
-            val base = if (start != null) word.rest else word?.glob.orEmpty()
-            val segments = (base + suffix).split('/')
+            val start = ShellStart.of(word)
+            val segments = (if (start != null) word.rest else word.glob).split('/')
             return if (start != null) {
                 LoadPaths.relative(start.folder(testDirectory, directory), segments)
             } else {

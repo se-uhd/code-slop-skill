@@ -2,10 +2,11 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * Counts the assertions and the skips of a test file by the `[diff]` tables of its profiles, for [Weakening]. A support
- * file among [testFiles] uses the tables of those of the [profiles] that apply to it in the scan of [context].
+ * Counts what the `[diff]` tables of its profiles name in a test file, for [Weakening]. A support file among
+ * [testFiles] uses the tables of those of the [profiles] that apply to it in the scan of [context].
  */
 class TestSyntax(
     private val context: ScanContext,
@@ -42,6 +43,16 @@ class TestSyntax(
         val ids = applying.map { it.id }.toSet()
         val reasoned = skipDetectors.filter { it.profile in ids }.flatMap { it.reasoned(file) }
         return found.count { skip -> reasoned.none { it in skip.range } }
+    }
+
+    /** The matches in [file] of the back doors that the profiles [applying] name for a system test at its path. */
+    fun backDoors(
+        applying: List<Profile>,
+        file: SourceFile
+    ): Int {
+        val tables =
+            applying.map { it.diff.backDoors }.filter { it.files.any { glob -> Glob(glob).matches(file.path) } }
+        return union(tables.flatMap { it.syntax })?.findAll(file.code)?.count() ?: 0
     }
 
     private fun support(file: SourceFile): Regex? =

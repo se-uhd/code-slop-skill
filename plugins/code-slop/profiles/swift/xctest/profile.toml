@@ -91,16 +91,6 @@ variation = "A retry that hides a flaky test"
 reason = "The test plan sets the retries, and the command `scan-tests` does not read the test plan."
 
 [[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test checks a result through a back door"
-reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
-
-[[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test runs its action through a back door"
-reason = "A test of an app reads its state through `@testable import` by design, and a reviewer judges whether a test is a system test."
-
-[[not-applicable]]
 id = "production-logic-in-test"
 reason = "No detector reads the logic of an XCTest test, and a reviewer judges an expected value that the test computes."
 

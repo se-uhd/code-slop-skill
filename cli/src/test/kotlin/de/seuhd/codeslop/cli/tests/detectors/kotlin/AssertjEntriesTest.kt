@@ -63,24 +63,4 @@ class AssertjEntriesTest {
         assertThat(scan.errors("neverfail-test", path, text)).containsExactly(7, 9, 11)
         assertThat(scan.errors("neverfail-test", path, bound)).containsExactly(10, 12)
     }
-
-    @Test
-    fun `reads the chain of an entry of AssertJ under an alias as a value in neverfail-test`() {
-        val text =
-            """
-            import org.assertj.core.api.Assertions.assertThat as expectThat
-            import org.junit.jupiter.api.Test
-
-            class StatusTest {
-                @Test
-                fun status() = expectThat(code()).isEqualTo(200)
-
-                @Test
-                fun other() = assertThat(code()).isEqualTo(200)
-            }
-            """.trimIndent()
-
-        assertThat(scan.errors("neverfail-test", path, text)).containsExactly(6)
-        assertThat(scan.candidates("neverfail-test", path, text)).containsExactly(9)
-    }
 }

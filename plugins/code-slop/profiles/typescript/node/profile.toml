@@ -124,16 +124,6 @@ id = "testing-implementation-details"
 variation = "The test searches the source text where it could test the behavior"
 reason = "Tests rarely read the source text, and a reviewer judges a test that does."
 
-[[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test checks a result through a back door"
-reason = "A test imports the modules of the application without a dependency injection framework. A reviewer judges whether a value comes through the interface."
-
-[[not-applicable]]
-id = "back-door-manipulation"
-variation = "A system test runs its action through a back door"
-reason = "A test imports the modules of the application without a dependency injection framework. A reviewer judges which call is the action."
-
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']
 

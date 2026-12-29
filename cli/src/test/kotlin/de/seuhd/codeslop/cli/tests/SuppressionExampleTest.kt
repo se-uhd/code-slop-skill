@@ -24,7 +24,6 @@ class SuppressionExampleTest {
 
         val lines = plain.lines(root, errors)
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(lines).satisfiesExactly(
             { assertThat(it).contains("// code-slop: allow neverfail-test <reason>") },
             { assertThat(it).contains("// code-slop: allow <rule ID> <reason>") }
@@ -37,7 +36,6 @@ class SuppressionExampleTest {
             plain.lines(root, listOf(error("a.kt", "suppression-comment"), error("b.kt", "suppression-comment")))
 
         assertThat(OutputRows.kinds(lines.joinToString("\n"))).containsExactly("suppression-comment-example")
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(lines).singleElement().asString().contains("// code-slop: allow <rule ID> <reason>")
     }
 
@@ -47,7 +45,6 @@ class SuppressionExampleTest {
 
         val lines = adr.lines(root, listOf(error("a.kt", "suppression-comment"), error("t.bats", "fixed-wait")))
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment after a pattern
         assertThat(lines).satisfiesExactly(
             { assertThat(it).contains("// ADR-NNN code-slop: allow <rule ID> <reason>") },
             { assertThat(it).contains("# ADR-NNN code-slop: allow fixed-wait <reason>") }
@@ -58,7 +55,6 @@ class SuppressionExampleTest {
     fun `does not show a form of a suppression comment after errors of other rules`() {
         val lines = plain.lines(root, listOf(error("a.kt", "fixed-wait")))
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(lines)
             .singleElement()
             .asString()
@@ -72,7 +68,6 @@ class SuppressionExampleTest {
 
         val lines = plain.lines(root, listOf(error("check", "fixed-wait")))
 
-        // code-slop: allow fragile-test ADR 005 defines the form of the suppression comment
         assertThat(lines).singleElement().asString().contains("-- code-slop: allow fixed-wait <reason>")
     }
 }

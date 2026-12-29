@@ -35,12 +35,6 @@ fun Tokens.firstAfter(
     predicate: (Int) -> Boolean
 ): Int? = ((index + 1) until size).firstOrNull(predicate)
 
-/** The last index before [index] that matches [predicate], or null. */
-fun Tokens.lastBefore(
-    index: Int,
-    predicate: (Int) -> Boolean
-): Int? = (minOf(index, size) - 1 downTo 0).firstOrNull(predicate)
-
 /** The text of the word at [index], or null when no word is there. */
 fun Tokens.word(index: Int): String? = getOrNull(index)?.takeIf { it.kind == Token.Kind.WORD }?.text
 

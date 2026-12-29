@@ -112,10 +112,10 @@ excludes nothing, and a full scan prints each of these decisions with its reason
 
 ## Heuristic rules
 
-`heuristics = "report"` prints the findings of the heuristic rules that have a baseline (`fragile-test`,
-`overcoupled-test`, and `order-dependent-test`) as notes, which neither fail a scan nor count against the baseline, and
-`check-changed-files` blocks only on the other findings. The default `"baseline"` counts them as errors, which the
-baseline tolerates up to its counts.
+`heuristics = "report"` prints the findings of the heuristic rules that have a baseline (`fragile-test` and
+`overcoupled-test`) as notes, which neither fail a scan nor count against the baseline, and `check-changed-files` blocks
+only on the other findings. The default `"baseline"` counts them as errors, which the baseline tolerates up to its
+counts.
 
 ## Baseline
 

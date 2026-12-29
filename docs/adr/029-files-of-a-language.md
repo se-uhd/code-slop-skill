@@ -44,7 +44,7 @@ the shebang lines, that shfmt 3.15.0 found in 139 shell files. It misreads the f
   sed, shellcheckrc, systemd, TOML, XML, and YAML. A row holds the extensions, the file names, the interpreters, and the
   `Syntax` of the comments and the strings, and its KDoc names the source of that syntax.
 * Groovy, JSON, and properties files have rows of their own (`CommentLanguages.buildFiles`), which only the comparison
-  of the thresholds in build files reads ([ADR 034](034-losses-over-all-changed-tests.md)). The comment check leaves
+  of the thresholds in build files reads ([ADR 034](034-changes-that-weaken-tests.md)). The comment check leaves
   them out, because no comment profile states which of their comments document a key.
 * `Lexer` blanks the comments and the contents of the string literals by the `Syntax` of a language, and it parses
   nothing else. A detector that needs the structure of the code matches brackets in its result.

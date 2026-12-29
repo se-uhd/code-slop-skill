@@ -106,8 +106,9 @@ findings again, with `--root` at the root of the repository.
 
 ## 5. Refuted findings
 
-One line for each finding that the critics refuted, with the reason that the critic gave. A follow-up has no critics,
-so this section stays empty.
+One line for each finding that the critics refuted, with the reason that the critic gave. A defect that a critic
+refuted only because the base of the change has it too belongs in section 8 instead. A follow-up has no critics, so
+this section stays empty.
 
 ## 6. Questions
 
@@ -119,6 +120,6 @@ What held up, in one line per attempt, and the parts that the reviewers did not 
 
 ## 8. Outside the diff
 
-Only for a diff: the defects outside the changed lines and the code that depends on them, one line each, for the skill
-`review-repo`. This section must not contain findings, because the review of the change did not check these
-defects.
+Only for a diff: the defects outside the changed lines and the code that depends on them, and the defects that the base
+of the change has in the same way, one line each, for the user and the skill `review-repo`. This section must not
+contain findings, because the review of the change did not check these defects.

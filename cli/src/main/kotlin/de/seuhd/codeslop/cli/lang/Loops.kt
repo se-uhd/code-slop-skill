@@ -12,14 +12,10 @@ class Loops(
 ) {
     private val loops: List<LoopFinder.Loop> = LoopFinder(tokens).find().sortedBy { it.range.first }
     private val innermost = IntArray(tokens.size) { -1 }
-    private val repeated = BooleanArray(tokens.size)
 
     init {
         loops.forEachIndexed { id, loop ->
-            loop.range.filter { it in innermost.indices }.forEach {
-                innermost[it] = id
-                repeated[it] = repeated[it] || !loop.once
-            }
+            loop.range.filter { it in innermost.indices }.forEach { innermost[it] = id }
         }
     }
 
@@ -28,22 +24,14 @@ class Loops(
         val loop = innermost.getOrElse(tokens.indexAt(offset)) { -1 }
         return loop >= 0 && loops[loop].polling
     }
-
-    /**
-     * Whether a loop that can run twice or more, with its header, encloses [offset]. A `do` loop with the condition
-     * `false` runs once. A loop whose body ends each pass with a `break` counts as a loop that can run twice.
-     */
-    fun repeats(offset: Int): Boolean = repeated.getOrElse(tokens.indexAt(offset)) { false }
 }
 
 private class LoopFinder(
     private val tokens: Tokens
 ) {
-    /** A loop in [range]. [once] marks a `do` loop with the condition `false`, which runs once. */
     data class Loop(
         val range: IntRange,
-        val polling: Boolean,
-        val once: Boolean = false
+        val polling: Boolean
     )
 
     private val bodies = LoopBodies(tokens)
@@ -74,10 +62,7 @@ private class LoopFinder(
     }
 
     private fun doLoop(index: Int): Loop? =
-        bodies.body(index + 1)?.let {
-            val once = falseTail(it.last)
-            Loop(index..it.last, !bodies.once(it) && !once, once)
-        }
+        bodies.body(index + 1)?.let { Loop(index..it.last, !bodies.once(it) && !falseTail(it.last)) }
 
     private fun conditional(
         index: Int,

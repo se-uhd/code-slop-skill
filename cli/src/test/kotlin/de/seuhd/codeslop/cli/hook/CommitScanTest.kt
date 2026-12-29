@@ -135,6 +135,7 @@ class CommitScanTest {
         val result = check()
 
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(test to "fewer-assertions")
+        assertThat(OutputRows.kinds(result.notes.joinToString("\n"))).containsExactly("advice")
         assertThat(result.notes.joinToString()).doesNotContain(SuppressionExample(Config.EMPTY).directive())
     }
 

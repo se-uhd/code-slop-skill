@@ -126,9 +126,9 @@ after the comment with the blocks that the statement opens, such as an `if` with
 `else` after its closing brace. The statement ends at `;`, at an unmatched bracket, or at a line break outside brackets
 that no operator continues, such as `||` at the end of the line. In Go, a `;` in the head of an `if`, `for`, `switch`,
 or `select` belongs to the head. In Python, a statement that ends with `:` also covers the lines that are indented
-deeper. Above a class or a `describe` block, the comment covers only the head, and the tests inside need their own
-suppression comments. An unknown rule ID, and a suppression comment for a rule that the scan checks in the file but that
-does not cover a finding, are errors of the check of the suppression comments, such as
+deeper and each line of a text in them. Above a class or a `describe` block, the comment covers only the head, and the
+tests inside need their own suppression comments. An unknown rule ID, and a suppression comment for a rule that the scan
+checks in the file but that does not cover a finding, are errors of the check of the suppression comments, such as
 `suppression-comment-with-unknown-rule-id`. The check has no rule ID, so `[rules]` cannot turn it off. A suppression
 comment that covers no finding would hide a later finding that nobody has judged, its deletion changes no other result
 of the scan, and `scan-tests` prints a warning only with `--warnings`.

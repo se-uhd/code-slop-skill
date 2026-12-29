@@ -109,118 +109,6 @@ fun check(order: Order) = require(order.items.isNotEmpty()) { "An order needs at
 '''
 
 [[rule]]
-id = "fragile-test"
-variation = "The test compares incidental prose"
-bad = '''
-assertThat(page.text()).isEqualTo("Thank you for your order, we will ship it soon")
-'''
-good = '''
-assertThat(page.orderId()).isEqualTo(OrderId(7))
-'''
-
-[[rule]]
-id = "back-door-manipulation"
-variation = "A system test checks a result through a back door"
-bad = '''
-/** The system tests of orders, which read the orders through [OrderService]. */
-class OrderSystemTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Autowired
-    lateinit var client: TestRestTemplate
-
-    @Test
-    fun `an order adds a line`() {
-        client.postForEntity("/orders", "tea", String::class.java)
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-good = '''
-class OrderSystemTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Autowired
-    lateinit var client: TestRestTemplate
-
-    @Test
-    fun `an order adds a line`() {
-        client.postForEntity("/orders", "tea", String::class.java)
-
-        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
-    }
-
-    /** A gray-box test, because no request lists the orders that a failed payment left open. */
-    @Test
-    fun `a failed payment leaves the order open`() {
-        client.postForEntity("/orders", "tea", String::class.java)
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-production-path = "src/main/kotlin/OrderService.kt"
-production = '''
-interface OrderService {
-    fun all(): List<String>
-
-    fun add(name: String)
-}
-'''
-
-[[rule]]
-id = "back-door-manipulation"
-variation = "A system test runs its action through a back door"
-bad = '''
-class OrderSystemTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Test
-    fun `an order adds a line`() {
-        orders.add("tea")
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-good = '''
-class OrderSystemTest {
-    @Autowired
-    lateinit var orders: OrderService
-
-    @Autowired
-    lateinit var client: TestRestTemplate
-
-    @Test
-    fun `an order adds a line`() {
-        client.postForEntity("/orders", "tea", String::class.java)
-
-        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
-    }
-
-    /** A gray-box test, because the import of the orders runs only at startup and has no request. */
-    @Test
-    fun `the import adds an order`() {
-        orders.add("tea")
-
-        assertThat(orders.all()).containsExactly("tea")
-    }
-}
-'''
-production-path = "src/main/kotlin/OrderService.kt"
-production = '''
-interface OrderService {
-    fun all(): List<String>
-
-    fun add(name: String)
-}
-'''
-
-[[rule]]
 id = "neverfail-test"
 variation = "The test checks only its own setup or its own double"
 bad = '''
@@ -262,6 +150,25 @@ reason = "A test compares an exception by its type, and a reviewer judges a comp
 [diff]
 assertions = ['\bassert\s*\(']
 build-files = ["gradle.properties", "*.gradle", "*.gradle.kts", "pom.xml"]
+
+# A system test gets or calls a component of the application or a database here (ADR 036)
+[diff.back-doors]
+files = [
+    "*SystemTest.kt",
+    "*SystemTests.kt",
+    "**/test/system/**",
+    "**/tests/system/**",
+    "**/systemtest/**",
+    "**/systemTest/**",
+]
+syntax = [
+    # An injected client sends the requests of the test
+    '@(?:Autowired|Inject|Resource|PersistenceContext)\b(?!(?:\s+\w+)+\s*:\s*(?:\w*Rest(?:Template(?:Builder)?|Operations|Client|TestClient)|\w*WebTestClient|WebClient|MockMvc\w*|\w*HttpClient)\b)',
+    '@(?:MockitoSpyBean|SpyBean|MockkSpyBean|SpykBean)\b',
+    # A test also calls a component that its base class or its constructor injects
+    '\b(?!\w*[eE]xecutorService\b)[a-z]\w*(?:Service|Repository)\s*\??\.\s*\w',
+    '(?<![.\w])(?:DataSource|DriverManager|EntityManager|\w*(?:Jdbc|Mongo|Redis)(?:Template|Client))\b',
+]
 
 # The coverage targets of Codecov, which count in a repository of any language
 [[diff.thresholds]]

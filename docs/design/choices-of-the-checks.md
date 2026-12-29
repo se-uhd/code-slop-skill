@@ -24,14 +24,13 @@ the build and the releases of code-slop.
 
 | Choice | Alternative not taken | Where |
 | --- | --- | --- |
-| Compared prose and a repeated production text give a finding from 3 words on, the default of `min-words`. | 2, 4, or 5 words. In six repositories on 2026-12-27, 2 words gave 1,505 findings, 3 gave 886, 4 gave 658, and 5 gave 447. | [scan-tests.md](../consumers/scan-tests.md) |
+| A repeated production text gives a finding from 3 words on, the default of `min-words`. | 2, 4, or 5 words. In thirteen repositories on 2026-12-29, 2 words gave 1,670 findings, 3 gave 1,222, 4 gave 938, and 5 gave 670. | [scan-tests.md](../consumers/scan-tests.md) |
 | No detector reports a misleading test name, an assertion on log output, a double in place of a usable real value, randomness without a seed, an external resource, or parallel tests that share state. Only a review does. | Detectors that warn about the forms that the syntax shows, such as a generator without a seed. | [`tests.toml`](../../plugins/code-slop/rules/tests.toml) |
 | A test that reads the production source text is an error in Kotlin. `scan-tests` does not find such a test in Go, Swift, Node.js, and Bats. | A warning in Kotlin, since the rule exempts deliberate checks of the source, such as architecture tests. | [Profiles](../../plugins/code-slop/profiles/) |
 | `XCTAssertThrowsError` without a check of the error gives no finding. | A finding for a call without the closure that receives the error, as for `assertThrows(Exception::class.java)` in Kotlin. | [Profile of XCTest](../../plugins/code-slop/profiles/swift/xctest/profile.toml) |
 | Retries that an Xcode test plan or the option `--test-rerun-failures` of Node.js sets are not found. | A check of the files `*.xctestplan` and of the command lines that run tests. | Profiles of [XCTest](../../plugins/code-slop/profiles/swift/xctest/profile.toml) and [`node:test`](../../plugins/code-slop/profiles/typescript/node-test/profile.toml) |
 | A constant counts as a limit when its name has the part `max`, `min`, `maximum`, `minimum`, or `limit`, or ends with a plural unit of time. `PAGE_SIZE` counts only when `prefixes` names it. | Further words, such as `SIZE`, `BYTES`, and `CHARS`. A name with `SIZE` can also hold a value that is no limit, such as a font size. | [`Limits.kt`](../../cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/common/Limits.kt) |
-| Acceptance, end-to-end, component, contract, functional, and smoke tests are exempt from `back-door-manipulation`. | The check of system tests also for acceptance, end-to-end, functional, and smoke tests. | [`Levels.kt`](../../cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/kotlin/Levels.kt) |
-| The word `gray-box` and a reason in the KDoc declare a gray-box test. A reason made only of listed filler words, such as `the` and `test`, does not count. | The suppression comment of the other rules, with any reason that holds a letter. | [`Levels.kt`](../../cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/kotlin/Levels.kt) |
+| The word `gray-box` and a reason in the doc comment declare a gray-box test. | The suppression comment of the other rules. | [`tests.toml`](../../plugins/code-slop/rules/tests.toml) |
 
 ## Suppression comments and settings
 

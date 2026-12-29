@@ -57,20 +57,15 @@ The Bats detectors judge each statement by its place in the tree. They report a 
 such as a check before `&&` that does not end its body or a check before `|| true`, a declaration that hides the status
 of its command substitution, a `! grep` that also passes on an error of grep, and a `run` whose result the test never
 reads. ShellCheck decides the other forms of these checks, and the Bats profile names it as the tool
-([ADR 022](../adr/022-tools-that-the-profiles-name.md)). `JqCalls` reads the jq calls of a shell file, and
-`JqModules` links them to the functions of the production jq modules. `neverfail-test` reports a `jq -e` call that
-compares an expression with itself, and `production-logic-in-test` warns when the expected value of a check runs a
-production jq module.
+([ADR 022](../adr/022-tools-that-the-profiles-name.md)).
 
-## Levels and origins of a Kotlin test
+## Integration tests in Kotlin
 
-The detectors of `kotlin/jvm` read the level of a test class (`Levels`) from the names of the class, its superclasses,
-and its file, from `@Tag`, from the first sentence of its KDoc, and from its folders. `KotlinIndex` lists the types of
-the repository, because a system test that extends a base class in another file often imports nothing from its
-framework. `Origins` traces a checked value back to a component that Spring injects, a store such as a `DataSource`, or
-a request of an HTTP client. The variations of `back-door-manipulation` report a system test that checks a result or
-runs its action through a component or a store without a request, and they pass the setup and a test whose KDoc names
-`gray-box` with a reason. `neverfail-test` reports an integration test that mocks the class that its name refers to.
+`neverfail-test` reports an integration test that mocks the class in its own name, such as `OrderService` in
+`OrderServiceIntegrationTest` (`JvmIntegrationTestMocksSubject`). The detector reads one file. A class is an integration
+test when its name or the name of its superclass ends in `IntegrationTest`, `IT`, or `ITCase`. No detector decides
+`back-door-manipulation`, because only a reader sees whether a request could show the result or run the action
+([ADR 036](../adr/036-rules-that-a-reviewer-judges.md)).
 
 ## Boundary values, clocks, and waits
 
@@ -84,20 +79,15 @@ the expected value is none. `GoBoundaryConstant` only warns, and it leaves out l
 `flaky-test` warns on a clock read, except a read that only limits a polling loop (`ClockDetector`), and
 `fixed-wait` reports a sleep outside a polling loop (`Loops`), except in a Go file with an exempt build tag (`GoBuild`).
 A polling loop waits for a condition, such as a `while` loop, while a loop over a count or a collection does not poll.
-`order-dependent-test` reports a `node:test` file that enables the timer mock two or more times in a run
-(`NodeTestMockTimers`). A reset keeps each pending timer in the queue, so a timer that a test clears after the reset
-removes a timer of a later mock. Whether a timer outlives its test depends on the system under test, so the rule is
-heuristic and counts its findings against the baseline.
 
 ## Compared texts of fragile-test
 
 `fragile-test` reports a string literal that an assertion compares when the production code spells out the same text
-with at least the `min-words` of the rule (`TextSpelledTwice`), and it warns on prose in an assertion that no production
-string holds (`ProseInAssertion`). The signature of an assertion function decides which of its arguments are compared
-values (`AssertionSignatures`). A test name, an assertion message, and a text that the test expects to be absent are no
-compared text. The production text comes from the production code, from a check driver or a script without an extension
-outside the test directories, from the languages that the adapter names in `alsoRuns`, such as jq for the shell, and
-from the data files of the production code (`DataFiles`).
+with at least the `min-words` of the rule (`TextSpelledTwice`). The signature of an assertion function decides which of
+its arguments are compared values (`AssertionSignatures`). A test name, an assertion message, and a text that the test
+expects to be absent are no compared text. The production text comes from the production code, from a check driver or a
+script without an extension outside the test directories, from the languages that the adapter names in `alsoRuns`, such
+as jq for the shell, and from the data files of the production code (`DataFiles`).
 
 ### Checks of absence
 
@@ -120,19 +110,18 @@ spells out in full supplies nothing. A test is the outermost statement that a su
 - a text that fills one value into an open production phrase, which repeats the phrase (`PhraseIndex.crosses`);
 - the rows of an array that a destructuring `for...of` reads (`LoopRows`).
 
-It leaves out a text with an option or with a name that holds an underscore and is no shell variable, which is a
-command line or a list of names.
-
 ## Changes that weaken the tests
 
 `workaround` compares a change with its base (`Weakening`), which is the start of the session in `check-changed-files`
-and the parent of the commit in `scan-commit-tests` ([hook-checks.md](hook-checks.md)). Over all changed test files, it
-adds up the assertions and the skips whose reason no `SkipDetector` accepts, and it compares each threshold
-(`Thresholds`). [ADR 034](../adr/034-losses-over-all-changed-tests.md) lists the kinds of its findings. The `[diff]`
-table of each profile that applies to either version of a file names the assertions and the skips. The build files of
-every profile and its keys of tools (`[[diff.thresholds]]`, `KeyPaths`) count in each repository. A call of a test
-function counts as the assertions of its body, so a helper that moves into a loaded file leaves the count unchanged. The
-check reads the base by object ID (`GitTree`) and leaves out symbolic links and vendored copies.
+and the parent of the commit in `scan-commit-tests` ([hook-checks.md](hook-checks.md)). It counts the assertions and the
+skips whose reason no `SkipDetector` accepts in each changed test file, and it compares each threshold (`Thresholds`).
+It also counts the places where a system test in Kotlin gets or calls a component of the application or a database,
+which the table `[diff.back-doors]` of the profile names ([ADR 036](../adr/036-rules-that-a-reviewer-judges.md)).
+[ADR 034](../adr/034-changes-that-weaken-tests.md) lists the kinds of its findings. The `[diff]` table of each profile
+that applies to either version of a file names the assertions and the skips. The build files of every profile and its
+keys of tools (`[[diff.thresholds]]`, `KeyPaths`) count in each repository. A call of a test function counts as the
+assertions of its body, so a helper that moves into a loaded file leaves the count unchanged. The check reads the base
+by object ID (`GitTree`) and leaves out symbolic links and vendored copies.
 
 `Loosening` reports a configuration that checks less than that of the base, such as a rule turned off or a new
 `exclude` glob, with the kind `loosened-configuration`. `BaselineGuard` reports a raised count, a new entry, or a moved
@@ -149,4 +138,5 @@ The detectors miss these forms, among others that the fixtures mark with `miss`:
   the helper, and it reads the rows of a loop only in JavaScript and TypeScript.
 - `workaround` reads the functions of another file only where the test names the file by path, so a helper in another
   test file of a Go package does not count as an assertion.
-- `order-dependent-test` misses a timer mock that a function enables for each test that calls it.
+- `neverfail-test` takes a Kotlin test for an integration test only by its name or the name of its superclass, so it
+  misses the mock of the integrated class in a test that only a tag or a folder marks.

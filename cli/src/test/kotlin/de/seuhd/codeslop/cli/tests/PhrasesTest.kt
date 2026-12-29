@@ -18,7 +18,6 @@ class PhrasesTest {
 
     @Test
     fun `finds a later occurrence when the first one is inside a word`() {
-        // code-slop: allow fragile-test the test supplies the text
         assertThat(Phrases.contains("bread and read more", "read")).isTrue()
     }
 }

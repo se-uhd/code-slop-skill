@@ -7,7 +7,7 @@ import org.junit.jupiter.api.assertThrows
 
 class ControlTest {
     @Test
-    fun n1() = assertThat(Rating(1).stars).isEqualTo(1) // variant - neverfail-test
+    fun n1() = assertThat(Rating(1).stars).isEqualTo(1)
 
     @Test
     fun n4() {
@@ -64,7 +64,7 @@ class ControlTest {
     }
 
     @Test
-    fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1) // variant - neverfail-test
+    fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1)
 
     @Test
     fun `checks that Kotlin reads as properties, and a single element`() {

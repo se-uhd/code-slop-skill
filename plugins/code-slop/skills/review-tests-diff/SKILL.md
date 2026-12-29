@@ -35,8 +35,8 @@ skill `review-tests`.
    `core.quotePath=false`, Git prints a name with a non-ASCII character in C quotes, such as `"\303\204Test.kt"` for
    `ÄTest.kt`. Split the changed files into test files and production files. `scan-tests --list <changed files>` prints
    a row `[test-file] <path>` for each test file among them, by the file patterns of the language adapters and the
-   `[tests]` table of the configuration. If the change modifies neither test files nor production code, write a report
-   with that result, and stop.
+   `[tests]` table of the configuration. A changed helper or base class of the tests counts as a test file here. If the
+   change modifies neither test files nor production code, write a report with that result, and stop.
 
 2. **`scan-tests`.** Run `scan-tests --warnings <changed test files>`, which prints the errors on stderr and the
    warnings on stdout. Skip `scan-tests` when no test file changed, because without files it scans every test. Every
@@ -46,9 +46,10 @@ skill `review-tests`.
    - An expected value that changes together with the code that it checks: An expected value of a test changes in the
      same diff as the production code that computes it. Ask which requirement the new value follows from. Without one,
      the agent may have copied the output of the code into the test.
-   - `workaround`: The change weakens a test. It removes an assertion, adds a skip, broadens an expected
-     exception, lowers or removes a threshold in a build file, or adds a suppression comment or a baseline entry. Check
-     that each reason holds, also where another file of the change gains as many assertions.
+   - `workaround`: The change weakens a test. It removes an assertion, also from a helper or a base class of the tests,
+     deletes a test file, adds a skip, broadens an expected exception, lowers or removes a threshold in a build file, or
+     adds a suppression comment or a baseline entry. Check that each reason holds, also where another file of the change
+     gains as many assertions. A check that moved to another file is not lost.
    - `obvious-comment`: Comments narrate the steps of a test.
 
 4. **Judgment.** For each changed test, apply step 4 of `review-tests` to the changed lines and the lines that they

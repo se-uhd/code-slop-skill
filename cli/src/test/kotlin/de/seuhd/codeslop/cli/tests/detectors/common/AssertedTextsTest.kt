@@ -27,10 +27,11 @@ class AssertedTextsTest {
     private fun texts(test: String): List<String> {
         val path = "test/sum.test.ts"
         Files.createDirectories(root.resolve("src"))
-        Files.writeString(root.resolve("src/sum.ts"), "export const sum = (n: number) => n + 2\n")
+        Files.writeString(root.resolve("src/sum.ts"), PRODUCTION)
         val file = SourceFile(path, Languages.of(path) { test }!!, test)
-        val context = ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), emptyList(), listOf(path))
-        return AssertedTexts.of(file, context, MIN_WORDS, spelled = false).map { it.second }
+        val context =
+            ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), emptyList(), listOf(path, "src/sum.ts"))
+        return AssertedTexts.of(file, context).map { it.second }
     }
 
     private fun case(index: Int): String =
@@ -45,7 +46,6 @@ class AssertedTextsTest {
     fun `counts a template once, with the template in its interpolation, and each later template on its own`() {
         val test = nested("order") + nested("cart") + case(1)
 
-        // code-slop: allow fragile-test the test supplies the texts
         assertThat(texts(test)).containsExactly("the order of", "the cart of", "the sum of")
     }
 
@@ -62,7 +62,7 @@ class AssertedTextsTest {
     }
 
     private companion object {
-        const val MIN_WORDS = 3
+        const val PRODUCTION = "export const texts = ['the sum of', 'the order of', 'the cart of', 'the user with']\n"
         const val LINEAR_SECONDS = 10L
         const val TEMPLATES = 50_000
     }

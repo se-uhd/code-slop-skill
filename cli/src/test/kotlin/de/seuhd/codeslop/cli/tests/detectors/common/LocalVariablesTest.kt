@@ -184,18 +184,18 @@ class LocalVariablesTest {
     }
 
     @Test
-    fun `gives a warning of incidental prose for a local variable with a text that no production string contains`() {
+    fun `finds a local variable on the left of a comparison in an assertion`() {
         val text =
             """
-            class EchoTest {
+            class NoticeTest {
                 @Test
-                fun states() {
-                    val expected = "a sentence that no document defines at all"
-                    assertEquals(expected, state())
+                fun compares() {
+                    val expected = "the channel is archived now"
+                    assertTrue(expected == service.state())
                 }
             }
             """.trimIndent()
 
-        assertThat(scan.candidates("fragile-test", "src/test/kotlin/EchoTest.kt", text)).containsExactly(4)
+        assertThat(scan.errors("fragile-test", "src/test/kotlin/NoticeTest.kt", text, kotlin)).containsExactly(4)
     }
 }

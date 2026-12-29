@@ -69,6 +69,7 @@ class ConfiguredRowsTest {
     }
 
     companion object {
+        private const val DISCOVERY = "junit.platform.discovery.issue.severity.critical"
         private const val WORKFLOW =
             "jobs:\n  check:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n"
         private const val KOTLIN_TEST =
@@ -283,6 +284,30 @@ class ConfiguredRowsTest {
                     "detekt",
                     "build.gradle.kts",
                     "plugins {\n    id(\"dev.detekt\") version \"2.0.0-alpha.1\"\n}\n"
+                ),
+                case(
+                    "kotlin/junit5",
+                    "JUnit Platform",
+                    "src/test/resources/junit-platform.properties",
+                    "$DISCOVERY=INFO\n"
+                ),
+                case(
+                    "kotlin/junit5",
+                    "JUnit Platform",
+                    "build.gradle.kts",
+                    "tasks.test {\n    systemProperty(\"$DISCOVERY\", \"INFO\")\n}\n"
+                ),
+                case(
+                    "kotlin/junit5",
+                    "JUnit Platform",
+                    "build.gradle",
+                    "test {\n    systemProperty '$DISCOVERY', 'INFO'\n}\n"
+                ),
+                case(
+                    "kotlin/junit5",
+                    "JUnit Platform",
+                    "pom.xml",
+                    "<configurationParameters>$DISCOVERY = INFO</configurationParameters>\n"
                 )
             )
 

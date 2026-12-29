@@ -78,8 +78,8 @@ user, and apply the deterministic rules by reading the code, with the examples o
    paragraph, the section "Constraints", the constraints of step 1, and the paths of the rules and the profiles. Without
    a tool that starts a subagent, read the batches one after another. List the files that you read, and when the user
    limits the run, name each test file that it left out. Apply the rules with the value `judgment` or `heuristic` of the
-   field `detection`, and the questions that the `judgment` field of a deterministic rule lists, such as whether the
-   reason for a gray-box test holds. For every finding, read the production code, and give the evidence in the
+   field `detection`, and the questions that the `judgment` field of a deterministic rule lists, such as whether a
+   double drops the data that a rule needs. For every finding, read the production code, and give the evidence in the
    `evidence` field of its rule in `rules/tests.toml`. A finding of `neverfail-test` must give a concrete change to the
    production code that breaks the behavior while the test still passes. A finding of `fragile-test` must give a
    refactoring that keeps the behavior and makes the test fail. For a finding of `fragile-test` about a text, decide
