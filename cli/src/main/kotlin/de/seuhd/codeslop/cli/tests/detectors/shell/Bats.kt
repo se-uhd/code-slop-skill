@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
+import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.shell.ShellBody
@@ -11,6 +12,7 @@ import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.SkipDetector
 import de.seuhd.codeslop.cli.tests.SupportDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.Deadlines
 import de.seuhd.codeslop.cli.util.Glob
@@ -74,6 +76,46 @@ internal object BatsTests {
         file: SourceFile,
         body: ShellBody
     ): List<ShellStatement> = file.shellTree.statements(body.declaration)
+
+    /** The statements in the tests and the functions of [file] that do not give the status of their body. */
+    fun inner(file: SourceFile): List<ShellStatement> =
+        file.shellTree.bodies
+            .flatMap { statements(file, it) }
+            .filter { !it.last && !it.condition && it.substitution == null }
+}
+
+internal object BatsBash {
+    private const val BASH = "tests.bats.bash"
+    private const val BASH_FILES = "tests.bats.bash-files"
+    private const val MESSAGE =
+        "holds a [[ ]] or (( )) in the middle of a test. Bash before 4.1 ignores its failure, and the scan reports " +
+            "it only when [tests.bats] bash names such a version. Set it to the oldest Bash that runs the tests."
+
+    /** The version in the configuration that runs the file at [path], or null when no setting names one. */
+    fun version(
+        config: Config,
+        path: String
+    ): String? =
+        config
+            .table(BASH_FILES)
+            .values.entries
+            .firstOrNull { Glob(it.key).matches(path) }
+            ?.value as? String
+            ?: config.string(BASH)
+
+    /** Whether [statement] is a `[[ ]]` or `(( ))` on its own, whose failure Bash before 4.1 ignores. */
+    fun conditional(statement: ShellStatement): Boolean =
+        statement.command?.name in setOf("[[", "((") && statement.parent == null && !statement.negated
+
+    /** The row of the first [conditional] in one of [files] for which the configuration names no version, or null. */
+    fun missing(
+        files: Sequence<SourceFile>,
+        context: ScanContext
+    ): String? =
+        files
+            .filter { context.applies(PROFILE, it) && version(context.config, it.path) == null }
+            .firstNotNullOfOrNull { file -> BatsTests.inner(file).firstOrNull(::conditional)?.let { file to it } }
+            ?.let { [file, found] -> row("missing-bash-version", MESSAGE, file.path, file.lineOf(found.start)) }
 }
 
 /**
@@ -94,25 +136,27 @@ class BatsCheckBeforeAnd : Detector {
     ): List<DetectorIssue> {
         val test = context.testFiles.isTest(file.path)
         val loaders = if (test) emptyList() else context.functions.loaders(file.path, file.language)
-        val oldBash = (listOf(file) + loaders).any { bash(context.config, it.path)?.let(::beforeFourOne) == true }
-        return file.shellTree.bodies
-            .asSequence()
-            .flatMap { BatsTests.statements(file, it) }
-            .filter { !it.last && !it.condition && it.substitution == null }
+        val versions = (listOf(file) + loaders).mapNotNull { BatsBash.version(context.config, it.path) }
+        val oldBash = versions.any(::beforeFourOne)
+        return BatsTests
+            .inner(file)
             .flatMap { statement -> issues(file, statement, oldBash) }
             .distinct()
             .sortedBy { it.line }
-            .toList()
     }
+
+    override fun notes(
+        files: Sequence<SourceFile>,
+        context: ScanContext
+    ): List<String> = listOfNotNull(BatsBash.missing(files, context))
 
     private fun issues(
         file: SourceFile,
         statement: ShellStatement,
         oldBash: Boolean
     ): List<DetectorIssue> {
-        val conditional =
-            statement.command?.name in setOf("[[", "((") && statement.parent == null && !statement.negated
-        val old = listOfNotNull(DetectorIssue(file.lineOf(statement.start), OLD_BASH).takeIf { conditional && oldBash })
+        val ignored = oldBash && BatsBash.conditional(statement)
+        val old = listOfNotNull(DetectorIssue(file.lineOf(statement.start), OLD_BASH).takeIf { ignored })
         if (statement.parent != null || statement.operator == null) return old
         return old +
             ands(statement).flatMap { and ->
@@ -140,17 +184,6 @@ class BatsCheckBeforeAnd : Detector {
         command: ShellStatement
     ): Boolean = command in list.exposed && command !== list.final
 
-    private fun bash(
-        config: Config,
-        path: String
-    ): String? =
-        config
-            .table(BASH_FILES)
-            .values.entries
-            .firstOrNull { Glob(it.key).matches(path) }
-            ?.value as? String
-            ?: config.string(BASH)
-
     private fun beforeFourOne(version: String): Boolean {
         val [major, minor] = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
         return major < FOUR || (major == FOUR && minor < 1)
@@ -166,8 +199,6 @@ class BatsCheckBeforeAnd : Detector {
         // External: https://bats-core.readthedocs.io/en/stable/gotchas.html Bash 4.1 changed the set -e handling of
         // [[ ]] and (( ))
         const val FOUR = 4
-        const val BASH = "tests.bats.bash"
-        const val BASH_FILES = "tests.bats.bash-files"
     }
 }
 
@@ -259,11 +290,24 @@ abstract class CommandDetector(
 }
 
 /** `neverfail-test`: `skip` without a reason, also with an empty one. */
-class BatsSkipWithoutReason : CommandDetector("neverfail-test", "A skip without a reason. Pass the reason.") {
+class BatsSkipWithoutReason :
+    CommandDetector("neverfail-test", "A skip without a reason. Pass the reason."),
+    SkipDetector {
+    override fun reasoned(file: SourceFile): List<Int> =
+        file.shellTree.commands
+            .filter { it.name == SKIP && !blank(it) }
+            .map { it.start }
+
     override fun matches(
         file: SourceFile,
         command: ShellCommand
-    ): Boolean = command.name == "skip" && command.arguments.all { it.value?.isBlank() == true }
+    ): Boolean = command.name == SKIP && blank(command)
+
+    private fun blank(command: ShellCommand): Boolean = command.arguments.all { it.value?.isBlank() == true }
+
+    private companion object {
+        const val SKIP = "skip"
+    }
 }
 
 /**

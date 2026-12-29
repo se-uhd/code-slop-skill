@@ -108,6 +108,9 @@ object Phrases {
      * spaces between words, such as Chinese or Japanese, every two characters of a run count as a word.
      */
     fun words(text: String): Int =
+        // External: https://arxiv.org/pdf/1309.1536 54% of the Chinese word tokens have one character and 42% have two,
+        // so three words have about 4.5, and this count gives 3 from 5 on
+        // ADR-023 the length of the words of Japanese
         word.findAll(text).sumOf { match -> if (unspaced.matches(match.value)) (match.value.length + 1) / 2 else 1 }
 }
 

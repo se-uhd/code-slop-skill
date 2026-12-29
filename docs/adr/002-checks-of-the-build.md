@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-25
+2026-12-27
 
 ### Involved
 
@@ -40,11 +40,11 @@ pins keep the inputs of a build from changing without a commit.
 `gradle build` runs these checks:
 
 * The Kotlin compiler treats warnings as errors in every compilation, the Gradle scripts and `build-logic` included.
-* ktlint checks every Kotlin file and Gradle script against the official style, with lines of at most 120 characters,
-  the right margin of IntelliJ IDEA and the default of the detekt rule `MaxLineLength` (`.editorconfig`). ktlint and
-  detekt skip the lines inside a string by default, so `config/detekt/detekt.yml` sets `excludeRawStrings: false` for
-  `MaxLineLength`. `check-comments` holds the lines of comments in Kotlin, shell, Python, TypeScript, TOML, and YAML
-  to the same limit (`config/code-slop.toml`).
+* ktlint checks every Kotlin file and Gradle script against the official style without trailing commas, with lines of at
+  most 120 characters, the right margin of IntelliJ IDEA and the default of the detekt rule `MaxLineLength`
+  (`.editorconfig`). ktlint and detekt skip the lines inside a string by default, so `config/detekt/detekt.yml` sets
+  `excludeRawStrings: false` for `MaxLineLength`. `check-comments` holds the lines of comments in Kotlin, shell, Python,
+  TypeScript, TOML, and YAML to the same limit (`config/code-slop.toml`).
 * detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject, and
   `detektBuildLogic` applies them to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules
   of `config/detekt/type-resolution.yml` with type resolution. No detekt baseline accepts existing findings.
@@ -96,13 +96,16 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
   Docker takes the image from the checksum, and `report-outdated-version-pins.yml` opens an issue when the tag has
   another one.
 * `check-dependency-verification.sh`: Gradle verifies the signatures and checksums of the dependencies against
-  `gradle/verification-metadata.xml`, strictly in every Gradle call of a workflow and with a warning in a local build.
+  `gradle/verification-metadata.xml`. `gradle.properties` may set no other mode than strict, the default of Gradle, so
+  a local build fails on a changed or unknown library as CI does, and the library does not run on the machine of the
+  developer. The maintainer rejected the lenient mode for a local build, which only warns. Each Gradle call of a
+  workflow passes `--dependency-verification strict`, which overrides a setting in the Gradle home of the machine.
 
 ## Consequences
 
 * Code that the default rules of detekt reject, such as a class with more than 11 functions, has to be split.
-* A local build only warns about a dependency without an entry in `gradle/verification-metadata.xml`, and CI fails on
-  it.
+* After an update of a library, a local build fails until `gradle/verification-metadata.xml` holds the checksum of the
+  new version or trusts the key that signed it. AGENTS.md names the call that writes both.
 * An update of Gradle, Java, detekt, or the Qodana action changes each place that a script compares, such as
   `detekt` and `detekt-kotlin` in the version catalog.
 * An inspection of Qodana can report code that does not use the syntax of a new version of Kotlin, which fails the CI

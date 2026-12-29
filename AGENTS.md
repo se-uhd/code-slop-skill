@@ -32,8 +32,10 @@ there first, and then copy the section without a change (ADR 020).
 - `gradle build` compiles with warnings as errors. It runs ktlint, detekt with type resolution, the tests, the coverage
   check, and CPD. It also runs `scanTests` (the command `scan-tests` on the tests in this repository), `checkMarkdown`,
   `checkComments`, `checkModels` (TLC), and `lintMarkdownFiles` (markdownlint-cli2, and Vale with the word limits of
-  `.vale.ini`). Run it before every commit. `gradle ktlintFormat` applies the ktlint fixes. The test classes run in one
-  JVM per two processors, and `-PtestForks=<n>` sets the number of JVMs (ADR 010).
+  `.vale.ini`). Run it before every commit, because CI builds only the last commit of a push, and `git bisect` cannot
+  test a commit that does not build. A smaller build would save little: In 39 builds from 2026-12-24 to 2026-12-27, the
+  median was 70 seconds, and 60 seconds when only the tests ran. `gradle ktlintFormat` applies the ktlint fixes. The
+  test classes run in one JVM per two processors, and `-PtestForks=<n>` sets the number of JVMs (ADR 010).
 - Once a week, CI runs PIT over every class in six parallel jobs with the thresholds in `gradle.properties` (ADR 007,
   ADR 012), and `scripts/run-pitest-job.sh` runs one job. The PIT jobs run Gradle offline with the dependencies that
   one job of the same run downloads. A dependency that only PIT reads therefore has to be on a classpath of the task
@@ -53,12 +55,15 @@ there first, and then copy the section without a change (ADR 020).
 - After you change a rule or a profile, run `gradle :cli:writeCatalogDocuments`, which writes `docs/catalog/rules.md`.
 - After you change a dependency or a plugin, write `gradle/verification-metadata.xml` from an empty Gradle home with
   `GRADLE_USER_HOME=$(mktemp -d) gradle --write-verification-metadata pgp,sha256 --export-keys build`. Do the same for
-  the PIT tasks and `copyReleaseJars`. Gradle checks the parent POM (Project Object Model) of a dependency only when it
-  downloads the POM, so a full cache hides a missing entry until CI fails. Remove each ignored key that the keyring now
-  holds, and do not give a trusted key a version. Then run `gradle build downloadPitestDependencies copyReleaseJars
-  --dependency-verification strict` from another empty Gradle home. Gradle never removes an entry, so delete each
-  component whose files this run did not download into `caches/modules-2/files-2.1/` of that home, such as the parent
-  POMs of a replaced version.
+  the PIT tasks and `copyReleaseJars`. Gradle verifies nothing while it writes the file, so these calls work without the
+  new entries, and every other build fails until they exist (ADR 002). To run a single call before that, pass
+  `--dependency-verification lenient --no-configuration-cache`. Without the second option, a later strict call reuses
+  the configuration cache of the lenient call and verifies nothing. Gradle checks the parent POM (Project Object Model)
+  of a dependency only when it downloads the POM, so a full cache hides a missing entry until CI fails. Remove each
+  ignored key that the keyring now holds, and do not give a trusted key a version. Then run `gradle build
+  downloadPitestDependencies copyReleaseJars --dependency-verification strict` from another empty Gradle home. Gradle
+  never removes an entry, so delete each component whose files this run did not download into
+  `caches/modules-2/files-2.1/` of that home, such as the parent POMs of a replaced version.
 - ADR 007 and ADR 023 give the reason for each threshold. Never lower a threshold to make a build
   pass; raise it with a new measurement. A number that a source outside its file decides must name the source beside
   it, such as `// External: <url> <reason>` or `// ADR-NNN` at a Kotlin constant.

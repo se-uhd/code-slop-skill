@@ -40,10 +40,10 @@ hold each rule once per language, and a change of a rule would have to change ea
   code-slop was measured on. The references of a rule may name them.
 * `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule in one framework with a bad and a
   good example. It lists the rules and variations that do not apply, each with a reason, and the tools that already
-  decide a variation ([ADR 022](022-tools-that-the-profiles-name.md)). Its `[diff]` table names the syntax of
-  assertions and skips and the build files whose thresholds the variation "A change that weakens a check" of
-  `workaround` compares in a change. A profile without `markers` applies to every test file of its language, so its
-  entries hold for the whole language.
+  decide a variation ([ADR 022](022-tools-that-the-profiles-name.md)). Its `[diff]` table names the syntax of assertions
+  and skips and the build files and the keys of the tools whose thresholds the variation "A change that weakens a check"
+  of `workaround` compares in a change ([ADR 034](034-losses-over-all-changed-tests.md)). A profile without `markers`
+  applies to every test file of its language, so its entries hold for the whole language.
 * Detectors and mutation adapters are `java.util.ServiceLoader` services, so a new one is a class and a line in its
   service file, and `RegistryTest` fails when the line is missing. The detectors of a language import no detector of
   another language, and the command line runs a mutation adapter only through its interface. How code-slop reads the
@@ -55,7 +55,8 @@ hold each rule once per language, and a change of a rule would have to change ea
 * `CatalogCheckoutTest` runs the check of the rule sets and the profiles on this checkout in `gradle test`. Each
   detector, profile entry, adapter, and reference must name something that exists, and each test profile must detect
   each deterministic variation, leave it to a tool, or declare it not applicable. For the variation "A change that
-  weakens a check" of `workaround`, a test profile names its assertions and skips in `[diff]` instead of a detector.
+  weakens a check" of `workaround`, a test profile names its assertions and skips in `[diff]` instead of a detector, and
+  the `SkipDetector` of `neverfail-test` decides whether a skip gives its reason.
   `docs/catalog/rules.md` must hold what `gradle :cli:writeCatalogDocuments` writes: one summary table per rule set with
   the rule ID, the title, the detection, and the detectors of each rule and variation. `ProfileExamplesTest` runs every
   bad and good example through `scan-tests`, so that `scan-tests` selects the profiles as it does in a repository.

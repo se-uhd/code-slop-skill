@@ -50,8 +50,8 @@ and Language 109) gives. The rules in `plugins/code-slop/vale/CodeSlop/` name th
 | --- | --- | --- | --- |
 | `CodeSlop.DocumentWords` | the README and each document under `docs/` other than an ADR | 1,666 words | a reading time of 7 minutes, as the maintainer decided after weighing the evidence below |
 | `CodeSlop.AdrWords` | each ADR | 1,190 words | a reading time of 5 minutes, as the maintainer decided |
-| `CodeSlop.TableCellWords` | each table cell of an ADR | 35 words | the longest sentence that the Federal Plain Language Guidelines allow, "individual sentences no longer than 30-35 words" |
-| `CodeSlop.ListItemWords` | each list item of `CHANGELOG.md`, without its nested items | 35 words | the same sentence, which fits two lines of 120 characters |
+| `CodeSlop.TableCellWords` | each table cell of an ADR | 35 words | the longest sentence that the Plain Language Association International recommends, "individual sentences no longer than 30–35 words" (<https://plainlanguage.com/what-is-plain-language/>). No source limits a cell, so the maintainer applies this limit of a sentence |
+| `CodeSlop.ListItemWords` | each list item of `CHANGELOG.md`, without its nested items | 35 words | the same limit of a sentence, which fits two lines of 120 characters. No source limits a list item, so the maintainer applies this one |
 
 * The 7 minutes of a document are a decision of the maintainer, as the 5 minutes of an ADR are
   ([ADR 023](023-a-source-for-each-number.md)). The maintainer weighed the evidence of the next items, and none of it

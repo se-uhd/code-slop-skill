@@ -65,16 +65,17 @@ data class Profile(
     }
 
     /**
-     * The syntax of a framework that `diff` counts for `workaround` in a change. Each match of [assertions] in the code
-     * of a test file is an assertion, and each match of [skips] is a skip, with `^` and `$` matching at each line.
-     * [buildFiles] are globs of the build files whose thresholds a change must not lower. [thresholds] match the key
-     * paths of the thresholds whose names lack the words threshold, minimum, and coverage, such as `lines` of nyc.
+     * The syntax of a framework that `diff` counts for `workaround` in a change, with `^` and `$` matching at a line.
+     * Each match of [assertions] in the code of a test file is an assertion, and each match of [skips] is a skip, which
+     * counts unless a `SkipDetector` accepts its reason. A change must not lower or remove a threshold: a number in one
+     * of the [buildFiles], globs of scripts with names of their own, whose name marks a threshold, or one of the
+     * [thresholds] of a tool.
      */
     data class Diff(
         val assertions: List<Regex>,
         val skips: List<Regex>,
         val buildFiles: List<String>,
-        val thresholds: List<Regex> = emptyList()
+        val thresholds: List<ToolThresholds> = emptyList()
     ) {
         /** Whether the profile lists what a test file can lose in a change, so that it covers a rule of `diff`. */
         val declared: Boolean get() = assertions.isNotEmpty() || skips.isNotEmpty()
@@ -86,10 +87,18 @@ data class Profile(
                     config.strings("assertions").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
                     config.strings("skips").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
                     config.strings("build-files").orEmpty(),
-                    config.strings("thresholds").orEmpty().map(::Regex)
+                    config.tables("thresholds").map { tool ->
+                        ToolThresholds(tool.strings("files").orEmpty(), tool.strings("keys").orEmpty().map(::Regex))
+                    }
                 )
         }
     }
+
+    /** The thresholds that a tool reads from its [files], globs, each at a key path that one of the [keys] matches. */
+    data class ToolThresholds(
+        val files: List<String>,
+        val keys: List<Regex>
+    )
 
     /**
      * The queries of a library. A call whose name matches [calls], such as `queryByText` of Testing Library, is a

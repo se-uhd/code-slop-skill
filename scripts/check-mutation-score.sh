@@ -9,9 +9,9 @@
 # new file counts once Git tracks it. For each subproject with changed lines, the script writes the line ranges into
 # build/pitest-lines/<subproject>.lines and runs PIT over the classes compiled from the changed files. PIT runs with one
 # thread per two processors (ADR 010), a daemon registry of its own, and the thresholds 90 for the mutation score and
-# the test strength (ADR 007). When mutants time out, PIT runs the classes of these mutants again over their lines,
-# without the history and with the thresholds 0, and each of them takes the status of that rerun, so that a timeout
-# counts as killed only when it repeats (ADR 024).
+# the test strength (ADR 007). When mutants time out or end their minion with an error, PIT runs the classes of these
+# mutants again over their lines, without the history and with the thresholds 0. Each of these mutants takes the status
+# of that rerun, so that it counts as killed only when PIT detects it again (ADR 024).
 # The HTML report keeps the first run. A table per class follows, in which killed counts what PIT detects: killed, timed
 # out, or ended by an error of its minion. The script checks the thresholds over the statuses of the table.
 #
@@ -33,45 +33,47 @@ gradleArgs=("-Dorg.gradle.daemon.registry.base=$PWD/$out/daemon" ${extra[@]+"${e
 threads=$(($(getconf _NPROCESSORS_ONLN) / 2))
 [ "$threads" -ge 1 ] || threads=1
 minimum=90
+# The statuses that the load of the machine can cause (ADR 024): a timeout, and a minion that ended with an error.
+uncertain="status='(TIMED_OUT|RUN_ERROR)'"
 mkdir -p "$out"
-rm -f "$out"/*.ranges "$out"/*.lines "$out"/*.classes "$out"/*.timeouts "$out"/*.rerun.xml
+rm -f "$out"/*.ranges "$out"/*.lines "$out"/*.classes "$out"/*.rerun "$out"/*.rerun.xml
 
-# Runs the classes of the mutants that timed out in the report $2 of the subproject $1 again over the lines of these
-# mutants, without the history, and gives each of them the status of the rerun in the report. The rerun has the
+# Runs the classes of the mutants with a status of $uncertain in the report $2 of the subproject $1 again over the lines
+# of these mutants, without the history, and gives each of them the status of the rerun in the report. The rerun has the
 # thresholds 0, because the script checks the thresholds over the statuses of the whole report. It returns 1 when the
 # rerun fails, writes no report, or lacks one of these mutants. The rest of the report and the HTML report stay those
 # of the first run.
-rerunTimeouts() {
+rerunMutants() {
     local project=$1 report=$2 reports first rerun targets
     reports=$(dirname "$report")
     first=$out/$project.first
     rerun=$out/$project.rerun.xml
-    awk '/^<mutation / && /status=.TIMED_OUT/ {
+    awk -v uncertain="$uncertain" '/^<mutation / && $0 ~ uncertain {
             match($0, /<mutatedClass>[^<]*/); dir = substr($0, RSTART + 14, RLENGTH - 14)
             match($0, /<sourceFile>[^<]*/); source = substr($0, RSTART + 12, RLENGTH - 12)
             match($0, /<lineNumber>[^<]*/); line = substr($0, RSTART + 12, RLENGTH - 12)
             if (!sub(/\.[^.]*$/, "", dir)) dir = ""
             gsub(/\./, "/", dir); print (dir == "" ? "" : dir "/") source, line }' "$report" |
-        sort -u > "$out/$project.timeouts"
-    targets=$(grep "status='TIMED_OUT'" "$report" | sed 's/.*<mutatedClass>\([^<]*\)<.*/\1/' | sort -u | paste -sd , -)
+        sort -u > "$out/$project.rerun"
+    targets=$(grep -E "$uncertain" "$report" | sed 's/.*<mutatedClass>\([^<]*\)<.*/\1/' | sort -u | paste -sd , -)
     rm -rf "$first"
     mv "$reports" "$first"
     local ran=0
-    gradle "${gradleArgs[@]}" ":$project:pitest" --rerun "-PpitestLines=$out/$project.timeouts" \
+    gradle "${gradleArgs[@]}" ":$project:pitest" --rerun "-PpitestLines=$out/$project.rerun" \
         "-PpitestTargets=$targets" "-PpitestThreads=$threads" -PmutationThreshold=0 -PtestStrengthThreshold=0 &&
         [ -f "$reports/mutations.xml" ] && mv "$reports/mutations.xml" "$rerun" && ran=1
     rm -rf "$reports"
     mv "$first" "$reports"
-    [ "$ran" = 1 ] || { echo "The rerun of the timed-out mutants of $project failed."; return 1; }
-    awk 'function key(line, rest) {
+    [ "$ran" = 1 ] || { echo "The rerun of the timed-out mutants and the lost minions of $project failed."; return 1; }
+    awk -v uncertain="$uncertain" 'function key(line, rest) {
             rest = substr(line, index(line, "<sourceFile>")); return substr(rest, 1, index(rest, "<killingTest") - 1)
         }
         FILENAME == ARGV[1] { if (/^<mutation /) again[key($0)] = $0; next }
-        /^<mutation / && /status=.TIMED_OUT/ { if (key($0) in again) $0 = again[key($0)]; else missing++ }
+        /^<mutation / && $0 ~ uncertain { if (key($0) in again) $0 = again[key($0)]; else missing++ }
         { print }
         END { exit (missing > 0) }' "$rerun" "$report" > "$out/$project.merged.xml" || {
         rm -f "$out/$project.merged.xml"
-        echo "The rerun of the timed-out mutants of $project lacks one of them."
+        echo "The rerun of the timed-out mutants and the lost minions of $project lacks a mutant."
         return 1
     }
     mv "$out/$project.merged.xml" "$report"
@@ -141,8 +143,8 @@ for project in "${projects[@]}"; do
         failed=1
         continue
     fi
-    if grep -q "status='TIMED_OUT'" "$report"; then
-        rerunTimeouts "$project" "$report" || failed=1
+    if grep -qE "$uncertain" "$report"; then
+        rerunMutants "$project" "$report" || failed=1
     fi
     printf '\n%-70s %8s %8s %8s %11s %7s %9s\n' "Class of $project" mutants killed survived "no coverage" score strength
     awk -v minimum="$minimum" 'function row(name, total, killed, uncovered) {

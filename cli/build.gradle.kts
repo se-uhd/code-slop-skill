@@ -19,18 +19,25 @@ kotlin {
 
 dependencies {
     implementation(libs.commonmark)
+    implementation(libs.tomlj)
+    implementation(libs.jackson.core)
     testImplementation(libs.snakeyaml)
 }
 
 // ADR-001 the jar contains the Kotlin standard library, so `java -jar` needs only a JDK
 // ADR-030 the jar contains commonmark-java in a package of its own, with its license
+// ADR-033 the same holds for tomlj and Jackson, with the Apache license of both and the notice of each
 tasks.shadowJar {
     archiveClassifier.set("")
     manifest {
         attributes("Main-Class" to "de.seuhd.codeslop.cli.MainKt", "Implementation-Version" to project.version)
     }
     relocate("org.commonmark", "de.seuhd.codeslop.shaded.commonmark")
+    relocate("org.tomlj", "de.seuhd.codeslop.shaded.tomlj")
+    relocate("com.fasterxml.jackson.core", "de.seuhd.codeslop.shaded.jackson.core")
     filesMatching("META-INF/LICENSE.txt") { path = "META-INF/LICENSE-commonmark-java.txt" }
+    filesMatching("META-INF/LICENSE") { path = "META-INF/LICENSE-Apache-2.0.txt" }
+    filesMatching("META-INF/NOTICE") { path = "META-INF/NOTICE-jackson-core.txt" }
     mergeServiceFiles()
     exclude(
         "META-INF/*.SF",

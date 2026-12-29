@@ -1,5 +1,15 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the changed files were not recorded. Install jq.' >&2; exit 0; }; jq -r 'select(.source == \"startup\" or .source == \"clear\") | .session_id, (.cwd // \".\")' | { read -r s || exit 0; IFS= read -r d; p=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --show-toplevel 2>/dev/null) || p=$CLAUDE_PROJECT_DIR; r=$({ cd \"$d\" && git rev-parse --show-toplevel; } 2>/dev/null); set -- --root \"$p\"; [ \"$r\" = \"$p\" ] || ! git -C \"$p\" worktree list --porcelain | grep -qxF \"worktree $r\" || set -- \"$@\" --root \"$r\"; CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" record-changed-files \"$@\" --session \"$s\"; exit 0; }"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell|Monitor",
@@ -36,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id' | { read -r s; CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files --root \"$CLAUDE_PROJECT_DIR\" --session \"$s\"; [ $? -ne 1 ] || exit 2; }"
+            "command": "command -v jq >/dev/null || { echo '{\"systemMessage\": \"code-slop: no jq was found, so the check did not run. Install jq.\"}'; exit 0; }; jq -r '.session_id, (.cwd // \".\")' | { read -r s; IFS= read -r d; p=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --show-toplevel 2>/dev/null) || p=$CLAUDE_PROJECT_DIR; r=$({ cd \"$d\" && git rev-parse --show-toplevel; } 2>/dev/null); set -- --root \"$p\"; [ \"$r\" = \"$p\" ] || ! git -C \"$p\" worktree list --porcelain | grep -qxF \"worktree $r\" || set -- \"$@\" --root \"$r\"; o=$(CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR/cli/build/libs\" sh \"$CLAUDE_PROJECT_DIR/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files \"$@\" --session \"$s\" 2>&1); c=$?; [ $c -ne 1 ] || { printf '%s\\n' \"$o\" >&2; exit 2; }; [ -z \"$o\" ] || printf '%s' \"$o\" | jq -Rs '{systemMessage: .}'; }"
           }
         ]
       }

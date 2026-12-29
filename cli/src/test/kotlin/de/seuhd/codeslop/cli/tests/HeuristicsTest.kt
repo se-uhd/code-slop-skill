@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
-import de.seuhd.codeslop.cli.hook.ChangedFiles
+import de.seuhd.codeslop.cli.hook.TurnEnd
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
@@ -89,14 +89,18 @@ class HeuristicsTest {
         repository.commit()
 
         repository.write(path, test.replace("        Thread.sleep(10)\n", ""))
-        val heuristic = ChangedFiles(repository.root).check(null)
+        val heuristic = TurnEnd(listOf(repository.root)).check(null)
         repository.write(path, test)
-        val deterministic = ChangedFiles(repository.root).check(null)
+        val deterministic = TurnEnd(listOf(repository.root)).check(null)
 
         assertThat(heuristic.blocks).isFalse()
         assertThat(deterministic.blocks).isTrue()
-        assertThat(deterministic.issues.joinToString())
-            .contains("[fixed-wait]")
+        assertThat(
+            deterministic.worktrees.values
+                .single()
+                .issues
+                .joinToString()
+        ).contains("[fixed-wait]")
             .doesNotContain("[overcoupled-test]")
     }
 

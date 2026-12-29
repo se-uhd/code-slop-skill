@@ -15,14 +15,26 @@ class Session(
     sessionId: String
 ) {
     /**
-     * The hashes of the findings without a line that `check-files` reported ([reported]). The hashes of the findings of
-     * the last block of `check-changed-files`, or null after a call that did not block ([blocked]). The paths of the
-     * new Markdown files that `check-changed-files` named ([named]).
+     * The hashes of the findings without a line that `check-files` reported ([reported]). One hash for each finding of
+     * the last call of `check-changed-files`, if it blocked ([blocked]), and the paths of the new Markdown files that
+     * it named ([named]). The state at the start of the session, by the root of each worktree ([start]).
      */
     data class Record(
         val reported: List<String> = emptyList(),
-        val blocked: List<String>? = null,
-        val named: List<String> = emptyList()
+        val blocked: List<String> = emptyList(),
+        val named: List<String> = emptyList(),
+        val start: Map<String, Start> = emptyMap()
+    )
+
+    /**
+     * What `record-changed-files` found in a worktree: the [commit] of HEAD, empty without one, and the [files] that
+     * differed from it, each with the SHA-256 of its content or null without a regular file. The [contents] are the
+     * object IDs of those files that the comparison of the tests can read.
+     */
+    data class Start(
+        val commit: String,
+        val files: Map<String, String?>,
+        val contents: Map<String, String>
     )
 
     private val file = dir.resolve("$PREFIX${sha256(sessionId)}.json")
@@ -39,17 +51,36 @@ class Session(
         }
     }
 
-    private fun json(record: Record): Map<String, Any?> =
-        mapOf("reported" to record.reported, "blocked" to record.blocked, "named" to record.named)
-
-    private fun load(): Record {
-        val values = (runCatching { Json.parse(Files.readString(file)) }.getOrNull() as? Map<*, *>).orEmpty()
+    /** The record in the file, or one without values when the file is missing or damaged. */
+    fun load(): Record {
+        val values = members(runCatching { Json.parse(Files.readString(file)) }.getOrNull())
         return Record(
             strings(values["reported"]),
-            (values["blocked"] as? List<*>)?.filterIsInstance<String>(),
-            strings(values["named"])
+            strings(values["blocked"]),
+            strings(values["named"]),
+            members(values["start"]).mapValues { start(members(it.value)) }
         )
     }
+
+    private fun start(values: Map<String, Any?>): Start =
+        Start(
+            "${values["commit"]}",
+            members(values["files"]).mapValues { it.value as? String },
+            members(values["contents"]).mapValues { "${it.value}" }
+        )
+
+    private fun json(record: Record): Map<String, Any?> =
+        mapOf(
+            "reported" to record.reported,
+            "blocked" to record.blocked,
+            "named" to record.named,
+            "start" to
+                record.start.mapValues { [_, start] ->
+                    mapOf("commit" to start.commit, "files" to start.files, "contents" to start.contents)
+                }
+        )
+
+    private fun members(value: Any?): Map<String, Any?> = (value as? Map<*, *>).orEmpty().mapKeys { "${it.key}" }
 
     private fun strings(value: Any?): List<String> = (value as? List<*>).orEmpty().filterIsInstance<String>()
 

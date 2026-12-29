@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.json
 
+import com.fasterxml.jackson.core.StreamReadConstraints
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -57,11 +58,53 @@ class JsonTest {
         assertThat(Json.write("\"\\\n\r\t\u0001 é")).isEqualTo(""""\"\\\n\r\t\u0001 é"""")
     }
 
+    @Test
+    fun `writes each control character except the tab and the line breaks with four lowercase digits`() {
+        val controls = ('\u0000'..'\u001f').joinToString("")
+
+        assertThat(Json.write(controls)).isEqualTo(
+            """"\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\t\n\u000b\u000c\r\u000e\u000f""" +
+                """\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f""""
+        )
+    }
+
+    @Test
+    fun `writes every other character of a string as it is`() {
+        val text = "/'<>&\u007f\u0080\u2028\u2029\uFEFF\uD83D\uDE00\uD83D"
+
+        assertThat(Json.write(text)).isEqualTo("\"$text\"")
+    }
+
+    @Test
+    fun `writes each member and each element on a line of its own, and an empty object or array on one line`() {
+        val value =
+            mapOf("a" to listOf(1, listOf<Any?>(), mapOf("b" to null)), "c" to mapOf<String, Any?>(), "d" to 2.5)
+
+        assertThat(Json.pretty(value)).isEqualTo(
+            """
+            {
+              "a": [
+                1,
+                [],
+                {
+                  "b": null
+                }
+              ],
+              "c": {},
+              "d": 2.5
+            }
+            """.trimIndent()
+        )
+        assertThat(listOf(emptyMap<String, Any?>(), emptyList<Any?>(), "a").map(Json::pretty))
+            .containsExactly("{}", "[]", "\"a\"")
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(
         strings = [
             "", "[1,", "{\"a\" 1}", "{\"a\": 1", "{\"a\": 1,}", "[1 2]", "{1: 2}", "tru", "nul", "fals", "-", "1.2.3",
-            "@", "\"a", "\"\\x\"", "\"\\u12\"", "\"\\uZZZZ\"", "\"\\"
+            "@", "\"a", "\"\\x\"", "\"\\u12\"", "\"\\uZZZZ\"", "\"\\", " \n", "1 2", "01", "1.", "\"a\tb\"", "\"a\nb\"",
+            "\u00a0{}", "NaN"
         ]
     )
     fun `rejects text that is no JSON`(text: String) {
@@ -71,6 +114,25 @@ class JsonTest {
     @Test
     fun `rejects text after the value`() {
         assertThatThrownBy { Json.parse("{} x") }.isInstanceOf(Json.JsonException::class.java)
+    }
+
+    @Test
+    fun `names the line where the text stops being JSON, also for a second value`() {
+        assertThat(listOf("{\n\"a\": 1,\n}\n", "[]\n\n{}")).allSatisfy { text ->
+            assertThatThrownBy { Json.parse(text) }
+                .isInstanceOf(Json.JsonException::class.java)
+                .hasMessageStartingWith("line 3:")
+        }
+    }
+
+    @Test
+    fun `reads a name, a string, and a number longer than the default limits of Jackson`() {
+        val name = "n".repeat(StreamReadConstraints.DEFAULT_MAX_NAME_LEN + 1)
+        val string = "s".repeat(StreamReadConstraints.DEFAULT_MAX_STRING_LEN + 1)
+        val number = "9".repeat(StreamReadConstraints.DEFAULT_MAX_NUM_LEN + 1)
+
+        assertThat(Json.parse("{\"$name\": [\"$string\", $number, 1.$number]}"))
+            .isEqualTo(mapOf(name to listOf(string, Double.POSITIVE_INFINITY, 2.0)))
     }
 
     @Test

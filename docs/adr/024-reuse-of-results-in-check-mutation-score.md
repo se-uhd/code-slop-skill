@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -39,13 +39,14 @@ analysis."
 * 2, 4, or 8 threads, or one thread per two processors, as for the test JVMs
   ([ADR 010](010-test-classes-in-parallel-processes.md)).
 * A coverage stage with all tests, or only with the test classes that reach a class with a mutant.
-* Each timeout counts as detected, as in the weekly run of [ADR 007](007-coverage-and-mutation-minimums.md), or only a
-  timeout that repeats in a rerun.
+* Each timeout and each lost minion counts as detected, as a timeout does in the weekly run of
+  [ADR 007](007-coverage-and-mutation-minimums.md), or only a mutant that a rerun detects again.
 
 ## Decision(s)
 
 The history in `pitest-changed-lines-plugin`, one thread per two processors, the coverage stage with all tests, and a
-rerun of the timed-out mutants. The runs of 2026-12-19 on the machine of the context support each choice.
+rerun of the mutants that timed out or whose minion ended with an error. The runs of 2026-12-19 on the machine of the
+context support each choice.
 
 * The feature `CHANGEDLINES_HISTORY` of `ChangedLinesHistory`, which `-PpitestHistory=<file>` turns on, takes the result
   of a mutant from the run before only when the fingerprint is the same and the class file of the mutant is the same.
@@ -68,9 +69,10 @@ rerun of the timed-out mutants. The runs of 2026-12-19 on the machine of the con
 * The coverage stage keeps all tests. A run with only the test classes that reach a class with a mutant recorded the
   same covering test classes for each of the 54 classes with mutants. It took longer at a higher load, however, one
   status differed by a timeout, and the test classes that it left out took only 5% of the test time of `cli`.
-* The script runs the classes of the timed-out mutants again over their lines, without the history, and each of these
-  mutants takes the status of the rerun. A timeout therefore counts as killed only when it repeats, and a mutant that
-  survives the rerun counts as surviving. The script then checks the thresholds over these statuses.
+* The script runs the classes of the mutants that timed out or whose minion ended with an error again over their lines,
+  without the history, and each of these mutants takes the status of the rerun. Such a mutant therefore counts as killed
+  only when PIT detects it again, and a mutant that ends the JVM in every run stays killed. The script then checks the
+  thresholds over these statuses.
 
 ## Consequences
 
@@ -88,6 +90,7 @@ rerun of the timed-out mutants. The runs of 2026-12-19 on the machine of the con
 * A test that reads a Kotlin source of its own subproject as text, or that depends on a tool outside the checkout, such
   as Git, can change a result without a change of the fingerprint or of a class file.
 * `rm -r build/pitest-lines/history` removes the history, and the next run analyzes every mutant again.
-* A run with timed-out mutants runs a second coverage stage and the classes of these mutants. On 2026-12-21, a run with
-  9 threads over 578 mutants of 143 changed lines took 40 minutes, and the rerun of the 151 mutants on the 56 lines with
-  a timed-out mutant took 30 more, with 70 timeouts again. The weekly run of ADR 007 counts each timeout as detected.
+* A run with timed-out mutants or lost minions runs a second coverage stage and the classes of these mutants. On
+  2026-12-21, a run with 9 threads over 578 mutants of 143 changed lines took 40 minutes, and the rerun of the 151
+  mutants on the 56 lines with a timed-out mutant took 30 more, with 70 timeouts again. The weekly run of ADR 007 counts
+  each timeout as detected.

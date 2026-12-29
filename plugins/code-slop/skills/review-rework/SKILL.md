@@ -27,7 +27,7 @@ which the push check (`code-slop check-push`) reads. A follow-up covers fewer th
 
 - `<record id>`: the record of the review, or of the last follow-up, whose rework the skill checks.
 - A commit: the target. Without one, the target is the working tree, with its untracked files.
-- `--report <path>`, as in `review-repo`.
+- `--report <path>`, as in `review-diff`.
 
 When the push check or a note of the hooks names a record, check the rework of that record. The user can also name
 the claims of the fixes, and each finding that the fixes leave as it is, with the reason to accept it.

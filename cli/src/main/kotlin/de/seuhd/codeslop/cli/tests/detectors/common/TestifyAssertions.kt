@@ -34,6 +34,18 @@ internal object TestifyAssertions {
         }
     }
 
+    /**
+     * The arguments of each testify assertion in [file] from its message on. A call with a lowercase name is none,
+     * because Go exports only a name with an uppercase first letter.
+     */
+    fun messages(file: SourceFile): List<IntRange> {
+        val objects = Objects.of(file)
+        return file.calls.filter { it.simpleName.firstOrNull()?.isUpperCase() == true }.flatMap { call ->
+            val signature = AssertionSignatures.of(file.language.id, call.simpleName, testify = true)
+            arguments(file, call, objects).orEmpty().drop(signature.size)
+        }
+    }
+
     private fun packaged(
         file: SourceFile,
         root: String

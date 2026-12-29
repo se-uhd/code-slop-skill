@@ -13,8 +13,8 @@ import kotlin.io.path.readText
 
 /**
  * The review skills write their reports to `build/code-slop/`, which has a `.gitignore` that ignores every file in the
- * folder, so that no check in a repository reads a report. The test repository reproduces seuhd-infra on 2026-12-03:
- * Git does not ignore `build/`, so Git would list a report without the `.gitignore` of the folder.
+ * folder, so that Git lists no report. The test repository reproduces seuhd-infra on 2026-12-03: Git does not ignore
+ * `build/`, so Git would list a report without the `.gitignore` of the folder.
  */
 class SkillReportsTest {
     @TempDir

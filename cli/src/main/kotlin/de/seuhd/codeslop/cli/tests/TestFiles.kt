@@ -11,12 +11,13 @@ import java.nio.file.Path
  * Decides which files of the repository at [root] are tests, by the test patterns of the language adapters. It skips
  * files that match a glob for the generated files of an adapter ([isGenerated]). In the configuration,
  * `[tests] include` adds globs for the files of a language with test patterns, and the entries of `[tests] exclude`
- * that give a reason remove files.
+ * that give a reason remove files. [adapterOf] gives the language of a path, by default that of the file on disk.
  */
 class TestFiles(
-    private val root: Path,
+    root: Path,
     config: Config,
-    private val languages: List<LanguageAdapter> = Languages.all
+    private val languages: List<LanguageAdapter> = Languages.all,
+    private val adapterOf: (String) -> LanguageAdapter? = { Languages.of(root, it, languages) }
 ) {
     /** An entry of `[tests] exclude`: the glob [path] and the [reason] why `scan-tests` leaves its files out. */
     data class Exclusion(
@@ -25,16 +26,31 @@ class TestFiles(
         val reason: String?
     )
 
-    private val include = config.strings("tests.include").orEmpty().map(::Glob)
-    private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
+    private val included = config.strings("tests.include").orEmpty()
+    private val excluded = exclusions(config).filter { it.reason != null }.map { it.path }
+    private val include = included.map(::Glob)
+    private val exclude = excluded.map(::Glob)
 
     /** The language of [path] if it is a test file that `scan-tests` reads, including through `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(root, path, languages)?.takeIf { it.testPatterns.isNotEmpty() } ?: return null
+        val language = adapterOf(path)?.takeIf { it.testPatterns.isNotEmpty() } ?: return null
         return language.takeIf { test(language, path) && !isExcluded(path) && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
+
+    /**
+     * Each glob of `[tests] include` and `[tests] exclude` after its key that matches none of [files] that can be a
+     * test or a support file, and that therefore has no effect.
+     */
+    fun unmatched(files: List<String>): List<Pair<String, String>> =
+        (included.map { INCLUDE to it } + excluded.map { EXCLUDE to it }).filter { [_, path] ->
+            val glob = Glob(path)
+            files.none { file ->
+                val language = if (glob.matches(file)) adapterOf(file) else null
+                language?.testPatterns.orEmpty().isNotEmpty() && !isProduction(file)
+            }
+        }
 
     /**
      * Whether [path] can be a stub script among the support files: a file without an extension in a test directory
@@ -67,7 +83,7 @@ class TestFiles(
 
     /** The language of [path] if it is a production file, as [isProduction] decides, or null. */
     fun production(path: String): LanguageAdapter? {
-        val language = Languages.of(root, path, languages) ?: return null
+        val language = adapterOf(path) ?: return null
         return language.takeIf { !test(language, path) && !inSupportDirectory(path) && !isGenerated(language, path) }
     }
 
@@ -88,6 +104,10 @@ class TestFiles(
     fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
 
     companion object {
+        /** The keys of `[tests]` with the globs that add test files and that leave files out. */
+        const val INCLUDE = "include"
+        const val EXCLUDE = "exclude"
+
         /**
          * The entries of `[tests] exclude` in [config], each in the form `{ path = "<glob>", reason = "<reason>" }`. A
          * plain glob or an entry without a reason gets no [Exclusion.reason].

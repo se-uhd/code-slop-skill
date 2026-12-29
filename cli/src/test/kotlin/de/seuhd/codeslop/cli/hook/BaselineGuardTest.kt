@@ -70,6 +70,20 @@ class BaselineGuardTest {
     }
 
     @Test
+    fun `reads each entry of a committed baseline with CRLF line ends`() {
+        val text = entries("fixed-wait $test 1", "neverfail-test $test 1").replace("\n", "\r\n")
+        start()
+        repository.write(baseline, text)
+        repository.commit()
+
+        val same = changed()
+        repository.write(baseline, text.replace("neverfail-test,$test,1", "neverfail-test,$test,2"))
+
+        assertThat(same).isEmpty()
+        assertThat(changed()).contains("$baseline: [$RAISED]", "neverfail-test")
+    }
+
+    @Test
     fun `passes the commit that adopts code-slop with its first baseline`() {
         repository.write("README.md", "x\n")
         repository.commit()
@@ -162,7 +176,7 @@ class BaselineGuardTest {
         start()
         shell("mkdir -p ci && git mv $baseline $moved && printf '[tests]\\nbaseline = \"$moved\"\\n' > code-slop.toml")
 
-        assertThat(changed()).contains("$baseline: [moved-baseline]", moved)
+        assertThat(changed()).contains("code-slop.toml: [moved-baseline]", baseline, moved)
     }
 
     @Test
@@ -245,7 +259,7 @@ class BaselineGuardTest {
         repository.commit()
 
         assertThat(listOf(turn, commit())).allSatisfy {
-            assertThat(it).contains("ci/baseline.tsv: [moved-baseline]", "ci/baseline.csv: [$RAISED]", "fixed-wait")
+            assertThat(it).contains("code-slop.toml: [moved-baseline]", "ci/baseline.csv: [$RAISED]", "fixed-wait")
         }
         assertThat(ci(base)).isEqualTo(CheckResult.EXIT_ISSUES)
     }

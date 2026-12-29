@@ -262,13 +262,29 @@ class SnapshotsTest {
         repository.commit()
         val secrets =
             listOf(".env", ".env.local", "tls/server.pem", "tls/server.key", "tls/store.p12", "id_rsa", ".netrc")
-                .plus(listOf("my-secrets.toml", "aws-credentials.json"))
+                .plus(listOf("my-secrets.toml", "aws-credentials.json", "secrets.yaml", "secrets.xml", "secrets.txt"))
+                .plus(listOf("secrets.sh", "secrets.env", "secrets.tf", "secret", "app.secret", ".env.secret.ts"))
         (secrets + "notes.txt").forEach { repository.write(it, "untracked\n") }
+        repository.write("bin/show-secret", "#!/usr/bin/env python3\nprint(1)\n")
 
         val snapshot = Snapshots(Trees(repository.root)).worktree()
 
         assertThat(snapshot.untracked.keys).containsExactly("notes.txt")
         assertThat(files(snapshot.reviewed)).containsExactlyInAnyOrder("a.txt", "notes.txt")
+    }
+
+    @Test
+    fun `holds untracked source code and Markdown with secret or credential in the name`() {
+        repository.write("a.txt", "a\n")
+        repository.commit()
+        val sources =
+            listOf("src/secret-store.kt", "src/credentials.py", "src/secret.go", "src/secret.TS", "src/secret.swift")
+                .plus(listOf("web/credential.jsx", "docs/secrets.md"))
+        sources.forEach { repository.write(it, "untracked\n") }
+
+        val snapshot = Snapshots(Trees(repository.root)).worktree()
+
+        assertThat(snapshot.untracked.keys).containsExactlyInAnyOrderElementsOf(sources)
     }
 
     @Test

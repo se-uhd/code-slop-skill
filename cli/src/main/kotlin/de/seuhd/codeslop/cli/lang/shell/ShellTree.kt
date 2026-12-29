@@ -4,14 +4,15 @@ import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The syntax tree of a shell file, read once from the JSON that shfmt prints ([Shfmt]). Without a tree, [failure]
- * says why, and the tree has no statements. [statements] and [commands] list every statement and every simple command,
- * test, arithmetic command, and declaration in the order of the code, also inside command substitutions. [bodies]
- * lists the functions and the Bats tests.
+ * The syntax tree of a shell file, read once from the JSON that shfmt prints ([Shfmt]). Without a tree, [failure] and
+ * its [cause] say why, and the tree has no statements. [statements] and [commands] list every statement and every
+ * simple command, test, arithmetic command, and declaration in the order of the code, also inside command
+ * substitutions. [bodies] lists the functions and the Bats tests.
  */
 class ShellTree private constructor(
     file: SourceFile,
     val failure: String?,
+    val cause: Shfmt.Cause?,
     root: Map<*, *>?
 ) {
     val statements: List<ShellStatement>
@@ -73,7 +74,8 @@ class ShellTree private constructor(
                 val output = Shfmt.read(file.path, file.text, executable)
                 val root = output.json?.let(::parse)
                 val failure = output.failure ?: "shfmt printed no syntax tree".takeIf { root == null }
-                ShellTree(file, failure, root)
+                val cause = output.cause ?: Shfmt.Cause.FAILED.takeIf { root == null }
+                ShellTree(file, failure, cause, root)
             } catch (e: OutOfMemoryError) {
                 throw IllegalStateException("the memory does not hold the syntax tree of ${file.path}", e)
             }

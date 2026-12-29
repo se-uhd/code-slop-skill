@@ -8,6 +8,7 @@ import de.seuhd.codeslop.cli.support.isolatedGit
 import de.seuhd.codeslop.cli.support.words
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.BuildVersion
+import de.seuhd.codeslop.cli.util.GitTree
 import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -33,7 +34,9 @@ class WeakeningTest {
             "        assertThat(count()).isEqualTo(1)\n    }\n}\n"
 
     private fun weakened(vararg paths: String) =
-        Weakening(repository.root, InstallLayout.config(), "HEAD").issues(paths.toList()).map { it.path }
+        Weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"))
+            .issues(paths.toList())
+            .map { it.path }
 
     @Test
     fun `a removed assertion and a new skip of a test fail, and an unchanged test passes`() {
@@ -43,7 +46,7 @@ class WeakeningTest {
         val unchanged = weakened(test)
         repository.write(test, checked.replace("        assertThat(count()).isEqualTo(1)\n", ""))
         val removed = weakened(test)
-        repository.write(test, checked.replace("    @Test\n", "    @Disabled(\"slow on CI\")\n    @Test\n"))
+        repository.write(test, checked.replace("    @Test\n", "    @Disabled\n    @Test\n"))
         val skipped = weakened(test)
 
         assertThat(unchanged).isEmpty()
@@ -66,7 +69,9 @@ class WeakeningTest {
 
         repository.write(bats, checks.replace($$"    [ \"$output\" = 3 ]\n", ""))
         repository.write(spec, page.replace("test('order", "test.fixme('order"))
-        val issues = Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf(bats, spec))
+        val issues =
+            Weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"))
+                .issues(listOf(bats, spec))
 
         assertThat(issues.map { it.path to it.kind })
             .containsExactly(bats to "fewer-assertions", spec to "more-skipped-tests")
@@ -82,7 +87,9 @@ class WeakeningTest {
         repository.git("update-ref", "HEAD", repository.git("commit-tree", written, "-p", "HEAD", "-m", "test: lose"))
         repository.write(BATS, checks.replace($$"    [ -z \"$output\" ]\n", ""))
 
-        val result = weakening(repository.root, InstallLayout.config(), "HEAD", listOf(BATS)).blocking()
+        val result =
+            weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"), listOf(BATS))
+                .blocking()
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_ISSUES)
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(BATS to "failed-comparison")
@@ -100,7 +107,7 @@ class WeakeningTest {
 
         val results =
             listOf(BATS, build).map {
-                weakening(repository.root, InstallLayout.config(), "HEAD", listOf(it))
+                weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"), listOf(it))
             }
 
         assertThat(results.flatMap { it.failures }).isEmpty()
@@ -121,7 +128,7 @@ class WeakeningTest {
         git(clone, "sparse-checkout", "set", BATS.substringBefore('/'))
         Files.writeString(clone.resolve(BATS), checks.replace($$"    [ -z \"$output\" ]\n", ""))
 
-        val result = weakening(clone, InstallLayout.config(), "HEAD", listOf(BATS)).blocking()
+        val result = weakening(clone, InstallLayout.config(), GitTree(clone, "HEAD"), listOf(BATS)).blocking()
         val listed = git(clone, "rev-list", "--objects", "--missing=print", "HEAD")
         val missing = listed.lines().count { it.startsWith("?") }
 
@@ -250,7 +257,13 @@ class WeakeningTest {
             Files.createSymbolicLink(it, Path.of("../suites/empty.bats"))
         }
 
-        assertThat(weakened(*tests.toTypedArray())).isEmpty()
+        val linked = weakened(*tests.toTypedArray())
+        Files.delete(repository.root.resolve("tests/link.bats"))
+        repository.write("tests/link.bats", calls)
+        Files.delete(repository.root.resolve("suites/full.bats"))
+
+        assertThat(linked).isEmpty()
+        assertThat(weakened("tests/link.bats", "suites/full.bats")).containsExactly("suites/full.bats")
     }
 
     @ParameterizedTest
@@ -307,14 +320,19 @@ class WeakeningTest {
 
         repository.write(bats, helpers)
         val edit = FileChecks(repository.root).check(listOf(repository.root.resolve(bats)), null)
-        val stop = ChangedFiles(repository.root).check(null)
+        val stop = TurnEnd(listOf(repository.root)).check(null)
         repository.write(bats, helpers.replace("    output_has hello\n", ""))
-        val dropped = ChangedFiles(repository.root).check(null)
+        val dropped = TurnEnd(listOf(repository.root)).check(null)
 
         assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(stop.blocks).isFalse()
         assertThat(dropped.blocks).isTrue()
-        assertThat(dropped.issues.joinToString()).contains("$bats: [fewer-assertions]")
+        assertThat(
+            dropped.worktrees.values
+                .single()
+                .issues
+                .joinToString()
+        ).contains("$bats: [fewer-assertions]")
     }
 
     @Test
@@ -391,7 +409,7 @@ class WeakeningTest {
         val assignment = $$"    skip=$(say skipped)\n    run notify \"$skip\"\n"
         repository.write(bats, check.replace("    run notify\n", assignment))
         val variable = weakened(bats)
-        repository.write(bats, check.replace("    run notify\n", "    skip \"no network\"\n    run notify\n"))
+        repository.write(bats, check.replace("    run notify\n", "    skip\n    run notify\n"))
         val skipped = weakened(bats)
 
         assertThat(variable).isEmpty()
@@ -449,8 +467,10 @@ class WeakeningTest {
 
         repository.write("gradle.properties", "coverageLines=0.95\nmutationThreshold=85\ntestStrengthThreshold=90\n")
 
-        assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("gradle.properties")))
-            .singleElement()
+        assertThat(
+            Weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"))
+                .issues(listOf("gradle.properties"))
+        ).singleElement()
             .satisfies({
                 assertThat(it.path to it.kind).isEqualTo("gradle.properties" to "lowered-threshold")
                 assertThat(it.message.words()).containsSubsequence("mutationThreshold", "90.0", "85.0")
@@ -465,8 +485,10 @@ class WeakeningTest {
 
         repository.write("build.gradle.kts", "violationRules {\n${rules.replace("0.70", "0.60")}}\n")
 
-        assertThat(Weakening(repository.root, InstallLayout.config(), "HEAD").issues(listOf("build.gradle.kts")))
-            .singleElement()
+        assertThat(
+            Weakening(repository.root, InstallLayout.config(), GitTree(repository.root, "HEAD"))
+                .issues(listOf("build.gradle.kts"))
+        ).singleElement()
             .satisfies({
                 assertThat(it.path to it.kind).isEqualTo("build.gradle.kts" to "lowered-threshold")
                 assertThat(it.message.words()).containsSubsequence("violationRules.rule.minimum", "(2)", "0.7", "0.6")
@@ -483,11 +505,15 @@ class WeakeningTest {
             "rule,file,count\nfixed-wait,$test,2\nneverfail-test,$test,1\n"
         )
 
-        val output = ChangedFiles(repository.root).check(null)
+        val output = TurnEnd(listOf(repository.root)).check(null)
 
         assertThat(output.blocks).isTrue()
-        assertThat(output.issues.joinToString())
-            .contains("code-slop-baseline.csv: [raised-baseline-count]")
+        assertThat(
+            output.worktrees.values
+                .single()
+                .issues
+                .joinToString()
+        ).contains("code-slop-baseline.csv: [raised-baseline-count]")
             .contains("fixed-wait")
             .contains("neverfail-test")
     }

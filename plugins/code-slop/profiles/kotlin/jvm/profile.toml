@@ -261,4 +261,9 @@ reason = "A test compares an exception by its type, and a reviewer judges a comp
 
 [diff]
 assertions = ['\bassert\s*\(']
-build-files = ["gradle.properties", "*.gradle", "*.gradle.kts", "pom.xml", "codecov.yml", "codecov.yaml"]
+build-files = ["gradle.properties", "*.gradle", "*.gradle.kts", "pom.xml"]
+
+# The coverage targets of Codecov, which count in a repository of any language
+[[diff.thresholds]]
+files = ["codecov.yml", "codecov.yaml", ".codecov.yml", ".codecov.yaml"]
+keys = ['.*\.target']

@@ -12,16 +12,17 @@ robustness, the reviewer of security, the reviewer of the tests, and the reviewe
 documentation. Each also holds the rule category `root-cause` for the defects in its own rule categories
 ([ADR 026](../adr/026-root-cause-for-every-reviewer.md)). A full review starts each of these reviewers that the changed
 files need, and a short review one reviewer for all their rule categories. Both review types start one critic per batch
-of at most 20 findings, and at least one. A range with fewer than `[review] short-lines` changed lines gets a short
-review. A follow-up has one subagent, the verifier, and covers fewer than `[review] short-lines` changed lines, as a
-short review does. A full review with `--previous` starts the verifier together with its reviewers, also for a larger
+of at most 20 findings. A range with fewer than `[review] short-lines` changed lines gets a short review. A follow-up
+has one subagent, the verifier, and covers fewer than `[review] short-lines` changed lines, as a short review does. A
+full review with `--previous` starts the verifier together with its reviewers, also for a larger
 rework. A change that the push check exempts does not get a review ([push-check.md](push-check.md#exempt-changes)).
 
 ## Reviewers of a changed file
 
 The reviewers of a changed file follow from its kind, as the table of ADR 019 gives them. `show-review-plan` prints
-their rule categories in the line `categories:`, as `RuleCategories` counts them for `write-review-record`, so the skill
-starts the reviewers that the record counts. The test rule set has no rule categories, and the line names it `tests`.
+their rule categories in the line `categories:`, as `RuleCategories` counts them, and `write-review-record` refuses a
+report that lacks one of them ([review-reports.md](review-reports.md#scope-of-a-report)). The test rule set has no rule
+categories, and the line names it `tests`.
 `RuleCategories` decides the kind of a file by these rules:
 
 - A test file of `TestFiles`, which `scan-tests` reads as well, is a test. A file below a folder such as `test`,
@@ -62,8 +63,9 @@ of a review with `--previous`.
 Only two commands of `review-diff` and `review-rework` write into the Git directory of the repository. In the first
 step, `code-slop show-review-plan` writes the files of the working tree as Git objects for a review of the working
 tree. In the last step, `code-slop write-review-record` writes the record, and the agent adds the record ID to the
-report. `write-review-record` reads the findings from section 3 of the report
-([review-records.md](review-records.md#findings-of-a-report)).
+report. `write-review-record` compares section 1 of the report with the plan and reads the findings from section 3
+([review-reports.md](review-reports.md)). When the code changed after the plan, the agent starts the review again from
+its first step.
 
 ## Briefs of the reviewers
 

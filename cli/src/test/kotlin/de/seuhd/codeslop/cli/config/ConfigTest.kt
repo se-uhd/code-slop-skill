@@ -57,6 +57,20 @@ class ConfigTest {
     }
 
     @Test
+    fun `refuses a date for a key of each type and names its key and the date`() {
+        val dated = Config(Toml.parse("[table]\nday = 1979-05-27\nlist = [1979-05-27]\n"))
+
+        refused { dated.string("table.day") }.hasMessageStartingWith("[table] day ").hasMessageContaining("1979-05-27")
+        refused { dated.int("table.day") }.hasMessageStartingWith("[table] day ")
+        refused { dated.bool("table.day") }.hasMessageStartingWith("[table] day ")
+        refused { dated.table("table.day") }.hasMessageStartingWith("[table] day ")
+        refused { dated.tables("table.day") }.hasMessageStartingWith("[table] day ")
+        refused { dated.strings("table.day") }.hasMessageStartingWith("[table] day ")
+        refused { dated.strings("table.list") }.hasMessageStartingWith("[table] list ")
+        refused { dated.value("table.day.key") }.hasMessageStartingWith("[table] day ")
+    }
+
+    @Test
     fun `gives a table as a configuration with the same source, and refuses a value that is no table`() {
         val table = config.table("table")
 

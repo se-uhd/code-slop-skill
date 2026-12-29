@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -41,12 +41,22 @@ repository that adds Kotlin to `[comments] languages`.
   `detekt-api` of the detekt version in `gradle/libs.versions.toml`.
 * The rule set `code-slop-comments` holds `UndocumentedContract`, `UndocumentedFunctionParameter`, `KDocLength`,
   `LineComment`, and `PrivateKDoc`.
-* The rules do not require a repository layout. `LineComment` reads the ADR folder from the setting `adrDirectory`,
-  which is `doc/adr` by default, and accepts ADR numbers with any number of digits, because adr-tools and MADR write
-  four. `UndocumentedContract` reads the packages of contract interfaces from `packages` (every package by default). It
-  finds the classes that bind configuration properties by `classAnnotations` (`ConfigurationProperties` by default)
-  and `classSuffixes`. coffee-kitty and campus-coffee-consumption set `packages: [ports]` and
-  `classSuffixes: [Properties]` for their layout.
+* `UndocumentedFunctionParameter` reports a parameter of a documented public function that the KDoc neither links nor
+  names in an `@param` line. The maintainer rejected a rule that accepts only the `@param` line, because the
+  [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html#documentation-comments) advise links
+  in the text in place of `@param`. A KDoc with `@param` lines stays valid. A link is `[id]` or `[the user][id]`, as
+  the KDoc parser of Kotlin reads it, so brackets in a code span or a code block are no link, and neither is a name
+  without brackets after a tag such as `@throws`. A link to a property or a class with the name of the parameter counts,
+  because the KDoc does not tell them apart.
+* The rules do not require a repository layout. `LineComment` reads the ADR folder from the setting `adrDirectory`.
+  Without the setting, the folder is the first of `docs/adr`, `doc/adr`, `docs/decisions`, and `doc/decisions` that
+  exists, in the order of `check-comments`, so that both look for an ADR in the same folder. detekt passes the
+  rule the path of the file and not the root of the repository, so the rule looks in each folder above the file, nearest
+  first. It accepts ADR
+  numbers with any number of digits, because adr-tools and MADR write four. `UndocumentedContract` reads the packages of
+  contract interfaces from `packages` (every package by default). It finds the classes that bind configuration
+  properties by `classAnnotations` (`ConfigurationProperties` by default) and `classSuffixes`. coffee-kitty and
+  campus-coffee-consumption set `packages: [ports]` and `classSuffixes: [Properties]` for their layout.
 * `plugins/code-slop/profiles/kotlin/comments/detekt.yml` activates the rule set and holds the one `ForbiddenComment`
   pattern `TODO:|FIXME:|STOPSHIP:`, which finds markers of unfinished work. A consumer merges this file into its
   detekt configuration.

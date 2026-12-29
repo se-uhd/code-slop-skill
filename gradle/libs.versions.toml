@@ -12,6 +12,11 @@ assertj = "3.27.7"
 # The CommonMark parser with which write-review-record reads a review report (ADR 030), and with which check-markdown
 # and check-comments find the headings and the code blocks of a document (ADR 031).
 commonmark = "0.33.0"
+# The TOML parser that reads the configuration of a repository, the rules, and the profiles, and the JSON parser and
+# writer for the syntax trees of shfmt, the mutation reports, the data files of the tests, and the review records
+# (ADR 033).
+tomlj = "2.2.0"
+jackson = "2.23.1"
 # The YAML parser of the tests that read the front matter of the skills and the detekt configuration of the Kotlin
 # comment profile. The build-logic of coffee-kitty and campus-coffee-consumption, which check-markdown replaces, used
 # the same version.
@@ -40,6 +45,8 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+tomlj = { module = "org.tomlj:tomlj", version.ref = "tomlj" }
+jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jackson" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 # The API of detekt, against which the rules of the subproject detekt compile, and the utilities that compile a
 # Kotlin snippet for their tests.

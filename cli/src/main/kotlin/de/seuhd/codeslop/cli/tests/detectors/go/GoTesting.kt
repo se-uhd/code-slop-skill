@@ -21,6 +21,7 @@ import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.SkipDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 
 private const val PROFILE = "go/testing"
@@ -171,24 +172,34 @@ internal object GoTime {
 }
 
 /** `neverfail-test`: `Skip`, `Skipf`, or `SkipNow` without a reason. */
-class GoSkipWithoutReason : CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason.") {
+class GoSkipWithoutReason :
+    CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason."),
+    SkipDetector {
+    override fun reasoned(file: SourceFile): List<Int> =
+        file.calls.filter { skips(it) && !blank(file, it) }.map { it.offset }
+
     override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean = skips(call) && blank(file, call)
+
+    private fun skips(call: Call): Boolean = call.simpleName in setOf("Skip", "SkipNow", "Skipf") && call.position > 0
+
+    private fun blank(
         file: SourceFile,
         call: Call
     ): Boolean {
         val tokens = file.tokens
-        val blank =
-            call.arguments.all {
-                it.size == 1 && tokens[it.first].kind == Token.Kind.STRING &&
-                    tokens[it.first].text.isBlank()
-            }
-        return call.simpleName in setOf("Skip", "SkipNow", "Skipf") && call.position > 0 && blank
+        return call.arguments.all {
+            it.size == 1 && tokens[it.first].kind == Token.Kind.STRING &&
+                tokens[it.first].text.isBlank()
+        }
     }
 }
 
 /**
- * `neverfail-test`: an `if` with branches that only log, and a test that logs and never fails. A probe that
- * plain `go test` does not build, such as one under `//go:build e2e`, is exempt.
+ * `neverfail-test`: an `if` with branches that only log, and a test that logs and never fails. A file with a custom
+ * build tag that `[tests.go] exempt-build-tags` names, such as a probe under `//go:build probe`, is exempt.
  */
 class GoLogInsteadOfFailure : Detector {
     override val rule = "neverfail-test"
@@ -198,7 +209,7 @@ class GoLogInsteadOfFailure : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<DetectorIssue> =
-        if (GoBuild.excluded(file)) {
+        if (GoBuild.exempt(file, context.config)) {
             emptyList()
         } else {
             logOnlyIfs(file) +
@@ -294,9 +305,9 @@ class GoLogInsteadOfFailure : Detector {
 }
 
 /**
- * `fixed-wait`: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`,
- * also as a function value or after a dot import. A bare receive from `time.After`, `time.Tick`, or the channel of a
- * new timer or ticker is a sleep too, alone or as the only case of a `select`.
+ * `fixed-wait`: a fixed sleep outside a polling loop, except in a file that `[tests.go] exempt-build-tags` exempts. A
+ * sleep is `time.Sleep`, also as a function value or after a dot import. A bare receive from `time.After`, `time.Tick`,
+ * or the channel of a new timer or ticker is a sleep too, alone or as the only case of a `select`.
  */
 class GoSleep : Detector {
     override val rule = "fixed-wait"
@@ -307,7 +318,7 @@ class GoSleep : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<DetectorIssue> {
-        if (GoBuild.excluded(file)) return emptyList()
+        if (GoBuild.exempt(file, context.config)) return emptyList()
         val tokens = file.tokens
         val sleepers = sleepers(tokens)
         return file.calls
@@ -364,7 +375,7 @@ class GoSleep : Detector {
  * `neverfail-test`: the test sets a timing field of the system under test, not a variable of its own. The name
  * of a timing field ends with timeout, wait, delay, or interval in any case, optionally followed by a unit such as
  * `Ms`. The field is unexported, or it is an exported field of an unexported field with any name, such as `Timeout` in
- * `s.client.Timeout`.
+ * `s.client.Timeout`. A test may set any other exported field, because a caller of the package can set it too.
  */
 class GoTimingField :
     PatternDetector(

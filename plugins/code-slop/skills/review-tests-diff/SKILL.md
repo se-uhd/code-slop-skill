@@ -22,8 +22,11 @@ The paths are those of `review-tests`. `<skill-dir>` is the directory of this `S
 
 ## Inputs
 
-The base is `HEAD` unless the user names a ref. For a branch, use `git merge-base <ref> HEAD` as the base. Outside a
-Git repository, stop and suggest the skill `review-tests`.
+The base is `git merge-base HEAD <default>` unless the user names a ref, such as `HEAD` for only the uncommitted
+changes. `<default>` is the branch that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, or else the
+first of `main` and `master` that exists. For a named branch, use `git merge-base <ref> HEAD` as the base. When no
+default branch exists or the change is empty, stop and ask for a ref. Outside a Git repository, stop and suggest the
+skill `review-tests`.
 
 ## Workflow
 
@@ -44,8 +47,8 @@ Git repository, stop and suggest the skill `review-tests`.
      same diff as the production code that computes it. Ask which requirement the new value follows from. Without one,
      the agent may have copied the output of the code into the test.
    - `workaround`: The change weakens a test. It removes an assertion, adds a skip, broadens an expected
-     exception, lowers a threshold in a build file, or adds a suppression comment or a baseline entry. Check that each
-     reason holds.
+     exception, lowers or removes a threshold in a build file, or adds a suppression comment or a baseline entry. Check
+     that each reason holds, also where another file of the change gains as many assertions.
    - `obvious-comment`: Comments narrate the steps of a test.
 
 4. **Judgment.** For each changed test, apply step 4 of `review-tests` to the changed lines and the lines that they

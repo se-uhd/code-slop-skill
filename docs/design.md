@@ -16,6 +16,8 @@ exactly one implementation.
 | Commands for the hooks | [design/hook-checks.md](design/hook-checks.md) | What `check-files`, `check-changed-files`, and `scan-commit-tests` check, and when they block |
 | Build, hooks, and CI of this repository | [design/checkout.md](design/checkout.md) | Where each threshold comes from, how the tests of the running time and the weekly PIT run work, and which jar the hooks of a checkout run |
 | Mutation testing of a change | [design/mutation-testing.md](design/mutation-testing.md) | How `scripts/check-mutation-score.sh` chooses, filters, and reruns the mutants on the changed lines |
+| Choices of the maintainer about the checks | [design/choices-of-the-checks.md](design/choices-of-the-checks.md) | Which choices about the checks of tests, comments, and Markdown files have no source, default, or measurement, and which alternative code-slop does not use |
+| Choices of the maintainer about the reviews and hooks | [design/choices-of-the-reviews-and-hooks.md](design/choices-of-the-reviews-and-hooks.md) | Which choices about the reviews, the hooks, the build, and the releases have no source, default, or measurement, and which alternative code-slop does not use |
 
 `docs/consumers/` and `docs/reviews/` specify the components that a consumer or the author of a push uses, such as
 `scan-tests`, `check-comments`, the review records, and the push guard, and [Documents](../README.md#documents) lists
@@ -30,7 +32,7 @@ the rules nor the core. Each layer has its own place:
 | Layer | Place | Content |
 | --- | --- | --- |
 | Rules | `plugins/code-slop/rules/<rule set>.toml` | One file per rule set: `tests`, `markdown`, and `review`, whose rule categories are the scopes of the reviewers of the adversarial review, beside `tests`, which one reviewer applies as a whole. Each rule has a rule ID, a title, a principle, a rationale, a value of `detection`, a fix, the suppression comment of a justified finding in `exemption`, and references, and its variations in `[[rule.variation]]` have the same fields and a rule ID of their own only where a source names them ([ADR 018](adr/018-rule-ids-from-established-terms.md)). A deterministic rule can list in `judgment` the cases that it leaves to a review. A rule must not contain the name of a language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with a reason, and the tool that already checks a rule. `markers` and `[[build]]` select the test files that the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists other names of the framework besides its ID. `[diff]` gives the assertion and skip syntax of the framework and the build files of its tools, which `diff` compares in a change for `workaround`. `[queries]` lists the queries of the framework and `[doubles]` the expectations of its test doubles, which `fragile-test` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and `scan-tests` ignores it. A profile with `kind = "tools"`, such as `profiles/markdown/linters/`, applies to the files that its `files` globs match and only names tools for `suggest-tools`. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with a reason, and the tool that already checks a rule. `markers` and `[[build]]` select the test files that the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists other names of the framework besides its ID. `[diff]` gives the assertion and skip syntax of the framework, the files of a tool with the keys of its thresholds (`[[diff.thresholds]]`), and the build files whose keys a repository names itself (`build-files`), which `diff` compares in a change for `workaround`. `[queries]` lists the queries of the framework and `[doubles]` the expectations of its test doubles, which `fragile-test` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and `scan-tests` ignores it. A profile with `kind = "tools"`, such as `profiles/markdown/linters/`, applies to the files that its `files` globs match and only names tools for `suggest-tools`. |
 | Language adapters | `cli/.../lang/<language>/` and `cli/.../lang/CommentLanguages.kt` | `LanguageAdapter`: the language names, file name globs, and file extensions, the interpreters that a shebang names in a script without an extension, the test file patterns with an example path, the languages whose code its tests also run (`alsoRuns`), the syntax of comments and string literals, whether type arguments stand in angle brackets, the words after which they start, the declaration head of a named function, and the files that a file loads by path. A configuration file format, such as TOML, is a language too. A language with test files has a class of its own. A language without test files, such as jq or TOML, is a row of `CommentLanguages` with its ID, syntax, extensions, file names, and interpreters. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks for Markdown files and comments (see below). |
@@ -58,9 +60,9 @@ be listed in the file of `cli/src/main/resources/META-INF/services/` that is nam
 - `de.seuhd.codeslop.cli.mutation.MutationAdapter`.
 
 A new implementation is a class plus one line in that file, and no other code changes. `RegistryTest` fails when a class
-is missing from its file. A language without test files is a row of `CommentLanguages` instead, which `Languages.all`
-adds after the services, so such a new language is one row. The consistency check (below) also fails for most missing
-classes, through the rules and files that the class serves, but not for a detector of a heuristic rule.
+is missing from its file. A language without test files is a row in `CommentLanguages.all` instead, which
+`Languages.all` adds after the services, so such a new language is one row. The consistency check (below) also fails for
+most missing classes, through the rules and files that the class serves, but not for a detector of a heuristic rule.
 
 ### Consistency check
 
@@ -83,8 +85,8 @@ layers:
   rule with its own detector or entry;
 - every deterministic rule or variation outside the test rule set names in `checked-by` what checks it: a check command,
   such as `check-markdown`, `detekt:<rule>`, `test:<path>`, `profiles` for the tool of each profile, or `diff` for the
-  comparison of a change with HEAD. Each entry must exist in the checkout, also in a rule of the test rule set that has
-  `checked-by`. The vocabulary check skips this field;
+  comparison of a change with its base. Each entry must exist in the checkout, also in a rule of the test rule set that
+  has `checked-by`. The vocabulary check skips this field;
 - every detector has an entry with a bad and a good example in its profile, and a detector for `*` has one in at least
   one profile. `ProfileExamplesTest` runs each example through `scan-tests` as a test file at the example path of the
   language adapter, after the `header` of the profile, so that `scan-tests` selects the profiles as it does in a
@@ -131,7 +133,12 @@ interface Check {
     fun check(request: CheckRequest): CheckResult
 }
 
-data class CheckRequest(val root: Path, val config: Config, val target: CheckTarget)
+data class CheckRequest(
+    val root: Path,
+    val config: Config,
+    val target: CheckTarget,
+    val advised: (String) -> Boolean = { true }
+)
 ```
 
 - `root` is the root of the worktree that the check inspects.
@@ -140,6 +147,8 @@ data class CheckRequest(val root: Path, val config: Config, val target: CheckTar
   - `Files(paths)` lists files relative to the root. An empty list means every file that the check covers, which is what
     the build and CI check.
   - `Commits(range)` names a revision range, such as `HEAD^!` after a commit, which `scan-commit-tests` scans.
+- `advised` tells whether a note may advise a change of the file at a path. `check-changed-files` passes false for a
+  file that did not change in the session.
 
 `CheckResult` holds these lists:
 
@@ -169,5 +178,7 @@ code-slop check-comments [--root <dir>] [--config <file>] [<path>...]
 Without `--root`, the root is the worktree that contains the working directory. A path argument names a file or a
 folder. A folder stands for the files below it that Git lists, tracked or untracked but not ignored, and outside a Git
 repository for every file below it (`util/PathArguments.kt`). A folder without such files leaves nothing to check, and a
-command without paths checks the whole repository. `--help` after a command prints its usage on stdout and exits with 0
-before the command reads an option or its input, and `code-slop --help` prints the usage of all commands.
+command without paths checks the whole repository, outside Git the files on disk (`check/CheckedFiles.kt`). When
+`exclude` leaves out every file of a path, a note names the path. `--help` after a command prints its usage on stdout
+and exits with 0 before the command reads an option or its input, and `code-slop --help` prints the usage of all
+commands.

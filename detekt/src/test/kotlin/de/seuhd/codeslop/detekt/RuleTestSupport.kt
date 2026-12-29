@@ -22,9 +22,10 @@ internal fun Rule.reportedNames(code: String): List<String?> =
 internal fun Rule.lintSourceIn(
     repository: Path,
     code: String,
-    vararg adrs: String
+    vararg adrs: String,
+    folder: String = "doc/adr"
 ): List<Finding> {
-    val decisions = repository.resolve("doc/adr").createDirectories()
+    val decisions = repository.resolve(folder).createDirectories()
     adrs.forEach { decisions.resolve("$it-a-decision.md").createFile() }
     val source = repository.resolve("src").createDirectories().resolve("Test.kt")
     source.writeText(code)

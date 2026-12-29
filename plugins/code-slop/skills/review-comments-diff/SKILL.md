@@ -22,8 +22,11 @@ The paths are those of `review-comments`. `<skill-dir>` is the directory of this
 
 ## Inputs
 
-The base is `HEAD` unless the user names a ref. For a branch, use `git merge-base <ref> HEAD` as the base. Outside a
-Git repository, stop and suggest the skill `review-comments`.
+The base is `git merge-base HEAD <default>` unless the user names a ref, such as `HEAD` for only the uncommitted
+changes. `<default>` is the branch that `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, or else the
+first of `main` and `master` that exists. For a named branch, use `git merge-base <ref> HEAD` as the base. When no
+default branch exists or the change is empty, stop and ask for a ref. Outside a Git repository, stop and suggest the
+skill `review-comments`.
 
 ## Workflow
 

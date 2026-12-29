@@ -6,6 +6,7 @@ import dev.detekt.api.Entity
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import dev.detekt.api.config
+import dev.detekt.api.valueOrNull
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtFile
@@ -18,15 +19,16 @@ import kotlin.io.path.name
 
 /**
  * Reports each comment other than KDoc, unless it is a one-line reference `// ADR-NNN <text>` to an ADR in the folder
- * `adrDirectory`, where the number has any count of digits. `// External: <link> <reason>` with at most `maxLines`
- * lines also passes, for a constraint of a library or platform. Comments on consecutive lines count as one comment
- * (`comment-is-a-reference` and `short-reference` of `[comments] rules`). A suppression comment goes inside a
- * reference, as in `// ADR-024 code-slop: allow neverfail-test <reason>`, which can then have up to `maxLines` lines.
+ * `adrDirectory`, by default the first of `docs/adr`, `doc/adr`, `docs/decisions`, and `doc/decisions` that exists.
+ * `// External: <link> <reason>` with at most `maxLines` lines also passes, for a constraint of a library or platform.
+ * Comments on consecutive lines count as one comment (`comment-is-a-reference` and `short-reference` of
+ * `[comments] rules`). A suppression comment goes inside a reference, as in
+ * `// ADR-024 code-slop: allow neverfail-test <reason>`, which can then have up to `maxLines` lines.
  */
 class LineComment(
     config: Config
 ) : Rule(config, "Comments other than KDoc must be '// ADR-NNN <text>' or '// External: <link> <reason>'.") {
-    private val adrDirectory: String by config(DEFAULT_ADR_DIRECTORY)
+    private val adrDirectories = config.valueOrNull<String>("adrDirectory")?.let(::listOf) ?: ADR_DIRECTORIES
     private val maxLines: Int by config(MAX_LINES)
 
     override fun visitKtFile(file: KtFile) {
@@ -42,17 +44,15 @@ class LineComment(
                 groups += mutableListOf(comment)
             }
         }
-        val adrs by lazy { adrNumbers(Path.of(file.virtualFilePath)) }
+        val folder by lazy { adrFolder(Path.of(file.virtualFilePath)) }
+        val adrs by lazy { folder?.let(::adrNumbers).orEmpty() }
         for (group in groups) {
             val numbers = referencedAdrs(group)
             val message =
                 when {
                     numbers != null -> {
-                        numbers.firstOrNull { it.toBigInteger() !in adrs }?.let {
-                            unknown(
-                                it,
-                                adrDirectory
-                            )
+                        numbers.firstOrNull { it.toBigInteger() !in adrs }?.let { number ->
+                            unknown(number, adrDirectories.filter { folder?.endsWith(it) ?: true })
                         }
                     }
 
@@ -93,12 +93,13 @@ class LineComment(
         return if (wellFormed) ADR.findAll(reference).map { it.groupValues[1] }.toList() else null
     }
 
-    private fun adrNumbers(source: Path): Set<BigInteger> {
-        val directory =
-            generateSequence(source.toAbsolutePath().parent) { it.parent }
-                .map { it.resolve(adrDirectory) }
-                .firstOrNull { it.isDirectory() } ?: return emptySet()
-        return Files.list(directory).use { paths ->
+    private fun adrFolder(source: Path): Path? =
+        generateSequence(source.toAbsolutePath().parent) { it.parent }
+            .flatMap { parent -> adrDirectories.map(parent::resolve) }
+            .firstOrNull { it.isDirectory() }
+
+    private fun adrNumbers(folder: Path): Set<BigInteger> =
+        Files.list(folder).use { paths ->
             paths
                 .toList()
                 .mapNotNull {
@@ -109,7 +110,6 @@ class LineComment(
                         ?.toBigInteger()
                 }.toSet()
         }
-    }
 
     private companion object {
         // ADR-005 an external reference and a reference with a suppression comment have up to three lines
@@ -124,11 +124,13 @@ class LineComment(
                 "to it with '// ADR-NNN <text>'. For a constraint of a library or platform, write " +
                 "'// External: <link> <reason>'."
 
-        const val DEFAULT_ADR_DIRECTORY = "doc/adr"
+        // ADR-006 the folders that check-comments looks for, in the same order
+        private val ADR_DIRECTORIES = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")
 
         fun unknown(
             number: String,
-            directory: String
-        ) = "The reference names ADR-$number, which is not in $directory/. Refer to the ADR that states the reason."
+            directories: List<String>
+        ) = "The reference names ADR-$number, which is not in ${directories.joinToString(" or ")}. " +
+            "Refer to the ADR that states the reason."
     }
 }

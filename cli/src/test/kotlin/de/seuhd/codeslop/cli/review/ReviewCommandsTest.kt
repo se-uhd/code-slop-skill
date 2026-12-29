@@ -96,9 +96,9 @@ class ReviewCommandsTest {
         val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
         val fix = reviews.commit("src/app.sh", "echo 1\n")
         val write = listOf("write-review-record", "--root", reviews.root.toString(), "--report")
-        val open = reviews.report("open", "I1 major src/app.sh:1 open")
+        val open = reviews.planned(reviews.report("open", "I1 major src/app.sh:1 open"), base, head)
         val full = write + listOf(open, "--base", base, "--head", head, "--type", "full")
-        val closed = reviews.report("closed", "I1 major src/app.sh:1 closed")
+        val closed = reviews.planned(reviews.report("closed", "I1 major src/app.sh:1 closed"), head, fix)
         val followUp = { id: String ->
             write + listOf(closed, "--base", head, "--head", fix, "--type", "follow-up", "--previous", id)
         }
@@ -119,7 +119,7 @@ class ReviewCommandsTest {
     fun `prints the ID of a new record, and the check of the range passes once a follow-up accepts its finding`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val report = reviews.report("full", "I1 minor src/app.sh:1 open")
+        val report = reviews.planned(reviews.report("full", "I1 minor src/app.sh:1 open"), base, head)
 
         val unchecked = run("check-push", "$base..$head")
         val plan = run("show-review-plan", "--base", base, "--head", head)
@@ -137,7 +137,7 @@ class ReviewCommandsTest {
             )
         val id = printed.removePrefix("[record-id] ")
         val open = run("check-push", "$base..$head")
-        val accepted = reviews.report("accepted", "I1 minor src/app.sh:1 accepted")
+        val accepted = reviews.planned(reviews.report("accepted", "I1 minor src/app.sh:1 accepted"), head, head)
         val followUp =
             run(
                 "write-review-record",
@@ -154,7 +154,7 @@ class ReviewCommandsTest {
             )
         val closed = run("check-push", "$base..$head")
 
-        assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "type: short")
+        assertThat(plan.second.lines()).contains("target: ${reviews.tree(base)}..$head", "lines: 2", "type: short")
         assertThat(categories(plan.second.lines())).containsExactly(
             "functional-correctness",
             "security",
@@ -187,7 +187,8 @@ class ReviewCommandsTest {
         previous: String? = null
     ): Triple<Int, String, String> {
         val option = previous?.let { listOf("--previous", it) }.orEmpty()
-        val args = listOf("--report", report, "--base", base, "--head", head, "--type", type) + option
+        val planned = reviews.planned(report, base, head)
+        val args = listOf("--report", planned, "--base", base, "--head", head, "--type", type) + option
         val result = run("write-review-record", *args.toTypedArray())
         return Triple(result.first, result.second.removePrefix("[record-id] "), result.third)
     }
@@ -289,6 +290,20 @@ class ReviewCommandsTest {
         assertThat(checked.second).isEmpty()
         assertThat(OutputRows.placesAndKinds(checked.third)).containsExactly(null to "invalid-commit-range")
         assertThat(checked.third).contains(range)
+    }
+
+    @Test
+    fun `check-push passes a range with a note on stdout when the configuration of its base does not set required`() {
+        val unset = reviews.commit("code-slop.toml", "[review]\nshort-lines = 50\n")
+        val off = reviews.commit("code-slop.toml", "[review]\nrequired = false\n")
+        val head = reviews.commit("src/app.sh", "echo two\n")
+
+        val noted = run("check-push", "$unset..$head")
+        val silent = run("check-push", "$off..$head")
+
+        assertThat(listOf(noted.first, silent.first)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(noted.second)).containsExactly(null to "missing-setting")
+        assertThat(listOf(noted.third, silent.second, silent.third)).containsOnly("")
     }
 
     @Test

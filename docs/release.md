@@ -82,12 +82,12 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
 1. Set the version of `http:code-slop-cli` in `mise.toml` to the new version, and its checksum to the checksum of
    `code-slop-cli`.
 2. Set the version and the checksum of each jar that the build uses in `gradle/verification-metadata.xml`.
-3. From 2026-12_rev5, apply each step of
-   [Upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md). From a later release, apply each entry marked
-   "Breaking:" in the sections of `CHANGELOG.md` after the pinned version, such as a moved configuration file, a
-   renamed key, or a deleted table. code-slop reads no file, key, rule ID, or format of an earlier release, and no
-   message names the successor of an old name ([ADR 025](adr/025-no-code-for-an-earlier-release.md)). The upgrade
-   commit therefore renames and converts everything by hand, in one step, and these commands name what is left:
+3. From 2026-12_rev5, apply each step of [Upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md), which ends
+   at 2026-12_rev7. Then, and from a later release, apply each entry marked "Breaking:" in the sections of
+   `CHANGELOG.md` after 2026-12_rev7 or the pinned version. code-slop reads no file, key, rule
+   ID, or format of an earlier release, and no message names the successor of an old name ([ADR
+   025](adr/025-no-code-for-an-earlier-release.md)). The upgrade commit therefore renames and converts everything by
+   hand, in one step, and these commands name what is left:
    - Each command that reads the configuration file fails with exit code 2 and names each key that no reader takes
      with its table, so a run of `code-slop scan-tests` lists the keys that are left.
    - `code-slop scan-tests` names a key of `[rules]` that is no rule ID and a suppression comment with an unknown rule
@@ -95,9 +95,10 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
    - Without a file at the path of `[tests] baseline`, `code-slop update-baseline` writes a baseline with the counts of
      the current findings in the rule IDs of this release. Compare them with the old counts.
 4. Run `mise install`, then `code-slop install-vendored-copy` (the jar of `mise where http:code-slop-cli`), which
-   replaces the copied skills and the copy of the plugin, also an edited one, and deletes every other file in their
-   directories. Name the folders of the vendored copy in `[install] plugin-dir` and `skills-dir`, which have no
-   default, and give `plugin-dir` a folder of its own
+   replaces the copied skills and the copy of the plugin and deletes every other file in their directories. Without
+   `--force`, it changes nothing when HEAD lacks the content of such a file
+   ([Vendored copy](consumers/install.md#vendored-copy)). Name the folders of the vendored copy in
+   `[install] plugin-dir` and `skills-dir`, which have no default, and give `plugin-dir` a folder of its own
    ([Vendored copies](consumers/upgrade-commands-from-2026-12_rev5.md#vendored-copies)).
 5. Run `<plugin-dir>/hooks/run-code-slop.sh check-vendored-copy`, which must exit 0. In the hook configurations of the
    repository, call the commands of the new release for the hooks with the arguments that [Commands and configurations
@@ -129,8 +130,8 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
 install of step 4. The release directory is `build/release` after `gradle copyReleaseJars`, or a folder that holds the
 downloaded assets in a subfolder named by the version. For the version that `mise.toml` of the repository pins, the
 script sets the checksums in `mise.toml` and `gradle/verification-metadata.xml` to those of the jars in that subfolder.
-It then runs `install-vendored-copy` of that jar, which names each file that it writes or deletes, and `--no-install`
-skips this run.
+It then runs `install-vendored-copy` of that jar without `--force`, which names each file that it writes, deletes, or
+refuses to change, and `--no-install` skips this run.
 
 ## Test a consumer branch before the release
 

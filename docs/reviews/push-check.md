@@ -25,6 +25,10 @@ stops. The check lists the refs of the URL that Git passes to the hook, which is
 with a `pushurl` or with `pushInsteadOf`. It does not use the settings of the remote, so a remote that needs
 `remote.<name>.uploadpack` stops the check as well.
 
+When none of these configurations sets `required`, the check reads no record and passes the ref. It then prints the note
+`missing-setting`, once for all refs of a push, because an installed `pre-push` hook does not protect such a repository.
+With `required = false`, the check passes the ref without this note.
+
 A pushed commit is a commit that neither the commit of the ref on the remote, the default branch, nor a remote in
 `[review] remotes` contains, so a push to an old ref does not let its commits pass the next push of the default branch.
 When the clone lacks the commit of the ref or of the default branch, the check stops with a message that names
@@ -75,7 +79,7 @@ row of `check-push` starts with its ref, or with the range, if it has one, and n
 | Rows | Kinds |
 |---|---|
 | Findings | `commit-without-review-record`, `open-issue`, and `push-of-code-slop-refs` |
-| Notes | `reviewed-push`, `invalid-review-record`, and `delegated-check` when the jar of the remote commit runs the check |
+| Notes | `reviewed-push`, `invalid-review-record`, `missing-setting` when no configuration sets `required`, and `delegated-check` when the jar of the remote commit runs the check |
 | A check that cannot run | `push-without-refs`, `invalid-commit-range`, `unreachable-remote`, `missing-remote-commits`, `remote-without-default-branch`, `unreadable-configuration-file`, `invalid-configuration`, `invalid-setting` for a key of `[review]` that the check refuses, and `missing-pinned-jar` |
 
 ## Exempt changes
@@ -87,9 +91,10 @@ directories of the copy that both name. It exempts the change of a tree when eac
 - a copy of `install-vendored-copy` with the text that this jar writes, or a deleted file in a directory of the copy
   when the commit before holds the wrapper script of an earlier copy, as `install-vendored-copy` deletes such a file
   only then;
-- a line of the code-slop pin in a mise configuration that moves to a later version with its checksum and keeps the
-  rest of the line, so the URL stays that of the code-slop releases and `mise install` checks the jar against the
-  checksum;
+- a line of the code-slop pin in a mise configuration that moves to a later version with its checksum and keeps the rest
+  of the line, so that the URL stays that of the code-slop releases. This change is exempt, because the configuration of
+  code-slop requires review records for the pushes to code-slop (`config/code-slop.toml`). `check-push` reads no
+  review record of another repository, so a new version of another tool is not exempt;
 - a change of `gradle/verification-metadata.xml` that moves code-slop components to later versions;
 - a file in `[review] exempt` whose changed lines match its pattern;
 - a binary file, which has no lines.

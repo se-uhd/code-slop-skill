@@ -5,7 +5,6 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
@@ -34,7 +33,7 @@ class FileChecks(
             val config = ReviewRequirement.config(worktree)
             val relative = worktrees.relative(worktree, files)
             val found = checks(worktree, config, relative, worktrees.named(worktree, files))
-            sum + focused(worktree, relative, found, sessionId)
+            sum + focused(worktree, relative, found, sessionId) + CheckResult(failures = unusable(worktree, config))
         }
 
     private fun checks(
@@ -57,12 +56,7 @@ class FileChecks(
         root: Path,
         config: Config,
         named: List<String>
-    ): CheckResult {
-        if (!config.hookEnabled("tests")) return CheckResult()
-        val guard = BaselineGuard(root, config)
-        val base = guard.at("HEAD")
-        return if (guard.concerns(named, base)) guarded(root, config, base, "HEAD") else CheckResult()
-    }
+    ): CheckResult = if (config.hookEnabled("tests")) guarded(root, config, "HEAD", named) else CheckResult()
 
     // ADR-016 the findings on the lines that differ from HEAD, and a finding without a line once per session. A finding
     // in a file that the call did not name, such as a finding of the check of `check-baseline`, stays

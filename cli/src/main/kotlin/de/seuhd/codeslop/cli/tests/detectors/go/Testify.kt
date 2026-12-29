@@ -36,6 +36,8 @@ class TestifyAnyError :
         "neverfail-test",
         "The test passes for any error. Check it with errors.Is or errors.As."
     ) {
+    // External: https://google.github.io/styleguide/go/decisions#test-error-semantics a check for a non-nil error can
+    // be sufficient
     override val severity = Severity.WARNING
 
     override fun matches(

@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -60,6 +60,18 @@ annotations, and the review skills read the same form when they judge a reason.
   4180 defines a quoted field, so that a path can hold a comma, a quote, or a tab, while the registration of TSV allows
   no tab in a field. Each record ends with an LF, as in the other text files that code-slop writes, so that Git and a
   diff show no CR. The reader also reads CRLF and skips empty lines.
+* `fixed-wait` and the check for a test that only logs read a Go test file with a custom build tag, such as
+  `//go:build e2e`, as any other test file. A repository names its exceptions in `[tests.go] exempt-build-tags`, with a
+  `reason`. A file is exempt when plain `go test` never builds it and a run with some of the named tags does, so
+  `probe` exempts `//go:build probe || smoke`. The rejected option exempts every file that plain `go test` never
+  builds. On 2026-12-27, it hid 78 findings in 34 files of one repository, and 68 of them were in end-to-end and
+  integration tests.
+* `overcoupled-test` fails for a call count in `node:test` as in the other frameworks, when an assertion compares the
+  count with another value than 0 or 1. The rejected option only warns there. A failure keeps the pressure of the rule,
+  and a suppression comment gives the reason for each justified count.
+* `production-logic-in-test` only warns on a limit constant in a Go test. The maintainer decides after judging the
+  findings whether it fails. On 2026-12-27, it found 264 lines in 64 files of one repository. In a random sample of 30,
+  25 tests passed with a wrong value of the constant, by a run with a changed constant or, for 6 of them, by reading.
 * The tests of this repository must pass `scan-tests`, which `gradle check` runs.
 
 ## Consequences
@@ -68,10 +80,12 @@ annotations, and the review skills read the same form when they judge a reason.
   a reference has one line, a reference with a suppression comment on its first line has up to three lines, as
   `// External: <url> <reason>` does.
 * A suppression comment covers a finding of `scan-tests` or `check-comments`. It covers no finding of the comparison
-  with an earlier state, because a change must not exempt itself from that comparison. Neither does it cover a finding
-  of a Markdown file, of the configuration, or of a suppression comment, or a failure to read or to compare a file.
-* A change that removes `[suppressions] after` or adds a pattern to it is a `loosened-configuration` finding. A first
-  pattern that does not match an empty prefix passes, because the plain suppression comment then stops counting.
+  with an earlier state ([ADR 034](034-losses-over-all-changed-tests.md)), because a change must not exempt itself from
+  that comparison. Neither does it cover a finding of a Markdown file, of the configuration, or of a suppression
+  comment, or a failure to read or to compare a file.
+* A change that removes `[suppressions] after`, adds a pattern to it, or adds a tag to `[tests.go] exempt-build-tags` is
+  a `loosened-configuration` finding. A first pattern that does not match an empty prefix passes, because the plain
+  suppression comment then stops counting.
 * The review skills judge whether the reason of each suppression comment and of each baseline entry holds, under the
   variation "A change that weakens a check" of `workaround`.
 * A program that reads CSV, such as a spreadsheet, opens the baseline without settings.

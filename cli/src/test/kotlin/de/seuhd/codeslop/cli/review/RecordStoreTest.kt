@@ -67,9 +67,9 @@ class RecordStoreTest {
     fun `removes at the next write the temporary folder of a write that a kill ended before its move`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val report = Path.of(reviews.report("large"))
-        val scope = "Complete.\n"
-        Files.writeString(report, Files.readString(report).replace(scope, scope + PADDING.repeat(LARGE)))
+        val report = Path.of(reviews.planned(reviews.report("large"), base, head))
+        val end = "\n## 3. Issues\n"
+        Files.writeString(report, Files.readString(report).replace(end, "\n${PADDING.repeat(LARGE)}$end"))
         val state = checkNotNull(Git.commonDir(reviews.root)).resolve("code-slop")
         val command = listOf(MAIN, "write-review-record", "--root", "${reviews.root}", "--report", "$report")
         val write = javaProcess(command + listOf("--base", base, "--head", head, "--type", "full"))

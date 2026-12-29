@@ -17,7 +17,7 @@ actionlint = '1.7.12'
 zizmor = '1.33.1'
 shellcheck = '0.12.0'
 # shfmt prints the syntax tree of each shell file that scan-tests reads (docs/design/detectors.md, "Shell files"). The
-# CLI runs the shfmt on the PATH and names this version in its note when shfmt is missing (Shfmt.VERSION, which
+# CLI runs the shfmt on the PATH and names this version in its row when shfmt is missing (Shfmt.VERSION, which
 # ShellTreeTest compares with this pin). The tests of this repository need it too.
 shfmt = '3.15.0'
 # The latest code-slop release. The Git hook .githooks/pre-push runs the push check of this jar, so that the jar built

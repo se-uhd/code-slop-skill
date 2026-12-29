@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.detekt
 
 import dev.detekt.api.Config
+import dev.detekt.api.Finding
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -185,8 +186,48 @@ class LineCommentTest {
         assertEquals(listOf(1 to "ADR-010"), linesAndAdrs("// ADR-010 the limit\nval a = 1", configured))
     }
 
+    @Test
+    fun `LineComment without adrDirectory takes the first folder of ADRs that exists and names only this folder`() {
+        val folders = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")
+        val code = "// ADR-012 the limit\nval a = 1\n\n// ADR-013 the next\nval b = 2"
+
+        val reported =
+            folders.mapIndexed { first, folder ->
+                val root = repository.resolve("repository-$first")
+                folders.drop(first + 1).forEach { root.resolve(it).createDirectories() }
+                LineComment(Config.empty).lintSourceIn(root, code, "012", folder = folder).map { finding ->
+                    finding.entity.location.source.line to foldersIn(finding.message)
+                }
+            }
+
+        assertEquals(folders.map { listOf(4 to listOf(it)) }, reported)
+    }
+
+    @Test
+    fun `LineComment without adrDirectory and without a folder of ADRs names each folder that it looked for`() {
+        val rule = LineComment(Config.empty)
+
+        val finding = rule.lintSourceIn(repository, "// ADR-010 the limit\nval a = 1", folder = "records").single()
+
+        assertEquals(1, finding.entity.location.source.line)
+        assertEquals(listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions"), foldersIn(finding.message))
+    }
+
+    @Test
+    fun `LineComment without adrDirectory takes the folder of ADRs that is nearest to the file`() {
+        repository.resolve("docs/adr").createDirectories()
+        val module = repository.resolve("module")
+
+        val findings = LineComment(Config.empty).lintSourceIn(module, "// ADR-012 the limit\nval a = 1", "012")
+
+        assertEquals(emptyList<Finding>(), findings)
+    }
+
+    private fun foldersIn(message: String): List<String> = FOLDER.findAll(message).map { it.value }.toList()
+
     private companion object {
         const val NO_ADR = ""
         val ADR = Regex("""ADR-\d+""")
+        val FOLDER = Regex("""docs?/(?:adr|decisions)""")
     }
 }

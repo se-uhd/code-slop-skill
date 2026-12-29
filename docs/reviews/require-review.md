@@ -11,11 +11,12 @@ of a push, [push-guard.md](push-guard.md) the refusals before a call of an agent
 `check-push` refuses a push unless a review record without an open finding leads from a tree of the remote to the tree
 of its tip, or the change holds only exempt changes ([ADR 027](../adr/027-a-record-of-the-pushed-tip.md)). For a push,
 it reads the tables of the remote commit and of the default branch of the remote, and takes the stricter value of each
-key. Without `required = true` in either table, it passes the push. `write-review-record` writes the records only where
-the push guard applies ([review-records.md](review-records.md#record-store-and-lock)), and it takes the other keys,
-such as `exempt` and `short-lines`, from the table at HEAD, as `show-review-plan` does. A key that no reader takes, a
-value of the wrong type, and a limit below 0 fail `check-push`, `show-review-plan`, and `write-review-record` with the
-row `invalid-setting`, also in the table of a commit on the remote.
+key. Without `required = true` in either table, it passes the push, and when neither table sets the key, it also prints
+the note `missing-setting`. `write-review-record` writes the records only where the push guard applies
+([review-records.md](review-records.md#record-store-and-lock)), and it takes the other keys, such as `exempt` and
+`short-lines`, from the table at HEAD, as `show-review-plan` does. A key that no reader takes, a value of the wrong
+type, and a limit below 0 fail `check-push`, `show-review-plan`, and `write-review-record` with the row
+`invalid-setting`, also in the table of a commit on the remote.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -23,12 +24,13 @@ row `invalid-setting`, also in the table of a commit on the remote.
 | `exempt` | none | paths whose changes do not need a review, as globs or as `{ path = "<glob>", lines = "<pattern>" }` |
 | `remotes` | none | the remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror. `check-push` reads the refs of each entry with `git ls-remote`, so an entry names a remote or a URL, and an entry that `git ls-remote` cannot read adds no commit |
 | `short-lines` | 100 | the changed lines of a review, without the exempt changes, below which a short review suffices, and the limit of a follow-up |
-| `instructions` | `["AGENTS.md"]` | the globs of the files that hold instructions for an agent, such as `["AGENTS.md", "CLAUDE.md", "skills/**/*.md"]`. `show-review-plan` gives such a file the reviewers of functional correctness and robustness and of security ([review-skills.md](review-skills.md#reviewers-of-a-changed-file)), and a glob without `/` matches the name in any folder |
+| `instructions` | `["AGENTS.md"]` | the globs of the files that hold instructions for an agent, such as `["AGENTS.md", "CLAUDE.md", "skills/**/*.md"]`. `show-review-plan` gives such a file every reviewer except the reviewer of the tests ([review-skills.md](review-skills.md#reviewers-of-a-changed-file)), and a glob without `/` matches the name in any folder |
 
-An entry of `exempt` with `lines` exempts a change to the file only when each removed and added line holds a match
-of the pattern, such as `{ path = "gradle.properties", lines = "^version=" }` for the version without the thresholds of
-PIT. The first entry whose glob matches the file decides. A change to the configuration of code-slop or to a Git hook is
-never exempt, and [push-check.md](push-check.md#exempt-changes) lists the other exempt changes.
+An entry of `exempt` with `lines` exempts a change to the file only when each removed and added line holds a match of
+the pattern, such as `{ path = "gradle.properties", lines = "^version=" }` for the version without the thresholds of
+PIT. The first entry whose glob matches the file decides, as with the globs of `[tests.bats.bash-files]`, so an entry
+with `lines` for one file can stand before a broader glob. A change to the configuration of code-slop or to a Git hook
+is never exempt, and [push-check.md](push-check.md#exempt-changes) lists the other exempt changes.
 
 ## Threat model
 

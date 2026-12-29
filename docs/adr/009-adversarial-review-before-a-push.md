@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-23
+2026-12-27
 
 ### Involved
 
@@ -51,7 +51,8 @@ push pass.
 
 * A repository turns the check on with `[review] required = true`. `check-push` reads `[review]` from the commit of the
   ref on the remote and from the default branch that the remote advertises, and it applies the stricter rules of both,
-  so that a pushed commit cannot turn off the check of its own push.
+  so that a pushed commit cannot turn off the check of its own push. When none of them sets `required`, `check-push`
+  passes the push with a note, since the installed hook then checks nothing. `required = false` turns the note off.
 * The refusals of ADR 015 apply where the configuration of HEAD, of the upstream commit, or of the default branch of a
   remote requires records, so that neither a commit of the agent nor an old branch turns them off. A configuration that
   the clone cannot read without a fetch, that is not TOML, or with a `required` of another type counts as one that
@@ -76,8 +77,7 @@ push pass.
 * The author of a rework can propose that a finding stay unfixed, with a reason. A follow-up states the finding as
   `accepted` only when its verifier confirms the reason. A maintainer who accepts a risk that the verifier did not
   confirm pushes from a terminal, where no refusal applies.
-* A record does not show that the subagents of a review ran. Only an agent that writes the report without running the
-  review would skip them, and such an agent forges the review, which the threat model leaves out.
+* A record shows what the report of the review states (ADR 027), not that the subagents of the review ran.
 
 ## Consequences
 
@@ -85,11 +85,11 @@ push pass.
   ([ADR 001](001-one-jar-for-the-hooks-and-checks.md)). Such a repository can still offer the review skills.
 * Each push of reviewed work costs one review, and each rework costs a follow-up, so a repository pushes in larger
   batches.
-* A push needs no record when each of its changes is exempt. A binary file is exempt, because a review reads lines and
-  Git gives a binary file none. So are a vendored file with the text that the jar of the check writes, a later version
-  with its checksum in the code-slop pin of a mise configuration, later versions of the code-slop components in
-  `gradle/verification-metadata.xml`, and a path of `[review] exempt` when each changed line matches the pattern of its
-  entry, if the entry has one. The configuration file and a Git hook always need a review, also as binary files.
+* A push needs no record when each of its changes is exempt. A binary file is exempt. So are a vendored file with the
+  text that the jar of the check writes, a later version with its checksum in the code-slop pin of a mise configuration,
+  later versions of the code-slop components in `gradle/verification-metadata.xml`, and a path of `[review] exempt` when
+  each changed line matches the pattern of its entry, if the entry has one. The configuration file and a Git hook always
+  need a review, also as binary files.
 * The check of the exempt changes reads a diff without the settings that change its text, such as an external diff
   program, a text conversion, or an ignored submodule, and it reads `gradle/verification-metadata.xml` as the XML
   parser of Gradle reads it. A rule for the changed lines accepts no file whose mode changes or differs from 100644,
@@ -97,5 +97,8 @@ push pass.
 * A record is local to its clone. A push of the same trees from another clone needs its own review, or a copy of the
   records folder. `check-push` refuses a pushed ref below `refs/code-slop/`, which holds a local ref for each record.
 * An agent can push without a review through a form that the refusals of ADR 015 do not read, such as a script, an
-  alias, a shell tool of an MCP server, or a branch without the hook, and so can a person with
-  `git push --no-verify`. No command reports such a push afterwards.
+  alias, a shell tool of an MCP server, or a branch without the hook, and so can a person with `git push --no-verify`.
+  No command looks for such a push afterwards. On 2026-12-22, the maintainer removed the commands that reported such a
+  push, a change of the hooks, and unpushed commits, 697 lines in all. Within the threat model, the refusals of ADR 015
+  and the `pre-push` hook protect a push. `check-push <base>..<head>` checks a pushed range on request, in the clone
+  that holds its records.

@@ -11,7 +11,8 @@ import java.nio.file.Path
 
 /**
  * The commands of the push guard (ADR 015): `check-shell-command` and `check-git-directory-paths`. Each prints its
- * refusals on stderr and returns 1 for a refusal, and outside a Git repository, each returns 0 without output.
+ * refusals on stderr and returns 1 for a refusal. Where Git finds no worktree or fails, each prints a row with the
+ * cause and returns 2.
  */
 object GuardCommands {
     /** `check-shell-command [--root <dir>]`: the refusals of the push guard for the shell command on stdin. */

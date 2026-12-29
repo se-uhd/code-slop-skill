@@ -6,7 +6,7 @@ scripts, each time through the wrapper script that `install-vendored-copy` copie
 
 ## Commands for the hooks
 
-The hooks of an agentic coding tool call four commands with plain arguments
+The hooks of an agentic coding tool call five commands with plain arguments
 ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). code-slop reads no event of an agentic coding tool
 and writes no answer format of one. Each repository keeps its own hook configuration, in which one hook command per hook
 reads the event with jq and calls one of these commands. Git runs the checks of a commit, also for a person
@@ -14,27 +14,35 @@ reads the event with jq and calls one of these commands. Git runs the checks of 
 
 | Hook | Command | Arguments from the event | Checks |
 | --- | --- | --- | --- |
+| at the start of a session | `record-changed-files [--root <dir>]... --session <id>` | `--session` with the session ID | none; it records the changed and untracked files, so that only a file that changes later blocks the end of a turn, and `check-changed-files` compares the tests and the thresholds with this state instead of HEAD |
 | before a shell command | `check-shell-command [--root <dir>]` | the command on stdin | the refusals of the push guard for a shell command |
 | before an edit | `check-git-directory-paths [--root <dir>] <path>...` | the path of the edited file | the refusals of the push guard for the file of an edit, by its path |
 | before a patch | `check-git-directory-paths [--root <dir>] <path>...` | the paths of the files that the patch writes | the refusals of the push guard for the files of a patch, by their paths |
 | after an edit | `check-files [--root <dir>] [--session <id>] <path>...` | `--session` with the session ID, and the paths of the edited files | the files that an edit changed |
-| at the end of a turn | `check-changed-files [--root <dir>] [--session <id>]` | `--session` with the session ID | the changed and untracked files at the end of a turn |
+| at the end of a turn | `check-changed-files [--root <dir>]... [--session <id>]` | `--session` with the session ID | the changed and untracked files at the end of a turn |
 
 Each command prints its findings, its refusals, and its notes on stderr. It exits with 0 when it finds nothing, with 1
-for a finding or a refusal, and with 2 for a usage error or a check that could not run, such as when the wrapper script
-finds no jar or the command ends with an error. A flag that the table does not name is a usage error, and so is an
-argument of a command that takes no path. Outside a Git repository, it exits with 0 without output. A command acts
-in the worktree of `--root`, or of the working directory without the option. `--session <id>` takes any text, such as
-the session ID of the event, and only the commands that keep state between the calls of a session take it
-([Session state](../design/files.md#session-state)).
+for a finding or a refusal, and with 2 for a usage error or a check that could not run, such as without a jar. A flag
+that the table does not name is a usage error, and so is an argument of a command that takes no path. A command acts in
+the worktree of each `--root`, or of the working directory without the option. It cannot run with a folder outside a Git
+repository, after an error of Git, or without Git, so it prints a row with the reason and exits with 2. `--session <id>`
+takes any text, such as the session ID of the event, and only the commands that keep state between the calls of a
+session take it ([Session state](../design/files.md#session-state)).
 
-Each row names its kind after its place, as in `src/a.sh:3: [comment-that-is-not-a-reference] <message>`, and the
-rows of a check keep the kinds of that check. `check-changed-files` heads its rows with `blocking-issues`, or with
-`remaining-issues` where it does not block. It names a new Markdown file with `new-markdown-file`, a configuration
-file that differs from that of HEAD with `changed-configuration-file`, and Git hooks that Git does not run with
-`disabled-git-hooks`. A check that fails gives `failed-check`, a comparison with HEAD that fails gives
-`failed-comparison`, and the advice after the findings has the kind `advice`. The push guard refuses with
-`no-verify-option`, `hooks-path-change`, or `code-slop-folder-change` ([Push guard](../reviews/push-guard.md)).
+Each row names its kind after its place, as in `src/a.sh:3: [comment-that-is-not-a-reference] <message>`, and the rows
+of a check keep the kinds of that check. `check-changed-files` heads its rows with `blocking-issues`, or with
+`remaining-issues` where it does not block. With `--session`, it blocks again after a block only when a finding is gone
+and no finding is new, whatever their lines ([ADR 003](../adr/003-end-of-a-turn-without-a-loop.md)). It never blocks for
+the findings below `issues-outside-the-session`, in files that did not change after `record-changed-files` ran. Without
+that record, every changed file counts ([ADR 016](../adr/016-issues-that-the-hook-commands-report.md)). It names a new
+Markdown file with `new-markdown-file`, a configuration file that differs from that of HEAD with
+`changed-configuration-file`, and Git hooks that Git does not run with `disabled-git-hooks`. A check that fails gives
+`failed-check`, a comparison of the tests or the thresholds that fails gives `failed-comparison`, and the advice after
+the findings has the kind `advice`. When Git fails to find the worktree or to list the changed files, the row has the
+kind `failed-git-call` and holds the first line of the message of Git. A configuration of HEAD that Git cannot read
+gives `unreadable-configuration-file`, one that is not valid TOML `invalid-configuration`, and a wrong value
+`invalid-setting`. The push guard refuses with `no-verify-option`, `hooks-path-change`, or `code-slop-folder-change`
+([Push guard](../reviews/push-guard.md)).
 
 ## Call the commands from an agentic coding tool
 
@@ -46,20 +54,27 @@ hooks of its agentic coding tools, and each hook command calls one of them. `.cl
 A hook command should pass `--` before the paths, so that a path that starts with `--`, such as a file `--root` in a
 patch, stays a path and does not make the command of code-slop fail with a usage error. It should pass the folder of the
 project with `--root`, such as `$CLAUDE_PROJECT_DIR` for Claude Code and the top level of the folder that a Codex event
-names as `cwd`, so that the command of code-slop checks the project also when the agentic coding tool runs the hook in
-another folder. For an event without `cwd`, the hook command should take the folder of the hook, as `(.cwd // ".")` does
-in jq, so that the call does not run unchecked. Without jq, a hook command should print a note and let the call run, as
-it does when the command of code-slop cannot run, since it cannot read the event.
+names as `cwd`, because the agentic coding tool can run the hook in another folder. At the start of a session and at the
+end of a turn, a hook command for Claude Code should pass the project and, when `cwd` is in another worktree of the
+project, also that one, each with `--root` in one call ([ADR 003](../adr/003-end-of-a-turn-without-a-loop.md)), because
+an agent there can still edit the project. For an event without `cwd`, the hook command should take the folder of the
+hook, as `(.cwd // ".")` does in jq. Without jq, a hook command should print a note and let the call run, since it
+cannot read the event.
 
 A hook command should turn exit code 1 into a block with the output of the command of code-slop as the reason, and let a
-call with exit code 2 run, so that a missing jar or Java does not stop the agent. Each hook command in the hook
-configurations of code-slop ends with `[ $? -ne 1 ] || exit 2`, because exit code 2 of a hook blocks the call in the
-agentic coding tools of these configurations. A hook command before a shell command may skip the JVM for a shell command
-that the push guard cannot refuse ([Calls that reach the guard](../reviews/push-guard.md#calls-that-reach-the-guard)).
+call with exit code 2 run, so that a missing jar, a missing Java, or an error of Git does not stop the agent. In Claude
+Code and Codex, a hook command blocks with exit code 2. A hook command before a shell command may skip the JVM for a
+shell command that the push guard cannot refuse
+([Calls that reach the guard](../reviews/push-guard.md#calls-that-reach-the-guard)).
+
+At the end of a turn, the hook command should show every other output to the user, such as open findings or a note on a
+missing jar. Claude Code and Codex display the field `systemMessage` of a JSON object on stdout with exit code 0. At the
+start of a session, the hook command should call `record-changed-files` only for the source `startup` or `clear`, since
+the agent can have changed files before a resume, a compaction, or a fork.
 
 Before an edit, the hook command should pass the path of the edited file to `check-git-directory-paths`, which refuses
 each edit of a Git configuration file and of the code-slop folder by its path. `.claude/settings.json` of code-slop
-shows such a hook command for the tool calls of Claude Code that edit a file.
+shows such a hook command.
 
 ## Text hooks
 
@@ -74,8 +89,8 @@ architecture decision records, whose rules are enabled by default:
 | Part | Switch in `code-slop.toml` | Command |
 | --- | --- | --- |
 | Feedback after an edit to a comment, the changelog, or an architecture decision record | `[comments] languages`; the rules of `check-markdown` are enabled by default | `check-files` |
-| A block at the end of a turn while a changed file has findings | `[hook] stop-texts = true` | `check-changed-files` |
-| A question at the end of a turn about each new Markdown file | `[hook] review-documents = true` | `check-changed-files` |
+| A block at the end of a turn while a file that changed in the session has findings | `[hook] stop-texts = true` | `check-changed-files` |
+| A question at the end of a turn about each new Markdown file of the session | `[hook] review-documents = true` | `check-changed-files` |
 
 The commands read the configuration of HEAD, so a change takes effect after its commit:
 
@@ -85,11 +100,12 @@ The commands read the configuration of HEAD, so a change takes effect after its 
 languages = ["kotlin", "typescript"]
 
 [hook]
-# check-changed-files blocks the end of a turn while check-markdown or check-comments has findings in a changed file.
+# check-changed-files blocks the end of a turn while check-markdown or check-comments has findings in a file that
+# changed in the session.
 stop-texts = true
-# check-changed-files with --session asks the agent whether each new Markdown file records past events, such as test
-# runs (ADR 014). It asks the agent to run the skill review-documents on such a file, so a repository with a vendored
-# copy must list that skill in [install] skills.
+# check-changed-files with --session asks the agent whether each new Markdown file of the session records past events,
+# such as test runs (ADR 014). It asks the agent to run the skill review-documents on such a file, so a repository with
+# a vendored copy must list that skill in [install] skills.
 review-documents = true
 ```
 

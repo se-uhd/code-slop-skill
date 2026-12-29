@@ -57,34 +57,34 @@ class RuleCategoriesTest {
             "src/main/kotlin/LICENSEHeader.kt | $ALL",
             "CMakeLists.txt | $CONFIGURATION",
             "src/CMakeLists.txt | $CONFIGURATION",
-            "requirements.txt | $CONFIGURATION_AND_DOCUMENTATION",
-            "requirements-dev.txt | $CONFIGURATION_AND_DOCUMENTATION",
-            "test-requirements.txt | $CONFIGURATION_AND_DOCUMENTATION",
+            "requirements.txt | $CONFIGURATION",
+            "requirements-dev.txt | $CONFIGURATION",
+            "test-requirements.txt | $CONFIGURATION",
             "dev_requirements.in | $CONFIGURATION",
-            "docs/requirements.txt | $CONFIGURATION_AND_DOCUMENTATION",
+            "docs/requirements.txt | $CONFIGURATION",
             "docs/requirements.md | $DOCUMENT",
             "docs/requirements.in.md | $DOCUMENT",
             "src/Makefile.in | $ALL",
             "requirements/edx/dev.in | $CONFIGURATION",
             "requirements-dev.in | $CONFIGURATION",
             "docs/x.requirements.in | $CONFIGURATION",
-            "docs/x.requirements.txt | $CONFIGURATION_AND_DOCUMENTATION",
+            "docs/x.requirements.txt | $CONFIGURATION",
             "docs/DockerfileGuide.md | $DOCUMENT",
-            "docs/Dockerfile.dev.md | $CONFIGURATION_AND_DOCUMENTATION",
+            "docs/Dockerfile.dev.md | $CONFIGURATION",
             "requirements.txt.bak | $ALL",
-            "requirements/base.txt | $CONFIGURATION_AND_DOCUMENTATION",
-            "requirements/edx/base.txt | $CONFIGURATION_AND_DOCUMENTATION",
+            "requirements/base.txt | $CONFIGURATION",
+            "requirements/edx/base.txt | $CONFIGURATION",
             "requirements/README.md | $DOCUMENT",
-            "docs/user-requirements.txt | $CONFIGURATION_AND_DOCUMENTATION",
+            "docs/user-requirements.txt | $CONFIGURATION",
             "docs/myrequirements.txt | $DOCUMENT",
             "docs/requirementsfoo.txt | $DOCUMENT",
             "docs/requirements/dev.in | $CONFIGURATION",
             "Containerfile | $CONFIGURATION",
             "docs/.tool-versions | $CONFIGURATION",
             "deploy/app.Dockerfile | $CONFIGURATION",
-            "docs/Dockerfile.md | $CONFIGURATION_AND_DOCUMENTATION",
-            "docs/images/Dockerfile.svg | $CONFIGURATION_AND_DOCUMENTATION",
-            "docs/Containerfile.ubi | $CONFIGURATION_AND_DOCUMENTATION",
+            "docs/Dockerfile.md | $CONFIGURATION",
+            "docs/images/Dockerfile.svg | $CONFIGURATION",
+            "docs/Containerfile.ubi | $CONFIGURATION",
             "docs/app.Dockerfile.prod | $DOCUMENT",
             "docs/x.containerfile | $CONFIGURATION",
             "src/Dockerfile.kt | $ALL",
@@ -146,10 +146,9 @@ class RuleCategoriesTest {
     private companion object {
         const val TESTS = "tests"
         const val TEST = "functional-correctness robustness root-cause $TESTS"
-        const val CONFIGURATION = "functional-correctness security robustness root-cause"
         const val DOCUMENT = "maintainability architecture documentation root-cause"
+        const val CONFIGURATION = "functional-correctness security robustness $DOCUMENT"
         const val TEST_DATA = "functional-correctness robustness $DOCUMENT $TESTS"
-        const val CONFIGURATION_AND_DOCUMENTATION = "functional-correctness security robustness $DOCUMENT"
-        const val ALL = "$CONFIGURATION_AND_DOCUMENTATION $TESTS"
+        const val ALL = "$CONFIGURATION $TESTS"
     }
 }

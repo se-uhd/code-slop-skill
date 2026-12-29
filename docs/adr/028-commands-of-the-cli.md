@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -32,15 +32,15 @@ hyphens, with one action per command.
 
 ## Decision(s)
 
-The second option, with 17 commands. A new question then needs a new kind of row, not a new command, and a caller learns
+The second option, with 18 commands. A new question then needs a new kind of row, not a new command, and a caller learns
 one command per area. A subcommand would break the naming rule, because the area would come before the verb.
 
 | Area | Commands with their arguments |
 | --- | --- |
 | Markdown files and comments | `check-markdown [<path>...]`, `check-comments [<path>...]` |
 | Tests | `scan-tests [<path>...]` with `--warnings` or `--list`, `scan-commit-tests <commit>`, `update-baseline`, `check-baseline <rev>` |
-| Hooks of an agentic coding tool | `check-files <path>...`, `check-changed-files`, `check-shell-command` with the command on stdin, `check-git-directory-paths <path>...` |
-| Vendored copies and tools | `install-vendored-copy`, `check-vendored-copy`, `suggest-tools` |
+| Hooks of an agentic coding tool | `record-changed-files`, `check-files <path>...`, `check-changed-files`, `check-shell-command` with the command on stdin, `check-git-directory-paths <path>...` |
+| Vendored copies and tools | `install-vendored-copy` with `--force`, `check-vendored-copy`, `suggest-tools` |
 | Review records | `write-review-record`, `show-review-plan`, `check-push` with the refs of a push on stdin, `check-push <base>..<head>` |
 | Mutation testing | `summarize-mutants --tool <tool> <report>` |
 

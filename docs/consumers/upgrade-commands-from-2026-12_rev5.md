@@ -99,11 +99,12 @@ Delete each call of `check-markdown --fix`, `check-markdown --only`, `check-comm
 2. Delete the TSV manifest, by default `.claude/code-slop/vendor.tsv`, and each copy in it, such as the launcher, the
    extension, the wrapper script `.claude/hooks/code-slop.sh` with its `.gitattributes`, the copied `pre-push` hook,
    and the folder `.claude/code-slop/catalog/`. `install-vendored-copy` reads no manifest and deletes no file outside
-   the directories of its copy. Then run `install-vendored-copy`, and commit these changes together. It writes the copy
-   of the plugin without its skills to `plugin-dir`: `hooks/run-code-slop.sh`, `hooks/pre-push`, `rules/`,
-   `profiles/` with every profile, `mutation/`, `vale/`, and a `.gitattributes`. In a skills folder, it writes and
-   deletes only in the folders of the skills of `[install] skills`. It keeps the folder of another code-slop skill,
-   such as a skill of another plugin with the same name.
+   the directories of its copy. Then run `install-vendored-copy`, which overwrites or deletes a file with content that
+   HEAD does not hold only with `--force`, and commit these changes together. It writes the copy of the plugin without
+   its skills to `plugin-dir`: `hooks/run-code-slop.sh`, `hooks/pre-push`, `rules/`, `profiles/` with every profile,
+   `mutation/`, `vale/`, and a `.gitattributes`. In a skills folder, it writes and deletes only in the folders of the
+   skills of `[install] skills`. It keeps the folder of another code-slop skill, such as a skill of another plugin with
+   the same name.
 3. Call the wrapper script `<plugin-dir>/hooks/run-code-slop.sh` in the hook commands, the Git hooks, the build, CI,
    and the scripts, and run `check-vendored-copy` through it in place of `vendor --check`.
 4. With `[review] required = true`, the repository writes its own Git hook `pre-push` in `[hook] git-hooks-path`, an

@@ -77,6 +77,31 @@ class CommitScanTest {
     }
 
     @Test
+    fun `names the test files of the commit that differ in the working tree, from which it reads them`() {
+        val other = "src/test/kotlin/OtherTest.kt"
+        repository.write("README.md", "x\n")
+        repository.write("src/test/kotlin/EarlierTest.kt", "class EarlierTest\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        repository.write(other, "class OtherTest\n")
+        repository.write("notes.md", "x\n")
+        repository.commit()
+        val same = check()
+        repository.write(sleepyTest, "class SleepyTest\n")
+        repository.write(other, "class NextTest\n")
+        repository.write("src/test/kotlin/EarlierTest.kt", "class LaterTest\n")
+        repository.write("notes.md", "y\n")
+
+        val changed = check()
+
+        assertThat(OutputRows.kinds(same.notes.joinToString("\n"))).doesNotContain("different-working-tree")
+        assertThat(changed.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(changed.notes.joinToString("\n")))
+            .containsExactly(null to "different-working-tree")
+        assertThat(changed.notes.single()).contains(sleepyTest, other).doesNotContain("EarlierTest", "notes.md")
+    }
+
+    @Test
     fun `compares the tests and the baseline of a commit with its parent`() {
         val test = "src/test/kotlin/CartTest.kt"
         val checked =
@@ -111,6 +136,19 @@ class CommitScanTest {
 
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(test to "fewer-assertions")
         assertThat(result.notes.joinToString()).doesNotContain(SuppressionExample(Config.EMPTY).directive())
+    }
+
+    @Test
+    fun `does not take a test file that the commit changes and the working tree lacks for a deleted one`() {
+        val test = "tests/order.bats"
+        val checked = $$"@test \"x\" {\n    run true\n    [ \"$status\" -eq 0 ]\n}\n"
+        repository.write(test, checked)
+        repository.commit()
+        repository.write(test, "$checked# checked\n")
+        repository.commit()
+        Files.delete(repository.root.resolve(test))
+
+        assertThat(check().issues.map { it.path to it.kind }).containsExactly(test to "unreadable-test-file")
     }
 
     @Test

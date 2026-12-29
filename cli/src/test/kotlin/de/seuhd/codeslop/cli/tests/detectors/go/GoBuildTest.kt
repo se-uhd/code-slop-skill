@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.go
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
@@ -9,10 +10,15 @@ class GoBuildTest {
     private fun file(header: String): SourceFile =
         SourceFile("x_test.go", Languages.byId("go")!!, "$header\n\npackage x\n\nvar s = `\n//go:build e2e\n`\n")
 
-    private fun excluded(header: String): Boolean = GoBuild.excluded(file(header))
+    private fun config(tags: List<String>) = Config(mapOf("tests" to mapOf("go" to mapOf("exempt-build-tags" to tags))))
+
+    private fun exempt(
+        header: String,
+        tags: List<String> = listOf("e2e", "ignore", "smoke")
+    ): Boolean = GoBuild.exempt(file(header), config(tags))
 
     @Test
-    fun `excludes a file whose constraint needs a tag that plain go test does not set`() {
+    fun `exempts a file that no plain run of go test and some run with the named tags builds`() {
         val results =
             listOf(
                 "//go:build e2e",
@@ -20,10 +26,25 @@ class GoBuildTest {
                 "//go:build probe || smoke",
                 "//go:build linux && e2e",
                 "//go:build (e2e || latex) && !windows",
-                "//go:build !linux && !darwin && linux"
-            ).map(::excluded)
+                "//go:build e2e && !smoke"
+            ).map { exempt(it) }
 
         assertThat(results).containsOnly(true)
+    }
+
+    @Test
+    fun `keeps a file that no run with the named tags builds, and each file without a named tag`() {
+        val other =
+            listOf(
+                "//go:build e2e",
+                "//go:build probe && e2e",
+                "//go:build !probe && smoke",
+                "//go:build !linux && !darwin && linux"
+            )
+
+        assertThat(other.map { exempt(it, listOf("probe")) }).containsOnly(false)
+        assertThat(exempt("//go:build probe", emptyList())).isFalse()
+        assertThat(GoBuild.exempt(file("//go:build probe"), Config.EMPTY)).isFalse()
     }
 
     @Test
@@ -39,7 +60,7 @@ class GoBuildTest {
                 "//go:build goexperiment.rangefunc",
                 "",
                 "// A comment that is no constraint."
-            ).map(::excluded)
+            ).map { exempt(it) }
 
         assertThat(results).containsOnly(false)
     }
@@ -52,7 +73,7 @@ class GoBuildTest {
                 "//go:build e2e &&",
                 "//go:build e2e ||| x",
                 "//go:build e2e)"
-            ).map(::excluded)
+            ).map { exempt(it) }
 
         assertThat(results).containsOnly(false)
     }
@@ -68,15 +89,15 @@ class GoBuildTest {
                 "// +build !e2e",
                 "// +build linux e2e",
                 "// +build e2e*"
-            ).map(::excluded)
+            ).map { exempt(it) }
 
         assertThat(results).containsExactly(true, true, true, true, false, false, false)
     }
 
     @Test
     fun `prefers the go build line to the plus build lines`() {
-        assertThat(excluded("//go:build !e2e\n// +build e2e")).isFalse()
-        assertThat(excluded("// +build !e2e\n//go:build e2e")).isTrue()
+        assertThat(exempt("//go:build !e2e\n// +build e2e")).isFalse()
+        assertThat(exempt("// +build !e2e\n//go:build e2e")).isTrue()
     }
 
     @Test
@@ -85,7 +106,7 @@ class GoBuildTest {
         val none = SourceFile("x_test.go", Languages.byId("go")!!, "//go:build e2e\n\nfunc TestX(t *testing.T) {}\n")
         val block = SourceFile("x_test.go", Languages.byId("go")!!, "/*\n//go:build e2e\n*/\npackage x\n")
 
-        assertThat(listOf(late, none, block).map(GoBuild::excluded)).containsOnly(false)
+        assertThat(listOf(late, none, block).map { GoBuild.exempt(it, config(listOf("e2e"))) }).containsOnly(false)
     }
 
     @Test
@@ -105,7 +126,7 @@ class GoBuildTest {
         val never = (listOf("e2e") + (1..13).map { "go1.$it" }).joinToString(" && ")
         val some = (1..13).joinToString(" && ") { "go1.$it" }
 
-        assertThat(excluded("//go:build $never")).isTrue()
-        assertThat(excluded("//go:build $some")).isFalse()
+        assertThat(exempt("//go:build $never")).isTrue()
+        assertThat(exempt("//go:build $some")).isFalse()
     }
 }

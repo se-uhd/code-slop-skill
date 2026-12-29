@@ -29,9 +29,16 @@ class Terminal(
     val input: InputStream
 ) {
     /** The directory that `--root` names, or else the top level of the worktree that contains the working directory. */
-    fun root(options: Options): Path =
-        (options.value(ROOT)?.let { workingDir.resolve(it).normalize() } ?: Git.toplevel(workingDir) ?: workingDir)
-            .toRealPath()
+    fun root(options: Options): Path = roots(options).last()
+
+    /** The directory of each `--root`, or else the top level of the worktree that contains the working directory. */
+    fun roots(options: Options): List<Path> =
+        options
+            .values(ROOT)
+            .map { workingDir.resolve(it).normalize() }
+            .ifEmpty { listOf(Git.toplevel(workingDir) ?: workingDir) }
+            .map { it.toRealPath() }
+            .distinct()
 
     /** The configuration in the file that `--config` names relative to [root], or else that of [root]. */
     fun config(

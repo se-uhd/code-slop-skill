@@ -75,7 +75,9 @@ shell files therefore pins it in `[tools]` of `mise.toml`, beside the jar, or pu
 shfmt = '3.15.0'
 ```
 
-Without shfmt, `scan-tests` prints the note `unread-shell-file` for each shell file and reads nothing in it.
+Without shfmt, a scan that needs to read a shell test or a stub script in shell fails with the row `unread-shell-file`,
+and `update-baseline` fails without a write. The commands for the hooks print this row as a note, so that a missing
+shfmt does not block an agent.
 
 ## Vendored copy
 
@@ -114,11 +116,18 @@ folder of each skill of `[install] skills` in each skills folder. The folder of 
 directory of the copy, because a repository can keep a skill of the same name from another plugin, such as `review-diff`
 of ai-slop. Of two skills folders that lead to the same directory through a symbolic link, only the first counts, so
 that one file does not get two texts. `install-vendored-copy` writes each file of this version that differs, also an
-edited one, and deletes every other file in the directories of the copy. Git keeps the history of both. The command
-resolves each path before the first change, so a symbolic link out of the root stops it before it deletes a file. The
-files follow from `[install]` and the jar, so `Scanner`, `Weakening`, `CheckedFiles`, and the exempt changes of the push
-check take the copies from the same class without the command (`VendoredCopy`). The command notes each copy that Git
-ignores, with the rule that ignores it.
+edited one, and deletes every other file in the directories of the copy. The command resolves each path before the first
+change, so a symbolic link out of the root stops it before it deletes a file. The files follow from `[install]` and the
+jar, so `Scanner`, `Weakening`, `CheckedFiles`, and the exempt changes of the push check take the copies from the same
+class without the command (`VendoredCopy`). The command notes each copy that Git ignores, with the rule that ignores it.
+
+When HEAD does not hold the content of a file that `install-vendored-copy` would overwrite or delete, the command
+changes nothing, reports each such file as `uncommitted-file`, and exits with 2. The ways out are to commit the file, to
+move it out of the copy, or to call the command with `--force`, which overwrites and deletes these files and lifts no
+other refusal. HEAD holds the content when its blob equals the file, as it is or as Git would store it, such as with LF
+line endings, and the content of a symbolic link is its target (`GitTree.held`). An untracked, an ignored, or a staged
+file therefore stops the command, as does a file with other content in a repository without a commit or outside Git. An
+upgrade needs `--force` in a repository that ignores its copy or has not committed it.
 
 `install-vendored-copy` cannot tell a file of the project from a file of an earlier copy, so `plugin-dir` must be a
 folder of its own. With `plugin-dir = ".claude"`, the command would delete the hook scripts of a project in

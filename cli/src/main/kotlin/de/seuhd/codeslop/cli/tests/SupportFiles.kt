@@ -30,6 +30,15 @@ class SupportFiles(
                 }
             }
 
+    /** The files that [tests] load, also through another file, and that the scan skips for a link on their path. */
+    fun links(tests: List<SourceFile>): List<String> =
+        tests
+            .flatMap { test ->
+                val directory = LoadPaths.directory(test.path)
+                context.functions.files(test, directory).flatMap { context.functions.loaded(it, directory) }
+            }.distinct()
+            .filter(context::link)
+
     /** The files that [tests] load, and the files among [paths] that any test in the repository loads. */
     fun loaded(
         paths: List<String>?,

@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.catalog.RuleSwitches
 import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
+import de.seuhd.codeslop.cli.config.ConfigKeys
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Path
@@ -12,7 +13,7 @@ import java.nio.file.Path
 /**
  * `workaround` for the configuration: what the configuration [current] of the working tree checks less than
  * that of a base revision. A change can stop the scan from checking a rule, a test file, a data file, or a form of the
- * suppression comment. It can also add a query to `[tests.queries]` that removes findings, turn off a rule in
+ * suppression comment. It can also add a query or an exempt build tag that removes findings, turn off a rule in
  * `[rules]`, or turn off a hook. [Config.lenient] reads a value of the wrong type in the base as absent, and
  * [Config.committed] reads the base as it is. `check-baseline` and the hooks report the changes.
  */
@@ -31,7 +32,7 @@ class Loosening(
             addAll(files())
             addAll(heuristics())
             addAll(rules())
-            addAll(searches())
+            addAll(exceptions())
             addAll(suppressions())
             addAll(bash())
             addAll(hooks())
@@ -92,15 +93,14 @@ class Loosening(
         }
     }
 
-    private fun searches(): List<String> =
-        listOf(QuerySettings.CALLS, QuerySettings.PRESENT).flatMap { key ->
-            val path = "${QuerySettings.TABLE}.$key"
+    private fun exceptions(): List<String> =
+        EXCEPTIONS.flatMap { [path, name] ->
             val before = base.strings(path).orEmpty().toSet()
             current
                 .strings(path)
                 .orEmpty()
                 .filter { it !in before }
-                .map { "adds $it to [tests.queries] $key" }
+                .map { "adds $it to $name" }
         }
 
     private fun suppressions(): List<String> {
@@ -161,6 +161,12 @@ class Loosening(
         private const val BASH = "tests.bats.bash"
         private const val BASH_FILES = "tests.bats.bash-files"
         private const val BOUNDARY_CONSTANT = "neverfail-test"
+        private val EXCEPTIONS =
+            mapOf(
+                "${QuerySettings.TABLE}.${QuerySettings.CALLS}" to "[tests.queries] ${QuerySettings.CALLS}",
+                "${QuerySettings.TABLE}.${QuerySettings.PRESENT}" to "[tests.queries] ${QuerySettings.PRESENT}",
+                ConfigKeys.BUILD_TAGS to "[tests.go] exempt-build-tags"
+            )
 
         // External: https://bats-core.readthedocs.io/en/stable/gotchas.html Bash 4.1 changed the set -e handling of
         // [[ ]] and (( ))

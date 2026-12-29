@@ -27,6 +27,7 @@ class ConfigKeysTest {
             "[messages]\\nkinds = []                      | messages",
             "[tests.searches]\\ncalls = []                | tests.searches",
             "[tests]\\nconventions = 'off'                | tests.conventions",
+            "[tests.go]\\nbuild-tags = []                | tests.go.build-tags",
             "[tests.rules.fixed-sleep]\\nexclude = []     | tests.rules",
             "[commit]\\nbody = 'bullets'                  | commit",
             "[markdown]\\nfiles = 'tree'                  | markdown.files",
@@ -101,6 +102,9 @@ class ConfigKeysTest {
             calls = ["withText"]
             present = ["toBeVisible"]
             reason = "the helpers find texts"
+            [tests.go]
+            exempt-build-tags = ["probe"]
+            reason = "a person reads the log"
             [tests.bats]
             bash = "5.2"
             [tests.bats.bash-files]

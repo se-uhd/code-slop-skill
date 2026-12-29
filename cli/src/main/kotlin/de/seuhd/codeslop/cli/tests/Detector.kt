@@ -37,6 +37,12 @@ interface Detector {
         context: ScanContext
     ): List<DetectorIssue>
 
+    /** The notes of a scan of the whole repository on [files], the scanned test files in which the rule is on. */
+    fun notes(
+        files: Sequence<SourceFile>,
+        context: ScanContext
+    ): List<String> = emptyList()
+
     companion object {
         const val ANY = "*"
     }

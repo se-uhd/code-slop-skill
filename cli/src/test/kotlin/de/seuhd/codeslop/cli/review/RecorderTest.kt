@@ -28,7 +28,8 @@ class RecorderTest {
         val base = reviews.head()
         reviews.commit("src/app.sh", "echo one\necho two\n")
         val head = reviews.commit("src/lib.sh", "echo three\n")
-        val report = reviews.report("full", "I1 major src/app.sh:2 closed", "I2 minor src/lib.sh:1 open")
+        val issues = arrayOf("I1 major src/app.sh:2 closed", "I2 minor src/lib.sh:1 open")
+        val report = reviews.planned(reviews.report("full", *issues), base, head)
         val clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
         val review = RecordWriter.Review(report, base, head, ReviewRecord.FULL, null)
 
@@ -75,14 +76,15 @@ class RecorderTest {
     fun `refuses a report whose finding lacks the line Status, and gives the place of the finding`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val report = work.resolve("bad.md")
-        Files.writeString(report, "## 3. Issues\n\n### I1. No status\n\n- Severity: major\n- Files: `a.sh:1`\n")
+        val report = reviews.report("bad", "I1 major a.sh:1 open")
+        val text = Files.readString(Path.of(report)).replace("- Status: open\n", "")
+        Files.writeString(Path.of(report), text)
 
-        val outcome = reviews.record(base, head, report = report.toString())
+        val outcome = reviews.record(base, head, report = report)
 
         assertThat(outcome.id).isNull()
         assertThat(outcome.result.issues.map { Triple(it.path, it.line, it.kind) })
-            .containsExactly(Triple(report.toString(), 3, "incomplete-issue"))
+            .containsExactly(Triple(report, text.lines().indexOf("### I1. A defect at a.sh:1") + 1, "incomplete-issue"))
         assertThat(
             outcome.result.issues
                 .single()

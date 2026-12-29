@@ -98,16 +98,18 @@ class ReferenceFormsTest {
 
     @Test
     fun `without adr-directory, the first folder of decision records that exists holds the records`() {
-        val references = code("ADR-1 the first", "ADR-2 the second")
-        val both = mapOf("docs/adr/001-a.md" to "# A\n", "doc/adr/002-b.md" to "# B\n", "a.py" to references)
-        val doc = mapOf("doc/adr/002-b.md" to "# B\n", "a.py" to references)
-        val decisions = mapOf("docs/decisions/0002-b.md" to "# B\n", "a.py" to references)
-        val older = mapOf("doc/decisions/0002-b.md" to "# B\n", "a.py" to references)
+        val references = code("ADR-1 the first", "ADR-2 the second", "ADR-3 the third", "ADR-4 the fourth")
+        val records =
+            listOf(
+                "docs/adr/001-a.md" to "# A\n",
+                "doc/adr/002-b.md" to "# B\n",
+                "docs/decisions/0003-c.md" to "# C\n",
+                "doc/decisions/0004-d.md" to "# D\n"
+            )
 
-        assertThat(lines(both, PYTHON)).containsExactly(3)
-        assertThat(lines(doc, PYTHON)).containsExactly(1)
-        assertThat(lines(decisions, PYTHON)).containsExactly(1)
-        assertThat(lines(older, PYTHON)).containsExactly(1)
+        val missing = records.indices.map { lines(records.drop(it).toMap() + ("a.py" to references), PYTHON) }
+
+        assertThat(missing).containsExactly(listOf(3, 5, 7), listOf(1, 5, 7), listOf(1, 3, 7), listOf(1, 3, 5))
     }
 
     @Test

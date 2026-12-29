@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Fails when Gradle does not verify the signatures and checksums of the dependencies, strictly in CI and leniently
-# locally (ADR 002). A script that a workflow runs must pass gradleArgs to each Gradle call and add strict verification
-# to gradleArgs in CI, and no trusted key may name a version. It prints GitHub Actions error annotations.
+# Fails when Gradle does not verify the signatures and checksums of the dependencies strictly (ADR 002).
+# gradle.properties may set no other mode than strict, the default of Gradle. A script that a workflow runs must pass
+# gradleArgs to each Gradle call and add strict verification to gradleArgs in CI, and no trusted key may name a version.
+# It prints GitHub Actions error annotations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,9 +26,9 @@ while read -r script; do
     callsWithoutArgs=$(printf '%s\n' "$calls" | grep -Fv 'gradleArgs[@]' | grep -v -- '--dependency-verification strict' || true)
     [ -z "$callsWithoutArgs" ] || fail "Gradle calls of $script without gradleArgs: $(printf '%s' "$callsWithoutArgs" | tr '\n' ' ')"
 done < <(grep -Eho 'scripts/[A-Za-z0-9_.-]+\.sh' .github/workflows/*.yml | sort -u)
-[ "$(sed -n 's/^org\.gradle\.dependency\.verification=\(.*\)$/\1/p' gradle.properties)" = lenient ] ||
-    fail "gradle.properties must set org.gradle.dependency.verification=lenient"
-echo "Gradle verifies the dependencies, strictly in CI, also in the scripts of the workflows."
+mode=$(sed -n 's/^[[:space:]]*org\.gradle\.dependency\.verification[[:space:]]*[=:][[:space:]]*//p' gradle.properties)
+[ "${mode:-strict}" = strict ] || fail "gradle.properties sets org.gradle.dependency.verification to $mode, not to strict"
+echo "Gradle verifies the dependencies strictly, also in the scripts of the workflows."
 pinned=$(sed -n '/<trusted-keys>/,/<\/trusted-keys>/p' gradle/verification-metadata.xml | grep -E '<(trusted-key|trusting)[[:space:]][^>]*version=' || true)
 [ -z "$pinned" ] || fail "trusted keys in gradle/verification-metadata.xml name a version: $(printf '%s' "$pinned" | head -3 | tr '\n' ' ')"
 echo "No trusted key is pinned to a version."

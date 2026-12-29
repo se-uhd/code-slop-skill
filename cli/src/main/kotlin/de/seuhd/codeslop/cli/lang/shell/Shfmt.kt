@@ -18,11 +18,28 @@ object Shfmt {
     // ADR-029 shfmt stops after 60 seconds
     private const val TIMEOUT_SECONDS = 60L
 
-    /** The syntax tree as JSON, or the [failure] when shfmt is missing, cannot parse the text, or does not finish. */
+    // External: https://github.com/mvdan/sh/blob/v3.15.0/syntax/parser.go a ParseError names the file, the line, and
+    // the column, with ? for a number that is too large for a position
+    private val PARSE_ERROR = Regex(""":(?:\d+|\?):(?:\d+|\?): """)
+
+    /** The syntax tree as JSON, or the [failure] with its [cause]. */
     class Output(
         val json: String?,
-        val failure: String?
+        val failure: String?,
+        val cause: Cause? = null
     )
+
+    /** Why shfmt gives no syntax tree of a text. Only [UNPARSED] depends on the text (ADR 029). */
+    enum class Cause {
+        /** The PATH has no shfmt. */
+        MISSING,
+
+        /** The run of shfmt failed, such as on an input error, or it did not finish. */
+        FAILED,
+
+        /** shfmt cannot parse the text. */
+        UNPARSED
+    }
 
     /**
      * The syntax tree of [text], the content of the file at [path], which names the file in a message of shfmt. The
@@ -43,7 +60,7 @@ object Shfmt {
             Files.write(folder.resolve("input"), text.toByteArray())
             run(listOf(executable, "--to-json", "-ln", dialect(path, text), "--filename", path), folder, seconds)
         } catch (e: IOException) {
-            Output(null, "the input or the output of shfmt failed: ${e.message}")
+            Output(null, "the input or the output of shfmt failed: ${e.message}", Cause.FAILED)
         } finally {
             directory?.let { folder ->
                 listOf("input", "output", "errors").forEach { Files.deleteIfExists(folder.resolve(it)) }
@@ -58,19 +75,16 @@ object Shfmt {
         seconds: Long
     ): Output {
         val missing = "${command.first()} is not on the PATH. Install shfmt $VERSION, such as with mise"
-        val process = start(command, folder) ?: return Output(null, missing)
+        val process = start(command, folder) ?: return Output(null, missing, Cause.MISSING)
         val finished = process.waitFor(seconds, TimeUnit.SECONDS)
         if (!finished) process.destroyForcibly().waitFor()
-        val message =
-            Files
-                .readString(folder.resolve("errors"))
-                .lineSequence()
-                .firstOrNull { it.isNotBlank() }
-                ?.trim()
+        val errors = Files.readString(folder.resolve("errors"))
+        val message = errors.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        val cause = if (PARSE_ERROR.containsMatchIn(errors)) Cause.UNPARSED else Cause.FAILED
         return when {
-            !finished -> Output(null, "shfmt did not finish within $seconds seconds")
+            !finished -> Output(null, "shfmt did not finish within $seconds seconds", Cause.FAILED)
             process.exitValue() == 0 -> Output(Files.readString(folder.resolve("output")), null)
-            else -> Output(null, message ?: "shfmt exited with ${process.exitValue()}")
+            else -> Output(null, message ?: "shfmt exited with ${process.exitValue()}", cause)
         }
     }
 

@@ -1,11 +1,14 @@
 package de.seuhd.codeslop.cli.tests.detectors.go
 
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigKeys
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
  * Reads the build constraint of a Go file: the `//go:build` line in the comments before the package clause, or else its
- * `// +build` lines. A file is [excluded] when plain `go test` does not build it on any platform, such as a probe under
- * `//go:build e2e`. A platform or release tag, such as `linux` or `go1.22`, can hold in some run.
+ * `// +build` lines. A file is [exempt] when it needs a custom tag that the configuration names in
+ * [ConfigKeys.BUILD_TAGS], such as a probe under `//go:build probe`. A platform or release tag, such as `linux` or
+ * `go1.22`, can hold in some run.
  */
 object GoBuild {
     private const val BUILD = "//go:build"
@@ -67,8 +70,14 @@ object GoBuild {
         }
     private val RELEASE = Regex("""^go1\.\d+$""")
 
-    /** Whether plain `go test`, which does not set a custom tag, does not build [file] on any platform. */
-    fun excluded(file: SourceFile): Boolean = constraint(file)?.let(::neverHolds) == true
+    /** Whether plain `go test` never builds [file], while a run with some of the exempt tags of [config] does. */
+    fun exempt(
+        file: SourceFile,
+        config: Config
+    ): Boolean {
+        val tags = config.strings(ConfigKeys.BUILD_TAGS).orEmpty()
+        return constraint(file)?.let { neverHolds(it) && !neverHolds(it, tags) } == true
+    }
 
     /** The constraint of [file] as an expression, or null when the file has none or it does not parse. */
     fun constraint(file: SourceFile): Expression? {
@@ -109,11 +118,13 @@ object GoBuild {
     }
 
     /**
-     * Whether [expression] is false for every combination of the tags that a run can set, with all other tags unset.
-     * It splits the cases one tag at a time and stops at the first combination that holds.
+     * Whether [expression] is false for every combination of the platform tags, the release tags, and the [custom]
+     * tags, with all other tags unset. It splits the cases one tag at a time and stops at the first one that holds.
      */
-    fun neverHolds(expression: Expression): Boolean =
-        !holdsFor(expression, expression.tags().filter(::settable).distinct(), emptySet())
+    fun neverHolds(
+        expression: Expression,
+        custom: List<String> = emptyList()
+    ): Boolean = !holdsFor(expression, expression.tags().filter { settable(it) || it in custom }.distinct(), emptySet())
 
     private fun holdsFor(
         expression: Expression,

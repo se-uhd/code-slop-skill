@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownFiles
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Files
@@ -125,10 +127,17 @@ class Snapshots(
                 "GIT_COMMITTER_EMAIL" to "code-slop@localhost"
             )
 
-        private val SECRETS =
-            listOf(".env", ".env.*", "*.pem", "*.key", "*.p12", "id_*", ".netrc", "*secret*", "*credential*")
-                .map(::Glob)
+        private const val SHELL = "shell"
+        private val SECRETS = listOf(".env", ".env.*", "*.pem", "*.key", "*.p12", "id_*", ".netrc").map(::Glob)
+        private val SECRET_WORDS = listOf("*secret*", "*credential*").map(::Glob)
 
-        private fun secret(path: String): Boolean = SECRETS.any { it.matches(path) }
+        private fun secret(path: String): Boolean =
+            SECRETS.any { it.matches(path) } || (SECRET_WORDS.any { it.matches(path) } && !source(path))
+
+        private fun source(path: String): Boolean {
+            val language = Languages.of(path) { null }
+            val code = language != null && language.testPatterns.isNotEmpty() && language.id != SHELL
+            return code || MarkdownFiles.markdown(path)
+        }
     }
 }

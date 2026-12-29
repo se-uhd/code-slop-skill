@@ -26,6 +26,10 @@ its defaults. The commands for the hooks read the file from a commit, the first 
 two, and the comparison with HEAD (`Loosening`) reports a worktree with two files as a `workaround` finding of the kind
 `invalid-configuration`.
 
+The file must be valid TOML 1.1.0 ([ADR 033](../adr/033-libraries-for-toml-and-json.md)). Each command that reads the
+configuration of the worktree fails with exit code 2 on any other file, such as one that defines a table twice, and the
+message names the line.
+
 `ConfigKeys` lists the tables and the keys that the commands and the skills read, built from `TableKeys`, the one check
 of the keys of a table ([ADR 025](../adr/025-no-code-for-an-earlier-release.md)). `[rules]` takes any key, since
 `RuleSwitches` checks that a key names a rule ID, and the table of a rule takes its options. `Config.read` refuses a
@@ -122,24 +126,30 @@ after the comment with the blocks that the statement opens, such as an `if` with
 `else` after its closing brace. The statement ends at `;`, at an unmatched bracket, or at a line break outside brackets
 that no operator continues, such as `||` at the end of the line. In Go, a `;` in the head of an `if`, `for`, `switch`,
 or `select` belongs to the head. In Python, a statement that ends with `:` also covers the lines that are indented
-deeper. Above a class or a `describe` block, the comment covers only the head, since the tests inside need their own
-suppression comments. An unknown rule ID, and a suppression comment for a rule that the scan checks in the file but
-that does not cover a finding, are errors of the check of the suppression comments, such as
-`suppression-comment-with-unknown-rule-id`. The check has no rule ID, so `[rules]` cannot turn it off.
+deeper. Above a class or a `describe` block, the comment covers only the head, and the tests inside need their own
+suppression comments. An unknown rule ID, and a suppression comment for a rule that the scan checks in the file but that
+does not cover a finding, are errors of the check of the suppression comments, such as
+`suppression-comment-with-unknown-rule-id`. The check has no rule ID, so `[rules]` cannot turn it off. A suppression
+comment that covers no finding would hide a later finding that nobody has judged, its deletion changes no other result
+of the scan, and `scan-tests` prints a warning only with `--warnings`.
 
-In `check-comments`, a suppression comment covers its own line when it follows code. Otherwise it covers the rest of
-its comment, or, as the last line of its comment, the comment or the declaration directly below, but never a comment
-inside the body of that declaration. Of the names in `[comments] rules`, a suppression comment covers only
-`short-comment-lines` and `contract-has-doc-comment`. `comment-is-a-reference`, `short-reference`, and
-`short-doc-comment` apply their own exceptions, such as a license notice and a tool directive, and no suppression
-comment covers them. In `check-comments`, the lines of a valid suppression comment do not count as comment text, and
-the rest of its comment still counts.
+In `check-comments`, a suppression comment covers its own line when it follows code. Otherwise it covers the rest of its
+comment, or, as the last line of its comment, the comment or the declaration directly below, but never a comment inside
+the body of that declaration. Of the names in `[comments] rules`, a suppression comment covers only
+`short-comment-lines` and `contract-has-doc-comment`. No suppression comment covers `comment-is-a-reference`,
+`short-reference`, or `short-doc-comment`. In `check-comments`, the lines of a valid suppression comment do not count as
+comment text, and the rest of its comment still counts.
 
-A suppression comment without code before it can continue on the next lines of its comment, up to three lines in
-total, so that it fits the line limit of its file. Line comments on consecutive lines without code before them form
-one comment. The keys are on the first line, and the reason is the text after them on all lines, so the reason can
-start on the second line. The suppression comment ends at an empty comment line, at a line with another code-slop
-directive, or at the end of the comment. Its errors name its first line.
+A suppression comment without code before it can continue on the next lines of its comment, up to three lines in total.
+Three lines leave room for a reason of one long sentence. The Plain Language Association International asks for
+"individual sentences no longer than 30–35 words" (<https://plainlanguage.com/what-is-plain-language/>). On 2026-12-27,
+`docs/` and its folders `adr`, `consumers`, and `design` held 217 sentences of 30 to 35 words. After the text
+`code-slop: allow fixed-wait` and an indentation of 4 characters, 214 of them fit three lines of 120 characters, and 140
+fit two. `check-comments` does not count these lines as comment text, so without a maximum, a comment with any number of
+lines would pass it. Line comments on consecutive lines without code before them form one comment. The keys are on the
+first line, and the reason is the text after them on all lines, so the reason can start on the second line. The
+suppression comment ends at an empty comment line, at a line with another code-slop directive, or at the end of the
+comment. Its errors name its first line.
 
 ```kotlin
 // ADR-039 code-slop: allow overcoupled-test the loser of the race retries once

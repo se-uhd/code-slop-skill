@@ -46,6 +46,13 @@ class PinnedJarTest {
     }
 
     @Test
+    fun `reads the pin of a file with CRLF line endings`() {
+        val commit = reviews.commit("mise.toml", "[tools]\r\n\"http:code-slop-cli\" = \"2099-01\"\r\n")
+
+        assertThat(PinnedJar(reviews.root).at(commit)).isEqualTo(PinnedJar.Pin("2099-01", null))
+    }
+
+    @Test
     fun `reads a pin of a version alone, which does not need a checksum`() {
         val jar = install("2027-02")
         val commit = reviews.commit(".mise.toml", "[tools]\n\"http:code-slop-cli\" = \"2027-02\"\n")

@@ -370,9 +370,9 @@ class JvmBoundaryConstant : Detector {
                             ?.let { Triple(start, end, it.name) }
                     }
                 }
-        val starts = reads.map { it.first }
+        val values = BoundaryValues(file, reads.map { it.first }, CHECKS)
         return reads
-            .filter { [start, end] -> BoundaryValues.boundary(file, start, end, starts, expectedFirst = true) }
+            .filter { [start, end] -> values.boundary(start, end) }
             .map { [_, end, name] -> DetectorIssue(tokens.line(end), message(name)) }
             .distinct()
     }
@@ -544,6 +544,10 @@ class JvmBoundaryConstant : Detector {
     private fun message(name: String) =
         "The test takes the limit $name from the production code, which lets a wrong value of $name pass. " +
             "Write the expected value as a literal."
+
+    private companion object {
+        private val CHECKS = BoundaryValues.Checks(expectedFirst = true)
+    }
 }
 
 internal object Constants {

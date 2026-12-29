@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 class GitTest {
@@ -30,13 +32,13 @@ class GitTest {
         repository.git("add", "-f", "tracked.log")
 
         val ignored =
-            Git.ignored(
+            Git.ignoreRules(
                 repository.root,
                 listOf("a.txt", "b.log", "\u00c4pfel.log", "tracked.log", "Tab\t.log")
             )
 
-        assertThat(ignored).containsExactlyInAnyOrder("b.log", "\u00c4pfel.log", "Tab\t.log")
-        assertThat(Git.ignored(repository.root, listOf("a.txt"))).isEmpty()
+        assertThat(ignored.keys).containsExactlyInAnyOrder("b.log", "\u00c4pfel.log", "Tab\t.log")
+        assertThat(Git.ignoreRules(repository.root, listOf("a.txt"))).isEmpty()
     }
 
     @Test
@@ -48,16 +50,22 @@ class GitTest {
         assertThat(Git.paths(repository.root, "ls-files", "-z", "--", "a*")).isEmpty()
     }
 
-    @Test
-    fun `names the ignored paths with glob characters or a leading colon as themselves, and never a tracked one`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `names the ignored paths with glob characters or a leading colon as themselves, and never a tracked one`(
+        sparse: Boolean
+    ) {
         repository.write("ab", "tracked\n")
         repository.write("t.ign", "tracked\n")
+        repository.write("t[1].ign", "tracked\n")
         repository.commit()
-        repository.write(".gitignore", ":ign\na\\*\nq\\?\\[\n*.ign\n")
+        if (sparse) repository.git("sparse-checkout", "set", "--no-cone", "/*")
+        repository.write(".gitignore", ":ign\na\\*\na\\?\na\\[b]\na\\\\b\n*.ign\n")
 
-        val ignored = Git.ignored(repository.root, listOf(":ign", "a*", "ab", "q?[", "t.ign", "u.ign", "v.txt"))
+        val paths = listOf(":ign", "a*", "a?", "a[b]", "a\\b", "ab", "t.ign", "t[1].ign", "u.ign", "v.txt")
+        val ignored = Git.ignoreRules(repository.root, paths)
 
-        assertThat(ignored).containsExactlyInAnyOrder(":ign", "a*", "q?[", "u.ign")
+        assertThat(ignored.keys).containsExactlyInAnyOrder(":ign", "a*", "a?", "a[b]", "a\\b", "u.ign")
     }
 
     @Test
@@ -71,6 +79,36 @@ class GitTest {
 
         assertThat(rules).containsExactly(entry("a.log", ".gitignore:2: *.log"))
         assertThat(Git.ignoreRules(repository.root, emptyList())).isEmpty()
+    }
+
+    @Test
+    fun `names the rule of an ignore file that a sparse checkout leaves out`() {
+        repository.write(".gitignore", "*.log\nlib/\n")
+        repository.write("src/a.txt", "a\n")
+        repository.write("other/.gitignore", "build/\n!keep.log\n!lib/\n")
+        repository.commit()
+        repository.git("sparse-checkout", "set", "src")
+        val paths = listOf("other/build/out.txt", "other/keep.log", "other/lib/a.txt", "other/b.log", "other/b.txt")
+
+        val rules = Git.ignoreRules(repository.root, paths)
+
+        assertThat(rules).containsOnly(
+            entry("other/build/out.txt", "other/.gitignore:1: build/"),
+            entry("other/b.log", ".gitignore:1: *.log")
+        )
+        assertThat(Git.ignoreRules(repository.root, listOf("other/lib/a.txt"))).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `names an ignored path beside a path in a submodule`(sparse: Boolean) {
+        repository.write(".gitignore", "*.log\n")
+        repository.commit()
+        val commit = checkNotNull(Git.run(repository.root, "rev-parse", "HEAD"))
+        repository.git("update-index", "--add", "--cacheinfo", "160000,$commit,module")
+        if (sparse) repository.git("sparse-checkout", "set", "--no-cone", "/*")
+
+        assertThat(Git.ignoreRules(repository.root, listOf("module/a.txt", "a.log"))).containsOnlyKeys("a.log")
     }
 
     @Test

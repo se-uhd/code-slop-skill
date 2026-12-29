@@ -4,14 +4,16 @@
 checks of the convention have no rule ID ([ADR 018](../adr/018-rule-ids-from-established-terms.md)). It leaves the
 wording of a comment to ai-slop ([ADR 020](../adr/020-prose-left-to-ai-slop.md)). For Kotlin, the detekt rules of
 `code-slop-detekt` apply instead ([ADR 006](../adr/006-detekt-rules-for-the-kotlin-comments.md)): A consumer loads
-the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`. The rule
+`UndocumentedFunctionParameter` of this set reports a parameter of a documented public function that the KDoc neither
+links, as in `Returns the user with [id], or null.`, nor names in an `@param` line.
 
 ## `[comments]`
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | none | the languages for the comment rules. Without the key, the check checks nothing |
-| `exclude` | none | globs of files that `check-comments` skips, even a file passed to the check |
+| `exclude` | none | globs of files that `check-comments` skips, even a file passed to the check, which gives a note of the kind `excluded-path` |
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the architecture decision records |
 | `references` | `adr`, `external` | the forms of reference that `comment-is-a-reference` accepts: `adr`, `adr-draft`, `doc`, `external` |
 | `adr-repositories` | none | the names of other repositories whose architecture decision records a reference of the form `adr` may name |
@@ -21,17 +23,19 @@ the jar with `detektPlugins` and configures the rule set `code-slop-comments` in
 | `max-doc-lines` | none | the maximum lines of a doc comment, at least 1. `short-doc-comment` applies only with this key or the next one |
 | `max-package-lines` | the value of `max-doc-lines` | the maximum lines of a package comment (`short-doc-comment`), at least 1 |
 | `max-line-length` | none | the maximum characters of a line with a comment, at least 1. `short-comment-lines` applies only with this key |
-| `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
-| `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
+| `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts. A style guide can require such lines, as the [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) does between paragraphs |
+| `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group. With `true`, any sentence below a directive passes without a reference |
 | `directives` | none | patterns of further tool directives, such as `'^#\s?tool:'`, besides those of the profiles |
 | `rules` | `comment-is-a-reference`, `short-reference`, `short-doc-comment`, `contract-has-doc-comment`, `short-comment-lines` | the rules to apply, such as only `short-comment-lines` where detekt or a review checks the others |
 
 `check-comments` applies every rule of `rules`, so a table that lists one rule runs that rule alone. A problem of the
 table fails the check with `invalid-setting`, and without `languages`, the note has the kind `nothing-to-check`.
 
+Without paths, the check reads the files that Git tracks or would track. Outside a Git repository, it reads the files
+on disk, except those in `.git`, `build`, `.gradle`, and `node_modules`.
+
 `short-doc-comment` has no default limit, because the length of doc comments differs too much between repositories. A
-repository should set the limits from the distribution of its own doc comments. A table that lists
-`short-doc-comment` in `rules` without a limit fails the check.
+table that lists `short-doc-comment` in `rules` without a limit fails the check.
 
 ## Reference forms
 
@@ -74,20 +78,23 @@ explains how the check measures the lines, and `cli/src/test/resources/variants/
 
 `[comments]` turns on the comment rules `comment-is-a-reference`, `short-reference`, `short-doc-comment`,
 `contract-has-doc-comment`, and `short-comment-lines`. `comment-is-a-reference`, `short-reference`, and
-`short-doc-comment` require that each comment outside a doc comment points to an architecture decision record, a
-document, or an external constraint, and that doc comments are short. `contract-has-doc-comment` requires a doc comment
-above each contract of a library, in a language whose comment profile has a pattern for contracts (`contract-lead`).
-Only the shell profile has one. There, a library is a shell file outside the tests without a shebang, which runs only
-when a script sources it, such as `lib/common.sh` with `# shellcheck shell=bash`. Each function of a library outside the
-bodies of other functions is a contract, and the suppression comment
-`code-slop: allow contract-has-doc-comment <reason>` above a function exempts it.
+`short-doc-comment` require that each comment outside a doc comment points to an architecture decision record, to an
+external constraint, or, with `doc` in `references`, to a document, and that doc comments are short. A comment that
+states a reason without a reference is therefore a finding. In records of two repositories, the maintainer rejected the
+option to keep such comments. A reason then stands in a record or a document that a reviewer reads, and each new reason
+needs such a place. The check cannot tell a reason from a sentence that repeats the code, so a check that accepts
+reasons would accept both. `contract-has-doc-comment` requires a doc comment above each contract of a library, in a
+language whose comment profile has a pattern for contracts (`contract-lead`). Only the shell profile has one. There, a
+library is a shell file outside the tests without a shebang, which runs only when a script sources it, such as
+`lib/common.sh` with `# shellcheck shell=bash`. Each function of a library outside the bodies of other functions is a
+contract, and the suppression comment `code-slop: allow contract-has-doc-comment <reason>` above a function exempts it.
 
 The comment rules apply only to the languages in `languages`. In every check and in `scan-tests`, a file without an
 extension has the language of the interpreter that its shebang names, such as `shell` for `#!/usr/bin/env bash`. A
 license notice is no comment for the comment rules. A license notice is the first comment of a file when that comment
 has a copyright line, or any comment with an SPDX line or the text of a common license, such as "Permission is hereby
 granted" of the MIT license. A directive is no comment for the comment rules either, and a shebang is a directive only
-on the first line. A file that a generator writes needs an entry of `[comments] exclude` with its reason.
+on the first line. A file that a generator writes needs an entry of `[comments] exclude`.
 
 `plugins/code-slop/profiles/<language>/comments/profile.toml` holds the comment conventions of each language: the
 markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the

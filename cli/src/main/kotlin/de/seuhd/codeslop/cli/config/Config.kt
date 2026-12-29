@@ -109,8 +109,9 @@ class Config(
         val EMPTY = Config(emptyMap())
 
         /**
-         * The configuration of a commit whose file Git cannot read without a fetch, such as a blob that a partial clone
-         * lacks. Its values are empty, and the hooks count it as one that requires review records (ADR 009).
+         * The configuration of a damaged HEAD, or of a commit whose file Git cannot read without a fetch, such as a
+         * blob that a partial clone lacks. Its values are empty, and the hooks count it as one that requires review
+         * records (ADR 009).
          */
         val UNREADABLE = Config(emptyMap())
 
@@ -177,9 +178,9 @@ class Config(
         ): List<Config> = committedTexts(root, revision).orEmpty().map { [name, text] -> parse(root, name, text) }
 
         /**
-         * The name and the text of the first [count] of [FILE_NAMES] in [revision] of [root],
-         * with each Git call through [git]. A link has the text of its target in the commit, or none when it leads out.
-         * A revision for which `rev-parse` exits with 1 holds no file, and any other failure of [git] gives null.
+         * The name and the text of the first [count] of [FILE_NAMES] in [revision] of [root], with each Git call by
+         * [git]. A link has the text of its target there, or none when it leads out. An unknown revision and a HEAD
+         * without a commit hold no file. A damaged HEAD and any other failure of [git] give null.
          */
         fun committedTexts(
             root: Path,
@@ -200,10 +201,10 @@ class Config(
                 if (commit == null || entries == null) {
                     null
                 } else {
-                    FILE_NAMES.filter { it in entries }.take(count).map { blob(commit, it, entries.getValue(it), text) }
+                    FILE_NAMES.filter { it in entries }.take(count).map { blob(commit, it, entries.getValue(it), git) }
                 }
             return when {
-                verified?.code == NO_COMMIT -> emptyList()
+                verified?.code == NO_COMMIT && (revision != "HEAD" || Git.unborn(root)) -> emptyList()
                 files == null || null in files -> null
                 else -> files.filterNotNull()
             }
@@ -249,19 +250,21 @@ class Config(
             commit: String,
             name: String,
             entry: String,
-            git: (List<String>) -> String?
+            git: (List<String>) -> Git.Output?
         ): Pair<String, String?>? {
+            val output = { args: List<String> -> git(args)?.takeIf { it.code == 0 } }
+            val content = { id: String -> output(listOf("cat-file", "-p", id))?.content }
             val [mode, _, objectName] = entry.split(' ')
-            val text = git(listOf("cat-file", "-p", objectName))
+            val text = content(objectName)
             val target =
                 text?.takeIf { mode == LINK }?.let { linked(name, it) }?.let {
-                    git(listOf("rev-parse", "-q", "--verify", "$commit:$it"))
+                    output(listOf("rev-parse", "-q", "--verify", "$commit:$it"))?.text
                 }
             return when {
                 text == null -> null
                 mode != LINK -> name to text
                 target == null -> name to null
-                else -> git(listOf("cat-file", "-p", target))?.let { name to it }
+                else -> content(target)?.let { name to it }
             }
         }
 

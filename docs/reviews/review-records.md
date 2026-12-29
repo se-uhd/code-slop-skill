@@ -3,7 +3,8 @@
 `review-diff` and `review-rework` end with `code-slop write-review-record`, which records the review of a change for
 the push check ([ADR 009](../adr/009-adversarial-review-before-a-push.md)).
 [ADR 027](../adr/027-a-record-of-the-pushed-tip.md) states what a record holds and which record lets a push pass. The
-code is in `cli/.../review/`. [push-check.md](push-check.md) describes how `check-push` reads the records, and
+code is in `cli/.../review/`. [review-reports.md](review-reports.md) describes how `write-review-record` reads the
+report of a review, [push-check.md](push-check.md) how `check-push` reads the records, and
 [review-skills.md](review-skills.md) the subagents of a review.
 
 ## Record
@@ -18,7 +19,7 @@ full review may have, and a short review cannot have. The other rows of the two 
 
 | Command | Kinds of the rows |
 |---|---|
-| `write-review-record` | `review-records-not-required`, and for a refusal `unknown-review-type`, `follow-up-without-previous-record`, `short-review-with-previous-record`, `unreadable-report`, `unknown-commit`, `unusable-previous-record`, `report-without-issues`, `incomplete-issue`, `unknown-severity`, `unknown-status`, `duplicate-issue-id`, `unrecognized-issue-heading`, `field-outside-issue`, `duplicate-issue-field`, `unclosed-fence`, `short-review-over-line-limit`, `follow-up-over-line-limit`, `previous-record-of-another-tree`, and `issue-without-status` |
+| `write-review-record` | `review-records-not-required`, and for a refusal `unknown-review-type`, `follow-up-without-previous-record`, `short-review-with-previous-record`, `unreadable-report`, `unknown-commit`, `unusable-previous-record`, `report-without-issues`, `incomplete-issue`, `unknown-severity`, `unknown-status`, `duplicate-issue-id`, `unrecognized-issue-heading`, `field-outside-issue`, `duplicate-issue-field`, `unclosed-fence`, `incomplete-report`, `report-of-another-target`, `missing-rule-category`, `short-review-over-line-limit`, `follow-up-over-line-limit`, `previous-record-of-another-tree`, and `issue-without-status` |
 | `show-review-plan` | `unknown-commit` and `unusable-previous-record`; the lines of the plan keep their labels, such as `type:` |
 
 When Git cannot add a file of the working tree, both commands exit with 2 and an `internal-error` row.
@@ -26,12 +27,14 @@ When Git cannot add a file of the working tree, both commands exit with 2 and an
 ### Plan of a review
 
 `show-review-plan --base <commit> --head <commit or worktree> [--previous <record>]` prints the plan of a review before
-its subagents start. The line `target:` gives the target of the review: the head commit, or for the working tree the
-tree of its tracked and staged files and of its untracked files, except secret files and repositories. The line `lines:`
-gives the changed lines without the exempt changes and with the untracked files, the line `type:` the review type that
-these lines call for, and the line `categories:` the rule categories of the reviewers that the changed files need. With
-`--previous`, the plan counts the changed lines of a follow-up, and the review type below the limit is `follow-up`. The
-plan counts the lines and reads `[review]` from the configuration of HEAD, as `write-review-record` does.
+its subagents start. The line `target:` gives the tree of the base and, after `..`, the target of the review: the head
+commit, or for the working tree the tree of its tracked and staged files and of its untracked files, except secret files
+and repositories. The line `lines:` gives the changed lines without the exempt changes and with the untracked files, the
+line `type:` the review type that these lines call for, and the line `categories:` the rule categories of the reviewers
+that the changed files need. With `--previous`, the plan counts the changed lines of a follow-up, and the review type
+below the limit is `follow-up`. The plan counts the lines and reads `[review]` from the configuration of HEAD, as
+`write-review-record` does, which compares the target and the rule categories with those of the report
+([review-reports.md](review-reports.md#scope-of-a-report)).
 
 ### Record store and lock
 
@@ -68,53 +71,6 @@ of the record points to the head commit, or to the commit of the reviewed workin
 A record whose file or report changed after `write-review-record` wrote it counts as missing: `check-push` ignores it
 with a note, and `--previous` cannot name it. A record of an earlier release holds other members, so its hash does not
 match either ([ADR 025](../adr/025-no-code-for-an-earlier-release.md)).
-
-### Findings of a report
-
-`ReportIssues` reads the findings of a report: each heading `### I<n>. <title>` in section 3, with the lines `Severity:`
-(critical, major, or minor), `Files:` with the file and its lines, and `Status:` (open, closed, closed in part, or
-accepted). `ReportIssues` takes the headings, the lists, the quotes, and the code blocks of the report from the
-CommonMark parser commonmark-java ([ADR 030](../adr/030-a-commonmark-parser-for-review-reports.md)), with the source
-lines of each block. Section 3 starts at the first heading `## 3.` and ends only at the next heading `## 4.`, such as
-`## 4. Deterministic checks`. The body of a finding ends at the next heading of section 3. `ReportIssues` does not read
-the other lines of a finding, such as `Categories:`, and the other sections of the report hold no findings.
-
-A field line may stand in a paragraph, in a list item at any depth, or in a quote, and may continue on an indented line
-without a field name. Its field name may be in any markup, such as `**Status** :`, `` `Status:` ``, or `<b>Status</b>:`,
-and its value in `*` or `_`. An image or a code span with the value starts no field line. A comment, a tag, or a code
-span from an earlier line hides no field line. A line `Files:` without a value takes its places from the list
-items below it. A code block holds no heading and no field line, so a quoted line `## Summary` does not change a
-finding. A fenced block ends only where CommonMark ends it: at a closing fence with at most 3 spaces of indentation, or
-at the end of its list item or quote. A context line of a quoted diff starts with one space, so a fence on it with no
-info string and fewer than 3 spaces of indentation in its file closes a fence of the same character around the diff,
-unless that fence is longer. In the line `Files:`, a word in a code span is a path, such as `Makefile:12`, and a word
-outside a code span is a path only when it has a line number, a dot, or a slash.
-
-`ReportIssues` refuses a report without a section 3 (`report-without-issues`), and a finding that lacks a field line or
-names no file (`incomplete-issue`), that has an unknown value, or whose ID appears twice. It also refuses each line that
-it cannot read as a part of exactly one finding or as text outside the findings, because a record that leaves out an
-open finding of the report would let `check-push` pass the push (ADR 027). Each refusal names its line of the report.
-These lines are:
-
-- each heading of section 3 that is not a heading `### I<n>. <title>` outside a list and a quote, such as
-  `## 5. Outside the diff`, `### F1.`, `### I1:`, `#### I1.`, `### Major`, or `> ### I2.`, each heading line in an
-  HTML block of section 3, and a second heading `## 4.` (`unrecognized-issue-heading`);
-- a line `Severity:`, `Files:`, or `Status:` of section 3 outside the body of a finding, such as below a heading that
-  is not a finding heading, or one of these names before a colon anywhere in a line of an HTML block, such as a
-  comment (`field-outside-issue`);
-- a second line `Severity:`, `Files:`, or `Status:` in the body of one finding, nested or not, such as the lines of a
-  finding below a bold line `**I2. Title**` in place of its heading (`duplicate-issue-field`);
-- a code fence that no line closes, even where CommonMark ends the block at the end of the document or of its list
-  item, because the lines after it would hold no finding (`unclosed-fence`). A report whose open fence hides the heading
-  `## 3.` gets this refusal beside `report-without-issues`, and a report whose HTML comment hides it gets a refusal
-  of each heading line and field line in the comment.
-
-A list item or a table row with the ID of a finding but without its heading and field lines, such as
-`- I2: the guard passes (open)`, gives no finding and no refusal.
-
-A record reads its places back as it stores them, not with this parser, so that its hash still matches.
-`cli/src/test/resources/variants/review/` holds one report of each review type, and its folder `cases/` the reports of
-the reviews of 2026-12-23.
 
 ## Findings and the rework
 

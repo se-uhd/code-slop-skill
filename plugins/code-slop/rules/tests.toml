@@ -91,7 +91,8 @@ that the constant is the single source, such as a test that a published definiti
 """
 judgment = """
 Whether the function that computes an expected value is the system under test, and whether a file that the test \
-writes is its own expected output, which the detectors report as warnings. Whether a harness runs a copy of a \
+writes is its own expected output, which the detectors report as warnings. Whether a test passes with a wrong value of \
+a limit constant that it reads, where a detector reports the read as a warning. Whether a harness runs a copy of a \
 production sequence, and whether the logic of a test computes its expected value.\
 """
 references = ["xunit-conditional-test-logic", "swe-google-unit-testing", "testsmells"]
@@ -269,7 +270,7 @@ id = "overcoupled-test"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
 detection = "heuristic"
 baseline = true
-principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome, and a count of one is the plain verification. Neither is a finding.'''
+principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome. A check for exactly one call can show that a repeated or concurrent action, such as a second click, causes no second call, or it only verifies that the call happened. The check itself does not show which of the two it is, so no check of these kinds is a finding.'''
 rationale = '''A refactoring that keeps the behavior, such as batching the calls, fails the test. Whether the outcome is observable needs judgment. A repository therefore keeps the findings in its baseline or only reports them, and a suppression comment marks an interaction that is itself the requirement.'''
 fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that an architecture decision record requires, and give that reason in the suppression comment.'''
 references = ["xunit-fragile-test", "fowler-mocks", "swe-google-test-doubles"]

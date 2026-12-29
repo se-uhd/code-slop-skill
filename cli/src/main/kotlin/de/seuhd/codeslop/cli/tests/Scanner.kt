@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.shell.ShellTree
 import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
@@ -35,12 +36,15 @@ class Scanner(
 ) {
     private val vendored by lazy { VendoredCopy.of(root, config, BuildVersion.CURRENT) }
     private val testFiles = TestFiles(root, config, languages)
-    private val noTests by lazy {
+
+    /** The note of a scan that does not find a test file, with the languages in which it reads tests. */
+    val noTestFile: String by lazy {
         val names = languages.filter { it.testPatterns.isNotEmpty() }.map { it.names.first() }
         val read =
             if (names.size > 1) names.dropLast(1).joinToString() + ", and " + names.last() else names.singleOrNull()
-        "The scan checked no test, because it did not find a test file." +
-            read?.let { " It reads tests in $it. Add other files in such a language with `[tests] include`." }.orEmpty()
+        val advice =
+            read?.let { " It reads tests in $it. Add other files in such a language with `[tests] include`." }
+        row(NO_TEST_FILE, "The scan checked no test, because it did not find a test file.${advice.orEmpty()}")
     }
     private val suppressionComment = SuppressionComment.from(config, catalog.ids)
     private val testRules =
@@ -70,10 +74,14 @@ class Scanner(
         return if (vanished) baseline.renamed(Renames.ofBaseline(root, baselinePath)) else baseline
     }
 
-    /** Scans [paths], or all test files when [paths] is null, against [given] or the baseline file. */
+    /**
+     * Scans [paths], or all test files when [paths] is null, against [given] or the baseline file. The notes show a
+     * suppression comment only for the errors in the files that [advised] accepts.
+     */
     fun scan(
         paths: List<String>?,
-        given: Baseline? = null
+        given: Baseline? = null,
+        advised: (String) -> Boolean = { true }
     ): ScanResult {
         val issues = mutableListOf<ScanIssue>()
         val failures = mutableListOf<String>()
@@ -92,13 +100,8 @@ class Scanner(
         for (file in stubs) issues += scanFile(file, support = true)
         val loaded = support.loaded(paths, scanned)
         for (file in loaded) issues += scanFile(file.file, loaders = file.loaders)
-        val unread =
-            listOf(scanned, stubs, loaded.map { it.file })
-                .flatten()
-                .filter { it.language.id == SHELL }
-                .mapNotNull { file ->
-                    file.shellTree.failure?.let { row(UNREAD_SHELL_FILE, "$UNREAD_NOTE $it", file.path) }
-                }
+        val unparsed = UnreadShellFiles.unparsed(trees(listOf(scanned, stubs, loaded.map { it.file }).flatten()))
+        val unread = UnreadShellFiles.failed(trees(context.sources.all + stubs))
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures +=
                 row(INVALID_SETTING, "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\".")
@@ -107,11 +110,16 @@ class Scanner(
         val [reported, errors] = all.partition { reportsOnly(it.rule) }
         val groups = errors.groupBy { Baseline.Key(it.rule, it.path) }
         val [over, within] = groups.entries.partition { it.value.size > baseline.allowed(it.key) }
-        val stale = if (paths == null) stale(baseline, groups) else emptyList()
+        val stale = if (paths == null) stale(baseline, groups, unread.isEmpty()) else emptyList()
         val order = compareBy<ScanIssue>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
-        val decisions = Decisions(config, testRules, context.data.unmatched())
         val full = paths == null
+        val unmatched = if (full) testFiles.unmatched(context.repositoryFiles) else emptyList()
+        val decisions = Decisions(config, testRules, context.data.unmatched(), unmatched)
+        val remarks =
+            detectors.flatMap { detector ->
+                detector.notes(scanned.asSequence().filter { enabled(detector.rule, it.path) }, context)
+            }
         return ScanResult(
             failing,
             within.flatMap { it.value }.sortedWith(order),
@@ -120,23 +128,32 @@ class Scanner(
             failures,
             reported.sortedWith(order),
             buildList {
-                addAll(SuppressionExample(config).lines(root, failing))
+                addAll(SuppressionExample(config).lines(root, failing.filter { advised(it.path) }))
                 addAll(listOfNotNull(row(OUTSIDE_GIT, DISK_NOTE).takeIf { full && context.fromDisk }))
-                addAll(listOfNotNull(row(NO_TEST_FILE, noTests).takeIf { full && listed.isEmpty() }))
-                addAll(links.map { row(SYMBOLIC_LINK, "has a symbolic link on its path, which the scan skips.", it) })
-                addAll(unread.distinct())
+                addAll(listOfNotNull(noTestFile.takeIf { full && listed.isEmpty() }))
+                addAll((links + support.links(scanned)).map { row(SYMBOLIC_LINK, LINK_NOTE, it) })
+                addAll(unparsed)
+                addAll(remarks.takeIf { full }.orEmpty())
                 addAll(decisions.notes.takeIf { full }.orEmpty())
             },
-            decisions.issues
+            decisions.issues,
+            unread,
+            listOf(listed, stubs, loaded).sumOf { it.size }
         )
     }
 
+    private fun trees(files: List<SourceFile>): Map<String, ShellTree> =
+        files.filter { it.language.id == SHELL }.associate { it.path to it.shellTree }
+
+    // ADR-029 without [complete], the scan lacks the syntax tree of a shell file and can miss errors in shell files
     private fun stale(
         baseline: Baseline,
-        groups: Map<Baseline.Key, List<ScanIssue>>
+        groups: Map<Baseline.Key, List<ScanIssue>>,
+        complete: Boolean
     ): List<Issue> =
         baseline.counts
             .filter { [key, allowed] -> !reportsOnly(key.rule) && (groups[key]?.size ?: 0) < allowed }
+            .filterKeys { complete || Languages.of(root, it.path)?.id != SHELL }
             .map { [key, allowed] ->
                 val found = groups[key]?.size ?: 0
                 val message =
@@ -172,11 +189,12 @@ class Scanner(
 
     /**
      * The error counts per rule and file for [paths], or for the whole repository, without the baseline, and the
-     * failures of the scan, such as a test file that it cannot read.
+     * failures of the scan, such as a test file that it cannot read or a missing shfmt.
      */
     fun counts(paths: List<String>? = null): Counts {
         val result = scan(paths, Baseline(emptyMap()))
-        return Counts(result.errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount(), result.failures)
+        val errors = result.errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
+        return Counts(errors, result.failures + result.unread)
     }
 
     /** The [errors] of a scan per rule and file, and its [failures], after which the counts are incomplete. */
@@ -254,11 +272,7 @@ class Scanner(
         private const val NO_TEST_FILE = "no-test-file"
         private const val SYMBOLIC_LINK = "skipped-symbolic-link"
         private const val INVALID_ROOT = "invalid-root"
-        private const val UNREAD_SHELL_FILE = "unread-shell-file"
         private const val SHELL = "shell"
-        private const val UNREAD_NOTE =
-            "has no syntax tree from shfmt, so the shell and Bats detectors read nothing in it " +
-                "(docs/consumers/install.md, \"Pin shfmt\"):"
         private const val UNSAFE_PATH = "unsafe-path"
 
         private const val TESTS_CATALOG = "tests"
@@ -271,6 +285,7 @@ class Scanner(
         const val BASELINE = "baseline"
         const val REPORT = "report"
 
+        private const val LINK_NOTE = "has a symbolic link on its path, which the scan skips."
         private const val DISK_NOTE =
             "The scan read the files on disk, because the root is outside a Git working tree, or Git is missing."
     }

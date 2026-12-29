@@ -5,9 +5,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
-/** The files in the tree of a revision, which `workaround` reads as the base of a change. */
+/**
+ * The files in the tree of a revision, which `workaround` reads as the base of a change and `install-vendored-copy`
+ * compares with the working tree.
+ */
 class GitTreeTest {
     @TempDir
     lateinit var work: Path
@@ -54,6 +58,20 @@ class GitTreeTest {
         assertThat(tree.bytes("sub", strict = true)).isNull()
         assertThat(tree.bytes("link", strict = true)).isNull()
         assertThat(tree.bytes("x")).isEqualTo("target".toByteArray())
+    }
+
+    @Test
+    fun `holds the files whose content did not change, and none when Git cannot hash one of them`() {
+        val repository = Repository(work.resolve("repo"))
+        listOf("a.txt", "b.txt", "c.txt").forEach { repository.write(it, "$it\n") }
+        repository.commit()
+        repository.write("c.txt", "changed\n")
+        repository.write("d.txt", "a.txt\n")
+        val tree = GitTree(repository.root, "HEAD")
+
+        assertThat(tree.held(listOf("a.txt", "b.txt", "c.txt", "d.txt"))).containsExactlyInAnyOrder("a.txt", "b.txt")
+        Files.delete(repository.root.resolve("b.txt"))
+        assertThat(tree.held(listOf("a.txt", "b.txt"))).isEmpty()
     }
 
     private companion object {

@@ -4,8 +4,8 @@
 [ADR 012](../adr/012-mutants-on-the-changed-lines.md) requires a change to reach them over the mutants on its changed
 lines before its pull request. `scripts/check-mutation-score.sh` runs that check on the machine of the author, and
 [ADR 024](../adr/024-reuse-of-results-in-check-mutation-score.md) gives the reasons for its threads, its results of the
-run before, and its rerun of the timed-out mutants. The weekly run over every class is in
-[checkout.md](checkout.md#weekly-pit-run).
+run before, and its rerun of the mutants that timed out or whose minion ended with an error. The weekly run over every
+class is in [checkout.md](checkout.md#weekly-pit-run).
 
 ## Mutants on the changed lines
 
@@ -23,15 +23,15 @@ run before, and its rerun of the timed-out mutants. The weekly run over every cl
    two processors, a daemon registry of its own below `build/pitest-lines/`, the history file
    `build/pitest-lines/history/<subproject>.history`, and the thresholds 90 for the mutation score and the test
    strength. Each PIT task checks the thresholds over the mutants of its subproject.
-4. When mutants time out, it runs the PIT task again with `--rerun` over the classes of these mutants, with a file of
-   their lines in `build/pitest-lines/<subproject>.timeouts`, without the history, and with the thresholds 0, because
-   step 5 checks the thresholds over the whole report. Each of these mutants takes the status of the rerun in the
-   report, so that a timeout counts as killed only when it repeats, and a mutant that survives the rerun counts as
-   surviving. The HTML report stays that of the first run.
+4. When mutants time out or end their minion with an error (`RUN_ERROR`), it runs the PIT task again with `--rerun` over
+   the classes of these mutants, with a file of their lines in `build/pitest-lines/<subproject>.rerun`, without the
+   history, and with the thresholds 0, because step 5 checks the thresholds over the whole report. Each of these mutants
+   takes the status of the rerun in the report, so that it counts as killed only when PIT detects it again, and a mutant
+   that survives the rerun counts as surviving. The HTML report stays that of the first run.
 5. It prints a table per class from the report of each subproject: the mutants on the changed lines, the killed, the
    surviving, and the uncovered mutants, the mutation score, and the test strength. It checks the thresholds over the
    statuses of the table, and it exits 1 when a PIT task fails or writes no report, when the rerun writes no report or
-   lacks one of the timed-out mutants, or when the table stays below a threshold. After a failed rerun, the report
+   lacks one of the mutants of step 4, or when the table stays below a threshold. After a failed rerun, the report
    keeps the statuses of the first run.
 
 `-PpitestLines=<file>` adds the feature `+CHANGEDLINES(file[<path>])` of the subproject `pitest-changed-lines-plugin`
@@ -41,9 +41,9 @@ input that it cannot map: a line of the file that does not name a file and its r
 test was compiled, and a mutant of a class without a source file. Such an input fails the run instead of leaving it
 without mutants, which would pass.
 
-In the table, killed counts what PIT detects: a killed mutant, a mutant that timed out in the run and in the rerun, and
-a mutant whose minion ended with an error. A change may stay below 90% only when the surviving mutants that keep it
-there are equivalent and sit in inlined Kotlin library code or in class initialization, after the code that they show
+In the table, killed counts what PIT detects: a killed mutant, and a mutant that timed out or whose minion ended with an
+error and that the rerun detected again. A change may stay below 90% only when the surviving mutants that keep it there
+are equivalent and sit in inlined Kotlin library code or in class initialization, after the code that they show
 to be redundant is removed, and the pull request lists them with their reasons (AGENTS.md). Kotlin gives the code that
 it inlines from another file line numbers after the end of the file, so the mutants of such code are never on a changed
 line.
@@ -80,17 +80,17 @@ same inputs as an earlier run takes the report and the history file of that run 
 
 The consequences of ADR 012 and ADR 024 list the gaps of the check, such as a change that lowers the score of an
 unchanged line by deleting a test or by changing the code that a test reaches through another class, a class that
-Kotlin generates for a lambda inlined from a file of another package, a lost minion, and a test that reads a file
-outside the fingerprint, such as a Kotlin source of its own subproject. The weekly run shows a class that falls below a
-threshold through one of them. No CI job checks that the author ran the script, so the review of a pull request must
+Kotlin generates for a lambda inlined from a file of another package, and a test that reads a file outside the
+fingerprint, such as a Kotlin source of its own subproject. The weekly run shows a class that falls below a threshold
+through one of them. No CI job checks that the author ran the script, so the review of a pull request must
 look for its table.
 
 ## Costs
 
 * The script runs the coverage stage of PIT with all tests of each subproject with a changed file, as a full run does,
   so a change of one line of `cli` still runs all tests of `cli` once.
-* Each timed-out mutant runs its tests until the timeout twice, in the run and in the rerun. A run over the same lines
-  in a worktree without the history of the run takes the whole time again, which is the reason for the rule of one run
-  on each branch in AGENTS.md. ADR 012 records the time of such a run.
+* Each mutant that times out in the run and in the rerun runs its tests until the timeout twice. A run over the same
+  lines in a worktree without the history of the run takes the whole time again, which is the reason for the rule of one
+  run on each branch in AGENTS.md. ADR 012 records the time of such a run.
 * A mutant that makes a fast test loop forever takes about 4 seconds before it counts as timed out, the constant part
   of the timeout of PIT ([checkout.md](checkout.md#timeouts-on-a-busy-machine)).

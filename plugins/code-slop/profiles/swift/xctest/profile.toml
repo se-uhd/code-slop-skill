@@ -78,7 +78,7 @@ reason = "@testable import widens the access of a module by design. A reviewer j
 [[not-applicable]]
 id = "testing-implementation-details"
 variation = "The test searches the source text where it could test the behavior"
-reason = "Tests rarely read the source text, and a reviewer judges a test that does."
+reason = "A reviewer judges a test that reads the source text."
 
 [[not-applicable]]
 id = "neverfail-test"
@@ -107,4 +107,3 @@ reason = "No detector reads the logic of an XCTest test, and a reviewer judges a
 [diff]
 assertions = ['\bXCTAssert\w*\s*\(', '\bXCTFail\s*\(', '\bXCTUnwrap\s*\(']
 skips = ['\bXCTSkip\w*\s*\(']
-build-files = ["codecov.yml", "codecov.yaml"]

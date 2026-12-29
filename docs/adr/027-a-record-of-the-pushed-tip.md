@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -20,8 +20,8 @@ Accepted
 [ADR 009](009-adversarial-review-before-a-push.md) requires a review record for each push to a repository that sets
 `[review] required = true`. `check-push` decides by the records, so a record must name the reviewed change and the
 status of each finding of the review. A rework that fixes the open findings changes the tree, so the record of the
-rework must carry these findings with their new status. A rework often holds other work as well, while a follow-up has
-one verifier for the whole rework.
+rework must carry these findings with their new status. A rework often holds other work as well, but a follow-up has one
+verifier.
 
 ## Considered Options
 
@@ -39,29 +39,44 @@ For a rework of `[review] short-lines` changed lines or more:
 * A follow-up without a limit on its size.
 * A full review with `--previous`, which carries the findings of the previous record.
 
+For the report that `write-review-record` accepts:
+
+* Any report with readable findings.
+* A report of a complete review of the base and the target of its plan, with each reviewer that the changed files need.
+
 ## Decision(s)
 
-The second option for the record, and a full review with `--previous` for a large rework.
+The second option for the record and for the report, and a full review with `--previous` for a large rework.
+
+`write-review-record` computes the plan again and refuses a report whose section 1 lacks the status `complete`, the
+base and the target of the plan, or a rule category that the changed files need. Without the base, the report of a
+review of the last commit would give a record of the whole push. On 2026-12-27, a report with the status `running`
+and no reviewer gave a record that let a push pass, and so did a review of a working tree that changed after its plan.
+The refusals only catch mistakes, since an agent can still write a false report. A fix during a review changes the
+target, so the review needs a new plan. The target is no option, because the command reads the report anyway and the
+hash of the record covers it.
 
 A record holds the base and the head of the reviewed change, each as a commit and its tree, the hash of the report, and
 the status of each finding: open, closed in part, closed, or accepted. For a review of the working tree, the head is the
 tree of the tracked and staged files, and the record also lists the untracked files of that working tree, each with the
 hash of its content. A short review and a follow-up must have fewer than `[review] short-lines` changed lines, 100 by
-default, without exempt changes, and `write-review-record` refuses a larger one. The guide "Small CLs" of the
-engineering practices of Google (<https://google.github.io/eng-practices/review/developer/small-cls.html>) states:
-"100 lines is usually a reasonable size for a CL".
+default, without exempt changes, and `write-review-record` refuses a larger one. On 2026-12-17, one reviewer read the
+changes of five full reviews with 43 to 105 changed lines again. It found 13 of the 25 confirmed findings, among them 3
+of the 4 critical and major ones. It used a fifth of their tokens. No measurement covers one reviewer on a larger
+change, so the maintainer chose the limit of 100 lines on 2026-12-19.
 
 `--previous <record>` names the record that a review continues. A follow-up must name one, a full review may, and a
-short review must not. A review with `--previous` must start at the head of that record, and its own record starts at
-the base of that record, so that it spans the whole change. It carries each finding of the previous record with the
-status from its report, which must give a status to each of them, and the new findings of the report take the IDs after
-the highest ID of that record. A follow-up counts its changed lines from the head of the previous record with its
-untracked files, so it counts only the rework. A full review with `--previous` starts one verifier besides its
-reviewers, with the brief of a follow-up without the review of the changed lines, because the reviewers check these
-lines. A follow-up without a limit would give a change of any size in any file to one subagent.
+short review must not, because none of its subagents gives a status to the findings of that record. A review with
+`--previous` must start at the head of that record, and its own record starts at the base of that record, so that it
+spans the whole change. It carries each finding of the previous record with the status from its report, which must give
+a status to each of them. A full review with `--previous` therefore starts one verifier besides its reviewers. A
+follow-up counts its changed lines from the head of the previous record with its untracked files, so it counts only the
+rework. In a follow-up as in a short review, one subagent reads all changed lines for new defects in every rule
+category, so both have the same limit. A limit on the files instead would force a full review for one new file in a
+small rework.
 
 `check-push` decides each ref of a push, and the head of a range `<base>..<head>`, by the tree of its tip. A pushed
-commit is a commit that the ref, the default branch, and every remote of `[review] remotes` lack. An allowed tree is the
+commit is one that the ref, the default branch, and every remote of `[review] remotes` lack. An allowed tree is the
 tree of the commit of the ref on the remote, the tree of a commit that the remote holds and that a pushed commit has as
 its parent, or the empty tree when a pushed commit has no parent. A record ends at the tip when its head tree is the
 tree of the tip. The record of a working tree also ends there when the tip adds some of these untracked files with the
@@ -88,14 +103,7 @@ record that may start anywhere lets a push of many commits pass after a review o
   tree.
 * Two records combine only through `--previous`. A reviewed change with an exempt change before or after it needs one
   review of both, in which the exempt change adds no changed lines.
-* A new finding starts as open. Only the verifier of a follow-up or of a full review with `--previous` gives a finding
-  the status `accepted`, when it confirms the reason for the risk acceptance.
+* A new finding starts as open, and only a verifier gives a finding the status `accepted`.
 * Several records may name the same record with `--previous`, and each of them carries the findings for itself.
-* `show-review-plan --previous <record>` counts the changed lines as `write-review-record` does, and its line `type:`
-  names a follow-up where it would name a short review. `review-rework` stops at a plan of `[review] short-lines`
-  changed lines or more, and `review-diff --previous <record>` then runs the full review.
-* Each record lies in `<git-common-dir>/code-slop/reviews/<id>/` with a copy of the report, and the ref
-  `refs/code-slop/reviews/<id>` keeps its head. `check-push` ignores a record whose content or report no longer matches
-  its hash, such as a record of an earlier release, with a note ([ADR 025](025-no-code-for-an-earlier-release.md)).
-* `check-push` reads the trees and the parents of all pushed commits with one Git process, so the number of its Git
-  processes does not grow with the number of commits or records.
+* `check-push` ignores a record whose content or report no longer matches its hash, such as a record of an earlier
+  release, with a note ([ADR 025](025-no-code-for-an-earlier-release.md)).

@@ -7,6 +7,9 @@ package de.seuhd.codeslop.cli.config
  * names by its successor.
  */
 object ConfigKeys {
+    /** The key of the custom build tags whose Go test files may sleep and only log (ADR 005). */
+    const val BUILD_TAGS = "tests.go.exempt-build-tags"
+
     private val RULE = arrayOf("enabled", "reason", "exclude", "min-words", "prefixes")
 
     private val RULES =
@@ -28,7 +31,8 @@ object ConfigKeys {
                     "baseline" to null,
                     "heuristics" to null,
                     "queries" to TableKeys.of("calls", "present", "reason"),
-                    "bats" to TableKeys.of("bash" to null, "bash-files" to null)
+                    "bats" to TableKeys.of("bash" to null, "bash-files" to null),
+                    "go" to TableKeys.of("exempt-build-tags", "reason")
                 ),
             "rules" to RULES,
             "suppressions" to TableKeys.of("after"),

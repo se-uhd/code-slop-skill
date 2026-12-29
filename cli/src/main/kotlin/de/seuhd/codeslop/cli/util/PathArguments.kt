@@ -2,8 +2,6 @@ package de.seuhd.codeslop.cli.util
 
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.invariantSeparatorsPathString
-import kotlin.streams.asSequence
 
 /**
  * Expands the path arguments of a command into files. A file stays as it is. A folder becomes the files below it that
@@ -30,9 +28,7 @@ object PathArguments {
     ): List<String> {
         val listed =
             Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", path)
-                ?: Files.walk(folder).use { files ->
-                    files.asSequence().map { root.relativize(it).invariantSeparatorsPathString }.toList()
-                }
+                ?: DiskFiles.below(root, folder)
         return listed.filter { Files.isRegularFile(root.resolve(it)) }.sorted()
     }
 }

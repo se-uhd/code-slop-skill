@@ -41,7 +41,7 @@ class RenamesTest {
                 Renames.baselineAt(repository.root, "HEAD", it)
             }
 
-        assertThat(found).containsExactly(null, "rule,path,count", null)
+        assertThat(found).containsExactly(null, "rule,path,count\n", null)
     }
 
     @Test

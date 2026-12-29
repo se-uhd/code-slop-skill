@@ -13,9 +13,8 @@ import java.nio.file.Path
 /**
  * `scripts/check-mutation-score.sh` in `/bin/bash` over a repository whose subproject `p` changed line 3 of `a/A.kt`,
  * with stubs of `gradle`, `javap`, and `java` on the `PATH`. The `gradle` stub records each call and writes the report
- * of the first run of PIT, or with `--rerun` the report of the rerun of the timed-out mutants, and an HTML report with
- * each.
- * A rerun without a report writes none, and the rerun exits with the code that a test gives it.
+ * of the first run of PIT, or with `--rerun` the report of the rerun, and an HTML report with each. A rerun without a
+ * report writes none, and the rerun exits with the code that a test gives it.
  */
 class CheckMutationScoreScriptTest {
     @TempDir
@@ -129,10 +128,10 @@ class CheckMutationScoreScriptTest {
         val rerun = pitestRuns().last().split(' ')
 
         assertThat(pitestRuns()).hasSize(2)
-        assertThat(rerun).contains("--rerun", "-PpitestLines=build/pitest-lines/p.timeouts", "-PpitestTargets=a.AKt")
+        assertThat(rerun).contains("--rerun", "-PpitestLines=build/pitest-lines/p.rerun", "-PpitestTargets=a.AKt")
         assertThat(rerun).contains("-PmutationThreshold=0", "-PtestStrengthThreshold=0")
         assertThat(rerun).noneMatch { it.startsWith("-PpitestHistory") }
-        assertThat(Files.readAllLines(checkout.root.resolve("build/pitest-lines/p.timeouts")))
+        assertThat(Files.readAllLines(checkout.root.resolve("build/pitest-lines/p.rerun")))
             .containsExactly("a/A.kt 3")
     }
 
@@ -158,6 +157,31 @@ class CheckMutationScoreScriptTest {
     @Test
     fun `counts a timeout that repeats in the rerun as killed`() {
         val run = run(report(mutation("TIMED_OUT", 1), mutation("KILLED", 2)), report(mutation("TIMED_OUT", 1)))
+
+        assertThat(run.exit).describedAs(run.output).isZero()
+        assertThat(pitestRuns()).hasSize(2)
+        assertThat(allClasses(run.output)).containsExactly(2, 2, 0, 0)
+    }
+
+    @Test
+    fun `takes the status of the rerun for a mutant whose minion ended with an error, as for a timed-out one`() {
+        val lost = mutation("RUN_ERROR", 1, type = "a.Lost", line = 9)
+        val first = report(lost, mutation("RUN_ERROR", 2), mutation("TIMED_OUT", 3), mutation("KILLED", 4))
+        val survived = mutation("SURVIVED", 1, type = "a.Lost", line = 9)
+
+        val run = run(first, report(survived, mutation("RUN_ERROR", 2), mutation("KILLED", 3)))
+
+        assertThat(run.exit).describedAs(run.output).isEqualTo(1)
+        assertThat(allClasses(run.output)).containsExactly(4, 3, 1, 0)
+        assertThat(pitestRuns()).hasSize(2)
+        assertThat(pitestRuns().last().split(' ')).contains("-PpitestTargets=a.AKt,a.Lost")
+        assertThat(Files.readAllLines(checkout.root.resolve("build/pitest-lines/p.rerun")))
+            .containsExactly("a/A.kt 3", "a/A.kt 9")
+    }
+
+    @Test
+    fun `runs PIT again for a lost minion alone, and counts one that repeats as killed`() {
+        val run = run(report(mutation("RUN_ERROR", 1), mutation("KILLED", 2)), report(mutation("RUN_ERROR", 1)))
 
         assertThat(run.exit).describedAs(run.output).isZero()
         assertThat(pitestRuns()).hasSize(2)

@@ -1,6 +1,18 @@
 {
   "description": "Each hook reads the event with jq and calls a command of code-slop from the jar of this checkout.",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the changed files were not recorded. Install jq.' >&2; exit 0; }; jq -r 'select(.source == \"startup\" or .source == \"clear\") | .session_id, (.cwd // \".\")' | { read -r s || exit 0; IFS= read -r d; cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" record-changed-files --root \"$r\" --session \"$s\" || exit 0; }",
+            "timeout": 600,
+            "statusMessage": "Recording the changed files"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -43,7 +55,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v jq >/dev/null || { echo 'code-slop: no jq was found, so the check did not run. Install jq.' >&2; exit 0; }; jq -r '.session_id, (.cwd // \".\")' | { read -r s; IFS= read -r d; cd \"$d\" && r=$(git rev-parse --show-toplevel) || exit 0; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files --root \"$r\" --session \"$s\"; [ $? -ne 1 ] || exit 2; }",
+            "command": "command -v jq >/dev/null || { echo '{\"systemMessage\": \"code-slop: no jq was found, so the check did not run. Install jq.\"}'; exit 0; }; jq -r '.session_id, (.cwd // \".\")' | { read -r s; IFS= read -r d; o=$({ cd \"$d\" && r=$(git rev-parse --show-toplevel) || { echo 'code-slop: the check did not run, because Git found no repository.'; exit 2; }; CODE_SLOP_JAR=\"$r/cli/build/libs\" sh \"$r/plugins/code-slop/hooks/run-code-slop.sh\" check-changed-files --root \"$r\" --session \"$s\"; } 2>&1); c=$?; [ $c -ne 1 ] || { printf '%s\\n' \"$o\" >&2; exit 2; }; [ -z \"$o\" ] || printf '%s' \"$o\" | jq -Rs '{systemMessage: .}'; }",
             "timeout": 600,
             "statusMessage": "Checking the changed files"
           }

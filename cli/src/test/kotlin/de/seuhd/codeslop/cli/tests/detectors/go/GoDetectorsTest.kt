@@ -105,7 +105,7 @@ class GoDetectorsTest {
     }
 
     @Test
-    fun `exempts a file that plain go test does not build, and only by the constraint before the package clause`() {
+    fun `exempts a file with a named build tag, and only by the constraint before the package clause`() {
         val body =
             "\n\npackage cart\n\nfunc TestPoll(t *testing.T) {\n\ttime.Sleep(time.Second)\n" +
                 "\tt.Log(\"done\")\n}\n"
@@ -113,11 +113,16 @@ class GoDetectorsTest {
         val unit = "//go:build !integration$body"
         val late = "package cart\n\n//go:build e2e\n\nfunc TestPoll(t *testing.T) {\n\ttime.Sleep(time.Second)\n}\n"
 
-        assertThat(lines(GoSleep(), probe)).isEmpty()
-        assertThat(lines(GoLogInsteadOfFailure(), probe)).isEmpty()
-        assertThat(lines(GoSleep(), unit)).containsExactly(6)
-        assertThat(lines(GoLogInsteadOfFailure(), unit)).containsExactly(5)
-        assertThat(lines(GoSleep(), late)).containsExactly(6)
+        val config =
+            Config(mapOf("tests" to mapOf("go" to mapOf("exempt-build-tags" to listOf("e2e", "integration")))))
+
+        assertThat(lines(GoSleep(), probe, config)).isEmpty()
+        assertThat(lines(GoLogInsteadOfFailure(), probe, config)).isEmpty()
+        assertThat(lines(GoSleep(), probe)).containsExactly(6)
+        assertThat(lines(GoLogInsteadOfFailure(), probe)).containsExactly(5)
+        assertThat(lines(GoSleep(), unit, config)).containsExactly(6)
+        assertThat(lines(GoLogInsteadOfFailure(), unit, config)).containsExactly(5)
+        assertThat(lines(GoSleep(), late, config)).containsExactly(6)
     }
 
     @Test

@@ -33,5 +33,9 @@ data class ScanResult(
     val failures: List<String>,
     val reported: List<ScanIssue> = emptyList(),
     val notes: List<String> = emptyList(),
-    val configIssues: List<Issue> = emptyList()
+    val configIssues: List<Issue> = emptyList(),
+    /** The rows of the shell files that shfmt did not read, because it is missing or its run failed (ADR 029). */
+    val unread: List<String> = emptyList(),
+    /** The number of the test files and the support files among the files of the scan, also those that it skips. */
+    val files: Int = 0
 )

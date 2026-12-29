@@ -9,6 +9,13 @@ in the README. Every release is also a Git tag.
 
 - The skill `review-documents` checks whether each section of an ADR answers the questions in the comments of the ADR
   template, such as why an option was selected.
+- The option `--force` of `install-vendored-copy` overwrites and deletes files whose content HEAD does not hold.
+- The command `record-changed-files` records the changed files at the start of a session. `check-changed-files` then
+  blocks the end of a turn only for findings in files that changed later.
+- The setting `[tests.go] exempt-build-tags` names, with a `reason`, the custom build tags of Go test files that may
+  sleep and only log. A full scan prints it as the note `build-tag-setting`.
+- `scan-tests --warnings` lists each limit constant of the production code that a Go test takes as a boundary value, as
+  `production-logic-in-test`. These findings do not fail a scan.
 
 ### Changed
 
@@ -25,6 +32,90 @@ in the README. Every release is also a Git tag.
 - The reviewers of a change test each reason that it gives for a workaround.
 - Before a release of code-slop, the skill `review-tests` has to run on all tests of the repository.
 - The tests of code-slop run without the Git configuration of the user, also under PIT.
+- The documents, the rules, and the skills give the reason for more decisions, and reasons that a check refuted are
+  removed.
+- `check-files` also checks a file that Git ignores.
+- `check-markdown` checks a file that Git ignores when a call names it, as `scan-tests` and `check-comments` do.
+- Breaking: `install-vendored-copy` changes nothing and exits with 2 when HEAD does not hold the content of a file that
+  it would overwrite or delete. It reports each such file as `uncommitted-file`.
+- Breaking: The commands for the hooks, such as `check-files`, print a row `failed-git-call` and exit with 2 outside a
+  Git repository, where they exited with 0.
+- `check-push` prints the note `missing-setting` when no configuration of the push sets `[review] required`, since it
+  then checks nothing. `required = false` turns the note off.
+- The rule `uncontrolled-resource-consumption` asks for time and memory that grow slower than the square of the input
+  instead of at most linearly, and it cites CWE-407.
+- The rule `workaround` requires the link to a report only where the owner of the dependency has a public place for
+  reports.
+- The rule `incomplete-fix` accepts a later change that a place for open work holds with its scope, when the
+  instructions of the repository name this place.
+- The skill `review-tests` reads all test files in batches, with one subagent per batch, and names the test files that
+  it left out when the user limits the run.
+- The skills `review-tests-diff` and `review-comments-diff` compare with the merge base of the default branch, as
+  `review-diff` does. The ref `HEAD` selects only the uncommitted changes.
+- The skill `review-documents` and the rule `timeless-documentation` also apply to a file that Git ignores when the user
+  names the file.
+- The skill `review-diff` starts no critic when the reviewers report no finding.
+- The final answer of the skills `review-diff` and `review-rework` lists the questions of the report.
+- The build of code-slop shows the summary of the deprecation warnings of Gradle.
+- `check-comments` and `check-markdown` print a note of the kind `excluded-path` for a given path when `exclude` leaves
+  out all of its files.
+- `check-markdown` prints a note of the kind `missing-adr-template` for each folder that holds ADRs when it finds no
+  template and therefore reads none of them.
+- Breaking: `write-review-record` refuses a report whose section 1 lacks the status `complete` (`incomplete-report`),
+  the base and target of the plan (`report-of-another-target`), or a rule category that the changed files need
+  (`missing-rule-category`).
+- The report template of `review-repo` starts section 1 with the items `Status:`, `Target:`, and `Categories:`, which
+  `write-review-record` compares with the plan of the review.
+- A repository has to update the skills and the jar together, because the skills of an earlier release write reports
+  without these items.
+- `review-diff` and `review-rework` plan a review again when the code changed during it, because `write-review-record`
+  refuses a report of another base or target.
+- A changed instruction for an agent or a changed configuration also starts the reviewer of maintainability,
+  architecture, and documentation, and `show-review-plan` lists the rule categories of this reviewer.
+- `review-documents` gives a judge a batch of at most 17,000 words instead of 24,000, so that the judge fits into a
+  context window of 200,000 tokens. A large run starts about 40% more judges.
+- A local build of code-slop verifies its dependencies strictly, as CI does. After an update of a library, it fails
+  until `gradle/verification-metadata.xml` has the checksum or the key of the new version.
+- The detekt rule `UndocumentedFunctionParameter` also accepts a parameter that the KDoc links, such as `[id]` or `[the
+  user][id]`. It reports only a parameter that the KDoc neither links nor names with `@param`.
+- ADR 012 gives the reason why the mutants on the changed lines are checked only locally: The result is needed before
+  the push.
+- The CLI reads TOML with the library tomlj and JSON with the library jackson-core instead of parsers of its own.
+- Breaking: A configuration file that is not valid TOML, such as one that defines a table twice, fails with
+  `invalid-configuration` and the line. Earlier releases read some of these files.
+- Breaking: A mutation report that is not valid JSON, such as one with a line break in a string, is refused. Earlier
+  releases read some of these reports.
+- The configuration file can use all of TOML 1.1.0, such as hexadecimal numbers and inline tables over several lines.
+- A date or a time in the configuration file is reported as a value of the wrong type with the name of its key.
+- The CLI jar grows from 4.5 MB to 5.8 MB, and `check-shell-command` takes about 40 to 55 ms longer.
+- Breaking: `fixed-wait` and the check for a test that only logs also read a Go test file with a custom build tag, such
+  as `e2e`, unless `[tests.go] exempt-build-tags` names its tag.
+- `check-baseline` and the commands for the hooks report a tag that a change adds to `[tests.go] exempt-build-tags` as
+  `loosened-configuration`.
+- Breaking: `overcoupled-test` fails when an assertion compares a call count in `node:test` with another value than 0 or
+  1. It no longer warns on other reads of a call count.
+- `check-changed-files` and `scan-commit-tests` report `fewer-assertions` only when all changed test files together have
+  fewer assertions than before.
+- `check-changed-files` and `scan-commit-tests` count a skip for `more-skipped-tests` only when `scan-tests` does not
+  accept its reason, and they add up these skips over all changed test files.
+- With `record-changed-files`, `check-changed-files` compares the tests and the thresholds with the start of the session
+  instead of HEAD, so a loss from before the session does not block.
+- Breaking: `check-changed-files` and `scan-commit-tests` report a threshold that a build file no longer holds as
+  `lowered-threshold`, unless another build file of the change gains the key with at least the same value.
+- Breaking: `check-changed-files` and `scan-commit-tests` report a deleted test file as `deleted-test-file` when the
+  assertions fall and the change deletes no production code and adds no test file.
+- Breaking: A hook configuration has to call `record-changed-files` at the event `SessionStart` for the sources
+  `startup` and `clear`. Without this call, every changed file blocks the end of a turn, as before.
+- Breaking: The hook command for the end of a turn has to pass output that does not block in the field `systemMessage`,
+  so that the user sees open findings and checks that did not run.
+- `check-changed-files` lists the findings in files that did not change in the session last, below the row
+  `issues-outside-the-session`, and gives no advice on them. Each such row names the worktree.
+- The finding `moved-baseline` stands at the configuration file and names both paths of the baseline.
+- With `[hook] review-documents`, `check-changed-files` asks only about new Markdown files that changed in the session.
+- Two design documents list the choices of the maintainer that no published source, no default of a tool, and no
+  measurement decides, each with an alternative that code-slop does not use.
+- `docs/consumers/check-comments.md` no longer advises a repository to take the limit of a doc comment from its own doc
+  comments.
 
 ### Fixed
 
@@ -100,6 +191,8 @@ in the README. Every release is also a Git tag.
   generated, such as a Bash helper in `build/` or `vendor/`.
 - `check-push` writes "1 changed line" for a push that changes one line.
 - A review of the working tree holds each staged file, such as one that `git mv` renamed or that Git ignores.
+- `install-vendored-copy` also applies an ignore file that a sparse checkout leaves out, except to a path with `*`,
+  `?`, `[`, or a backslash.
 - A review of the working tree holds each file outside a sparse checkout, and each untracked file beside a link or a
   nested repository.
 - `show-review-plan` and `write-review-record` fail with the message of Git when Git cannot add a file of the working
@@ -107,6 +200,62 @@ in the README. Every release is also a Git tag.
 - A record of the working tree leaves out the secret files in a folder that replaced a staged file.
 - A follow-up review of the working tree no longer counts every untracked file again when one of them is a link.
 - `scan-tests` exits with 2 when the memory does not hold the syntax tree of a shell file.
+- Breaking: `scan-tests` fails when it needs to read a shell file and shfmt is missing, does not finish, or fails. A
+  repository with shell tests must pin shfmt.
+- `update-baseline` fails without a write when shfmt does not read a shell file, so that the baseline keeps the entries
+  of the shell files.
+- `check-files`, `check-changed-files`, and `scan-commit-tests` print one note for a missing shfmt and not one note per
+  shell file.
+- The commands for the hooks print the message of Git and exit with 2 when Git fails or is missing.
+- `check-changed-files` reports when Git cannot list the changed files, such as with a damaged index.
+- `check-files` and `check-changed-files` print a row `unreadable-configuration-file` when Git cannot read the
+  configuration of HEAD.
+- The push guard also applies when HEAD is damaged, such as on a branch with an empty ref file.
+- `check-changed-files --session` blocks the end of a turn again when the fix of one finding moves another finding to
+  another line.
+- A review of the working tree includes an untracked Markdown or source file with `secret` or `credential` in its name,
+  such as `secret-store.kt`. Shell scripts and configuration files with such a name stay excluded.
+- `scripts/check-mutation-score.sh` runs a mutant whose minion ended with an error again, as it does a timed-out one,
+  and counts it as killed only when PIT detects it again.
+- Breaking: `scan-tests` exits with 2 and prints `missing-file` for a given path that does not exist. It prints the note
+  `no-test-file` when the given files hold neither a test nor a support file.
+- `scan-tests` prints the note `skipped-symbolic-link` also for a linked file that a test loads, such as a Bats helper,
+  since it does not count the checks in that file.
+- Breaking: `neverfail-test` accepts a `skip` or `todo` with a condition in `node:test`, as in Vitest and XCTest. A
+  suppression comment for such a skip is now an `unused-suppression-comment`.
+- A full scan prints the note `glob-without-match` for a glob of `[tests] include` or `exclude` that matches no test
+  file or support file, and no `exclusion` note for it.
+- A full scan prints the note `missing-bash-version` for the first `[[ ]]` or `(( ))` that `neverfail-test` leaves out
+  because `[tests.bats]` names no Bash for its file.
+- `scan-commit-tests` prints the note `different-working-tree` with the test files of the commit that differ in the
+  working tree, from which the scan reads them.
+- Without `adrDirectory`, the detekt rule `LineComment` looks for the ADRs in `docs/adr`, `doc/adr`, `docs/decisions`,
+  and `doc/decisions`, in the order of `check-comments`, instead of only in `doc/adr`.
+- Breaking: `check-comments` without paths reads the files on disk outside a Git repository, except those in `.git`,
+  `build`, `.gradle`, and `node_modules`. It checked nothing there and exited with 0.
+- `check-baseline` exits with 2 when Git cannot read the baseline or the configuration of the revision, such as after a
+  failed fetch in a partial clone, where a raised count could pass.
+- Breaking: A hook command of Claude Code for the start of a session or the end of a turn has to pass the project and
+  the worktree of `cwd` in one call, each with `--root`.
+- `check-changed-files` and `scan-commit-tests` still compare the other files with the base when they cannot read one of
+  them, and `failed-comparison` names each file that they could not read.
+- The comparison of thresholds no longer reads a type argument in a Gradle script, such as `<Detekt>`, as an XML
+  element, so an unrelated line does not change the key of a threshold.
+- The comparison of thresholds leaves out the comments of a build file, so a change that turns a threshold into a
+  comment gives a finding.
+- The comparison of thresholds leaves out numbers that set no minimum, such as `precision` in `codecov.yml`,
+  `slowTestThreshold` of Jest, a key that ends in `version`, or a version below `dependencies`.
+- The comparison of thresholds reads each coverage target in `codecov.yml`, also below `flag_management`, and the files
+  `.codecov.yml`, `.c8rc.json`, `nyc.config.js`, and `stryker.conf.json`.
+- `check-baseline` and `check-changed-files` read the last entry of a committed baseline with CRLF line ends.
+- The commands for the hooks print `invalid-configuration` and exit with 2 when the configuration of HEAD is not valid
+  TOML. They used the default settings without a message.
+- `check-changed-files` blocks the end of a turn again after a fix also when a malformed entry of the baseline moved to
+  another line.
+- `scan-tests` now fails on a skip without a reason, such as `t.skip()`, also in a file with
+  `import test from 'node:test'`.
+- Outside a Git repository, `scan-tests`, `check-comments`, and `check-markdown` print `unreadable-file` with the path
+  of a folder that they cannot read, and pass by a folder that they leave out.
 
 ## [2026-12_rev7] - 2026-12-23
 

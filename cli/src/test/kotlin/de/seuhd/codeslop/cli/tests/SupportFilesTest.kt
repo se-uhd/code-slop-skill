@@ -265,6 +265,21 @@ class SupportFilesTest {
             .containsExactly("tests/helper.bash:2 fragile-test")
     }
 
+    @Test
+    fun `reads the files that a shared helper loads from the folder of each test`() {
+        val repository = Repository(work)
+        for ([path, check] in listOf("one" to "true", "two" to $$"[ \"$status\" -eq 0 ]")) {
+            repository.write("tests/$path/a.bats", "load ../shared/h\n@test \"a\" {\n  run a\n  check_ok\n}\n")
+            repository.write("tests/$path/checks.bash", "check_ok() {\n  $check\n}\n")
+        }
+        repository.write("tests/shared/h.bash", "load checks\n")
+
+        val errors = Scanner(repository.root, Config.EMPTY).scan(null).errors
+
+        assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("tests/one/a.bats:3 neverfail-test")
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["build", "vendor", "venv"])
     fun `reads a loaded helper in a folder that only another language declares as generated`(folder: String) {

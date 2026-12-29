@@ -176,7 +176,8 @@ class ToolchainScriptsTest {
     private fun verification(
         call: String = "gradle build --dependency-verification strict",
         strict: String = $$"[ -z \"${CI:-}\" ] || gradleArgs+=(--dependency-verification strict)",
-        key: String = "<trusted-key id=\"ABCD\" group=\"org.example\"/>"
+        key: String = "<trusted-key id=\"ABCD\" group=\"org.example\"/>",
+        properties: String = "org.gradle.parallel=true\n"
     ) {
         write(
             "gradle/verification-metadata.xml",
@@ -192,7 +193,7 @@ class ToolchainScriptsTest {
             "scripts/run-job.sh",
             $$"#!/usr/bin/env bash\ngradleArgs=()\n$$strict\ngradle \"${gradleArgs[@]}\" build\n"
         )
-        write("gradle.properties", "org.gradle.dependency.verification=lenient\n")
+        write("gradle.properties", properties)
     }
 
     @Test
@@ -211,6 +212,20 @@ class ToolchainScriptsTest {
         assertThat(lenient.errors.single()).contains(".github/workflows/run-build.yml:4")
         assertThat(script.errors.single()).contains("scripts/run-job.sh")
         assertThat(versioned.errors.single()).contains("gradle/verification-metadata.xml")
+    }
+
+    @Test
+    fun `check-dependency-verification fails when the Gradle properties set another mode than strict`() {
+        verification(properties = "org.gradle.dependency.verification=strict\n")
+        val strict = run("check-dependency-verification.sh")
+        verification(properties = "org.gradle.dependency.verification=lenient\n")
+        val lenient = run("check-dependency-verification.sh")
+        verification(properties = "org.gradle.dependency.verification = off\n")
+        val off = run("check-dependency-verification.sh")
+
+        assertThat(strict.exit).describedAs(strict.output).isZero()
+        assertThat(listOf(lenient, off).map { it.exit }).containsExactly(1, 1)
+        assertThat(listOf(lenient, off).map { it.errors.single() }).allMatch { "gradle.properties" in it }
     }
 
     private fun detekt(kotlin: String?): Map<String, String> {

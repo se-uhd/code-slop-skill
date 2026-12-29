@@ -110,10 +110,10 @@ the bullets and their words, as `.ai-slop/commit-format.json` of this repository
 
 ## Commands for the hooks
 
-The hooks of an agentic coding tool call four commands with plain arguments: `check-shell-command` before a shell
-command, `check-git-directory-paths` before an edit or a patch, `check-files` after an edit, and `check-changed-files`
-at the end of a turn. Each repository calls them from its own hook configurations, and its Git hook `post-commit` should
-run `scan-commit-tests HEAD`
+The hooks of an agentic coding tool call five commands with plain arguments: `record-changed-files` at the start of a
+session, `check-shell-command` before a shell command, `check-git-directory-paths` before an edit or a patch,
+`check-files` after an edit, and `check-changed-files` at the end of a turn. Each repository calls them from its own
+hook configurations, and its Git hook `post-commit` should run `scan-commit-tests HEAD`
 ([docs/consumers/agent-clients.md](docs/consumers/agent-clients.md#commands-for-the-hooks)).
 
 ## Writing rules
@@ -142,12 +142,14 @@ against the code of a JVM application are in
 | [docs/consumers/agent-clients.md](docs/consumers/agent-clients.md) | maintainer of a repository that uses code-slop | the commands for the hooks with their arguments and exit codes, the hook commands that call them, the Git hooks, and the wrapper script for scripts |
 | [docs/consumers/configuration.md](docs/consumers/configuration.md) | maintainer of a repository that uses code-slop | the configuration file, `[rules]`, `[tools]`, `[hook]`, and the suppression comments |
 | [docs/consumers/scan-tests.md](docs/consumers/scan-tests.md) | maintainer or developer who runs `scan-tests` | the files that `scan-tests` reads, its output, `[tests]`, the options of a rule, the heuristic rules, and the baseline |
+| [docs/consumers/scan-tests-limits.md](docs/consumers/scan-tests-limits.md) | maintainer or developer who runs `scan-tests` | the test frameworks without a profile, and the forms that the profiles miss |
 | [docs/consumers/check-markdown.md](docs/consumers/check-markdown.md) | maintainer of a repository with a changelog or architecture decision records | `[markdown]`, the word limits, and the rules of the changelog and of the architecture decision records |
 | [docs/consumers/check-comments.md](docs/consumers/check-comments.md) | maintainer who turns on `[comments]` | the comments that pass, the rules, the length of a comment line, and the doc comments of each language |
 | [docs/consumers/upgrade-from-2026-12_rev5.md](docs/consumers/upgrade-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the tools, the configuration, the rule IDs, the baseline, and the texts |
 | [docs/consumers/upgrade-commands-from-2026-12_rev5.md](docs/consumers/upgrade-commands-from-2026-12_rev5.md) | maintainer of a repository that pins 2026-12_rev5 | the changes of the commands, the hook commands, the Git hooks, the copies, the mutation tools, and the review records |
 | [docs/reviews/review-skills.md](docs/reviews/review-skills.md) | author of a change, and contributor of a review skill | the subagents of a review, their briefs, and the confirmation of a finding in a copy |
 | [docs/reviews/review-records.md](docs/reviews/review-records.md) | author whose push needs a review record | the content and the store of a record, and the findings of a rework |
+| [docs/reviews/review-reports.md](docs/reviews/review-reports.md) | author whose report `write-review-record` refuses | the scope and the findings that the command reads from a report, and its refusals |
 | [docs/reviews/push-check.md](docs/reviews/push-check.md) | author whose push is refused, and contributor of `check-push` | the commits and configurations that the check reads, the decision by the tree of the tip, and the exempt changes |
 | [docs/reviews/push-guard.md](docs/reviews/push-guard.md) | contributor who changes the push guard | the refused forms, the repositories where the guard applies, and how it reads a command |
 | [docs/reviews/require-review.md](docs/reviews/require-review.md) | maintainer who sets `[review] required = true` | `[review]`, the threat model, and the forms and refs that the guard leaves open |
@@ -158,6 +160,8 @@ against the code of a JVM application are in
 | [docs/design/detectors.md](docs/design/detectors.md) | contributor who changes a detector | what each detector reads and decides, and where its exact rules are |
 | [docs/design/checkout.md](docs/design/checkout.md) | contributor who works in this repository | the thresholds, the tests of the running time, the weekly PIT run, and the hooks of a checkout |
 | [docs/design/mutation-testing.md](docs/design/mutation-testing.md) | contributor before a pull request | `scripts/check-mutation-score.sh`, the results that it reuses, its gaps, and its costs |
+| [docs/design/choices-of-the-checks.md](docs/design/choices-of-the-checks.md) | maintainer of code-slop who asks whether a behavior of a check is on purpose | the choices of the maintainer about the checks of tests, comments, and Markdown files, each with an alternative that code-slop does not use |
+| [docs/design/choices-of-the-reviews-and-hooks.md](docs/design/choices-of-the-reviews-and-hooks.md) | maintainer of code-slop who asks whether a behavior of a review or a hook is on purpose | the choices of the maintainer about the reviews, the hooks, the build, and the releases, each with an alternative that code-slop does not use |
 | [docs/release.md](docs/release.md) | maintainer of code-slop | the steps of a release, the update of a consumer, and the test of a consumer branch |
 | [docs/copy-tlc.md](docs/copy-tlc.md) | maintainer of code-slop | the steps to pin a new version of TLC |
 | [docs/roadmap.md](docs/roadmap.md) | maintainer of code-slop | the open work after 2026-12_rev7 |

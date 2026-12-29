@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.ScanContext
+import de.seuhd.codeslop.cli.tests.SkipDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 /**
@@ -20,14 +21,14 @@ import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 abstract class SkippedTest(
     final override val profile: String,
     private val contextPosition: Int?
-) : Detector {
+) : SkipDetector {
     override val rule = "neverfail-test"
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<DetectorIssue> {
-        val skips = contextPosition?.let { Script.contextSkips(file, it) }.orEmpty()
+        val skips = contextSkips(file).filter { it.bare }.map { it.chain }
         return (
             Script
                 .chains(file)
@@ -36,13 +37,24 @@ abstract class SkippedTest(
             .distinct()
     }
 
+    override fun reasoned(file: SourceFile): List<Int> {
+        val skips = contextSkips(file).filter { it.reasoned }.map { it.chain }
+        val tests = Script.tests(file).filter { test -> skip(test)?.let { reasoned(file.tokens, test, it) } == true }
+        return (tests + skips).map { file.tokens[it.start].start }
+    }
+
+    private fun contextSkips(file: SourceFile): List<Script.ContextSkip> =
+        contextPosition?.let { Script.contextSkips(file, it) }.orEmpty()
+
+    private fun skip(chain: Chain): Chain.Link? = chain.links.drop(1).firstOrNull { it.name in setOf("skip", "fixme") }
+
     private fun skipped(
         file: SourceFile,
         chain: Chain
     ): Boolean {
         val tokens = file.tokens
         val tests = Script.isTest(file, chain)
-        val skipped = chain.links.drop(1).firstOrNull { it.name in setOf("skip", "fixme") }
+        val skipped = skip(chain)
         val conditional = chain.links.drop(1).firstOrNull { it.name in setOf("skipIf", "runIf") }
         return when {
             Script.root(file, chain) in setOf("xit", "xtest", "xdescribe") -> chain.links.first().called

@@ -3,6 +3,8 @@ package de.seuhd.codeslop.detekt
 import dev.detekt.api.Config
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import kotlin.io.path.readLines
 
 class UndocumentedFunctionParameterTest {
     private val rule = UndocumentedFunctionParameter(Config.empty)
@@ -107,6 +109,61 @@ class UndocumentedFunctionParameterTest {
             fun add(a: Int, b: Int, c: Int) = a + b + c
             """.trimIndent()
         assertEquals(listOf("c"), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedFunctionParameter accepts a link to the parameter in the text and in the text of a tag`() {
+        val code =
+            """
+            /**
+             * Finds `the user` with [id] in [the
+             * cache][cache], or creates it if [`is`] holds.
+             *
+             * @param timeout `null` or the limit of [clock]
+             * @return the user of [tenant]
+             */
+            fun find(
+                id: Long, cache: Cache, `is`: Boolean, timeout: Long?, clock: Clock, tenant: Tenant, name: String
+            ): User? = null
+            """.trimIndent()
+        assertEquals(listOf("name"), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedFunctionParameter accepts no brackets in code, no web link, and no link to a member`() {
+        val code =
+            """
+            /**
+             * Runs `[span]`, [web](https://example.org), [Point.member], \[escaped], and plain.
+             *
+             * ```
+             * run([fenced])
+             * ```
+             *
+             *     run([indented])
+             */
+            fun run(
+                span: Int, web: Int, member: Int, escaped: Int, plain: Int, fenced: Int, indented: Int
+            ) = span
+            """.trimIndent()
+        assertEquals(
+            listOf("span", "web", "member", "escaped", "plain", "fenced", "indented"),
+            rule.reportedNames(code)
+        )
+    }
+
+    @Test
+    fun `UndocumentedFunctionParameter reports no parameter in the good examples of the Kotlin comment profile`() {
+        val examples =
+            Path
+                .of(System.getProperty("user.dir"))
+                .resolveSibling("plugins/code-slop/profiles/kotlin/comments/profile.toml")
+                .readLines()
+                .filter { it.startsWith("good = ") }
+                .map { it.removeSurrounding("good = \"", "\"").replace("\\n", "\n") }
+
+        assertEquals(1, examples.count { "/** Returns the user with [id], or null. */" in it })
+        assertEquals(emptyList<String>(), examples.flatMap(rule::reportedNames))
     }
 
     @Test

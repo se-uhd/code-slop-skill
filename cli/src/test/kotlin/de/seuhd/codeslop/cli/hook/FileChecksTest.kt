@@ -65,15 +65,16 @@ class FileChecksTest {
     }
 
     @Test
-    fun `scans a test file and leaves a file that Git ignores out`() {
+    fun `scans each edited test file, also one that Git ignores`() {
         configure("[tests]\n")
         repository.write(".gitignore", "generated/\n")
         repository.write(sleepyTest, sleepy)
         repository.write("generated/$sleepyTest", sleepy)
 
-        assertThat(issues(sleepyTest, "generated/$sleepyTest"))
-            .contains("$sleepyTest:6: [fixed-wait]")
-            .doesNotContain("generated/")
+        val found = check(sleepyTest, "generated/$sleepyTest").issues
+
+        assertThat(found.map { it.path to it.line })
+            .containsExactlyInAnyOrder(sleepyTest to 6, "generated/$sleepyTest" to 6)
     }
 
     @Test

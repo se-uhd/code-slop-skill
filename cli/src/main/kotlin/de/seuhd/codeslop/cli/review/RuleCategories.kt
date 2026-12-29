@@ -9,8 +9,8 @@ import de.seuhd.codeslop.cli.util.Glob
  * of the tests, which holds the test rule set (ADR 019), and with root cause, which every reviewer holds (ADR 026).
  * A test needs the reviewers of functional correctness and robustness and of the tests, and test data also that of
  * maintainability, architecture, and documentation, which a document needs alone. An [instructions] file or a
- * configuration needs those of functional correctness and robustness and of security, and code needs all four.
- * A `Dockerfile` with an extension, or a pip file with `.txt`, can be a document or code too, so it needs both.
+ * configuration needs all but the reviewer of the tests, and code needs all four. A `Dockerfile` with an extension, or
+ * a pip file with `.txt`, can be a document or code too, so it needs both.
  */
 class RuleCategories(
     private val testFiles: TestFiles,
@@ -99,8 +99,15 @@ class RuleCategories(
         // ADR-026 every reviewer checks the root cause of the defects of its own rule categories
         private const val ROOT_CAUSE = "root-cause"
         private val CORRECTNESS_AND_ROBUSTNESS = setOf("functional-correctness", "robustness")
-        private val CONFIGURATION = CORRECTNESS_AND_ROBUSTNESS + "security"
         private val DOCUMENT = setOf("maintainability", "architecture", "documentation")
+
+        // ADR-019 the reviewer of documents alone found major and critical defects in instructions and configurations
+        private val CONFIGURATION =
+            buildSet {
+                addAll(CORRECTNESS_AND_ROBUSTNESS)
+                add("security")
+                addAll(DOCUMENT)
+            }
         private val TEST = CORRECTNESS_AND_ROBUSTNESS + TESTS
 
         // ADR-019 the reviewer of documents reads test data for indirect prompt injection

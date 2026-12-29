@@ -25,6 +25,7 @@ class TestFunctions(
     private val paths by lazy(paths)
     private val sources = mutableMapOf<String, SourceFile?>()
     private val loaders = mutableMapOf<String, Map<String, List<SourceFile>>>()
+    private val loads = mutableMapOf<Pair<String, String>, List<String>>()
 
     /**
      * The files that [file] loads when a test in [testDirectory] runs, with an extension of its language. None of them
@@ -33,14 +34,15 @@ class TestFunctions(
     fun loaded(
         file: SourceFile,
         testDirectory: String
-    ): List<String> {
-        val patterns = file.language.loads(file, testDirectory)
-        return paths.filter { path ->
-            path.substringAfterLast('.') in file.language.extensions && patterns.any { it.matches(path) } &&
-                !testFiles.isProduction(path) && !testFiles.isGenerated(file.language, path) &&
-                !testFiles.isTest(path) && !testFiles.mayBeSupport(path) && !leftOut(path)
+    ): List<String> =
+        loads.getOrPut(file.path to testDirectory) {
+            val patterns = file.language.loads(file, testDirectory)
+            paths.filter { path ->
+                path.substringAfterLast('.') in file.language.extensions && patterns.any { it.matches(path) } &&
+                    !testFiles.isProduction(path) && !testFiles.isGenerated(file.language, path) &&
+                    !testFiles.isTest(path) && !testFiles.mayBeSupport(path) && !leftOut(path)
+            }
         }
-    }
 
     /**
      * The test files among [paths] that load the [language] file at [path], directly or through another loaded file,

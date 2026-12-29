@@ -19,16 +19,22 @@ class NodeReviewTest {
     private val header = "import test from 'node:test'\nimport assert from 'node:assert/strict'\n"
 
     @Test
-    fun `finds a skip whose value is true, a comparison, or a negation, and no skip with a reason`() {
+    fun `finds a skip or a todo that is always on, and none with a condition or a reason`() {
         val text =
             header +
                 """
-                test('a', { skip: process.platform !== 'darwin' }, () => {})
-                test('b', { skip: !mac }, () => {})
-                test('c', { todo: true }, () => {})
-                test('d', { skip: process.platform !== 'darwin' && 'plutil exists only on macOS' }, () => {})
-                test('e', { skip: 'plutil exists only on macOS' }, () => {})
-                test('f', { skip: mac ? false : 'only on macOS' }, () => {})
+                test('a', { skip: true }, () => {})
+                test('b', { skip: !false, timeout: 5 }, () => {})
+                test('c', { todo: true
+                }, () => {})
+                test('d', { skip: process.platform !== 'darwin' }, () => {})
+                test('e', { skip: !mac }, () => {})
+                test('f', { todo: total < 3 }, () => {})
+                test('g', { skip: process.platform !== 'darwin' && 'plutil exists only on macOS' }, () => {})
+                test('h', { skip: 'plutil exists only on macOS' }, () => {})
+                test('i', { skip: mac ? false : 'only on macOS' }, () => {})
+                test('j', { skip: true && 'plutil exists only on macOS' }, () => {})
+                test('k', { skip: false }, () => {})
                 """.trimIndent()
 
         assertThat(Detection(root).lines(NodeTestSkippedTest(), "a.test.ts", text)).containsExactly(3, 4, 5)

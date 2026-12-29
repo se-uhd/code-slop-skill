@@ -57,12 +57,13 @@ class Recorder(
             }
 
             else -> {
-                plan(from, target, record)
+                plan(checkNotNull(range.planned), from, target, record)
             }
         }
     }
 
     private fun plan(
+        range: String,
         from: String,
         target: String,
         record: ReviewRecord?
@@ -78,7 +79,7 @@ class Recorder(
             }
         val lines =
             listOf(
-                "target: $target",
+                "target: $range",
                 "lines: ${scope.lines}",
                 "type: $kind",
                 "categories: ${scope.categories.joinToString().ifEmpty { "none" }}"

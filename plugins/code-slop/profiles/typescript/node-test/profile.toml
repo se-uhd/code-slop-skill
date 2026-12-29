@@ -23,7 +23,7 @@ id = "neverfail-test"
 variation = "A check that is skipped or ignored"
 bad = '''
 test.skip('adds the prices', () => {})
-test('reads the plist', { skip: process.platform !== 'darwin' }, () => {})
+test('reads the plist', { skip: true }, () => {})
 '''
 good = '''
 test('adds the prices', () => {})
@@ -61,6 +61,7 @@ assert.strictEqual(save.mock.callCount(), 2)
 '''
 good = '''
 assert.deepStrictEqual(store.orders(), [order])
+assert.strictEqual(remove.mock.callCount(), 0)
 '''
 
 [[rule]]

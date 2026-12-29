@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -55,6 +55,9 @@ raise after the push, when the agent that made it has ended its turn.
 * A commit that holds neither a baseline nor a configuration file comes from before the adoption of code-slop
   (`BaselineGuard.State.adopted`). No check of code-slop ran there, so a change against it may add any baseline. A
   commit with a configuration file but without a baseline allows no error.
+* `check-baseline` exits with 2 when the base holds a baseline or a configuration file that Git cannot read, such as
+  after a failed fetch in a partial clone. Without this exit code, the base would count as one from before the adoption,
+  and a raise would pass, or every entry of the baseline would count as a raise.
 * The message holds the rule that the counts only fall, the steps to restore the baseline, and the suppression comment
   in the form that `[suppressions] after` sets. Against a commit that set up code-slop without a baseline, the message
   advises deleting the new baseline.
@@ -66,7 +69,8 @@ raise after the push, when the agent that made it has ended its turn.
 * Git ignores the exit code of `post-commit`, so a commit that raises the baseline stays. `post-commit` prints the
   findings with the advice to amend the commit, and `check-baseline` in CI fails the pull request.
 * After such a commit, `check-changed-files` compares with the new HEAD and no longer reports the raise.
-* A change of the baseline by the user or by another session in the same checkout blocks the end of a turn
+* While the agent works, a raise of the baseline by the user or by another session in the same checkout blocks the end
+  of a turn. A raise from before the start of the session does not
   ([ADR 016](016-issues-that-the-hook-commands-report.md)).
 * A consumer must run `check-baseline` in its CI with the base of each pull request, in a checkout that holds the
   history up to that base, such as with `fetch-depth: 0`. A base that does not resolve fails the command with exit

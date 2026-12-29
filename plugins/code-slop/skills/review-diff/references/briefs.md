@@ -33,7 +33,8 @@ For a change, also take these two steps of review-tests-diff:
 5. Changes that weaken tests. Apply to the diff the variation "A change that weakens a check" of workaround in
    <plugin-dir>/rules/review.toml. For an expected value that changes in the same diff as the production code that
    computes it, ask which requirement gives the new value. Check the reason of each removed assertion, new skip,
-   broader expected exception, lower threshold in a build file, and new suppression comment or baseline entry.
+   broader expected exception, lower or removed threshold in a build file, and new suppression comment or baseline
+   entry.
 6. Production changes without a test. In a clone, change each changed line of production code that decides a
    behavior, such as a condition, a return value, or a call, and run the tests that cover it, as above. A changed line
    that no test checks is a finding of untested-requirement. Its evidence is the change and the tests that

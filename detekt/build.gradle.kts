@@ -23,6 +23,15 @@ tasks.withType<Test>().configureEach {
     jvmArgs(compilerFlags)
 }
 
+// External: https://docs.gradle.org/current/userguide/incremental_build.html#sec:task_inputs_outputs a test reads the
+// examples of this profile, so Gradle has to run the tests again when the file changes
+tasks.test {
+    inputs
+        .file(rootProject.layout.projectDirectory.file("plugins/code-slop/profiles/kotlin/comments/profile.toml"))
+        .withPropertyName("kotlinCommentProfile")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 pitest {
     jvmArgs.set(compilerFlags)
 }

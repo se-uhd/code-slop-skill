@@ -18,10 +18,13 @@ Accepted
 ## Context
 
 code-slop does not reimplement a linter or a static analysis tool. Where a tool decides a variation of a rule, code-slop
-has no detector for it, and the profile names the tool and its rules in `[[native]]`, such as detekt for a fixed wait in
-a Kotlin test or hadolint for a base image without a tag. The maintainers of a repository decide whether it adopts a
-linter, so code-slop can suggest a tool but cannot require it. Some tools are alternatives: markdownlint-cli2 and
-PyMarkdown use the same rule IDs, such as MD013 for the length of a line.
+has no detector for it, and the profile names the tool and its rules in `[[native]]`, such as hadolint for a base image
+without a tag. detekt decides a fixed wait in a Kotlin test only in part, because its rule `ForbiddenMethodCall` also
+reports the pause of a polling loop, so code-slop keeps a detector. For call counts and call order, its rule
+`ForbiddenImport` finds an import of `inOrder` but cannot tell `times(2)` from `times(1)`, so code-slop keeps that
+detector as well. The maintainers of a repository decide whether it adopts a linter, so code-slop can suggest a tool but
+cannot require it. Some tools are alternatives: markdownlint-cli2 and PyMarkdown use the same rule IDs, such as MD013
+for the length of a line.
 
 ## Considered Options
 
@@ -48,5 +51,5 @@ each machine, and the reason for a declined tool stays in the configuration file
   detector of code-slop in the same profile still reports it. A `[[native]]` whose field `covers` names a rule ID, and
   whose field `variations` names the variation where several variations report that rule ID, leaves that deterministic
   variation to its tool in the check of each test profile ([ADR 004](004-layers-of-the-catalog.md)).
-* The hooks do not run the command, because the tools of a repository do not change with an edit.
-  `install-vendored-copy` does not run it either, so a repository runs `suggest-tools` on its own.
+* The hooks do not run the command. `install-vendored-copy` does not run it either, so a repository runs `suggest-tools`
+  on its own.

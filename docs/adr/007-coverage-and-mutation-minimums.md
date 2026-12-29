@@ -55,10 +55,9 @@ most timed-out mutants, and counting only the killed mutants would fail `lang` f
 * PIT fails below a mutation score of 90% or a test strength of 90% over the classes of each PIT task of a job
   (`gradle.properties`). A timed-out mutant counts as detected, because a timeout is how a test detects a mutant that
   makes a lexer or a parser loop forever.
-* PIT allows a test 3 times its normal time plus 4 seconds. A busy machine slows a test down by less than that, while
-  a loop that never ends still reaches the timeout. On 2026-11-28, with 1.25 times the normal time plus 2 seconds, 5
-  mutants that had survived an earlier run timed out in a run with 16 threads on a machine with 16 cores while other
-  builds ran.
+* PIT allows a test 3 times its normal time plus 4 seconds. A loop that never ends still reaches the timeout. On
+  2026-11-28, with 1.25 times the normal time plus 2 seconds, 5 mutants that had survived an earlier run timed out in a
+  run with 16 threads on a machine with 16 cores while other builds ran.
 * `.github/workflows/run-pitest.yml` runs PIT over every class once a week in six jobs: `detekt` with
   `pitest-changed-lines-plugin`, the `cli` packages `checks`, `tests`, and `lang` in one job each, the `cli` packages
   `catalog`, `hook`, `mutation`, and `config` together, and the other packages of `cli`. The last job leaves out only

@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.Weakening
+import de.seuhd.codeslop.cli.util.GitTree
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -104,7 +105,8 @@ class ExtensionTest {
 
         val issues = CatalogCheck(resources, emptyList(), emptyList(), languages).check(documents).issues
         val weakened =
-            Weakening(repository.root, Config.EMPTY, "HEAD", profiles, languages).issues(listOf("tests/order.rs"))
+            Weakening(repository.root, Config.EMPTY, GitTree(repository.root, "HEAD"), profiles, languages)
+                .issues(listOf("tests/order.rs"))
 
         assertThat(issues).isEmpty()
         assertThat(weakened.map { it.path to it.kind }).containsExactly("tests/order.rs" to "more-skipped-tests")

@@ -19,7 +19,9 @@ import de.seuhd.codeslop.cli.review.ReviewCommands
 import de.seuhd.codeslop.cli.tests.BaselineCommands
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.BuildVersion
+import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.PathArguments
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import java.io.PrintStream
 import java.nio.file.Files
@@ -96,14 +98,19 @@ internal object Commands {
         listOf(
             Command(
                 "install-vendored-copy",
-                "",
-                "copy the plugin and its skills into a repository without the plugin"
-            ) { terminal, args -> install(terminal, args, "install-vendored-copy") { it.write() } },
+                "[--force]",
+                "copy the plugin and its skills into a repository without the plugin, and overwrite or delete a file " +
+                    "with content that HEAD does not hold only with --force"
+            ) { terminal, args ->
+                install(terminal, args, "install-vendored-copy", setOf(FORCE)) { copy, options ->
+                    copy.write(options.flag(FORCE))
+                }
+            },
             Command("check-vendored-copy", "", "check the vendored copy of a repository against this version") {
                 terminal,
                 args
                 ->
-                install(terminal, args, "check-vendored-copy") { it.check() }
+                install(terminal, args, "check-vendored-copy") { copy, _ -> copy.check() }
             },
             Command(
                 "suggest-tools",
@@ -142,7 +149,27 @@ internal object Commands {
         val files = PathArguments.files(root, options.positional)
         val target = CheckTarget.Files(files.orEmpty().map(Path::of))
         val request = CheckRequest(root, terminal.config(options, root), target)
-        return if (files?.isEmpty() == true) CheckResult.EXIT_CLEAN else terminal.report(check.check(request))
+        return if (files?.isEmpty() == true) {
+            CheckResult.EXIT_CLEAN
+        } else {
+            val result = check.check(request)
+            val given = if (result.failures.isEmpty()) options.positional else emptyList()
+            terminal.report(result + CheckResult(notes = given.mapNotNull { excluded(request, check, it) }))
+        }
+    }
+
+    private fun excluded(
+        request: CheckRequest,
+        check: Check,
+        path: String
+    ): String? {
+        val table = check.name.removePrefix("check-")
+        val globs = request.config.strings("$table.exclude")?.map(::Glob) ?: return null
+        val files = PathArguments.files(request.root, listOf(path)).orEmpty()
+        val relative = files.map { RepositoryPaths.relative(request.root, Path.of(it)) }
+        val message = "${check.name} did not read this path, because [$table] exclude leaves it out."
+        return row("excluded-path", message, path)
+            .takeIf { relative.isNotEmpty() && relative.all { file -> globs.any { it.matches(file) } } }
     }
 
     private fun <T> scanner(
@@ -163,12 +190,13 @@ internal object Commands {
         terminal: Terminal,
         args: List<String>,
         command: String,
-        action: (VendoredCopy) -> CheckResult
+        flags: Set<String> = emptySet(),
+        action: (VendoredCopy, Options) -> CheckResult
     ): Int {
-        val options = Options.parse(args, valued = REPOSITORY).withoutArguments(command)
+        val options = Options.parse(args, valued = REPOSITORY, known = flags).withoutArguments(command)
         val root = terminal.root(options)
         val copy = VendoredCopy(root, terminal.config(options, root), version = BuildVersion.CURRENT)
-        return terminal.report(action(copy))
+        return terminal.report(action(copy, options))
     }
 
     private fun summarize(
@@ -200,5 +228,6 @@ internal object Commands {
 
     private const val WARNINGS = "--warnings"
     private const val LIST = "--list"
+    private const val FORCE = "--force"
     private const val TOOL = "--tool"
 }

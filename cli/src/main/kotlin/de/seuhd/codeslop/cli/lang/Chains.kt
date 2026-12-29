@@ -197,6 +197,9 @@ class Call(
 
     val line: Int get() = chain.tokens.line(link.index)
 
+    /** The offset of the called name in the file. */
+    val offset: Int get() = chain.tokens[link.index].start
+
     /** The arguments of the first call in parentheses. */
     val arguments: List<IntRange> get() = chain.arguments(link)
 

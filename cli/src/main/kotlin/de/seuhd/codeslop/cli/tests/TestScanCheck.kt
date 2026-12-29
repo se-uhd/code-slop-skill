@@ -8,7 +8,7 @@ import de.seuhd.codeslop.cli.check.Issue
 import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.util.Git
 
-/** `scan-tests` as a check: the errors in the test files of the target, or in all test files. */
+/** `scan-tests` as a check of the commands for the hooks: the errors in the test files of the target, or in all. */
 class TestScanCheck : Check {
     override val name = "scan-tests"
 
@@ -24,7 +24,9 @@ class TestScanCheck : Check {
                     Git.commitFiles(request.root, target.range.removeSuffix("^!"))
                 }
             }
-        return toResult(scanner.scan(paths))
+        val result = scanner.scan(paths, advised = request.advised)
+        // ADR-029 a missing shfmt is a note in the commands for the hooks, so that it does not block an agent
+        return toResult(result) + CheckResult(notes = result.unread)
     }
 
     companion object {

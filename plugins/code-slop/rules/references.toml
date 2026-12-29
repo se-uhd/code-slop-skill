@@ -229,6 +229,15 @@ quotes = [
 ]
 
 [[reference]]
+id = "cwe-407"
+citation = "MITRE. CWE-407: Inefficient Algorithmic Complexity."
+url = "https://cwe.mitre.org/data/definitions/407.html"
+fetched = "2026-12-27"
+quotes = [
+  "Quadratic Complexity: Used when the algorithmic complexity is related to the square of the number of inputs (N^2)",
+]
+
+[[reference]]
 id = "cwe-362"
 citation = "MITRE. CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization. CWE 5.1."
 url = "https://cwe.mitre.org/data/definitions/362.html"

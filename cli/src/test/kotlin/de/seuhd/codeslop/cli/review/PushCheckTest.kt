@@ -390,6 +390,42 @@ class PushCheckTest {
     }
 
     @Test
+    fun `passes two refs with one note when no configuration sets required, and with none when one sets it to false`() {
+        val results =
+            listOf("unset" to "[review]\nshort-lines = 50\n", "off" to "[review]\nrequired = false\n").map {
+                val [other, bare] = pushed(it.first, it.second)
+                val old = other.head()
+                val head = other.commit("code-slop.toml", "[tests]\n")
+                val main = PushCheck.Update("refs/heads/main", head, "refs/heads/main", old)
+                val new = PushCheck.Update("refs/heads/new", head, "refs/heads/new", ZERO)
+                codeAndNotes(PushCheck(other.root).check(listOf(main, new), bare.toString()))
+            }
+
+        assertThat(results).containsExactly(
+            CheckResult.EXIT_CLEAN to listOf(null to "missing-setting"),
+            CheckResult.EXIT_CLEAN to emptyList()
+        )
+    }
+
+    @Test
+    fun `notes a missing required for a first push, but not for a deletion or beside a default branch that sets it`() {
+        val [other, bare] = pushed("default", "[tests]\n")
+        val old = other.head()
+        other.repository.git("push", "-q", "origin", "main:old")
+        other.commit("code-slop.toml", "[review]\nrequired = false\n")
+        other.repository.git("push", "-q", "origin", "main")
+        val empty = Files.createDirectories(work.resolve("empty.git")).also(Repository::bare)
+        val check = { remote: Path, update: PushCheck.Update -> codeAndNotes(check(other, remote, update)) }
+
+        val first = check(empty, PushCheck.Update("refs/heads/old", old, "refs/heads/old", ZERO))
+        val deletion = check(empty, PushCheck.Update("(delete)", ZERO, "refs/heads/old", old))
+        val beside = check(bare, PushCheck.Update("refs/heads/old", other.head(), "refs/heads/old", old))
+
+        assertThat(first).isEqualTo(CheckResult.EXIT_CLEAN to listOf(null to "missing-setting"))
+        assertThat(listOf(deletion, beside)).containsOnly(CheckResult.EXIT_CLEAN to emptyList())
+    }
+
+    @Test
     fun `passes a new ref of a commit that the remote has, and the deletion of a ref that the clone lacks`() {
         val head = connect()
 

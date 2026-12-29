@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
+import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.support.valuesIn
 import de.seuhd.codeslop.cli.support.words
 import org.assertj.core.api.Assertions.assertThat
@@ -42,7 +43,7 @@ class BaselineGuardCheckTest {
         val result = guard().check(base, "HEAD")
 
         assertThat(result.issues.map { it.path to it.kind }).containsExactly(
-            Baseline.DEFAULT_PATH to "moved-baseline",
+            "code-slop.toml" to "moved-baseline",
             "ci/baseline.csv" to "raised-baseline-count"
         )
         assertThat(result.issues.first().message).contains("ci/baseline.csv")
@@ -191,13 +192,16 @@ class BaselineGuardCheckTest {
     }
 
     @Test
-    fun `concerns the baseline of the base, the baseline of the working tree, and the configuration files`() {
-        val base = BaselineGuard.State(null, "old.csv", null)
+    fun `concerns the baseline of the revision, the baseline of the working tree, and the configuration files`() {
+        val repository = Repository(work.resolve("git"))
+        repository.write("code-slop.toml", "[tests]\nbaseline = \"old.csv\"\n")
+        repository.commit()
+        repository.write("code-slop.toml", "[tests]\nbaseline = \"new.csv\"\n")
+        val changed = BaselineGuard(repository.root, Config.EMPTY)
+        val paths = listOf("old.csv", "new.csv", ".code-slop.toml", Baseline.DEFAULT_PATH, "src/a.kt")
 
-        assertThat(guard().concerns(listOf("src/a.kt", "old.csv"), base)).isTrue()
-        assertThat(guard().concerns(listOf(Baseline.DEFAULT_PATH), null)).isTrue()
-        assertThat(guard().concerns(listOf(".code-slop.toml"), null)).isTrue()
-        assertThat(guard().concerns(listOf("src/a.kt", "old.csv"), null)).isFalse()
+        assertThat(paths.filter { changed.concerns(listOf("src/b.kt", it), "HEAD") })
+            .containsExactly("old.csv", "new.csv", ".code-slop.toml")
     }
 
     @Test

@@ -3,11 +3,13 @@
 ## Reading of the configuration file
 
 [Configuration file](../consumers/configuration.md#configuration-file) gives the names of the file and the order in
-which the commands look for it. The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is
-everything except dates and times. Each check reads its own table, such as `[markdown]`, `[comments]`, or `[tests]`,
-with `config.table("comments")` or with a dotted key such as `config.int("comments.max-line-length")`. The typed getters
-`string`, `int`, `bool`, `strings`, `table`, and `tables` throw a `ConfigException` when the value has another type. The
-exception names the key with its table and the value, such as
+which the commands look for it. The file is TOML 1.1.0, and `config/Toml.kt` reads it with the library tomlj
+([ADR 033](../adr/033-libraries-for-toml-and-json.md)). A file that is not TOML, such as one that defines a table twice,
+gives a `TomlException` with the line of the first error, which the command line reports as `invalid-configuration` with
+exit code 2. Each check reads its own table, such as `[markdown]`, `[comments]`, or `[tests]`, with
+`config.table("comments")` or with a dotted key such as `config.int("comments.max-line-length")`. The typed getters
+`string`, `int`, `bool`, `strings`, `table`, and `tables` throw a `ConfigException` when the value has another type,
+also for a date or a time, which no key takes. The exception names the key with its table and the value, such as
 `[comments] max-line-length is "120", which is no integer.`, so a value of the wrong type cannot turn a setting off.
 `value` does the same for a part of a dotted key that is not a table. The command line reports the exception with exit
 code 2, as it does for two configuration files. A key that accepts two types, such as `exempt` in `[review]`, is read
@@ -31,12 +33,14 @@ commit and of the default branches (`ReviewRequirement`). These reads take only 
 a file that Git cannot read or that is not TOML counts as one that requires review records
 ([Push guard](../reviews/push-guard.md)). `BaselineGuard.at` and `BaselineGuard.check`, the note of
 `check-changed-files` on a changed configuration (`Config.uncommitted`), and the other commands of the CLI read a
-committed configuration with the default reader, so in a partial clone that lacks its blob, Git fetches it.
+committed configuration with the default reader, so in a partial clone that lacks its blob, Git fetches it. When Git
+cannot fetch the configuration or the baseline of the revision, `check-baseline` exits with 2, and the commands for the
+hooks report the check of the baseline as failed.
 
 `RepositoryPaths` refuses an absolute path, an empty, `.`, or `..` segment, and a symbolic link that leads out of the
 root. `install-vendored-copy` writes through a symbolic link that stays inside the root, and it deletes such a link in a
-directory of the copy as an extra file. The scan does not read a file through a symbolic link on its path
-(`ScanContext.read`, `RepositoryPaths.link`).
+directory of the copy as an extra file, without `--force` only when HEAD holds the link with the same target. The scan
+does not read a file through a symbolic link on its path (`ScanContext.read`, `RepositoryPaths.link`).
 
 ## Writes of a repository file
 
@@ -44,11 +48,12 @@ directory of the copy as an extra file. The scan does not read a file through a 
 new temporary file `.code-slop-write-<n>.tmp` in its directory and one atomic move. The write holds a lock on its
 temporary file from the creation to the move, and it first removes each such file of the directory that no write holds a
 lock on. A kill therefore leaves at most one temporary file per file, which the next write in that directory removes.
-Two of these commands can write one file at once, such as two sessions of one worktree that run `update-baseline`, and
-each moves only its own temporary file, so the file ends with the whole text of one of them. A write can remove the
-temporary file of another write between its creation and its lock. That write then takes a new temporary file, and since
-each write lists the directory once, before it creates its own, it removes at most one temporary file of another write.
-A JVM runs one write at a time, since Java refuses a second lock of the same JVM on a file instead of waiting for it, so
+`install-vendored-copy` reports such a file in a directory of the copy as `uncommitted-file` before it writes. Two of
+these commands can write one file at once, such as two sessions of one worktree that run `update-baseline`, and each
+moves only its own temporary file, so the file ends with the whole text of one of them. A write can remove the temporary
+file of another write between its creation and its lock. That write then takes a new temporary file, and since each
+write lists the directory once, before it creates its own, it removes at most one temporary file of another write. A JVM
+runs one write at a time, since Java refuses a second lock of the same JVM on a file instead of waiting for it, so
 code-slop relies on the file locks only between the writes of different processes.
 
 `StateFiles.replace` writes a fixed name under a lock that every writer of the file takes, and `RecordStore` removes the
@@ -65,29 +70,38 @@ needs a glob: the Markdown files come from `git ls-files` without a pathspec and
 case. One call can run a hook of the repository and takes no path, `git update-ref` of the review records
 (`reference-transaction`), so it keeps the settings of the caller for the hook. `git check-ignore` refuses every global
 pathspec setting, so `Git.ignoreRules` sets them to 0, gives each path with `./` before it, so that a leading `:` is no
-magic, and checks without the index (`--no-index`), whose glob match would find a pathspec such as `a*` in a tracked
-`ab`. It then drops the tracked files that `git ls-files --cached` lists, because Git never ignores a tracked file.
+magic, and checks without the index (`--no-index`). With the index, the command would find a pathspec such as `a*` in a
+tracked `ab`, and it refuses a whole call when one of its paths is in a submodule. `Git.ignoreRules` then drops the
+tracked files that `git ls-files --cached` lists, because Git never ignores a tracked file. An ignore file that a sparse
+checkout leaves out is only in the index. In a sparse checkout, `Git.ignoreRules` therefore checks with the index,
+except for a path with `*`, `?`, `[`, or a backslash and for a call that Git refuses. For these paths, an ignore file
+that the sparse checkout leaves out has no effect.
 
 ## Skill reports
 
 Each review skill writes its report to `build/code-slop/<name>.md` below the root, or to a path that the user names.
 Before the first write, it creates the folder with a `.gitignore` that contains `*`. Git then ignores every file in the
-folder, including the `.gitignore`, also in a repository that does not ignore `build/`. The code-slop checks read only
-the files that Git lists or would list, so neither `check-markdown` nor `check-files` checks a report, and the
+folder, including the `.gitignore`, also in a repository that does not ignore `build/`. `check-markdown` therefore does
+not list a report. A report is neither a changelog nor an ADR, so the check of a named report has no finding either. The
 `.gitignore` of the repository stays unchanged. The command that all skills share fails in any folder other than the
 root of the working tree, also in the Git directory, so that a session in a folder below the root creates no second
 folder of reports. At the root, it stops at a symbolic link on the way to the folder or in it, because a write through
 such a link in a cloned repository changes a file outside the repository. When the command fails at the root, for this
 or another reason such as a file named `build`, the skill writes its report to a path outside the repository and outside
 its scratch directory and tells the user why. `SkillReportsTest` runs the command in such a repository, also from a
-folder below the root, and passes the path of a report to `check-files`.
+folder below the root, and checks that `git status` lists no report.
 
 ## Session state
 
 `--session <id>` names the file `session-<hash>.json` in `<git-common-dir>/code-slop/`, which all worktrees of the
 repository share. The hash is the SHA-256 of the ID, so every ID gives a file name of the same length. The file holds
-the hashes of the findings without a line that `check-files` reported (`reported`), the hashes of the findings of the
+the state at the start of the session (`start`) under the root of each worktree: the commit of HEAD, the SHA-256 of each
+changed file, or `null` for a deleted one, and the object IDs of the build files, the test files, their helpers, and the
+files without an extension in a known language, such as `Dockerfile` (`Weakening.compares`), whose content
+`git hash-object -w` stores. It also holds
+the hashes of the findings without a line that `check-files` reported (`reported`), one hash for each finding of the
 last block of `check-changed-files` (`blocked`), and the paths of the new Markdown files that a block named (`named`).
 The lock file `session.lock` serializes parallel calls, and a call deletes the file of a state without values. A user
 may delete the files `session-*.json` at any time ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)),
-but not the review records in the same folder.
+but not the review records in the same folder. Without its state, every changed file counts as changed in a running
+session.

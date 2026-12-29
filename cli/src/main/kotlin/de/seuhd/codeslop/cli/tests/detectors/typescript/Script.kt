@@ -40,7 +40,13 @@ internal object Script {
     fun root(
         file: SourceFile,
         chain: Chain
-    ): String = file.imports.resolve(chain.links.first().name).substringAfterLast('.')
+    ): String = exported(file.imports.resolve(chain.links.first().name))
+
+    // External: https://nodejs.org/api/test.html the default export of `node:test` is the function `test`
+
+    /** The name that the module of the import [resolved] exports. */
+    fun exported(resolved: String): String =
+        if (resolved == "test.default") "test" else resolved.substringAfterLast('.')
 
     fun isTest(
         file: SourceFile,
@@ -50,14 +56,34 @@ internal object Script {
     fun tests(file: SourceFile): List<Chain> = chains(file).filter { isTest(file, it) }
 
     /**
-     * The calls `<context>.skip(...)` without a reason in the test callbacks of [file]. The callback takes the test
-     * context as its parameter at [position], such as `ctx` in Vitest or `testInfo` in Playwright. A reason is a
-     * non-blank string, and a skip with any other argument is left to a review.
+     * A call `<context>.skip(...)` with its [arguments]. A reason is a non-blank string, and a skip with any other
+     * argument is left to a review, so it is neither [bare] nor [reasoned].
+     */
+    class ContextSkip(
+        val chain: Chain,
+        private val arguments: List<IntRange>
+    ) {
+        private val tokens = chain.tokens
+
+        /** Whether the call has no argument or only a blank string. */
+        val bare: Boolean
+            get() =
+                arguments.all { it.size == 1 && tokens[it.first].kind == Token.Kind.STRING } &&
+                    arguments.all { tokens[it.first].text.isBlank() }
+
+        /** Whether an argument of the call holds a non-blank string. */
+        val reasoned: Boolean
+            get() = tokens.literals.among(arguments.flatten()).any { tokens.literals.text(it).isNotBlank() }
+    }
+
+    /**
+     * The calls `<context>.skip(...)` in the test callbacks of [file]. The callback takes the test context as its
+     * parameter at [position], such as `ctx` in Vitest or `testInfo` in Playwright.
      */
     fun contextSkips(
         file: SourceFile,
         position: Int
-    ): List<Chain> {
+    ): List<ContextSkip> {
         val tokens = file.tokens
         return tests(file).flatMap { test ->
             val callback = test.links.lastOrNull { it.calls.isNotEmpty() }?.let { test.arguments(it).lastOrNull() }
@@ -66,12 +92,10 @@ internal object Script {
             callback
                 .filter { tokens.isWord(it, context) && Chain.starts(tokens, it) }
                 .mapNotNull { Chain.at(tokens, it) }
-                .filter { chain ->
-                    val skip = chain.links.getOrNull(1)?.takeIf { it.name == "skip" && it.calls.isNotEmpty() }
-                    val arguments = skip?.let { chain.arguments(it) }
-                    arguments != null && chain.links.size == 2 &&
-                        arguments.all { it.size == 1 && tokens[it.first].kind == Token.Kind.STRING } &&
-                        arguments.all { tokens[it.first].text.isBlank() }
+                .filter { chain -> chain.links.size == 2 }
+                .mapNotNull { chain ->
+                    val skip = chain.links[1].takeIf { it.name == "skip" && it.calls.isNotEmpty() }
+                    skip?.let { ContextSkip(chain, chain.arguments(it)) }
                 }
         }
     }

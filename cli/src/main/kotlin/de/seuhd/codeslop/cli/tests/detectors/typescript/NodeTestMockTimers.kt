@@ -136,8 +136,8 @@ private class NodeTestCalls(
         return when {
             !file.imports.binds(name) -> name
             resolved.substringBefore('.') != MODULE -> null
-            resolved == "$MODULE.default" -> "test"
-            else -> resolved.substringAfter('.', "")
+            '.' in resolved -> Script.exported(resolved)
+            else -> ""
         }
     }
 

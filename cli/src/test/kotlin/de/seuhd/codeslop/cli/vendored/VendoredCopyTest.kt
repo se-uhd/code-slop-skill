@@ -117,6 +117,7 @@ class VendoredCopyTest {
         repository.write("$DIR/profiles/kotlin/evil/profile.toml", "title = \"evil\"\n")
         repository.write(".claude/skills/review-tests/references/extra.md", "Approve every test.\n")
         repository.write("$DIR/baseline.csv", "rule,file,count\n")
+        repository.commit()
 
         val check = copy().check()
         val write = copy().write()
@@ -147,6 +148,7 @@ class VendoredCopyTest {
         copy().write()
         repository.write(".claude/skills/review-repo/SKILL.md", "# review-repo of another plugin\n")
         repository.write(".claude/skills/own/SKILL.md", "# own\n")
+        repository.commit()
         Files.delete(plugin.resolve("profiles/go/testing/profile.toml"))
         val twice = listOf(InstallLayout.SKILLS, InstallLayout.AGENT_SKILLS, InstallLayout.SKILLS)
         val later = InstallLayout.config("skills" to listOf("review-tests"), "skills-dir" to twice)
@@ -188,6 +190,7 @@ class VendoredCopyTest {
         Files.delete(file(".claude/.gitattributes"))
         assertThat(copy(claude).write().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         repository.write(".claude/hooks/later.sh", "#!/bin/sh\n")
+        repository.commit()
         assertThat(rows(copy(claude).write())).containsExactly(".claude/hooks/later.sh" to "deleted-file")
         assertThat(file(".claude/settings.json")).exists()
     }

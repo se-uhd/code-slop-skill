@@ -1,318 +1,198 @@
 package de.seuhd.codeslop.cli.json
 
+import com.fasterxml.jackson.core.JsonFactory
+import com.fasterxml.jackson.core.JsonFactoryBuilder
+import com.fasterxml.jackson.core.JsonGenerator
+import com.fasterxml.jackson.core.JsonParser
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.core.JsonToken
+import com.fasterxml.jackson.core.PrettyPrinter
+import com.fasterxml.jackson.core.SerializableString
+import com.fasterxml.jackson.core.StreamReadConstraints
+import com.fasterxml.jackson.core.io.CharacterEscapes
+import com.fasterxml.jackson.core.json.JsonWriteFeature
+import com.fasterxml.jackson.core.util.DefaultIndenter
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter
+import com.fasterxml.jackson.core.util.Separators
+import java.io.StringWriter
+
 /**
- * Reads and writes JSON (RFC 8259). An object is a [Map], an array a [List], a number a [Long] or a [Double], and
- * `null` is null. The reader keeps the open objects and arrays on a stack of its own instead of the call stack, so that
- * it reads a value nested to any depth.
+ * Reads and writes JSON (RFC 8259) with Jackson (ADR 033). An object is a [Map], an array a [List], a number a [Long]
+ * or a [Double], and `null` is null. The reader keeps the open objects and arrays on a stack of its own instead of the
+ * call stack, so that it reads a value nested to any depth.
  */
 object Json {
-    fun parse(text: String): Any? = read(Reader(text))
+    // ADR-033 the text is in memory already, so no limit on its nesting, its strings, its names, and its numbers
+    private val UNLIMITED =
+        StreamReadConstraints
+            .builder()
+            .maxNestingDepth(Int.MAX_VALUE)
+            .maxStringLength(Int.MAX_VALUE)
+            .maxNameLength(Int.MAX_VALUE)
+            .maxNumberLength(Int.MAX_VALUE)
+            .build()
+
+    // ADR-033 the hash of a review record covers these bytes, so every release writes a control character the same way
+    private val FACTORY: JsonFactory =
+        JsonFactoryBuilder()
+            .streamReadConstraints(UNLIMITED)
+            .characterEscapes(Escapes())
+            .disable(JsonWriteFeature.WRITE_HEX_UPPER_CASE)
+            .build()
+
+    /** The value of the JSON [text]. Throws [JsonException] with the line for a text that is not one JSON value. */
+    fun parse(text: String): Any? = read(text) {}
 
     /**
      * The string values of the JSON [text] in their order, without the member names, each with the number of its line.
      * Like [parse], it throws [JsonException] for a text that is not JSON.
      */
-    fun strings(text: String): List<Pair<Int, String>> {
-        val reader = Reader(text)
-        read(reader)
-        var line = 1
-        var at = 0
-        return reader.strings.map { [offset, value] ->
-            line += text.substring(at, offset).count { it == '\n' }
-            at = offset
-            line to value
-        }
-    }
-
-    private fun read(reader: Reader): Any? {
-        val value = reader.value()
-        reader.scanner.skipWhitespace()
-        if (!reader.scanner.atEnd) reader.scanner.fail("unexpected text after the value")
-        return value
-    }
+    fun strings(text: String): List<Pair<Int, String>> =
+        buildList { read(text) { add(it.currentTokenLocation().lineNr to it.text) } }
 
     /** Writes [value] as compact JSON. */
-    fun write(value: Any?): String = StringBuilder().also { append(it, value) }.toString()
+    fun write(value: Any?): String = write(value, null)
 
     /** Writes [value] as JSON with each member of an object and each element of an array on a line of its own. */
-    fun pretty(value: Any?): String = StringBuilder().also { appendPretty(it, value, "") }.toString()
-
-    private fun appendPretty(
-        out: StringBuilder,
-        value: Any?,
-        indent: String
-    ) {
-        val inner = "$indent  "
-        when (value) {
-            is Map<*, *> if value.isNotEmpty() -> {
-                out.append("{\n")
-                value.entries.forEachIndexed { index, [key, item] ->
-                    out.append(inner)
-                    appendString(out, key.toString())
-                    out.append(": ")
-                    appendPretty(out, item, inner)
-                    out.append(if (index < value.size - 1) ",\n" else "\n")
-                }
-                out.append(indent).append('}')
-            }
-
-            is Iterable<*> if value.any() -> {
-                val items = value.toList()
-                out.append("[\n")
-                items.forEachIndexed { index, item ->
-                    out.append(inner)
-                    appendPretty(out, item, inner)
-                    out.append(if (index < items.size - 1) ",\n" else "\n")
-                }
-                out.append(indent).append(']')
-            }
-
-            else -> {
-                append(out, value)
-            }
-        }
+    fun pretty(value: Any?): String {
+        val indenter = DefaultIndenter("  ", "\n")
+        val separators =
+            PrettyPrinter.DEFAULT_SEPARATORS
+                .withObjectFieldValueSpacing(Separators.Spacing.AFTER)
+                .withObjectEmptySeparator("")
+                .withArrayEmptySeparator("")
+        return write(value, DefaultPrettyPrinter(separators).withObjectIndenter(indenter).withArrayIndenter(indenter))
     }
 
     class JsonException(
-        message: String
-    ) : IllegalArgumentException(message)
+        message: String,
+        cause: Throwable? = null
+    ) : IllegalArgumentException(message, cause)
 
-    private fun append(
-        out: StringBuilder,
+    private fun read(
+        text: String,
+        onString: (JsonParser) -> Unit
+    ): Any? =
+        FACTORY.createParser(text).use { parser ->
+            val values =
+                try {
+                    values(parser, onString)
+                } catch (e: JsonProcessingException) {
+                    throw JsonException("line ${parser.currentLocation().lineNr}: ${e.originalMessage}", e)
+                }
+            if (values.size != 1) {
+                throw JsonException("line ${parser.currentLocation().lineNr}: ${values.size} values instead of one")
+            }
+            values.single()
+        }
+
+    private fun values(
+        parser: JsonParser,
+        onString: (JsonParser) -> Unit
+    ): List<Any?> {
+        val values = mutableListOf<Any?>()
+        val open = ArrayDeque<(Any?) -> Unit>()
+        open.addLast { values += it }
+        generateSequence { parser.nextToken() }.forEach { token ->
+            when (token) {
+                JsonToken.START_OBJECT -> {
+                    val members = linkedMapOf<String, Any?>()
+                    open.last()(members)
+                    open.addLast { members[parser.currentName()] = it }
+                }
+
+                JsonToken.START_ARRAY -> {
+                    val elements = mutableListOf<Any?>()
+                    open.last()(elements)
+                    open.addLast { elements += it }
+                }
+
+                JsonToken.END_OBJECT, JsonToken.END_ARRAY -> {
+                    open.removeLast()
+                }
+
+                JsonToken.VALUE_STRING -> {
+                    open.last()(parser.text)
+                    onString(parser)
+                }
+
+                JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NUMBER_FLOAT -> {
+                    open.last()(parser.text.toLongOrNull() ?: parser.text.toDouble())
+                }
+
+                JsonToken.VALUE_TRUE, JsonToken.VALUE_FALSE -> {
+                    open.last()(token == JsonToken.VALUE_TRUE)
+                }
+
+                JsonToken.VALUE_NULL -> {
+                    open.last()(null)
+                }
+
+                else -> {}
+            }
+        }
+        return values
+    }
+
+    private fun write(
+        value: Any?,
+        printer: PrettyPrinter?
+    ): String {
+        val out = StringWriter()
+        FACTORY.createGenerator(out).use { generator ->
+            generator.prettyPrinter = printer
+            write(generator, value)
+        }
+        return out.toString()
+    }
+
+    private fun write(
+        generator: JsonGenerator,
         value: Any?
     ) {
         when (value) {
             null -> {
-                out.append("null")
+                generator.writeNull()
             }
 
-            is String -> {
-                appendString(out, value)
+            is Boolean -> {
+                generator.writeBoolean(value)
             }
 
-            is Number, is Boolean -> {
-                out.append(value.toString())
+            is Number -> {
+                generator.writeNumber(value.toString())
             }
 
             is Map<*, *> -> {
-                out.append('{')
-                for ([index, entry] in value.entries.withIndex()) {
-                    val [key, item] = entry
-                    if (index > 0) out.append(',')
-                    appendString(out, key.toString())
-                    out.append(':')
-                    append(out, item)
+                generator.writeStartObject()
+                value.forEach { [key, item] ->
+                    generator.writeFieldName(key.toString())
+                    write(generator, item)
                 }
-                out.append('}')
+                generator.writeEndObject()
             }
 
             is Iterable<*> -> {
-                out.append('[')
-                for ([index, item] in value.withIndex()) {
-                    if (index > 0) out.append(',')
-                    append(out, item)
-                }
-                out.append(']')
+                generator.writeStartArray()
+                value.forEach { write(generator, it) }
+                generator.writeEndArray()
             }
 
             else -> {
-                appendString(out, value.toString())
+                generator.writeString(value.toString())
             }
         }
     }
 
-    private fun appendString(
-        out: StringBuilder,
-        value: String
-    ) {
-        out.append('"')
-        for (c in value) {
-            when {
-                c == '"' -> out.append("\\\"")
-                c == '\\' -> out.append("\\\\")
-                c == '\n' -> out.append("\\n")
-                c == '\r' -> out.append("\\r")
-                c == '\t' -> out.append("\\t")
-                c < ' ' -> out.append("\\u%04x".format(c.code))
-                else -> out.append(c)
+    private class Escapes : CharacterEscapes() {
+        private val codes =
+            standardAsciiEscapesForJSON().also {
+                it['\b'.code] = ESCAPE_STANDARD
+                it['\u000c'.code] = ESCAPE_STANDARD
             }
-        }
-        out.append('"')
-    }
 
-    private class Reader(
-        text: String
-    ) {
-        val scanner = Scanner(text)
-        val strings = mutableListOf<Pair<Int, String>>()
+        override fun getEscapeCodesForAscii(): IntArray = codes
 
-        fun value(): Any? {
-            val open = ArrayDeque<Nested>()
-            var value = begin(open)
-            while (value === Opened || open.isNotEmpty()) {
-                value = if (value === Opened) begin(open) else end(open, value)
-            }
-            return value
-        }
-
-        private fun begin(open: ArrayDeque<Nested>): Any? {
-            (open.lastOrNull() as? Members)?.next(member())
-            scanner.skipWhitespace()
-            val nested =
-                when (scanner.peek()) {
-                    '{' -> Members()
-                    '[' -> Elements()
-                    else -> return scalar()
-                }
-            scanner.skip()
-            scanner.skipWhitespace()
-            return if (scanner.consume(nested.close)) nested.value else Opened.also { open.addLast(nested) }
-        }
-
-        private fun end(
-            open: ArrayDeque<Nested>,
-            item: Any?
-        ): Any {
-            val nested = open.last()
-            nested.add(item)
-            scanner.skipWhitespace()
-            if (scanner.consume(',')) return Opened
-            if (!scanner.consume(nested.close)) scanner.fail("expected '${nested.close}'")
-            return open.removeLast().value
-        }
-
-        private fun member(): String {
-            scanner.skipWhitespace()
-            val key = scanner.string()
-            scanner.skipWhitespace()
-            if (!scanner.consume(':')) scanner.fail("expected ':'")
-            return key
-        }
-
-        private fun scalar(): Any? =
-            when (val c = scanner.peek()) {
-                '"' -> {
-                    val offset = scanner.pos
-                    scanner.string().also { strings += offset to it }
-                }
-
-                't' -> {
-                    scanner.literal("true", true)
-                }
-
-                'f' -> {
-                    scanner.literal("false", false)
-                }
-
-                'n' -> {
-                    scanner.literal("null", null)
-                }
-
-                else -> {
-                    if (c == '-' || c.isDigit()) scanner.number() else scanner.fail("unexpected '$c'")
-                }
-            }
-    }
-
-    private object Opened
-
-    private sealed class Nested(
-        val close: Char
-    ) {
-        abstract val value: Any
-
-        abstract fun add(item: Any?)
-    }
-
-    private class Members : Nested('}') {
-        override val value = linkedMapOf<String, Any?>()
-        private var key = ""
-
-        fun next(name: String) {
-            key = name
-        }
-
-        override fun add(item: Any?) {
-            value[key] = item
-        }
-    }
-
-    private class Elements : Nested(']') {
-        override val value = mutableListOf<Any?>()
-
-        override fun add(item: Any?) {
-            value += item
-        }
-    }
-
-    private class Scanner(
-        private val text: String
-    ) {
-        var pos = 0
-            private set
-
-        val atEnd: Boolean get() = pos >= text.length
-
-        fun string(): String {
-            if (!consume('"')) fail("expected a string")
-            val out = StringBuilder()
-            while (true) {
-                if (atEnd) fail("a string is not closed")
-                when (val c = text[pos++]) {
-                    '"' -> return out.toString()
-                    '\\' -> out.append(escape())
-                    else -> out.append(c)
-                }
-            }
-        }
-
-        private fun escape(): Char {
-            val c = text.getOrNull(pos++)
-            val digits = if (c == 'u') text.substring(pos, minOf(pos + HEX_DIGITS, text.length)) else ""
-            if (c == 'u') pos += HEX_DIGITS
-            return when (c) {
-                '"', '\\', '/' -> c
-                'u' -> digits.toIntOrNull(HEX)?.toChar()
-                else -> ESCAPES[c]
-            } ?: fail("unknown escape \\$c$digits")
-        }
-
-        fun number(): Number {
-            val start = pos
-            while (!atEnd && (text[pos].isDigit() || text[pos] in "+-.eE")) pos++
-            val token = text.substring(start, pos)
-            return token.toLongOrNull() ?: token.toDoubleOrNull() ?: fail("bad number '$token'")
-        }
-
-        fun literal(
-            word: String,
-            value: Any?
-        ): Any? {
-            if (!text.startsWith(word, pos)) fail("unexpected text")
-            pos += word.length
-            return value
-        }
-
-        fun skipWhitespace() {
-            while (!atEnd && text[pos].isWhitespace()) pos++
-        }
-
-        fun skip() {
-            pos++
-        }
-
-        fun peek(): Char = if (atEnd) fail("unexpected end of the text") else text[pos]
-
-        fun consume(c: Char): Boolean = (!atEnd && text[pos] == c).also { if (it) pos++ }
-
-        fun fail(message: String): Nothing = throw JsonException("position $pos: $message")
-
-        companion object {
-            // External: https://www.rfc-editor.org/rfc/rfc8259#section-7 the escape of a character with four
-            // hexadecimal digits
-            const val HEX_DIGITS = 4
-            const val HEX = 16
-            private val ESCAPES = mapOf('b' to '\b', 'f' to '\u000c', 'n' to '\n', 'r' to '\r', 't' to '\t')
-        }
+        override fun getEscapeSequence(ch: Int): SerializableString? = null
     }
 }

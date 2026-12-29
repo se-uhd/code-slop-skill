@@ -27,7 +27,7 @@ class PinnedJar(
     /** The pin of the first mise configuration of [commit] that pins `http:code-slop-cli`, or null. */
     fun at(commit: String): Pin? =
         CONFIGS.firstNotNullOfOrNull { config ->
-            val text = Git.exec(root, listOf("show", "$commit:$config"))?.takeIf { it.code == 0 }?.text
+            val text = Git.exec(root, listOf("show", "$commit:$config"))?.takeIf { it.code == 0 }?.content
             val tools = text?.let { runCatching { Toml.parse(it)["tools"] as? Map<*, *> }.getOrNull() }
             when (val entry = tools?.get(TOOL)) {
                 is String -> {

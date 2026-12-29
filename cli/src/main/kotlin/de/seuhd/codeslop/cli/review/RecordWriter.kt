@@ -12,10 +12,10 @@ import java.time.Instant
 
 /**
  * Writes the record of one review (ADR 027): the base and the head of its [ReviewRange], and the findings of the
- * report. With a previous record, the record starts at the base of that record and carries its findings with the status
- * from the report. A short review and a follow-up must have fewer than `[review] short-lines` changed lines, which
- * leave out exempt changes and, for a review of the working tree, include the untracked files. A follow-up counts them
- * from the tree that the previous review read ([scope]).
+ * report, whose section 1 must match the plan of the review ([ReportScope]). With a previous record, the record starts
+ * at the base of that record and carries its findings with the status from the report. A short review and a follow-up
+ * must have fewer than `[review] short-lines` changed lines, which leave out exempt changes and include the untracked
+ * files of the working tree. A follow-up counts them from the tree that the previous review read ([scope]).
  */
 class RecordWriter(
     private val trees: Trees,
@@ -101,13 +101,15 @@ class RecordWriter(
                 (store.read(it) as? RecordStore.Valid)?.record
                     ?: fail(UNUSABLE_PREVIOUS, "The record $it cannot be used.")
             }
-        val lines = scope(base.tree, checkNotNull(range.target), previous).lines
+        val target = checkNotNull(range.target)
+        val [lines, categories] = scope(base.tree, target, previous)
+        val problems = ReportScope.ofReport(text).problems(checkNotNull(range.planned), categories) + report.problems
         val start = previous?.base ?: base
         val id = store.newId(start.tree, head.tree)
         val [recorded, missing] = issues(id, report.issues, previous)
         val issues =
             buildList {
-                addAll(report.problems.map { it.copy(path = review.report, message = "${it.message}.") })
+                addAll(problems.map { it.copy(path = review.report, message = "${it.message}.") })
                 addAll(listOfNotNull(previous?.let { follows(it, base) }, overLimit(review.kind, lines)))
                 addAll(missing)
             }

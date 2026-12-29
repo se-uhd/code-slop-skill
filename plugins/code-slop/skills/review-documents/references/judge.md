@@ -82,7 +82,7 @@ How to judge
    For a move, name the fact that moves to each document that cites the record, and give the number of the places
    that cite it and the command that lists them, such as `grep -F -f PATTERN <scratch>/citations.txt` with the path
    of the record in PATTERN.
-5. In a file of more than 24,000 words, read its headings, its first and last entries, every tenth entry, and each
+5. In a file of more than 17,000 words, read its headings, its first and last entries, every tenth entry, and each
    entry that another document cites. Name the parts that you did not read.
 
 Output

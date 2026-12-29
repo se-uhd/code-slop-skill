@@ -344,10 +344,81 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `passes with a note on a shell file that shfmt cannot parse`() {
+        repository.write("tests/a.bats", "@test \"a\" {\n  echo \"open\n}\n")
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(OutputRows.placesAndKinds(out.toString())).containsExactly("tests/a.bats" to "unread-shell-file")
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `fails on a baseline entry that allows more errors than a shell file has`() {
+        repository.write("tests/a.bats", "@test \"a\" {\n  [ -f a ]\n}\n")
+        repository.write(Baseline.DEFAULT_PATH, "rule,file,count\nflaky-test,tests/a.bats,1\n")
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(OutputRows.placesAndKinds(err.toString()))
+            .containsExactly(Baseline.DEFAULT_PATH to "stale-baseline-entry")
+    }
+
+    @Test
     fun `fails on a test file that it cannot read`() {
         assertThat(run("src/test/kotlin/Missing.kt")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.placesAndKinds(err.toString()))
             .containsExactly("src/test/kotlin/Missing.kt" to "unreadable-test-file")
+    }
+
+    @Test
+    fun `fails on each given path that does not exist, and scans the other files`() {
+        repository.write(path, sleeps(1))
+        repository.write("README.md", "x\n")
+        Files.createSymbolicLink(repository.root.resolve("notes.md"), repository.root.resolve("gone.md"))
+
+        val missing = run("no/such.py", "README.md", "no/folder")
+        val missingRows = OutputRows.placesAndKinds(err.toString())
+        val missingOutput = out.toString()
+        err.reset()
+        val both = run("no/such.py", path)
+        val bothRows = OutputRows.placesAndKinds(err.toString())
+        err.reset()
+        val link = run("notes.md")
+
+        assertThat(missing).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(missingRows).containsExactly("no/such.py" to "missing-file", "no/folder" to "missing-file")
+        assertThat(missingOutput).isEmpty()
+        assertThat(both).isEqualTo(CheckResult.EXIT_ISSUES)
+        assertThat(bothRows).containsExactly("$path:2" to "fixed-wait", "no/such.py" to "missing-file")
+        assertThat(link).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `lists a deleted test file among the given files, as a diff names it`() {
+        assertThat(run("--list", path, "no/such.py")).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString().trim().lines()).containsExactly("[test-file] $path")
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `notes once that the given files hold no test, and nothing beside a test or a support file`() {
+        repository.write("README.md", "x\n")
+        repository.write("tests.py", "def test_a():\n    assert total() == 3\n")
+        repository.write(path, "fun a() {\n}\n")
+        repository.write("tests/stubs/curl", "#!/bin/sh\necho ok\n")
+        repository.write("tests/a.bats", "load helper\n@test \"a\" {\n  check_a\n}\n")
+        repository.write("tests/helper.bash", "check_a() {\n  [ -f a ]\n}\n")
+
+        val exit = run("README.md", "tests.py")
+        val rows = OutputRows.placesAndKinds(out.toString())
+        out.reset()
+        val read =
+            listOf(path, "tests/stubs/curl", "tests/helper.bash").map { run("README.md", it) }
+
+        assertThat(exit).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(rows).containsExactly(null to "no-test-file")
+        assertThat(read).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).isEmpty()
     }
 
     @Test

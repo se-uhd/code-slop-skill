@@ -157,6 +157,27 @@ production = '''
 var ErrEmptyOrder = errors.New("an order needs at least one item")
 '''
 
+[[rule]]
+id = "production-logic-in-test"
+bad = '''
+func TestTitle(t *testing.T) {
+	if err := setTitle(strings.Repeat("x", maxTitleRunes+1)); err == nil {
+		t.Fatal("the title is too long")
+	}
+}
+'''
+good = '''
+func TestTitle(t *testing.T) {
+	if err := setTitle(strings.Repeat("x", 81)); err == nil {
+		t.Fatalf("a title of %d characters is too long", maxTitleRunes+1)
+	}
+}
+'''
+production-path = "title.go"
+production = '''
+const maxTitleRunes = 80
+'''
+
 [[not-applicable]]
 id = "overcoupled-test"
 reason = "The testing package has no doubles, and go/testify covers the call counts of its mocks."
@@ -191,11 +212,6 @@ id = "back-door-manipulation"
 variation = "A system test runs its action through a back door"
 reason = "A Go test builds the components of the application itself, without a dependency injection framework. A reviewer judges which call is the action."
 
-[[not-applicable]]
-id = "production-logic-in-test"
-reason = "No detector reads the logic of a Go test, and a reviewer judges an expected value that the test computes."
-
 [diff]
 assertions = ['\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(']
 skips = ['\bt\.Skip\w*\s*\(']
-build-files = ["codecov.yml", "codecov.yaml"]

@@ -8,26 +8,37 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.BuildVersion
 import de.seuhd.codeslop.cli.util.GitTree
-import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.vendored.VendoredCopy
 import java.io.IOException
 import java.nio.file.Path
 
 /**
- * `workaround` in diff mode: what a change since [base] weakens in the paths given to [issues], relative
- * to [root]. A test file with fewer assertions or more skips, and a build file with a lower threshold, each give an
- * finding. The `[diff]` tables of the [profiles] that apply define the syntax of assertions, skips, and build files.
- * A call of a test function with an assertion in its body counts as an assertion ([TestFunctions]). A threshold is a
- * number with a key path that contains threshold, minimum, or coverage, or that matches `thresholds` of a profile.
- * [BaselineGuard] checks the baseline.
+ * `workaround` in diff mode: what a change since the [tree] weakens in the paths given to [issues], relative to [root]
+ * (ADR 034): fewer assertions or more skips in its test files together, a deleted test file, and a lower or removed
+ * threshold ([Thresholds]) of a build file. The `[diff]` tables of the [profiles] that apply define the syntax. A call
+ * of a test function with an assertion in its body counts as an assertion ([TestFunctions]), and a [SkipDetector]
+ * decides whether a skip gives a reason. [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
     private val config: Config,
-    base: String,
+    private val tree: GitTree,
     profiles: List<Profile> = Profile.bundled,
-    languages: List<LanguageAdapter> = Languages.all
+    private val languages: List<LanguageAdapter> = Languages.all
 ) {
+    private class Counts(
+        val before: Int,
+        val after: Int
+    )
+
+    private class TestChange(
+        val path: String,
+        val added: Boolean,
+        val deleted: Boolean,
+        val assertions: Counts,
+        val skips: Counts
+    )
+
     private val vendored by lazy { VendoredCopy.of(root, config, BuildVersion.CURRENT) }
     private val testFiles = TestFiles(root, config, languages)
     private val profiles = profiles.filter { it.kind == Profile.TESTS }
@@ -35,140 +46,180 @@ class Weakening(
     private val context by lazy {
         ScanContext(root, config, testFiles, this.profiles, languages = languages) { vendored?.isCopy(it) == true }
     }
-    private val buildFiles =
-        this.profiles
-            .flatMap { it.diff.buildFiles }
-            .distinct()
-            .map(::Glob)
-    private val thresholds = this.profiles.flatMap { it.diff.thresholds }
-    private val tree = GitTree(root, base)
+    private val buildFiles = BuildFiles(this.profiles)
+    private val syntax by lazy { TestSyntax(context, testFiles, this.profiles) }
+    private val baseFiles =
+        TestFiles(root, config, languages) { path -> Languages.of(path, languages) { baseText(path) } }
     private val baseFunctions by lazy {
         TestFunctions(testFiles, { tree.paths }, { path, language ->
-            baseText(path)?.let { SourceFile(path, language, it) }
+            tree.bytes(path, strict = true)?.let { SourceFile(path, language, it.toString(Charsets.UTF_8)) }
         }) { vendored?.isCopy(it) == true }
     }
 
-    /** The findings of [paths]. Throws a [Failure] that names the path when the check cannot compare a file. */
-    fun issues(paths: List<String>): List<Issue> =
-        paths.distinct().sorted().flatMap { path ->
+    /**
+     * The findings of [paths], which the check compares together, and one of the kind [FAILED] for each file that it
+     * cannot compare. A path that the base holds and the working tree lacks names a deleted file.
+     */
+    fun issues(paths: List<String>): List<Issue> {
+        val changed = paths.distinct().sorted()
+        val deleted = changed.filter { it in tree && !context.exists(it) }.toSet()
+        val failed = mutableListOf<Issue>()
+        val tests = mutableListOf<TestChange>()
+        val builds = mutableListOf<Thresholds>()
+        for (path in changed) {
             try {
+                val language = (if (path in deleted) baseFiles else testFiles).languageOf(path)
                 when {
-                    testFiles.isTest(path) -> test(path)
-                    buildFiles.any { it.matches(path) } -> thresholds(path)
-                    else -> emptyList()
+                    language != null -> test(path, language, path in deleted)?.let { tests += it }
+                    path in buildFiles -> build(path, path in deleted)?.let { builds += it }
                 }
             } catch (failure: IllegalStateException) {
-                throw Failure(path, failure)
+                failed += failed(path, failure)
             } catch (failure: IOException) {
-                throw Failure(path, failure)
+                failed += failed(path, failure)
             }
         }
+        val removesCode = deleted.any { it !in buildFiles && baseFiles.production(it)?.sourceCode == true }
+        val lowered = builds.filterNot { removesCode && it.path in deleted }.flatMap { lowered(it, builds) }
+        val issues = listOf(failed, fewerAssertions(tests, removesCode), moreSkips(tests), lowered).flatten()
+        return issues.sortedBy { it.path }
+    }
 
-    /** A failure to compare the versions of the file at [path], such as one over the size limit, with its [cause]. */
-    class Failure(
+    /**
+     * Whether the comparison can read the content of the file at [path]: a build file, a test file, a helper that a
+     * test loads, or a file without an extension in a language, such as a script.
+     */
+    fun compares(path: String): Boolean {
+        val language = Languages.of(root, path, languages)
+        val script = '.' !in path.substringAfterLast('/')
+        val tested = language?.takeIf { it.testPatterns.isNotEmpty() && !testFiles.isProduction(path) }
+        val loaded = tested?.let { testFiles.isGenerated(it, path) } == false
+        return path in buildFiles || loaded || (script && language != null)
+    }
+
+    private fun failed(
         path: String,
         cause: Exception
-    ) : IllegalStateException("$path: $RULE cannot compare it: ${cause.message ?: cause}", cause)
+    ): Issue = Issue(path, null, "$RULE cannot compare it: ${cause.message ?: cause}. $BY_HAND", kind = FAILED)
 
-    private fun test(path: String): List<Issue> {
-        val language = testFiles.languageOf(path)
-        val old = requiredBaseText(path)
-        val current = requiredCurrentText(path)
-        if (language == null || old == null || current == null) return emptyList()
-        val before = SourceFile(path, language, old)
-        val after = SourceFile(path, language, current)
-        val syntax = profiles.filter { context.applies(it.id, before) || context.applies(it.id, after) }.map { it.diff }
-        val assertion = union(syntax.flatMap { it.assertions })
-        val skip = union(syntax.flatMap { it.skips })
-        val assertionsBefore = assertions(assertion, before, baseFunctions)
-        val assertionsAfter = assertions(assertion, after, context.functions)
-        val [skipsBefore, skipsAfter] = count(skip, before) to count(skip, after)
-        return listOfNotNull(
-            Issue(
-                path,
-                null,
-                "The change lowers the number of assertions from $assertionsBefore to $assertionsAfter. " +
-                    "Restore the checks.",
-                kind = FEWER_ASSERTIONS
-            ).takeIf { assertionsAfter < assertionsBefore },
-            Issue(
-                path,
-                null,
-                "The change raises the number of skips from $skipsBefore to $skipsAfter. Fix the test " +
-                    "instead of skipping it.",
-                kind = MORE_SKIPS
-            ).takeIf { skipsAfter > skipsBefore }
-        )
-    }
-
-    private fun union(patterns: List<Regex>): Regex? =
-        patterns
-            .map { it.pattern }
-            .distinct()
-            .takeIf { it.isNotEmpty() }
-            ?.let { alternatives -> Regex(alternatives.joinToString("|") { "(?:$it)" }, RegexOption.MULTILINE) }
-
-    private fun count(
-        pattern: Regex?,
-        file: SourceFile
-    ): Int = pattern?.findAll(file.code)?.count() ?: 0
-
-    private fun assertions(
-        pattern: Regex?,
-        file: SourceFile,
-        functions: TestFunctions
-    ): Int =
-        if (pattern == null) {
-            0
-        } else {
-            functions.count(file) { source ->
-                val syntax = if (source === file) pattern else syntax(source)
-                syntax
-                    ?.findAll(source.code)
-                    ?.map { it.range.first }
-                    ?.toList()
-                    .orEmpty()
+    // ADR-034 a deleted test file does not count when the change also deletes production code or adds a test file
+    private fun fewerAssertions(
+        tests: List<TestChange>,
+        removesCode: Boolean
+    ): List<Issue> {
+        val exempt = removesCode || tests.any { it.added }
+        val counted = tests.filterNot { it.deleted && exempt }
+        if (counted.sumOf { it.assertions.after } >= counted.sumOf { it.assertions.before }) return emptyList()
+        return counted.filter { it.assertions.after < it.assertions.before }.map { test ->
+            val before = test.assertions.before
+            if (test.deleted) {
+                val message =
+                    "The change lowers the number of assertions from $before to 0, because it deletes the test file. " +
+                        "It deletes no production code and adds no test file. Restore the tests."
+                Issue(test.path, null, message, kind = DELETED_TEST)
+            } else {
+                val message =
+                    "The change lowers the number of assertions from $before to ${test.assertions.after}, and the " +
+                        "changed test files together have fewer than before. Restore the checks."
+                Issue(test.path, null, message, kind = FEWER_ASSERTIONS)
             }
         }
+    }
 
-    private fun syntax(file: SourceFile): Regex? =
-        union(
-            profiles
-                .filter { context.applies(it.id, file, support = !testFiles.isTest(file.path)) }
-                .flatMap { it.diff.assertions }
-        )
-
-    private fun thresholds(path: String): List<Issue> {
-        val old = requiredBaseText(path)
-        val current = requiredCurrentText(path)
-        if (old == null || current == null) return emptyList()
-        val before = numbers(old)
-        val after = numbers(current)
-        return after.filter { (key, value) -> before[key]?.let { value < it } == true }.map { (key, value) ->
-            Issue(path, null, "The change lowers $key from ${before[key]} to $value.", kind = LOWERED_THRESHOLD)
+    // ADR-034 a skip in a new test file turns off no earlier test
+    private fun moreSkips(tests: List<TestChange>): List<Issue> {
+        val counted = tests.filterNot { it.added }
+        if (counted.sumOf { it.skips.after } <= counted.sumOf { it.skips.before }) return emptyList()
+        return counted.filter { it.skips.after > it.skips.before }.map { test ->
+            val message =
+                "The change raises the number of skips without a reason that scan-tests accepts from " +
+                    "${test.skips.before} to ${test.skips.after}. Fix the test instead of skipping it, or give the " +
+                    "skip its reason."
+            Issue(test.path, null, message, kind = MORE_SKIPS)
         }
     }
 
-    private fun numbers(text: String): Map<String, Double> =
-        KeyPaths
-            .numbers(text)
-            .filter { [path, _] -> THRESHOLD.containsMatchIn(path) || thresholds.any { it.matches(path) } }
-            .groupBy({ it.first }, { it.second })
-            .flatMap { [path, values] ->
-                values.mapIndexed { index, value -> (if (values.size == 1) path else "$path (${index + 1})") to value }
-            }.toMap()
+    // ADR-034 a threshold that another build file of the change takes over is not removed
+    private fun lowered(
+        build: Thresholds,
+        builds: List<Thresholds>
+    ): List<Issue> =
+        build.lowered
+            .filterNot { threshold -> threshold.to == null && builds.any { it.gains(threshold.key, threshold.from) } }
+            .map { threshold ->
+                val message =
+                    if (threshold.to == null) {
+                        "The change removes ${threshold.name}, which was ${threshold.from}. Restore the threshold."
+                    } else {
+                        "The change lowers ${threshold.name} from ${threshold.from} to ${threshold.to}."
+                    }
+                Issue(build.path, null, message, kind = LOWERED_THRESHOLD)
+            }
+
+    // ADR-034 null when a symbolic link stands at the path before or after the change
+    private fun <T : Any> versions(
+        path: String,
+        deleted: Boolean,
+        compare: (old: String?, current: String?) -> T
+    ): T? {
+        val old = tree.bytes(path, strict = true)?.toString(Charsets.UTF_8)
+        val current = context.read(path, strict = true)
+        val linked = (old == null && path in tree) || (current == null && !deleted)
+        return if (linked) null else compare(old, current)
+    }
+
+    private fun test(
+        path: String,
+        language: LanguageAdapter,
+        deleted: Boolean
+    ): TestChange? =
+        versions(path, deleted) { old, current ->
+            val before = old?.let { SourceFile(path, language, it) }
+            val after = current?.let { SourceFile(path, language, it) }
+            val applying =
+                profiles.filter { profile ->
+                    listOfNotNull(before, after).any { context.applies(profile.id, it) }
+                }
+            TestChange(
+                path,
+                added = before == null,
+                deleted,
+                Counts(
+                    before?.let { syntax.assertions(applying, it, baseFunctions) } ?: 0,
+                    after?.let { syntax.assertions(applying, it, context.functions) } ?: 0
+                ),
+                Counts(
+                    before?.let { syntax.skips(applying, it) } ?: 0,
+                    after?.let { syntax.skips(applying, it) } ?: 0
+                )
+            )
+        }
+
+    private fun build(
+        path: String,
+        deleted: Boolean
+    ): Thresholds? =
+        versions(path, deleted) { old, current ->
+            Thresholds(
+                path,
+                buildFiles.thresholds(path, old.orEmpty()),
+                buildFiles.thresholds(path, current.orEmpty())
+            )
+        }
 
     private fun baseText(path: String): String? = tree.bytes(path)?.toString(Charsets.UTF_8)
 
-    private fun requiredBaseText(path: String): String? = tree.bytes(path, strict = true)?.toString(Charsets.UTF_8)
-
-    private fun requiredCurrentText(path: String): String? = context.read(path, strict = true)
-
     companion object {
         const val RULE = "workaround"
+
+        /** The kind of a finding for a file that the check cannot compare, or for a failed comparison. */
+        const val FAILED = "failed-comparison"
+
+        /** The advice after a comparison that failed. */
+        const val BY_HAND = "Check by hand whether the change weakens the tests."
         private const val FEWER_ASSERTIONS = "fewer-assertions"
+        private const val DELETED_TEST = "deleted-test-file"
         private const val MORE_SKIPS = "more-skipped-tests"
         private const val LOWERED_THRESHOLD = "lowered-threshold"
-        private val THRESHOLD = Regex("(?i)threshold|minimum|coverage")
     }
 }

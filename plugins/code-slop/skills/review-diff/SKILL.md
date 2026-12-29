@@ -45,7 +45,8 @@ here unchanged, and so do `<review-dir>/references/briefs.md` and `<review-dir>/
 - `--previous <record id>`: a full review from the head of a review record, which also checks the open findings of the
   record as a follow-up does, so that its own record carries them with their new status. A rework of
   `[review] short-lines` changed lines or more needs it, because `write-review-record` refuses a follow-up of that size.
-- `--report <path>`, as in `review-repo`.
+- `--report <path>`, as in `review-repo`. For a review of the working tree, the path must be one that Git ignores or
+  outside the repository, because the report would otherwise change the target of the review.
 
 When the push check names a range, review that range. The push check passes a push only with a record that starts
 at a commit of the remote and ends at the pushed tip, so a review from the head of an earlier record of the branch
@@ -61,8 +62,8 @@ The review type determines the subagents. `[review]` is a table in the code-slop
 
 | Review type | When | Subagents |
 | --- | --- | --- |
-| `full` | By default, with `--full`, and with `--previous` | Each reviewer of step 4 of `review-repo` that the changed files need, and one critic per batch of at most 20 findings (step 6 of `review-repo`), at least one, and with `--previous` one verifier (step 5) |
-| `short` | The changed lines are fewer than `[review] short-lines`, 100 by default | One reviewer for all rule categories of the changed files, and one critic per batch of at most 20 findings, at least one |
+| `full` | By default, with `--full`, and with `--previous` | Each reviewer of step 4 of `review-repo` that the changed files need, and one critic per batch of at most 20 findings (step 6 of `review-repo`), and with `--previous` one verifier (step 5) |
+| `short` | The changed lines are fewer than `[review] short-lines`, 100 by default | One reviewer for all rule categories of the changed files, and one critic per batch of at most 20 findings |
 
 The changed lines are the added and the deleted lines in the files that need a rule category, including the untracked
 files of the working tree, and a binary file has none. The `lines:` line of the plan of step 1 gives their number, and
@@ -76,7 +77,7 @@ document or code: a `Dockerfile` or `Containerfile` with an extension, and a `.t
 folder `requirements`. They need the reviewers of the configuration row and of the row of their extension or folder. The
 `categories:` line of the plan lists the rule categories of these reviewers as `write-review-record` counts them, with
 `tests` for the test rule set. The review must start each reviewer that holds a rule category of that line other than
-`root-cause`, which every reviewer holds, and a mechanical change that needs fewer reviewers gets fewer.
+`root-cause`, which every reviewer holds.
 
 | Changed file | Reviewers |
 | --- | --- |
@@ -84,8 +85,8 @@ folder `requirements`. They need the reviewers of the configuration row and of t
 | A test | 1. functional correctness and robustness, and 3. the tests |
 | Test data: any other file below a folder such as `test` or `fixtures` outside a production source set such as `src/main` | 1. functional correctness and robustness, 3. the tests, and 4. maintainability, architecture, and documentation |
 | A document for a person, such as the README, a design document, an architecture decision record, or the changelog | 4. maintainability, architecture, and documentation |
-| An instruction for an agent: a file that `[review] instructions` names, by default `AGENTS.md` | 1. functional correctness and robustness, and 2. security |
-| A configuration of the build, a check, the dependencies, CI, a container, or the permissions, also below `docs/` or `doc/` | 1. functional correctness and robustness, and 2. security |
+| An instruction for an agent: a file that `[review] instructions` names, by default `AGENTS.md` | 1. functional correctness and robustness, 2. security, and 4. maintainability, architecture, and documentation |
+| A configuration of the build, a check, the dependencies, CI, a container, or the permissions, also below `docs/` or `doc/` | 1. functional correctness and robustness, 2. security, and 4. maintainability, architecture, and documentation |
 | Any other file below `docs/` or `doc/`, such as an image or the code of a documentation site | 4. maintainability, architecture, and documentation |
 | Any other file, such as the source code, a script, a hook, or the code of the build | all four |
 
@@ -110,9 +111,10 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    With `--previous`, add `--previous <record id>` to the command. The plan then counts the changed lines from the
    tree that the record reviewed, with its untracked files, as `write-review-record` counts them.
 
-   The `target:` line gives the target of the review: the commit ID, or for the working tree, its tree with the
-   untracked files. Do not change the working tree from now on, because the record of a review of the working tree
-   compares the tree with this target.
+   The `target:` line gives the tree of the base, `..`, and the target of the review: the commit ID, or for the working
+   tree, its tree with the untracked files. The report names this line, but the commands take `<base>` and `<target>` as
+   above. Do not change the code from now on, because `write-review-record` refuses a report of another base or target
+   than the one that it finds at the end (step 8).
 
    With `--previous`, find the folder of the record below `$(git rev-parse --git-common-dir)/code-slop/reviews/`. It
    holds the record, with the status of each finding, and a copy of its report, with the evidence.
@@ -127,8 +129,8 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    same way, and use the merge base with it as the base. Write the diff to `<scratch>/change.diff` with
    `git -C "$scratch/base" diff <base> HEAD`. In step 2 of `review-repo`, the path of the report is
    `build/code-slop/review-diff.md` below the root, or the path of `--report`. The first version of the
-   report, which that step writes, must already name the review type, its reason, and the reviewers with their rule
-   categories.
+   report, which that step writes, must already name the target of the plan, the review type, its reason, and the
+   reviewers with their rule categories.
 
    With `--previous`, fetch the ref of the record into the copy, and write the diff from it instead, where `$record`
    is the record ID:
@@ -182,13 +184,20 @@ When no changed file needs a reviewer, the change does not need a review. Tell t
    This command and `show-review-plan` of step 1 are the only commands of the skill that write into the repository (rule
    1). The command prints the record ID in the row `[record-id] <ID>`. Add the record ID to the scope of the report.
    When the command refuses the report, quote its message to the user. Never write into the folder `code-slop` of the
-   Git directory with any other tool.
+   Git directory with any other tool. These refusals compare section 1 of the report with a new plan:
+   - `report-of-another-target`: The code changed after the plan, or `--base` is not the base of the plan. Use the
+     base of the plan, or start again from step 1. Never change the line
+     `Target:` to make the command pass, unless it differs from the `target:` line that step 1 printed.
+   - `missing-rule-category`: Start the reviewer that holds the rule category, or in a follow-up the verifier, and
+     repeat the steps after it.
+   - `incomplete-report`: Finish the review before you set the status to `complete`.
 
    Skip this step for a run that stopped, and for a pull request or a merge request with a head that is not a commit
    in the repository.
 
 9. **Answer.** Do step 8 of `review-repo`, and give the review type and the record ID, or the reason why no record
-   exists. For each finding that is open or closed in part, name the next step: Fix it and run the skill `review-rework`
+   exists. List each question of section 6 of the report in one line, because the record does not hold the questions.
+   For each finding that is open or closed in part, name the next step: Fix it and run the skill `review-rework`
    with the record ID, or give that follow-up the reason to accept it. With `--previous`, a finding with the status
    `accepted` no longer stops a push, because the verifier confirmed its reason. A finding whose reason the verifier
    does not confirm stays open, and only the maintainer can push the change, from a terminal with

@@ -13,11 +13,15 @@ class UsageException(
 
 /** The options and positional arguments of a subcommand. */
 class Options(
-    private val values: Map<String, String>,
+    private val values: Map<String, List<String>>,
     private val flags: Set<String>,
     val positional: List<String>
 ) {
-    fun value(name: String): String? = values[name]
+    /** The value of the option [name], the last one when it is given several times, or null without it. */
+    fun value(name: String): String? = values(name).lastOrNull()
+
+    /** Each value of the option [name], in the order of the arguments. */
+    fun values(name: String): List<String> = values[name].orEmpty()
 
     fun flag(name: String): Boolean = name in flags
 
@@ -40,7 +44,7 @@ class Options(
             valued: Set<String> = emptySet(),
             known: Set<String> = emptySet()
         ): Options {
-            val values = linkedMapOf<String, String>()
+            val values = linkedMapOf<String, MutableList<String>>()
             val flags = linkedSetOf<String>()
             val positional = mutableListOf<String>()
             var i = 0
@@ -57,11 +61,11 @@ class Options(
                     }
 
                     arg.contains('=') && arg.substringBefore('=') in valued -> {
-                        values[arg.substringBefore('=')] = arg.substringAfter('=')
+                        values.getOrPut(arg.substringBefore('=')) { mutableListOf() } += arg.substringAfter('=')
                     }
 
                     arg in valued -> {
-                        values[arg] =
+                        values.getOrPut(arg) { mutableListOf() } +=
                             args.getOrNull(++i)
                                 ?: throw UsageException("$arg needs a value", kind = "missing-option-value")
                     }

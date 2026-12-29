@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-26
+2026-12-27
 
 ### Involved
 
@@ -40,14 +40,15 @@ they flag `currently` in any text and miss a report of past work.
 * Judgment in the adversarial review only, without a brief of its own.
 * For a new Markdown file, a note to the agent after the tool call that creates it, or a question at the end of the
   turn.
+* For the batch of documents that one judge reads, at most 24,000 words, or at most 17,000 words.
 
 ## Decision(s)
 
-The second option, and for a new Markdown file a question at the end of the turn. On 2026-12-16, patterns over the
-tracked Markdown files of code-slop and six consumers found 477 hits of four forms without a false hit, such as a
-heading with a date below the title. Such a pattern matches a dated decision and a measurement that the document needs
-alike, as it matches a finished plan and an open one, and every other form of history passes it. A judge reads the
-passage in its document, with a brief that states the rules, their exemptions, the evidence, and the decisions.
+The second option, for a new Markdown file a question at the end of the turn, and at most 17,000 words per batch. On
+2026-12-16, patterns over the tracked Markdown files of code-slop and six consumers found 477 hits of four forms without
+a false hit, such as a heading with a date below the title. Every other form of history passes such a pattern. A judge
+reads the passage in its document, with a brief that states the rules, their exemptions, the evidence, and the
+decisions.
 
 * The rule `timeless-documentation` and its variation for a file of past events belong to the rule category
   `documentation` of `rules/review.toml`, so the reviewers of `review-repo` and `review-diff` apply them to the
@@ -55,14 +56,22 @@ passage in its document, with a brief that states the rules, their exemptions, t
 * The skill `review-documents` runs the judges on demand with the brief in `references/judge.md`. The judges read every
   document of a repository, so they run apart from an adversarial review, whose reviewers read the documents in their
   scope.
+* A batch has at most 17,000 words, so that a judge fits into a context window of 200,000 tokens, the size that
+  Anthropic gives for Claude Sonnet 4.5 and Claude Haiku 4.5
+  ([Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows), read on 2026-12-19). On
+  2026-12-17 and 2026-12-18, each of five runs read two copies of pi-mattermost, one in batches of 39,596 words on
+  average and one in batches of 20,714 words. A judge used 269,000 to 299,000 tokens on average for the larger batches
+  and 193,000 to 213,000 for the smaller ones. The line through both averages of a run gives 206,000 to 227,000 tokens
+  for a batch of 24,000 words. It reaches 200,000 tokens at 17,362 words in the run with the lowest value.
 * A judge reports a folder of past events as kept when the maintainers keep it on purpose and an ADR gives the reason,
   and it names the conflict with the rule as a question.
 * A hook cannot run a judge, so `check-changed-files` asks the agent at the end of the turn. With
   `[hook] review-documents = true` and a session, it reports a finding of the kind `new-markdown-file` for each
-  untracked Markdown file that Git does not ignore, without a check of the text. No linter decides whether such a file
-  records past events, so the agent judges it. The note of the command asks the agent to keep a file that the user
-  asked for, to run `review-documents` on any other such file or apply the fix of the variation, which the note copies
-  from the rule set, and to say in one line what each kept file is.
+  untracked Markdown file that Git does not ignore and that changed in the session
+  ([ADR 016](016-issues-that-the-hook-commands-report.md)), without a check of the text. No linter decides whether such
+  a file records past events, so the agent judges it. The note of the command asks the agent to keep a file that the
+  user asked for, to run `review-documents` on any other such file or apply the fix of the variation, which the note
+  copies from the rule set, and to say in one line what each kept file is.
 * At the end of the turn, a new file is complete, unlike after the tool call that creates it, and the agent answers
   before the user acts on the reply. A block names each file once per session, and the blocks follow the rule of
   [ADR 003](003-end-of-a-turn-without-a-loop.md).
@@ -72,7 +81,8 @@ passage in its document, with a brief that states the rules, their exemptions, t
 ## Consequences
 
 * A run reads every document, so its cost grows with the documents. On 2026-12-17, 5 judges read the 197,980 words of
-  pi-mattermost at 3bd93b3 with 1.3 million tokens, and the slowest took 12 minutes.
+  pi-mattermost at 3bd93b3 with 1.3 million tokens, and the slowest took 12 minutes. A run over many documents needs
+  about 40% more judges with batches of 17,000 words than with batches of 24,000 words, and it costs more.
 * The decisions of a judge can differ from run to run, so the skill checks each quote and each count of citations
   before it reports them.
 * No check fails a build on history in a document. Such history becomes a finding only in a run of `review-documents`,

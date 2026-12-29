@@ -5,6 +5,8 @@ import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.PathArguments
 import java.io.PrintStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /**
@@ -25,11 +27,14 @@ class ScanTestsCommand(
         arguments: List<String>,
         warnings: Boolean
     ): Int {
-        val result = scanner.scan(paths(arguments))
-        val check = TestScanCheck.toResult(result)
+        val paths = paths(arguments)
+        val result = scanner.scan(paths)
+        val missing = missing(paths.orEmpty())
+        val check = TestScanCheck.toResult(result) + CheckResult(failures = result.unread + missing)
         check.issues.forEach { err.println(it) }
         check.failures.forEach { err.println(it) }
         check.notes.forEach { out.println(it) }
+        if (paths != null && result.files == 0 && missing.isEmpty()) out.println(scanner.noTestFile)
         if (warnings) result.candidates.forEach { out.println(it) }
         if (result.tolerated.isNotEmpty()) {
             out.println(
@@ -54,6 +59,11 @@ class ScanTestsCommand(
     private fun paths(arguments: List<String>): List<String>? =
         PathArguments.files(root, arguments.map { relative(it) })
 
+    private fun missing(paths: List<String>): List<String> =
+        (paths - scanner.files.tests(paths).toSet())
+            .filterNot { Files.exists(root.resolve(it), LinkOption.NOFOLLOW_LINKS) }
+            .map { row(MISSING_FILE, "cannot read the file", it) }
+
     private fun relative(path: String): String {
         val absolute = Path.of(path).toAbsolutePath().normalize()
         val real = runCatching { absolute.parent.toRealPath().resolve(absolute.fileName) }.getOrDefault(absolute)
@@ -62,6 +72,7 @@ class ScanTestsCommand(
 
     private companion object {
         const val TOLERATED = "tolerated-error-count"
+        const val MISSING_FILE = "missing-file"
         const val TEST_FILE = "test-file"
         const val SUPPORT_FILE = "support-file"
         const val DATA_FILE = "data-file"

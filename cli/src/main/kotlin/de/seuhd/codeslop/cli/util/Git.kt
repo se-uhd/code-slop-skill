@@ -13,6 +13,7 @@ object Git {
     // source, the line number, the pattern, and the path
     private const val IGNORE_FIELDS = 4
     private const val PATH = 3
+    private const val GLOB = "*?[\\"
 
     // External: https://git-scm.com/docs/git#_environment_variables a path reads as itself, not as a glob or with
     // magic, and Git refuses the other global pathspec settings of the caller together with the literal one
@@ -40,8 +41,14 @@ object Git {
         val bytes: ByteArray,
         val error: String = ""
     ) {
+        /** The whole output as text, such as the content of a file, which can end with `\r\n`. */
+        val content: String get() = String(bytes)
+
         /** The output without the final line feeds. */
         val text: String get() = String(bytes).trimEnd('\n')
+
+        /** The paths in the output of a call with `-z`, as [Git.paths] gives them. */
+        val paths: List<String> get() = text.split('\u0000').filter { it.isNotEmpty() }
     }
 
     /**
@@ -83,45 +90,49 @@ object Git {
     /** The root of the worktree that holds [dir]. */
     fun toplevel(dir: Path): Path? = run(dir, "rev-parse", "--show-toplevel")?.let { Path.of(it).toRealPath() }
 
+    /**
+     * Whether HEAD of the worktree [root] names a branch without a commit, as in a new repository. For a branch with a
+     * damaged ref, `rev-parse` fails without a message as well, but `symbolic-ref` fails too.
+     */
+    fun unborn(root: Path): Boolean =
+        run(root, "rev-parse", "-q", "--verify", "HEAD") == null && run(root, "symbolic-ref", "-q", "HEAD") != null
+
     /** The common Git directory of the repository that holds [dir], the same for all of its worktrees. */
     fun commonDir(dir: Path): Path? =
         run(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")?.let { Path.of(it).toRealPath() }
 
-    /** The files in [relative], relative to the worktree [root], that Git ignores. One Git process checks them all. */
-    fun ignored(
-        root: Path,
-        relative: Collection<String>
-    ): Set<String> = ignoreRules(root, relative).keys
-
     /**
-     * For each file in [relative] that Git ignores, the rule that ignores it as `<file>:<line>: <pattern>`, such as
-     * `.gitignore:2: .claude/`. Git never ignores a tracked file, which `git ls-files` lists.
+     * For each file in [relative], relative to the worktree [root], that Git ignores, the rule that ignores it as
+     * `<file>:<line>: <pattern>`, such as `.gitignore:2: .claude/`. Git never ignores a tracked file.
      */
     fun ignoreRules(
         root: Path,
         relative: Collection<String>
     ): Map<String, String> {
+        val [globs, plain] = relative.partition { path -> path.any { it in GLOB } }
+        val sparse = run(root, "config", "--type=bool", "core.sparseCheckout") == "true"
+        val indexed = if (sparse) checkIgnore(root, plain) else null
+        val rules = checkIgnore(root, if (indexed == null) relative else globs, listOf("--no-index")).orEmpty()
+        val tracked = if (rules.isEmpty()) emptySet() else paths(root, "ls-files", "-z", "--cached").orEmpty().toSet()
+        return indexed.orEmpty() + (rules - tracked)
+    }
+
+    private fun checkIgnore(
+        root: Path,
+        relative: Collection<String>,
+        options: List<String> = emptyList()
+    ): Map<String, String>? {
         if (relative.isEmpty()) return emptyMap()
         val input = relative.joinToString("") { "./$it\u0000" }
-        val args = listOf("check-ignore", "--stdin", "-z", "-v", "--no-index")
         val fields =
-            exec(root, args, input.toByteArray(), PLAIN)
-                ?.takeIf { it.code == 0 }
+            exec(root, listOf("check-ignore", "--stdin", "-z", "-v") + options, input.toByteArray(), PLAIN)
+                ?.takeIf { it.code <= 1 }
                 ?.text
                 ?.split('\u0000')
-                .orEmpty()
-        val rules =
-            fields
-                .chunked(IGNORE_FIELDS)
-                .filter { it.size == IGNORE_FIELDS && !it[2].startsWith("!") }
-                .associate { fields -> fields[PATH].removePrefix("./") to "${fields[0]}:${fields[1]}: ${fields[2]}" }
-        val tracked =
-            if (rules.isEmpty()) {
-                emptySet()
-            } else {
-                paths(root, "ls-files", "-z", "--cached", "--", *rules.keys.toTypedArray()).orEmpty().toSet()
-            }
-        return rules - tracked
+        return fields
+            ?.chunked(IGNORE_FIELDS)
+            ?.filter { it.size == IGNORE_FIELDS && !it[2].startsWith("!") }
+            ?.associate { fields -> fields[PATH].removePrefix("./") to "${fields[0]}:${fields[1]}: ${fields[2]}" }
     }
 
     /**
@@ -131,7 +142,7 @@ object Git {
     fun paths(
         dir: Path,
         vararg args: String
-    ): List<String>? = run(dir, *args)?.split('\u0000')?.filter { it.isNotEmpty() }
+    ): List<String>? = exec(dir, args.toList())?.takeIf { it.code == 0 }?.paths
 
     /**
      * The files that the commit [revision] adds or changes against its first parent, or with [filter] `D` deletes, as

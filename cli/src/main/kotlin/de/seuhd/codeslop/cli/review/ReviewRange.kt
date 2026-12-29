@@ -37,10 +37,13 @@ class ReviewRange(
         }
 
     /**
-     * The target of the review that `show-review-plan` prints: the head commit, the tree of the working tree with its
-     * untracked files, or null when the head is not a commit.
+     * The target of the review: the head commit, the tree of the working tree with its untracked files, or null when
+     * the head is not a commit.
      */
     val target: String? = snapshot?.reviewed ?: last
+
+    /** The tree of the base and the target, as `show-review-plan` prints them, or null when one is missing. */
+    val planned: String? = this.base?.let { from -> target?.let { "${from.tree}..$it" } }
 
     companion object {
         /** The value of `--base` for a review from the empty tree. */

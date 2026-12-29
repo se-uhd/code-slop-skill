@@ -63,17 +63,21 @@ user, and apply the deterministic rules by reading the code, with the examples o
 3. **Mutation data.** If the repository uses a mutation testing tool that has an adapter in `mutation/`, read the last
    report of the tool, or run the tool with the commands of its `README.md`. Then run
    `code-slop summarize-mutants --tool <tool> <report>`. A test that does not kill a mutant can be a finding of
-   `neverfail-test`, which needs judgment. A surviving mutant next to a test is a hint, not a finding. Run the tool
-   where the repository runs its tests (step 1), in a copy that you make as in step 5, **Confirmation**. Never run it in
-   the user's checkout, because a build can run a formatter before the tool. Read the report in the copy, and remove the
-   copy afterwards. When the repository does not use such a tool, you may add one to the copy with the steps in its
-   `README.md`, but only after the user agrees. Without that agreement, skip this step, and state the reason in the
-   report. Do not add any other tool or dependency. When the summary prints
+   `neverfail-test`, which needs judgment. A surviving mutant next to a test is a hint, not a finding, because it can be
+   an equivalent mutant, which changes no behavior. In a study of seven Java programs, 63 of 140 sampled mutants that
+   survived were equivalent (<https://www.st.cs.uni-saarland.de/publications/files/schuler-stvrbis-2013.pdf>). Run the
+   tool where the repository runs its tests (step 1), in a copy that you make as in step 5, **Confirmation**. Never run
+   it in the user's checkout, because a build can run a formatter before the tool. Read the report in the copy, and
+   remove the copy afterwards. When the repository does not use such a tool, you may add one to the copy with the steps
+   in its `README.md`, but only after the user agrees. Without that agreement, skip this step, and state the reason in
+   the report. Do not add any other tool or dependency. When the summary prints
    `[unknown-mutant-killing-tests] Tests that pass with every mutant: unknown`, do not infer these tests from the
    report.
 
-4. **Judgment.** Read the test files: all of them in a small repository, and in a large one the files that test the
-   most production code. List the files that you read. Apply the rules with the value `judgment` or `heuristic` of the
+4. **Judgment.** Read all test files. Split them into batches, and start one subagent per batch, in parallel, with this
+   paragraph, the section "Constraints", the constraints of step 1, and the paths of the rules and the profiles. Without
+   a tool that starts a subagent, read the batches one after another. List the files that you read, and when the user
+   limits the run, name each test file that it left out. Apply the rules with the value `judgment` or `heuristic` of the
    field `detection`, and the questions that the `judgment` field of a deterministic rule lists, such as whether the
    reason for a gray-box test holds. For every finding, read the production code, and give the evidence in the
    `evidence` field of its rule in `rules/tests.toml`. A finding of `neverfail-test` must give a concrete change to the

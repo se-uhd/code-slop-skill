@@ -7,7 +7,11 @@ test("L01 an expected property that reads the actual one, as runtime.test.ts:68 
   assert.deepEqual(hello["session"], { host: (hello["session"] as { host: string }).host, cwd: "/tmp/project" }); // variant L01 neverfail-test
 });
 
-test("L02 a skip without a reason, as install.test.ts:12 of pi-mattermost", { skip: process.platform !== "darwin" }, () => { // variant L02 neverfail-test
+test("L02 a skip that is always on", { skip: true }, () => { // variant L02 neverfail-test
+  assert.equal(plist(), 1);
+});
+
+test("L06 a skip with a condition, as in Vitest and XCTest", { skip: process.platform !== "darwin" }, () => {
   assert.equal(plist(), 1);
 });
 

@@ -79,6 +79,7 @@ class CliTest {
             "check-markdown",
             "check-comments",
             "scan-tests",
+            "record-changed-files",
             "check-files",
             "check-changed-files",
             "check-shell-command",
@@ -226,13 +227,35 @@ class CliTest {
     }
 
     @Test
-    fun `fails on a configuration that is not TOML`() {
+    fun `fails on a configuration that is not TOML, also one that defines a table twice, and names the line`() {
         val repository = Repository(work)
-        repository.write("code-slop.toml", "[tests\n")
+        val codes =
+            listOf("[tests\n", "[tests]\nexclude = []\n[tests]\ndata = []\n").map { text ->
+                repository.write("code-slop.toml", text)
+                run("scan-tests", "--root", repository.root.toString())
+            }
 
-        assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(codes).containsExactly(CheckResult.EXIT_FAILURE, CheckResult.EXIT_FAILURE)
+        assertThat(OutputRows.placesAndKinds(err.toString())).containsExactly(
+            "code-slop scan-tests" to "invalid-configuration",
+            "code-slop scan-tests" to "invalid-configuration"
+        )
+        assertThat(errors().map { valuesIn(it, "line 1:", "line 3:") })
+            .containsExactly(listOf("line 1:"), listOf("line 3:"))
+    }
+
+    @Test
+    fun `fails on a date for a key of another type and names the key`() {
+        val repository = Repository(work)
+        repository.write("code-slop.toml", "[comments]\nmax-line-length = 1979-05-27\n")
+
+        val code = run("check-comments", "--root", repository.root.toString())
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(OutputRows.placesAndKinds(err.toString()))
-            .containsExactly("code-slop scan-tests" to "invalid-configuration")
+            .containsExactly("code-slop check-comments" to "invalid-setting")
+        assertThat(errors().map { valuesIn(it, "[comments]", "max-line-length", "1979-05-27") })
+            .containsExactly(listOf("[comments]", "max-line-length", "1979-05-27"))
     }
 
     @Test
@@ -483,6 +506,6 @@ class CliTest {
     private companion object {
         val COMMAND = Regex("""^ {2}[a-z][a-z-]+ .*""")
         val SUMMARY = Regex("""\n\n[A-Z][^\n]+\.(?:\n|$)""")
-        const val COMMANDS = 17
+        const val COMMANDS = 18
     }
 }

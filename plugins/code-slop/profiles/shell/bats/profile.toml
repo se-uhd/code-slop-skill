@@ -365,4 +365,3 @@ assertions = [
     '^[ \t]*(?:grep|cmp|diff)[ \t](?![^\n]*(?:(?<!\|)\|(?!\|)|&&|\|\|[ \t]*(?:true|:|return[ \t]+0)(?![\w-])))',
 ]
 skips = ['^[ \t]*skip(?=[ \t;&|]|$)']
-build-files = ["codecov.yml", "codecov.yaml"]

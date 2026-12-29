@@ -136,7 +136,17 @@ reason = "A test imports the modules of the application without a dependency inj
 
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']
-build-files = ["package.json", ".nycrc*", "stryker.config.*", "codecov.yml", "codecov.yaml"]
-# The nyc thresholds in `.nycrc` or under `nyc` in package.json, whose keys contain none of the words threshold,
-# minimum, and coverage.
-thresholds = ['(?:nyc\.)?(?:lines|branches|functions|statements)']
+
+# The coverage minimums of nyc and c8
+[[diff.thresholds]]
+files = ["package.json", ".nycrc*", ".c8rc*"]
+keys = ['(?:(?:nyc|c8)\.)?(?:lines|branches|functions|statements)']
+
+[[diff.thresholds]]
+files = ["nyc.config.*"]
+keys = ['(?:.*\.)?(?:lines|branches|functions|statements)']
+
+# The mutation score below which StrykerJS fails. Its other two thresholds only set the color of the score in a report
+[[diff.thresholds]]
+files = ["stryker.config.*", "stryker.conf.*", ".stryker.config.*", ".stryker.conf.*"]
+keys = ['(?:.*\.)?thresholds\.break']

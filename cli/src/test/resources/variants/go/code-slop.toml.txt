@@ -1,0 +1,4 @@
+# The probes of the fixture, which a person runs with -tags probe. The end-to-end tests stay checked.
+[tests.go]
+exempt-build-tags = ["probe"]
+reason = "a person runs the probes and reads their log"

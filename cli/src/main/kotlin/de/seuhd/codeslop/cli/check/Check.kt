@@ -15,11 +15,15 @@ interface Check {
     fun check(request: CheckRequest): CheckResult
 }
 
-/** The input of a check: the root of the worktree, the configuration of the repository, and the target. */
+/**
+ * The input of a check: the root of the worktree, the configuration of the repository, the target, and whether a note
+ * may advise a change of the file at a path relative to the root ([advised]).
+ */
 data class CheckRequest(
     val root: Path,
     val config: Config,
-    val target: CheckTarget
+    val target: CheckTarget,
+    val advised: (String) -> Boolean = { true }
 )
 
 /** What a check inspects. */

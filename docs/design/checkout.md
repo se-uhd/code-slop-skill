@@ -76,11 +76,15 @@ with `CODE_SLOP_JAR` set to `cli/build/libs`, also when the variable names anoth
 release can pass a change that the checks of the checkout refuse. Each hook command passes the folder of the project
 with `--root`: `$CLAUDE_PROJECT_DIR` in `.claude/settings.json`, and in `.codex/hooks.json` the top level of the folder
 that the event names as `cwd`, or of the folder of the hook for an event without `cwd` (`(.cwd // ".")`), in which the
-hook command also resolves the paths of a patch. Without jq, each hook command prints a note and lets the call run. The
-hook command before a shell command starts the JVM only for a command that holds a string of a refusal
-([push guard](../reviews/push-guard.md)), so most commands do not start it. The `[env]` table of `mise.toml` runs
-nothing. It only sets the same folder for programs that mise starts and for shells in which mise is active.
-`post-commit` builds the jar with `gradle :cli:shadowJar` before each scan and runs it through the wrapper script with
+hook command also resolves the paths of a patch. In `.claude/settings.json`, the hook commands at the start of a session
+and at the end of a turn also pass the worktree of `cwd`, when it is another one of the project. They run
+the wrapper script and the jar of `$CLAUDE_PROJECT_DIR`, so they also check a linked worktree without a jar. Without jq,
+each hook command prints a note and lets the call run. At the end of a turn, the user sees this note and every other
+output that does not block ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). The hook command before
+a shell command starts the JVM only for a command that holds a string of a refusal ([push
+guard](../reviews/push-guard.md)), so the other commands do not start it. The `[env]` table of `mise.toml` runs nothing.
+It only sets the same folder for programs that mise starts and for shells in which mise is active. `post-commit` builds
+the jar with `gradle :cli:shadowJar` before each scan and runs it through the wrapper script with
 `CODE_SLOP_JAR=cli/build/libs`. `commit-msg` runs git-sumi without `exec`, so that a line that another tool appends to
 the hook, such as `install-lint-hooks` of ai-slop, runs after a passed check.
 

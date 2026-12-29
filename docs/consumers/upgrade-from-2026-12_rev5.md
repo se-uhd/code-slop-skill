@@ -8,8 +8,8 @@ of the commands, the hooks, the vendored copy, and the review records.
 ## Tools
 
 - Pin shfmt with `shfmt = '3.15.0'` in `[tools]` of `mise.toml` before `mise install` in step 4 of
-  [Update a consumer](../release.md#update-a-consumer). `scan-tests` reads shell files through its syntax tree
-  ([Pin shfmt](install.md#pin-shfmt)).
+  [Update a consumer](../release.md#update-a-consumer). `scan-tests` reads shell files through its syntax tree and
+  fails when it needs to read one without shfmt ([Pin shfmt](install.md#pin-shfmt)).
 - Pin Vale with `vale = '3.29.0'` in `[tools]` of `mise.toml`, and run it on the Markdown files where markdownlint runs,
   such as in the build and in CI. Vale checks the word limits that `check-markdown` checked
   ([Markdown files and comments](#markdown-files-and-comments)).

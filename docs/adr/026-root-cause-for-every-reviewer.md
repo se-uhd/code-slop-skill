@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -25,10 +25,9 @@ the production code. A run in a scratch copy, a reproduction with a harmless mar
 shows such a defect. The exact lines and their cost to a reader, which the reviewer of maintainability, architecture,
 and documentation gives as evidence, do not show it.
 
-A change of only tests needs the reviewers of functional correctness and robustness and of the tests. A change of only
-configuration needs the reviewers of functional correctness and robustness and of security. Neither change starts the
-reviewer of maintainability, architecture, and documentation, although a retry around a flaky test or a lowered
-threshold in a properties file is a typical workaround.
+A change of only tests needs the reviewers of functional correctness and robustness and of the tests. It does not start
+the reviewer of maintainability, architecture, and documentation, although a retry around a flaky test is a typical
+workaround.
 
 ## Considered Options
 
@@ -40,8 +39,8 @@ threshold in a properties file is a typical workaround.
 
 The second option. The reviewer that finds a defect can also show that a workaround hides it or that a fix leaves it at
 another place, with the evidence that it already produces. With the first option, no reviewer holds `root-cause` in a
-change of only tests or only configuration, and the reviewer of the tests checks only the variation "A change that
-weakens a check" of `workaround` there.
+change of only tests, and the reviewer of the tests checks only the variation "A change that weakens a check" of
+`workaround` there.
 
 | Reviewer | Evidence of a workaround or an incomplete fix |
 | --- | --- |
@@ -57,8 +56,8 @@ document.
 ## Consequences
 
 * `RuleCategories` adds `root-cause` to the rule categories of every changed file. The line `categories:` of
-  `show-review-plan` therefore lists it for a change of only tests or only configuration too, and the single reviewer of
-  a short review of such a change holds it.
+  `show-review-plan` therefore lists it for a change of only tests too, and the single reviewer of a short review of
+  such a change holds it.
 * The evidence of `root-cause` in `rules/review.toml` is the evidence of the rule category of the defect. The brief of a
   reviewer in `review-repo` lists the evidence of each reviewer for a workaround and an incomplete fix.
 * Two reviewers can report the same workaround when it hides defects in the rule categories of both. The merge step of

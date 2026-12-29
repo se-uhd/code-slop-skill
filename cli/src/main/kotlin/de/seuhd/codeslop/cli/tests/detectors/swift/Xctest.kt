@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.lang.size
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.SkipDetector
 
 private const val PROFILE = "swift/xctest"
 
@@ -62,22 +63,47 @@ internal object Conditions {
  * skips.
  */
 class XctestSkipWithoutReason :
-    CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason.") {
+    CallDetector("neverfail-test", PROFILE, "A skip without a reason. Pass the reason."),
+    SkipDetector {
+    override fun reasoned(file: SourceFile): List<Int> =
+        file.calls
+            .filter { call -> call.position == 0 && !matches(file, call) }
+            .filter { call ->
+                when (call.simpleName) {
+                    SKIP -> reason(file, call, 0)
+                    SKIP_IF, SKIP_UNLESS -> reason(file, call, 1)
+                    else -> false
+                }
+            }.map { it.offset }
+
     override fun matches(
         file: SourceFile,
         call: Call
     ): Boolean {
-        val tokens = file.tokens
-        val condition = call.arguments.firstOrNull()
-        val first = condition?.takeIf { it.size == 1 }?.let { tokens[it.first] }
-        val value = { condition?.let { Conditions.value(tokens, it) } }
+        val value = { call.arguments.firstOrNull()?.let { Conditions.value(file.tokens, it) } }
         return call.position == 0 &&
             when (call.simpleName) {
-                "XCTSkip" -> call.arguments.isEmpty() || (first?.kind == Token.Kind.STRING && first.text.isBlank())
-                "XCTSkipIf" -> value() == true
-                "XCTSkipUnless" -> value() == false
+                SKIP -> !reason(file, call, 0)
+                SKIP_IF -> value() == true
+                SKIP_UNLESS -> value() == false
                 else -> false
             }
+    }
+
+    private fun reason(
+        file: SourceFile,
+        call: Call,
+        position: Int
+    ): Boolean {
+        val argument = call.arguments.getOrNull(position) ?: return false
+        val token = argument.takeIf { it.size == 1 }?.let { file.tokens[it.first] }
+        return token?.kind != Token.Kind.STRING || token.text.isNotBlank()
+    }
+
+    private companion object {
+        const val SKIP = "XCTSkip"
+        const val SKIP_IF = "XCTSkipIf"
+        const val SKIP_UNLESS = "XCTSkipUnless"
     }
 }
 

@@ -40,6 +40,24 @@ class ShellTreeTest {
         assertThat(broken.failure).contains("tests/x.bats:1:6")
         assertThat(broken.statements).isEmpty()
         assertThat(tree("run a\n").failure).isNull()
+        assertThat(listOf(missing, unreadable, broken, tree("run a\n")).map { it.cause })
+            .containsExactly(Shfmt.Cause.MISSING, Shfmt.Cause.FAILED, Shfmt.Cause.UNPARSED, null)
+    }
+
+    @Test
+    fun `takes only a message with a position for an error in the text, also with a number too large for shfmt`() {
+        val shfmt = work.resolve("shfmt")
+        Files.writeString(shfmt, "#!/bin/sh\necho 'read /dev/stdin: input/output error' >&2\nexit 1\n")
+        shfmt.toFile().setExecutable(true)
+
+        val column = Shfmt.read("x.sh", "echo ${"x".repeat(20_000)} (\n")
+        val line = Shfmt.read("x.sh", "\n".repeat(300_000) + "echo (\n")
+        val input = Shfmt.read("x.sh", "echo\n", shfmt.toString())
+
+        assertThat(listOf(column, line, input).map { it.cause })
+            .containsExactly(Shfmt.Cause.UNPARSED, Shfmt.Cause.UNPARSED, Shfmt.Cause.FAILED)
+        assertThat(listOf(column, line).map { it.failure.orEmpty().substringBefore(": ") })
+            .containsExactly("x.sh:1:?", "x.sh:?:1")
     }
 
     @Test
@@ -60,6 +78,7 @@ class ShellTreeTest {
         assertThat(valuesIn(hung.failure.orEmpty(), "1")).containsExactly("1")
         assertThat(folder.json).isNull()
         assertThat(folder.failure).doesNotContain(Shfmt.EXECUTABLE + " is")
+        assertThat(listOf(hung, folder).map { it.cause }).containsOnly(Shfmt.Cause.FAILED)
     }
 
     @Test

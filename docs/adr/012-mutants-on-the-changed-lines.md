@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -17,26 +17,29 @@ Accepted
 
 ## Context
 
-CI runs PIT over every class once a week ([ADR 007](007-coverage-and-mutation-minimums.md)), which takes hours, and CI
-on hosted runners costs money for each minute. A change still needs a check of its mutants before it merges, because
-the weekly run shows a fall of the mutation score only after the merge.
+CI runs PIT over every class once a week ([ADR 007](007-coverage-and-mutation-minimums.md)), which takes hours. A change
+still needs a check of its mutants before it merges, because the weekly run shows a fall of the mutation score only
+after the merge.
 
 ## Considered Options
 
 * PIT over every class that a change touches, on the machine of its author before the pull request.
-* PIT in CI over the mutants on the changed lines of each push.
+* PIT in CI over the mutants on the changed lines of each push or pull request.
 * PIT on the machine of the author over the mutants on the changed lines, once before a pull request.
 
 ## Decision(s)
 
-The third option, as the maintainer decided. CI costs money, so the check of a change runs on the machine of its
-author. A check of whole classes would also analyze the mutants on the lines that the change does not touch, which the
-weekly run covers.
+The third option, as the maintainer decided. The check of a change runs on the machine of its author, because the
+maintainer needs its result before the push, and a CI job gives a result only after the push. The price of CI does not
+decide this, since GitHub runs the standard runners of a public repository
+[for free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). The weekly run finds a surviving
+mutant that this check missed, up to a week later. A check of whole classes would also analyze the mutants on the lines
+that the change does not touch, which the weekly run covers.
 
 * Over the mutants on the lines that a change adds or modifies, at least 90% must be killed (mutation score), and the
   test strength must be at least 90%. `scripts/check-mutation-score.sh` measures both once before the pull request,
   and the check must pass. The base is the merge base with `origin/main`. The threads of the script, its results of
-  the run before, and its rerun of timed-out mutants are in
+  the run before, and its rerun of the mutants that timed out or whose minion ended with an error are in
   [ADR 024](024-reuse-of-results-in-check-mutation-score.md).
 * The subproject `pitest-changed-lines-plugin` holds a PIT plugin, a mutation interceptor of the type `FILTER`, which
   every subproject with PIT has on the classpath of PIT. The Gradle property `-PpitestLines=<file>` turns on its
@@ -68,5 +71,3 @@ weekly run covers.
   of another package has that file as its source file, so its mutants map to no changed file.
 * No CI job checks that the author ran the script, so the reviewer of the pull request must look for its table.
 * A release runs no PIT, and the newest weekly run on `main` must have passed before it.
-* PIT counts a mutant as detected when its minion dies. The script does not run PIT again after a lost minion, as
-  `scripts/run-pitest-job.sh` does in CI, so such a mutant counts as killed in its table.

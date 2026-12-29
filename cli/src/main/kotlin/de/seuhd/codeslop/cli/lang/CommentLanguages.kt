@@ -197,7 +197,55 @@ object CommentLanguages {
     /** YAML, after YAML 1.2, with the comments and scalars of [Syntax.Yaml]. */
     val YAML = CommentLanguage(id = "yaml", extensions = setOf("yaml", "yml"), syntax = Syntax.Yaml)
 
-    /** Every row, which [Languages.all] adds after the adapter classes. */
+    /** The rows that [Languages.all] adds after the adapter classes. */
     val all: List<CommentLanguage> =
         listOf(APPLESCRIPT, AWK, DOCKERFILE, JQ, LUA, NEWSYSLOG, PERL, SED, SHELLCHECKRC, SYSTEMD, TOML, XML, YAML)
+
+    /**
+     * Groovy in Gradle build files, after the syntax chapter of the Groovy documentation: `//` and `/* */` comments,
+     * strings in single, double, and triple quotes, slashy strings such as `/a+/`, and `$/a/$`.
+     */
+    val GROOVY =
+        CommentLanguage(
+            id = "groovy",
+            extensions = setOf("gradle"),
+            syntax =
+                Syntax.CLike(
+                    lineComments = listOf("//"),
+                    blockComment = "/*" to "*/",
+                    strings =
+                        listOf(
+                            StringForm("\"\"\"", multiLine = true, interpolation = $$"${" to "}"),
+                            StringForm("'''", multiLine = true),
+                            StringForm("\"", interpolation = $$"${" to "}"),
+                            StringForm("'"),
+                            StringForm("$/", "/$", escapes = false, multiLine = true)
+                        ),
+                    regexLiterals = true
+                )
+        )
+
+    /** JSON with the comments `//` and `/* */`, which Jest strips from `jest.config.json` with strip-json-comments. */
+    val JSON =
+        CommentLanguage(
+            id = "json",
+            extensions = setOf("json"),
+            syntax =
+                Syntax.CLike(
+                    lineComments = listOf("//"),
+                    blockComment = "/*" to "*/",
+                    strings = listOf(StringForm("\""))
+                )
+        )
+
+    /** A properties file, after the class `java.util.Properties`: a line whose first character is `#` or `!`. */
+    val PROPERTIES =
+        CommentLanguage(
+            id = "properties",
+            extensions = setOf("properties"),
+            syntax = Syntax.CLike(lineComments = listOf("#", "!"), lineStartComments = true)
+        )
+
+    /** The formats of build files in which only the comparison of the thresholds reads the comments (ADR 029). */
+    val buildFiles: List<CommentLanguage> = listOf(GROOVY, JSON, PROPERTIES)
 }

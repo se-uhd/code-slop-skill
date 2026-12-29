@@ -40,6 +40,9 @@ interface LanguageAdapter {
      */
     val interpreters: List<String> get() = emptyList()
 
+    /** Whether the files hold source code: the language has test files or an interpreter, and a file format neither. */
+    val sourceCode: Boolean get() = testPatterns.isNotEmpty() || interpreters.isNotEmpty()
+
     /**
      * The languages whose code the tests of this language run, such as jq for the shell, since a script runs jq modules
      * through `jq`. `scan-tests` compares the text of such a test with the production code in both languages.

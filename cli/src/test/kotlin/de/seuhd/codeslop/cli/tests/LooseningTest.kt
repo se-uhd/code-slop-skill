@@ -168,6 +168,16 @@ class LooseningTest {
     }
 
     @Test
+    fun `finds each build tag that the exempt tags of Go add, and none that they drop`() {
+        val base = "[tests.go]\nexempt-build-tags = [\"probe\"]\nreason = \"a person reads the log\"\n"
+        val current = "[tests.go]\nexempt-build-tags = [\"probe\", \"e2e\"]\nreason = \"a person reads the log\"\n"
+
+        assertThat(values("", base)).containsExactly(listOf("probe", "[tests.go] exempt-build-tags"))
+        assertThat(values(base, current)).containsExactly(listOf("e2e", "[tests.go] exempt-build-tags"))
+        assertThat(changes(current, base)).isEmpty()
+    }
+
+    @Test
     fun `finds a rule that the table rules turns off with a boolean`() {
         val base = "[rules]\nflaky-test = true\n"
         val current = "[rules]\nflaky-test = false\nneverfail-test = true\n"
@@ -282,7 +292,10 @@ class LooseningTest {
                 "withText",
                 "toBeVisible",
                 "[tests.queries] calls",
-                "[tests.queries] present"
+                "[tests.queries] present",
+                "probe",
+                "e2e",
+                "[tests.go] exempt-build-tags"
             )
     }
 }

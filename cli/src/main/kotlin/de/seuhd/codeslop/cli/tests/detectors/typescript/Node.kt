@@ -130,8 +130,9 @@ class NodeBoundaryConstant : Detector {
                 reference && index !in file.imports.statements && CONSTANT.matches(token.text) &&
                     Limits.limit(token.text, prefixes) && productionModule(file, context, token.text) != null
             }
+        val values = BoundaryValues(file, reads, CHECKS)
         return reads
-            .filter { BoundaryValues.boundary(file, it, it, reads, expectedFirst = false) }
+            .filter { values.boundary(it, it) }
             .map { DetectorIssue(tokens.line(it), message(tokens[it].text)) }
             .distinct()
     }
@@ -142,6 +143,7 @@ class NodeBoundaryConstant : Detector {
 
     private companion object {
         private val CONSTANT = Regex("""[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*""")
+        private val CHECKS = BoundaryValues.Checks()
     }
 }
 

@@ -66,3 +66,7 @@ present = ["toBeInTheDocument"]
 assertions = ['\bexpect\s*[(.]']
 skips = ['\b(?:it|test|describe)\.skip\s*\(', '\bx(?:it|test|describe)\s*\(']
 build-files = ["jest.config.*"]
+
+[[diff.thresholds]]
+files = ["package.json"]
+keys = ['jest\.coverageThreshold\..*']

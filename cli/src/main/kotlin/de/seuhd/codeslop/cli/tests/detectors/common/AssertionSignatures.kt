@@ -15,6 +15,9 @@ class AssertionSignature(
     private val every: Boolean = false
 ) {
     private val values = positions(parameters)
+
+    /** The number of the parameters before the message. */
+    val size: Int = parameters.split(' ').count { it.isNotEmpty() }
     private val block = block?.let(::positions)
 
     /** The arguments among [arguments] that the assertion compares, and its trailing [lambda] when it checks it. */

@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests.detectors.typescript
 
 import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
@@ -17,8 +18,10 @@ import de.seuhd.codeslop.cli.tests.DetectorIssue
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.SkipDetector
 import de.seuhd.codeslop.cli.tests.SupportDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
+import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 private const val VITEST = "typescript/vitest"
 private const val JEST = "typescript/jest"
@@ -88,33 +91,44 @@ abstract class RetryOption(
 
 /**
  * `neverfail-test`: a test marked as skipped or todo by a method or an option, or a test that calls `t.skip()`
- * without a reason. Only a string gives a reason, so the option `skip` or `todo` is a finding when its value is `true`,
- * a comparison, or a negation, such as `skip: process.platform !== "darwin"`.
+ * without a reason. The option `skip` or `todo` is a finding when its value is always true, as `true` or `!false` is.
+ * A condition, such as `skip: process.platform !== "darwin"`, passes, and so does a string, which is the reason. The
+ * runner executes a todo test, but its failure does not fail the run.
  */
-class NodeTestSkippedTest : Detector {
+class NodeTestSkippedTest : SkipDetector {
     override val rule = "neverfail-test"
     override val profile = NODE_TEST
 
     private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(""")
-    private val option = Regex("""\b(?:skip|todo)\s*:\s*([^,}\n]+)""")
-    private val condition = Regex("""^(?:true\b|!(?!=)|[^?|&]*?(?:[=!]==?|[<>]=?))""")
+    private val option = Regex("""\b(?:skip|todo)\s*:\s*(?:true|!\s*false)(?=\s*[,}])""")
+    private val reason = Regex("""\b(?:skip|todo)\s*:\s*(?=["'`])""")
+
+    override fun reasoned(file: SourceFile): List<Int> {
+        val tokens = file.tokens
+        val options =
+            reason
+                .findAll(file.code)
+                .filter {
+                    val literal = tokens.literals.of(tokens.indexAt(it.range.last + 1))
+                    tokens.literals.text(literal).isNotBlank()
+                }.map { it.range.first }
+        val skips = Script.contextSkips(file, 0).filter { it.reasoned }
+        return options.toList() + skips.map { tokens[it.chain.start].start }
+    }
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<DetectorIssue> {
-        val options =
-            option.findAll(file.code).filter { match ->
-                val value = match.groupValues[1].trim()
-                condition.containsMatchIn(value) && "&&" !in value && "||" !in value && "?" !in value
-            }
+        val options = option.findAll(file.code)
         val marked = (pattern.findAll(file.code) + options).map { file.lineOf(it.range.first) }.toList()
-        val skipped = Script.contextSkips(file, 0).map { file.tokens.line(it.start) }
+        val skipped = Script.contextSkips(file, 0).filter { it.bare }.map { file.tokens.line(it.chain.start) }
         return (marked + skipped).distinct().sorted().map { DetectorIssue(it, "A skipped test. Fix it, or delete it.") }
     }
 }
 
 internal object NodeAssert {
+    val COMPARISONS = setOf("equal", "strictEqual", "deepEqual", "deepStrictEqual")
     private val MODULES = setOf("assert", "assert/strict")
 
     fun method(
@@ -193,7 +207,7 @@ class NodeTestTrivialAssertion :
                 arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
             }
 
-            in COMPARISONS -> {
+            in NodeAssert.COMPARISONS -> {
                 arguments.size >= 2 &&
                     (Expressions.pair(tokens, arguments[0], arguments[1]) || reads(tokens, arguments[0], arguments[1]))
             }
@@ -234,10 +248,6 @@ class NodeTestTrivialAssertion :
                 receiver
             }
         return member && !inner.isEmpty() && tokens.render(inner) == tokens.render(actual)
-    }
-
-    private companion object {
-        private val COMPARISONS = setOf("equal", "strictEqual", "deepEqual", "deepStrictEqual")
     }
 }
 
@@ -405,15 +415,66 @@ internal object Timers {
     }
 }
 
-/** `overcoupled-test`: the call count of a node:test mock function. */
+/**
+ * `overcoupled-test`: an assertion that compares the call count of a node:test mock function, `.mock.callCount()` or
+ * `.mock.calls.length`, as `assert.equal(save.mock.callCount(), 2)` or `assert.ok(save.mock.callCount() >= 2)` does. A
+ * count of 0 checks that nothing happened, and 1 may show that a repeated action causes no second call, so neither is
+ * a finding.
+ */
 class NodeTestCallCounts :
-    PatternDetector(
+    CallDetector(
         "overcoupled-test",
         NODE_TEST,
-        """\.mock\.callCount\s*\(\s*\)|\.mock\.calls\.length\b""",
-        "Call counts break on a refactoring that keeps the behavior. Assert the outcome.",
-        Severity.WARNING
-    )
+        "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val compared =
+            when (NodeAssert.method(file, call)) {
+                "ok" -> {
+                    call.arguments
+                        .firstOrNull()
+                        ?.let { operands(tokens, it) }
+                        .orEmpty()
+                }
+
+                in NodeAssert.COMPARISONS -> {
+                    call.arguments.take(2).zipWithNext()
+                }
+
+                else -> {
+                    emptyList()
+                }
+            }
+        return compared.any { [a, b] -> counted(tokens, a, b) || counted(tokens, b, a) }
+    }
+
+    private fun operands(
+        tokens: Tokens,
+        condition: IntRange
+    ): List<Pair<IntRange, IntRange>> =
+        condition
+            .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in OPERATORS }
+            .map { (it - 1)..<it to (it + 1)..(Chain.at(tokens, it + 1)?.end ?: (it + 1)) }
+
+    private fun counted(
+        tokens: Tokens,
+        actual: IntRange,
+        count: IntRange
+    ): Boolean {
+        val reads = maxOf(actual.last - COUNT_TOKENS + 1, 0)..actual.last
+        return tokens.render(reads) in COUNTS && !plainCount(tokens, count)
+    }
+
+    private companion object {
+        const val COUNT_TOKENS = 5
+        private val COUNTS = setOf("mock . callCount ( )", "mock . calls . length")
+        private val OPERATORS = setOf("==", "===", ">=", ">", "<=", "<")
+    }
+}
 
 class NodeClock :
     ClockDetector(

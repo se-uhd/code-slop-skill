@@ -10,8 +10,8 @@ afterwards. The code is in `cli/.../hook/`.
 
 `check-shell-command` reads a shell command on stdin, and `check-git-directory-paths` takes as arguments the path of the
 file that a tool call edits or the paths of the files that a patch writes, without their content. Both commands take
-`--root <dir>`, and outside a Git repository, each of them exits with 0. The guard asks the user about nothing, and it
-lets every other call run.
+`--root <dir>`, and where Git finds no worktree, each prints the reason and exits with 2. The guard asks the user about
+nothing, and it lets every other call run.
 
 ## Calls that reach the guard
 
@@ -35,13 +35,16 @@ makes a push need review records takes effect at the next call. The guard applie
 worktree requires review records, or where the configuration of the upstream commit of the branch or of the default
 branch of a remote does (`ReviewRequirement.deciding`), so that neither a commit by the agent nor a branch that is older
 than `[review] required = true` turns the guard off. The default branch of a remote is the first of `HEAD`, `main`, and
-`master` in `refs/remotes/<remote>/` (`RemoteCommits.defaults`).
+`master` in `refs/remotes/<remote>/` (`RemoteCommits.defaults`). `git init` names the first branch `master` by default,
+and Git 3.0 will change this name to `main` ([git-init](https://git-scm.com/docs/git-init)). Where none of these refs
+exists, as in a new repository without a remote, the clone does not show the default branch of a remote. Only the
+configurations of HEAD and of the upstream commit then decide.
 
 A configuration requires the records when its `review.required` is true or has a value of another type, such as
 `required = "true"`, when it is not TOML, and when Git cannot read it without a fetch, as a blob that a partial clone
-lacks (`ReviewRequirement.requires`). For these decisions, the CLI reads each committed configuration only from the
-objects in the clone, with `GIT_NO_LAZY_FETCH=1`, which Git honors from version 2.44 on. An uncommitted change of the
-configuration therefore does not turn the guard off.
+lacks or with a damaged HEAD (`ReviewRequirement.requires`). For these decisions, the CLI reads each committed
+configuration only from the objects in the clone, with `GIT_NO_LAZY_FETCH=1`, which Git honors from version 2.44 on. An
+uncommitted change of the configuration therefore does not turn the guard off.
 
 ## Reading of a command
 
@@ -87,7 +90,11 @@ The guard refuses:
   `git grep hooksPath`, passes.
 - each edit of `config` or `config.worktree` of the common Git directory or of `config.worktree` of a linked worktree,
   compared as real paths. The guard reads the path alone, so it also refuses an edit that keeps `core.hooksPath`, such
-  as a change of a remote URL, and the refusal names `git config <key> <value>` for such a change.
+  as a change of a remote URL, and the refusal names `git config <key> <value>` for such a change. A comparison of the
+  content would have changed no decision: In the transcripts of Claude Code from 2026-12-07 to 2026-12-27, none of
+  25,851 edit calls named a file below `.git`. A shell command that writes the file runs, because a refusal would have
+  stopped only harmless commands: All 46 commands with such a write in two repositories were test inputs, quoted text,
+  or work in scratch repositories.
 - a command with a word that holds the name `code-slop`, a form of the Git directory, and a write. No letter, digit,
   `_`, `.`, or `-` may follow the name, so `code-slop-skill` and `code-slop.toml` do not hold it. A form of the Git
   directory is `.git` as a name of its own, which `.gitignore` and `.github` are not, the absolute or the real path of

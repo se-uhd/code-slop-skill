@@ -1,16 +1,40 @@
 # Report template
 
+Contents:
+
+- [1. Scope](#1-scope)
+- [2. Summary](#2-summary)
+- [3. Findings](#3-findings)
+- [4. Deterministic checks](#4-deterministic-checks)
+- [5. Refuted findings](#5-refuted-findings)
+- [6. Questions](#6-questions)
+- [7. Coverage](#7-coverage)
+- [8. Outside the diff](#8-outside-the-diff)
+
 Write the report in Markdown with these sections, in this order. Put commands, paths, and output in code spans or code
 blocks, and close each code block. A fence around a quote must be longer than each fence in the quote.
 `code-slop write-review-record` reads the findings of the review of a change from section 3, so headings of the form
 `### I<n>.` must appear only in that section. Section 3 ends at the heading `## 4. Deterministic checks`. It must hold
 no heading other than the finding headings `### I<n>. <title>`, no line `Severity:`, `Files:`, or `Status:` outside a
-finding, and no second such line in one finding, because `write-review-record` refuses such a report.
+finding, and no second such line in one finding, because `write-review-record` refuses such a report. It also reads the
+three items at the start of section 1.
 
 ## 1. Scope
 
-The status: `running`, `stopped`, or `complete`. The repository, the commit, and the state of the working tree, and for
-a diff the base, the target, and the number of changed files and lines. The section must also contain:
+The section starts with this list, with each of the three items once in the section:
+
+```markdown
+- Status: complete
+- Target: <the target of the plan>
+- Categories: functional-correctness, robustness, security, tests, maintainability, architecture, documentation,
+  root-cause
+```
+
+The status is `running`, `stopped`, or `complete`. The target is the text after `target:` in the plan, which holds the
+base and the target, or without a plan the commit ID that the review reads. Do not change it after the reviewers start.
+The categories are the rule categories of each reviewer that returned its findings, and in a follow-up those of the
+verifier, with `tests` for the test rule set. After the list come the repository, the commit, and the state of the
+working tree, and for a diff the base and the number of changed files and lines. The section must also contain:
 
 - the version of code-slop and the agentic coding tool;
 - for a diff, the review type (`full`, `short`, or `follow-up`) and the reason for it, and for `follow-up` and for a

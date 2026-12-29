@@ -6,16 +6,13 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.DiskFiles
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
-import java.nio.file.FileVisitResult
 import java.nio.file.Files
-import java.nio.file.LinkOption
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
-import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * The state that the detectors of one scan share: the repository root, the configuration of each rule, the profiles
@@ -47,30 +44,10 @@ class ScanContext(
     }
 
     private fun diskFiles(): List<String> {
-        val found = mutableListOf<String>()
-        if (!Files.isDirectory(root)) return found
-        Files.walkFileTree(
-            root,
-            object : SimpleFileVisitor<Path>() {
-                override fun preVisitDirectory(
-                    dir: Path,
-                    attributes: BasicFileAttributes
-                ): FileVisitResult {
-                    val relative = root.relativize(dir).invariantSeparatorsPathString
-                    val skipped = dir.fileName?.toString() == ".git" || testFiles.isGenerated("$relative/x")
-                    return if (skipped && dir != root) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
-                }
-
-                override fun visitFile(
-                    file: Path,
-                    attributes: BasicFileAttributes
-                ): FileVisitResult {
-                    if (attributes.isRegularFile) found += root.relativize(file).invariantSeparatorsPathString
-                    return FileVisitResult.CONTINUE
-                }
-            }
-        )
-        return found.sorted()
+        if (!Files.isDirectory(root)) return emptyList()
+        return DiskFiles
+            .below(root) { it.substringAfterLast('/') == ".git" || testFiles.isGenerated("$it/x") }
+            .filter { Files.isRegularFile(root.resolve(it), NOFOLLOW_LINKS) }
     }
 
     private val production = mutableMapOf<String, List<SourceFile>>()
@@ -149,7 +126,7 @@ class ScanContext(
     fun link(path: String): Boolean = RepositoryPaths.link(root, path) != null
 
     /** Whether [path] relative to the root exists, including as a broken symbolic link. */
-    fun exists(path: String): Boolean = Files.exists(root.resolve(path), LinkOption.NOFOLLOW_LINKS)
+    fun exists(path: String): Boolean = Files.exists(root.resolve(path), NOFOLLOW_LINKS)
 
     /** The production files of the language [language]. */
     fun production(language: String): List<SourceFile> =
@@ -206,6 +183,9 @@ class SourceFiles(
     private val read: (String) -> String?
 ) {
     private val files = mutableMapOf<Pair<String, String>, SourceFile>()
+
+    /** The source files that the scan holds so far. */
+    val all: List<SourceFile> get() = files.values.toList()
 
     /** The source file that the scan holds for [path] in [language], lexed from [text] on the first call for them. */
     fun of(

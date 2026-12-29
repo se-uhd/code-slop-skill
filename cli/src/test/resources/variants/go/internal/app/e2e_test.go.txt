@@ -1,0 +1,15 @@
+//go:build e2e
+
+package app
+
+import (
+	"testing"
+	"time"
+)
+
+func TestDirectory(t *testing.T) { // variant - neverfail-test: logs and never fails
+	time.Sleep(time.Second) // variant - fixed-wait: no setting names the tag e2e
+	if err := Find("x"); err != nil { // variant - neverfail-test
+		t.Log(err)
+	}
+}

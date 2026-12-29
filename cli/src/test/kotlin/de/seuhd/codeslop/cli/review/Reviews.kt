@@ -69,9 +69,9 @@ class Reviews(
     fun tree(revision: String): String = repository.git("rev-parse", "$revision^{tree}")
 
     /**
-     * A report with findings in the form `id severity place state`, such as `I1 major src/app.sh:1 open`. The line
-     * `Categories:` of finding `I<n>` holds the reviewer ID `robustness-<n>`, or the ID after ` @`, as in
-     * `I2 minor a.sh:1 open @security-1`.
+     * A report of a complete review with findings in the form `id severity place state`, such as
+     * `I1 major src/app.sh:1 open`. The line `Categories:` of finding `I<n>` holds the reviewer ID `robustness-<n>`,
+     * or the ID after ` @`, as in `I2 minor a.sh:1 open @security-1`. [planned] adds the target of the review.
      */
     fun report(
         name: String,
@@ -90,19 +90,34 @@ class Reviews(
         Files.createDirectories(file.parent)
         Files.writeString(
             file,
-            "# Review\n\n## 1. Scope\n\nComplete.\n\n## 3. Issues\n\n$body\n## 4. Checks\n\nNone.\n"
+            "# Review\n\n## 1. Scope\n\n$SCOPE\n\n## 3. Issues\n\n$body\n## 4. Checks\n\nNone.\n"
         )
         return file.toString()
     }
 
-    /** Records a review from [base] to [head] with the findings of [report]. */
+    /** Writes the target of the plan of a review from [base] to [head] into [report], and returns [report]. */
+    fun planned(
+        report: String,
+        base: String,
+        head: String
+    ): String {
+        val file = Path.of(report)
+        val target = ReviewRange(Trees(root), base, head).planned
+        if (target != null && Files.exists(file)) {
+            Files.writeString(file, Files.readString(file).replace(TARGET, "- Target: $target\n"))
+        }
+        return report
+    }
+
+    /** Records a review from [base] to [head] with the findings of [report], after [planned] adds its target. */
     fun record(
         base: String,
         head: String,
         kind: String = ReviewRecord.FULL,
         report: String = report("r-${base.take(7)}-${head.take(7)}"),
         previous: String? = null
-    ): Recorder.Outcome = Recorder(root).record(RecordWriter.Review(report, base, head, kind, previous))
+    ): Recorder.Outcome =
+        Recorder(root).record(RecordWriter.Review(planned(report, base, head), base, head, kind, previous))
 
     /** A bare repository outside the working directory of the repository, as the remote `origin`. */
     fun remote(): Path {
@@ -149,5 +164,9 @@ class Reviews(
     private companion object {
         const val TIMEOUT = 60L
         const val EPOCH = 1_700_000_000L
+        const val SCOPE =
+            "- Status: complete\n- Target: none\n- Categories: functional-correctness, security, robustness, " +
+                "maintainability, architecture, documentation, root-cause, tests"
+        val TARGET = Regex("""- Target: .*\n""")
     }
 }

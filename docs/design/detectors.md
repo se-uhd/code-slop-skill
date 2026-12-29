@@ -20,10 +20,10 @@ places:
 `scan-tests` runs a detector on a test file when the profile of the detector applies to the file. It also reads each
 file that a test loads, such as `tests/helper.bash` for `load helper` in Bats, with the detectors and settings of the
 tests that load it (`TestFunctions.loaders`), unless the file is production code, generated, excluded, or a vendored
-copy (`SupportFiles`). [scan-tests.md](../consumers/scan-tests.md#test-files-and-support-files) names the detectors
-that also read a stub (`SupportDetector`). The detectors of a sleep and of the clock read neither stubs nor loaded files
-(`Detector.standIn`), because a stub sleeps or reads the clock to stand in for a slow command. The detectors read a
-call as a chain of names (`Call.of`), such as `assertThat(x).isEqualTo(y)`, and the imports resolve its first name.
+copy (`SupportFiles`). [scan-tests.md](../consumers/scan-tests.md#test-files-and-support-files) names the detectors that
+also read a stub (`SupportDetector`). The detectors of a sleep and of the clock read neither stubs nor loaded files
+(`Detector.standIn`). A stub sleeps or reads the clock to stand in for a slow command. The detectors read a call as a
+chain of names (`Call.of`), such as `assertThat(x).isEqualTo(y)`, and the imports resolve its first name.
 
 A detector tests each call of a file, and the arguments of a call hold the tokens of every call inside them. A detector
 must therefore check the name of a call before it reads the arguments, and it must take the length of a range from
@@ -48,10 +48,10 @@ no assertions of the test. The shell adapter resolves the paths of `load`, `sour
 
 `scan-tests` reads shell and Bats files through the syntax tree that `shfmt --to-json` prints (`ShellTree`, `Shfmt`).
 The dialect is `bats` for a `.bats` file or a bats shebang, `zsh` for a `.zsh` file or a zsh shebang, and `bash`
-otherwise. The CLI runs the shfmt on the PATH. When shfmt is missing, cannot parse a file, or runs longer than 60
-seconds, the scan prints the note `unread-shell-file`, and the shell and Bats detectors read nothing there. Without the
-memory for a tree, the scan exits with 2. The comment check reads shell code with its own lexer
-([languages.md](languages.md#shell-lexer)).
+otherwise. The CLI runs the shfmt on the PATH. A file that shfmt cannot parse gets the note `unread-shell-file`, and the
+shell and Bats detectors read nothing there. `scan-tests` fails when shfmt is missing or fails
+([ADR 029](../adr/029-files-of-a-language.md)). Without the memory for a tree, the scan exits with 2. The comment check
+reads shell code with its own lexer ([languages.md](languages.md#shell-lexer)).
 
 The Bats detectors judge each statement by its place in the tree. They report a check whose failure errexit ignores,
 such as a check before `&&` that does not end its body or a check before `|| true`, a declaration that hides the status
@@ -76,28 +76,28 @@ runs its action through a component or a store without a request, and they pass 
 
 `production-logic-in-test` reports a read of a limit constant of the production code where the read supplies a
 boundary value, so that the check still passes when the constant has a wrong value (`BoundaryValues`, and
-`BatsBoundaryConstant` for a sourced script). A limit constant has a limit word in its name, such as `MAX`, or two or
-more parts of which the last is a plural unit of time, such as `CACHE_SECONDS` (`Limits`), and `prefixes` of the rule
-adds the prefixes of a repository. Boundary values include an operand of arithmetic, a value that a check compares,
-and the argument of an action that a check follows, while an argument of a call that builds the expected value is
-none.
+`BatsBoundaryConstant` for a sourced script). The name of a constant decides whether it is a limit (`Limits`,
+[Options of a rule](../consumers/scan-tests.md#options-of-a-rule)). Boundary values include an operand of arithmetic, a
+value that a check compares, and the argument of an action that a check follows, while an argument of a call that builds
+the expected value is none. `GoBoundaryConstant` only warns, and it leaves out log lines and failure messages.
 
 `flaky-test` warns on a clock read, except a read that only limits a polling loop (`ClockDetector`), and
-`fixed-wait` reports a sleep outside a polling loop (`Loops`). A polling loop waits for a condition, such as a `while`
-loop, while a loop over a count or a collection does not poll. `order-dependent-test` reports a `node:test` file that
-enables the timer mock two or more times in a run (`NodeTestMockTimers`). A reset keeps each pending timer in the
-queue, so a timer that a test clears after the reset removes a timer of a later mock. Whether a timer outlives its test
-depends on the system under test, so the rule is heuristic and counts its findings against the baseline.
+`fixed-wait` reports a sleep outside a polling loop (`Loops`), except in a Go file with an exempt build tag (`GoBuild`).
+A polling loop waits for a condition, such as a `while` loop, while a loop over a count or a collection does not poll.
+`order-dependent-test` reports a `node:test` file that enables the timer mock two or more times in a run
+(`NodeTestMockTimers`). A reset keeps each pending timer in the queue, so a timer that a test clears after the reset
+removes a timer of a later mock. Whether a timer outlives its test depends on the system under test, so the rule is
+heuristic and counts its findings against the baseline.
 
 ## Compared texts of fragile-test
 
 `fragile-test` reports a string literal that an assertion compares when the production code spells out the same text
-with at least the `min-words` of the rule (`TextSpelledTwice`), and it warns on prose in an assertion that no
-production string holds (`ProseInAssertion`). The signature of an assertion function decides which of its arguments
-are compared values (`AssertionSignatures`). A test name, an assertion message, and a text that the test expects to be
-absent are no compared text. The production text comes from the production code, from a check driver or a script
-without an extension outside the test directories, from the languages that the adapter names in `alsoRuns`, such as jq
-for the shell, and from the data files of the production code (`DataFiles`).
+with at least the `min-words` of the rule (`TextSpelledTwice`), and it warns on prose in an assertion that no production
+string holds (`ProseInAssertion`). The signature of an assertion function decides which of its arguments are compared
+values (`AssertionSignatures`). A test name, an assertion message, and a text that the test expects to be absent are no
+compared text. The production text comes from the production code, from a check driver or a script without an extension
+outside the test directories, from the languages that the adapter names in `alsoRuns`, such as jq for the shell, and
+from the data files of the production code (`DataFiles`).
 
 ### Checks of absence
 
@@ -125,14 +125,14 @@ command line or a list of names.
 
 ## Changes that weaken the tests
 
-`workaround` compares a change with its base (`Weakening`): `check-changed-files` compares the changed files with HEAD,
-and `scan-commit-tests` compares a commit with its parent ([hook-checks.md](hook-checks.md)). A test file with fewer
-assertions or more skips gives the kind `fewer-assertions` or `more-skipped-tests`, and a build file with a lower
-threshold, minimum, or coverage gives `lowered-threshold`. The `[diff]` table of each profile that applies to either
-version of a file names the assertions, the skips, the build files, and the key paths of the thresholds of a tool
-(`KeyPaths`). A call of a test function counts as the assertions of its body, so a helper that moves into a loaded file
-leaves the count unchanged. The check reads each file of the base by its object ID (`GitTree`), follows no symbolic
-link, and leaves out the vendored copies.
+`workaround` compares a change with its base (`Weakening`), which is the start of the session in `check-changed-files`
+and the parent of the commit in `scan-commit-tests` ([hook-checks.md](hook-checks.md)). Over all changed test files, it
+adds up the assertions and the skips whose reason no `SkipDetector` accepts, and it compares each threshold
+(`Thresholds`). [ADR 034](../adr/034-losses-over-all-changed-tests.md) lists the kinds of its findings. The `[diff]`
+table of each profile that applies to either version of a file names the assertions and the skips. The build files of
+every profile and its keys of tools (`[[diff.thresholds]]`, `KeyPaths`) count in each repository. A call of a test
+function counts as the assertions of its body, so a helper that moves into a loaded file leaves the count unchanged. The
+check reads the base by object ID (`GitTree`) and leaves out symbolic links and vendored copies.
 
 `Loosening` reports a configuration that checks less than that of the base, such as a rule turned off or a new
 `exclude` glob, with the kind `loosened-configuration`. `BaselineGuard` reports a raised count, a new entry, or a moved

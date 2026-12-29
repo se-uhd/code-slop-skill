@@ -93,3 +93,8 @@ present = ["toBeInTheDocument"]
 assertions = ['\bexpect\w*\s*[(.]', '\bassert\w*\s*[(.]']
 skips = ['\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(', '\b(?:ctx|context)\.skip\s*\(']
 build-files = ["vitest.config.*", "vite.config.*"]
+
+# The coverage minimums of Vitest in a script that calls it
+[[diff.thresholds]]
+files = ["package.json"]
+keys = ['scripts\..*--coverage\.thresholds\..*']

@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitTree
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.io.IOException
 import java.nio.file.Files
@@ -18,8 +19,8 @@ import kotlin.io.path.invariantSeparatorsPathString
  * The vendored copy of code-slop [version] in the repository at [root], for the contributors who install no plugin
  * (ADR 001): the plugin in the jar without its skills in `[install] plugin-dir`, and each skill of `[install] skills`
  * in each folder of `[install] skills-dir`. [write] writes the [files] and deletes each other file in the
- * [directories], and [check] reports each difference without a write. Without the [wrapper] of an earlier copy, both
- * refuse a `plugin-dir` that holds other files in these directories.
+ * [directories], unless HEAD lacks the content of such a file, and [check] reports each difference without a write.
+ * Without the [wrapper] of an earlier copy, both refuse a `plugin-dir` with other files in these directories.
  */
 class VendoredCopy(
     private val root: Path,
@@ -107,25 +108,33 @@ class VendoredCopy(
 
     /**
      * Writes each file that differs, deletes the other files in [directories], and notes them and the ignored files. It
-     * resolves every path before the first change.
+     * first resolves every path. Without [force], it changes nothing when HEAD lacks the content of a file that it
+     * would overwrite or delete.
      */
-    fun write(): CheckResult {
+    fun write(force: Boolean = false): CheckResult {
         refusals().takeIf { it.isNotEmpty() }?.let { return CheckResult(failures = it) }
         val files = files()
         val deleted = list(directories).filter { it !in files }.associateWith(::file)
         val written = files.filter { [path, text] -> difference(path, text) != null }
-        deleted.values.forEach(::delete)
-        written.forEach { [path, text] ->
-            RepositoryPaths.write(file(path), text, EXECUTABLE.takeIf { isScript(path) })
+        val overwritten = written.mapKeys { file(it.key) }.filter { [file, text] -> differs(file, text) }.keys
+        val changed = deleted.values + overwritten.map { it.toRealPath() }
+        val uncommitted = if (force) emptyList() else uncommitted(root, changed)
+        return if (uncommitted.isEmpty()) {
+            deleted.values.forEach(::delete)
+            written.forEach { [path, text] ->
+                RepositoryPaths.write(file(path), text, EXECUTABLE.takeIf { isScript(path) })
+            }
+            CheckResult(
+                notes =
+                    listOf(
+                        deleted.keys.map { row(DELETED_FILE, "is not part of code-slop $version.", it) },
+                        written.keys.map { row(WRITTEN_FILE, "is a copy of code-slop $version.", it) },
+                        ignored(files.keys)
+                    ).flatten()
+            )
+        } else {
+            CheckResult(failures = uncommitted)
         }
-        return CheckResult(
-            notes =
-                listOf(
-                    deleted.keys.map { row(DELETED_FILE, "is not part of code-slop $version.", it) },
-                    written.keys.map { row(WRITTEN_FILE, "is a copy of code-slop $version.", it) },
-                    ignored(files.keys)
-                ).flatten()
-        )
     }
 
     /**
@@ -154,7 +163,7 @@ class VendoredCopy(
         val file = file(path)
         return when {
             !Files.isRegularFile(file) -> "is missing."
-            !Files.readAllBytes(file).contentEquals(text.toByteArray()) -> "differs from code-slop $version."
+            differs(file, text) -> "differs from code-slop $version."
             isScript(path) && !Files.isExecutable(file) -> "is not executable."
             else -> null
         }
@@ -235,14 +244,18 @@ class VendoredCopy(
         private const val DIFFERING_COPY = "differing-copy"
         private const val EXTRA_FILE = "extra-file"
         private const val FOREIGN_FILE = "foreign-file"
+        private const val UNCOMMITTED_FILE = "uncommitted-file"
         private const val RUN = "Run code-slop install-vendored-copy."
         private const val OWN_FOLDER =
             "[install] plugin-dir must name a folder of its own, such as \".claude/code-slop\", because " +
                 "install-vendored-copy replaces its .gitattributes and replaces or deletes each file in its hooks/, " +
                 "rules/, profiles/, mutation/, and vale/ that is not a copy."
         private const val EXTRA =
-            "is in a directory of the vendored copy and not part of it. Move it elsewhere, or run code-slop " +
-                "install-vendored-copy, which deletes it."
+            "is in a directory of the vendored copy and not part of it. Move it elsewhere, or commit it and run " +
+                "code-slop install-vendored-copy, which deletes it."
+        private const val UNCOMMITTED =
+            "has content that HEAD does not hold, and install-vendored-copy would overwrite or delete the file. " +
+                "Commit the file, move it out of the vendored copy, or call install-vendored-copy with --force."
         private const val IGNORED =
             "A clone lacks such a file, so check-vendored-copy fails there. Change the rule, or add the files with " +
                 "git add --force."
@@ -250,6 +263,19 @@ class VendoredCopy(
         private const val MISSING_SKILLS_DIR =
             "[install] skills-dir is missing. Name the list of folders from which the agentic coding tools of the " +
                 "repository read skills, or set [install] skills = []."
+
+        private fun differs(
+            file: Path,
+            text: String
+        ): Boolean = Files.isRegularFile(file) && !Files.readAllBytes(file).contentEquals(text.toByteArray())
+
+        private fun uncommitted(
+            root: Path,
+            changed: List<Path>
+        ): List<String> {
+            val paths = changed.map { RepositoryPaths.relative(root, it) }.toSortedSet()
+            return (paths - GitTree(root, "HEAD").held(paths)).map { row(UNCOMMITTED_FILE, UNCOMMITTED, it) }
+        }
 
         /** The skills whose files each skill reads when it runs, so that the copy holds them only together. */
         val READS =

@@ -29,8 +29,9 @@ no doc comment right above it (`contract-has-doc-comment`).
 The comment check reads configuration files in TOML (`toml`), YAML (`yaml`), XML (`xml`), Dockerfile (`dockerfile`), the
 ShellCheck rc file (`shellcheckrc`), and newsyslog.conf (`newsyslog`), each with a row of `CommentLanguages` and a
 comment profile. The ID is the name of the format, or the name of its tool where the file name identifies the format.
-`[comments] languages` names a format in the same way as a programming language. A format without comments, such as
-JSON, has no row. `LanguageAdapter.fileNames` holds the globs for the files of a format regardless of their extension,
+`[comments] languages` names a format in the same way as a programming language. The rows of Groovy, JSON, and
+properties files (`CommentLanguages.buildFiles`) serve only the comparison of the thresholds, so `[comments] languages`
+does not name them. `LanguageAdapter.fileNames` holds the globs for the files of a format regardless of their extension,
 such as `Dockerfile`, `.shellcheckrc`, and `**/newsyslog.d/*.conf`, and `Languages.of` tries them before the extensions.
 
 Each profile defines which comments are doc comments, which `short-doc-comment` checks, and which are references. None
@@ -65,9 +66,9 @@ writes stay out, while the configuration file of code-slop counts as a TOML file
 
 `short-comment-lines` reads its maximum from `[comments] max-line-length`, as `short-doc-comment` reads `max-doc-lines`.
 Without the key, it reports nothing, so a repository that does not set a maximum keeps its results. The rule does not
-use `max_line_length` from `.editorconfig`, because every setting of a check belongs in the table of the check, and
-`.editorconfig` would be a second place with its own globs and sections. One maximum applies to every language in
-`[comments] languages`.
+use `max_line_length` from `.editorconfig`, whose specification does not define this property. On 2026-12-27, the
+repositories of the maintainer set a number there only for Kotlin, where the detekt rule `MaxLineLength` already reports
+a comment line that is too long. One maximum applies to every language in `[comments] languages`.
 
 The rule measures the whole line, including the indentation and any code before the comment, because a formatter limits
 the whole line as well, and it counts a tab as one code point. The maximum applies to the lines of a file and not to a

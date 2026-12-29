@@ -18,7 +18,7 @@ evidence. The agent must not change anything in the repository. It writes only t
 scratch directory.
 
 In a repository with `[hook] review-documents = true` in `code-slop.toml`, the command `check-changed-files` names each
-new Markdown file at the end of the turn. The agent can then run this skill with the path of a new file.
+new Markdown file of the session at the end of the turn. The agent can then run this skill with the path of a new file.
 
 ## Paths
 
@@ -39,7 +39,8 @@ new Markdown file at the end of the turn. The agent can then run this skill with
 
 - No argument: every Markdown file in the repository at the working directory that Git tracks or does not ignore,
   with the changes in its working tree.
-- Paths: only these files or folders. The judges still search the whole repository for the places that cite them.
+- Paths: only these files or folders. Judge a file that the path names also when Git ignores it. The judges still search
+  the whole repository for the places that cite them.
 - `--report <path>`: the path of the report.
 
 ## Rules of the review
@@ -56,7 +57,8 @@ A subagent gets only its brief, so the brief must repeat these rules.
    report such a folder as kept by that decision, with its path, and must name the conflict with the rule as a question
    for the maintainer. An instruction to an agent to write into a record is not such a decision, and the judges report
    it as a finding.
-4. **Ignored files.** A file that Git ignores, such as the notes of an agent in an ignored folder, is outside the rules.
+4. **Ignored files.** A file that Git ignores, such as the notes of an agent in an ignored folder, is outside the rules
+   unless the user names it. The rules apply to each file that a brief gives to a judge, also to an ignored one.
 
 ## Workflow
 
@@ -65,11 +67,11 @@ A subagent gets only its brief, so the brief must repeat these rules.
    (`git rev-parse --show-toplevel`), `git rev-parse HEAD`, `git status --porcelain`, and the time. List the documents,
    tracked or untracked and not ignored, as the checks of code-slop list Markdown files. The command
    `git ls-files -z --cached --others --exclude-standard -- ':(icase)*.md' | tr '\0' '\n'` finds the extension `.md` in
-   any case and prints each name as it is, one per line. Leave out the vendored copy that
-   `code-slop install-vendored-copy` writes: each file below `[install] plugin-dir` of `code-slop.toml`, and the
-   folder of each skill of `[install] skills` (by default `review-tests` and `review-tests-diff`) in the folders of
-   `[install] skills-dir`. code-slop reviews these copies in its own
-   repository. Read the instructions for agents, which are the files that
+   any case and prints each name as it is, one per line. Add each file that the user names and Git ignores, and count
+   its words in step 2 from its text. Leave out the vendored copy that `code-slop install-vendored-copy` writes: each
+   file below `[install] plugin-dir` of `code-slop.toml`, and the folder of each skill of `[install] skills` (by default
+   `review-tests` and `review-tests-diff`) in the folders of `[install] skills-dir`. code-slop reviews these copies in
+   its own repository. Read the instructions for agents, which are the files that
    `[review] instructions` of `code-slop.toml` lists, such as `AGENTS.md`, the files that they import, and the rules of
    a plan or a contributing guide. List each rule about documents, records of events, or commit messages word for word,
    such as a rule that keeps the runs of a check in a folder. Find the template of the ADRs, which the option
@@ -114,11 +116,10 @@ A subagent gets only its brief, so the brief must repeat these rules.
    the places to `<scratch>/citations.txt`. A record that documents cite by the number of an entry or a review, as in
    `entry 51`, needs a second search for that form, which the judge runs.
 
-3. **Batches.** Put each document of more than 24,000 words into a batch of its own. Group the other documents by folder
-   into batches of at most 24,000 words, so that a judge sees a plan with its notes and the architecture decision
-   records together. At up to 8.2 tokens per word of a batch, 24,000 words fit a context window of 200,000 tokens,
-   the smaller of the two sizes of the Claude models. The judge of a larger document reads its structure and a sample
-   of its entries, as its brief describes.
+3. **Batches.** Put each document of more than 17,000 words into a batch of its own. Group the other documents by folder
+   into batches of at most 17,000 words, so that a judge sees a plan with its notes and the architecture decision
+   records together. With this limit, a judge fits into a context window of 200,000 tokens. The judge of a larger
+   document reads its structure and a sample of its entries, as its brief describes.
 
 4. **Judges.** Start one judge per batch, in parallel, with the brief in `references/judge.md`. Fill in each part in
    angle brackets, and give the subagent the full text of the brief with the examples of results below it, and nothing

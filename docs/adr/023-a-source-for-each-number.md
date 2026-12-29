@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-22
+2026-12-27
 
 ### Involved
 
@@ -44,11 +44,17 @@ tree.
   opens at most 5 pull requests for version updates.
 * Where neither a source nor a default of a tool exists, an ADR records the decision of the maintainer. The maintainer
   set the limits of a KDoc at 6 lines on a type and 3 lines on another declaration.
+  Where no ADR names the alternative to such a decision, [Choices of the checks](../design/choices-of-the-checks.md)
+  or [Choices of the reviews and hooks](../design/choices-of-the-reviews-and-hooks.md) records the decision with its
+  alternative.
 * A measured number has its result, date, and setup in the ADR that relies on it, such as the memory of the Gradle
   daemon on an Apple M5 Pro with 64 GB. On 2026-12-17, a full build of code-slop with JDK 25.0.5 and Gradle 9.9.3 at
   the default heap of 512 MB kept 486 MB of live data after a full garbage collection, so the heap is 2 GB. On
   2026-12-19, two daemons at the default metaspace of 384 MB ended for their metaspace at their 3rd and 39th call, so
   the metaspace is 768 MB.
+  In a script without spaces, `Phrases.words` counts two characters as a word. On 2026-12-27, the 24,900 words of only
+  kana and kanji in the test file of the treebank UD Japanese-PUD had 1.73 characters on average, so three words have
+  about 5.2, and the count gives 3 from 5 characters on.
 * A threshold must not be lowered to make a build pass, and a new measurement can raise it.
 * A reason, such as that of a suppression comment, a turned-off rule, or a declined tool, has no minimum length,
   because no source gives one. It must hold a letter.

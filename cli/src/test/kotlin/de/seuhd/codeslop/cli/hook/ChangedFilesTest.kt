@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.OutputRows
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.tests.SuppressionExample
+import de.seuhd.codeslop.cli.tests.TestScanCheck
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -20,8 +21,8 @@ import java.nio.file.attribute.FileTime
 
 /**
  * `check-changed-files` at the end of a turn checks the files that differ from HEAD and the untracked files with the
- * configuration of HEAD. It asks about new Markdown files, and it blocks again only for a strict subset of the findings
- * of its last block (ADR 003).
+ * configuration of HEAD. It asks about new Markdown files, and it blocks again only when a finding of its last block is
+ * gone and no finding is new (ADR 003).
  */
 class ChangedFilesTest {
     @TempDir
@@ -38,9 +39,25 @@ class ChangedFilesTest {
         repository.commit()
     }
 
-    private fun check(session: String? = "s-1"): ChangedFiles.Outcome = ChangedFiles(repository.root).check(session)
+    // ADR-003 the findings and the notes of a call in one worktree, and whether it blocks the end of the turn
+    private class Outcome(
+        val issues: List<Issue>,
+        val notes: List<String>,
+        val blocks: Boolean
+    )
 
-    private fun issues(outcome: ChangedFiles.Outcome): String = outcome.issues.joinToString("\n")
+    private fun check(
+        session: String? = "s-1",
+        tests: Check = TestScanCheck(),
+        root: Path = repository.root
+    ): Outcome {
+        val end = TurnEnd(listOf(root), tests).check(session)
+        return end.worktrees.values
+            .single()
+            .let { Outcome(it.issues, it.notes, end.blocks) }
+    }
+
+    private fun issues(outcome: Outcome): String = outcome.issues.joinToString("\n")
 
     private fun failing(result: () -> CheckResult): Check =
         object : Check {
@@ -57,8 +74,8 @@ class ChangedFilesTest {
         val broken = failing { error("the scan broke") }
         val unread = failing { CheckResult(failures = listOf(row("unreadable-test-file", "cannot read", sleepyTest))) }
 
-        val errors = ChangedFiles(repository.root, broken).check("s-1")
-        val failures = ChangedFiles(repository.root, unread).check("s-2")
+        val errors = check("s-1", broken)
+        val failures = check("s-2", unread)
 
         assertThat(errors.blocks).isTrue()
         assertThat(errors.issues.map { it.path to it.kind }).contains("" to "failed-check")
@@ -80,12 +97,16 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `blocks on a changed test file that was committed before, and leaves a file that Git ignores out`() {
+    fun `blocks on a changed test file that was committed before, and leaves an ignored file and a link to it out`() {
         repository.write(".gitignore", "generated/\n")
         repository.write(sleepyTest, "class SleepyTest\n")
         repository.commit()
         repository.write(sleepyTest, sleepy)
         repository.write("generated/$sleepyTest", sleepy)
+        Files.createSymbolicLink(
+            repository.root.resolve("src/test/kotlin/LinkTest.kt"),
+            repository.root.resolve("generated/$sleepyTest")
+        )
 
         val outcome = check()
 
@@ -159,7 +180,7 @@ class ChangedFilesTest {
         repository.write("code-slop-baseline.csv", "rule,file,count\nfixed-wait,$test,1\n")
         configure("[hook]\nstop-texts = true\n")
         val directive = SuppressionExample(Config.committed(repository.root)).directive()
-        val advised = { outcome: ChangedFiles.Outcome -> outcome.notes.any { directive in it } }
+        val advised = { outcome: Outcome -> outcome.notes.any { directive in it } }
 
         repository.write("CHANGELOG.md", "# Notes\n")
         val markdown = check(session = null)
@@ -189,7 +210,7 @@ class ChangedFilesTest {
         committed.forEach { [path, text] -> other.write(path, text) }
         other.commit()
         changed.forEach { [path, text] -> other.write(path, text) }
-        val outcome = ChangedFiles(other.root).check(null)
+        val outcome = check(session = null, root = other.root)
         val directive = SuppressionExample(Config.committed(other.root)).directive()
         return outcome.issues to outcome.notes.any { "`$directive`" in it }
     }
@@ -236,7 +257,7 @@ class ChangedFilesTest {
     }
 
     @Test
-    fun `advises no suppression comment for a changed test file that the comparison with HEAD cannot read`() {
+    fun `advises no suppression comment for a changed test file that the comparison cannot read`() {
         val lost = "src/test/kotlin/LostTest.kt"
         repository.write(lost, "class LostTest\n")
         repository.commit()

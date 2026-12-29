@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.row
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -32,10 +33,13 @@ class BaselineGuard(
         val adopted: Boolean = true
     )
 
-    /** The baseline of [revision] at the path that its configuration sets, or null when [revision] is not a commit. */
+    /**
+     * The baseline of [revision] at the path that its configuration sets, or null when [revision] is not a commit.
+     * Throws an [IOException] when Git cannot read a file of the commit that the answer needs.
+     */
     fun at(revision: String): State? {
         val commit = Git.run(root, "rev-parse", "-q", "--verify", "$revision^{commit}") ?: return null
-        val path = runCatching { Renames.baselinePathAt(root, commit) }.getOrDefault(Baseline.DEFAULT_PATH)
+        val path = Renames.baselinePathAt(root, commit)
         val text = Renames.baselineAt(root, commit, path)
         return State(commit, path, text, text != null || setUp(root, commit))
     }
@@ -61,25 +65,26 @@ class BaselineGuard(
         runCatching { Baseline.path(Config.load(root)) }.getOrElse { Baseline.path(config) }
 
     /**
-     * Whether [paths], relative to the root, include the baseline of [base], the baseline in the working tree, or a
+     * Whether [paths], relative to the root, include the baseline of [revision], the baseline in the working tree, or a
      * configuration file.
      */
     fun concerns(
         paths: List<String>,
-        base: State?
+        revision: String
     ): Boolean {
-        val names = setOfNotNull(base?.path, workingPath()) + SETUP
+        val names = setOf(Renames.baselinePathAt(root, revision), workingPath()) + SETUP
         return paths.any { it in names }
     }
 
     /**
      * Reports what the baseline in the working tree allows beyond [base], which [label] names, such as `HEAD`. A null
      * [base], as in a repository without commits, is an empty baseline, and a base without code-slop always passes. The
-     * notes give the steps to restore the baseline and the form of the suppression comment that the repository uses.
+     * notes tell how to restore the baseline or to suppress a finding, only for a file that [advised] accepts.
      */
     fun check(
         base: State?,
-        label: String
+        label: String,
+        advised: (String) -> Boolean = { true }
     ): CheckResult {
         // ADR-008 code-slop checked nothing before the commit that sets it up, so that commit may add any baseline
         if (base?.adopted == false) return CheckResult()
@@ -88,10 +93,11 @@ class BaselineGuard(
         val renames = before.commit?.let { Renames.since(root, it) }.orEmpty()
         val earlier = Baseline.parse(before.text.orEmpty())
         val raises = Baseline.parse(current.text.orEmpty()).raisesOver(earlier, renames)
+        val moves = "${before.path} to ${current.path}"
         // ADR-008 a deleted baseline does not allow errors, which only makes the scan stricter, so the check passes
         val issues =
             listOfNotNull(
-                Issue(before.path, null, "The change moves the baseline to ${current.path}.", kind = MOVED)
+                Issue(configuration(before), null, "The change moves the baseline from $moves.", kind = MOVED)
                     .takeIf { moved(before, current) }
             ) +
                 raises.map { raise ->
@@ -104,12 +110,17 @@ class BaselineGuard(
                     )
                 }
         val loosened = Loosening.issues(root, before.commit, label)
-        val restore = loosened.firstOrNull { it.kind == Loosening.LOOSENED }?.path
+        val restore = loosened.firstOrNull { it.kind == Loosening.LOOSENED && advised(it.path) }?.path
         val notes =
-            (if (issues.isEmpty()) emptyList() else advice(before, current, label, raises)) +
+            (if (issues.none { advised(it.path) }) emptyList() else advice(before, current, label, raises)) +
                 listOfNotNull(restore?.let { row(ADVICE, loosening(before, label, it)) })
         return CheckResult(issues = issues + loosened, notes = notes)
     }
+
+    // ADR-016 the file whose change moves the baseline: the configuration of the worktree, or that of [before] without
+    // one
+    private fun configuration(before: State): String =
+        Config.files(root).firstOrNull() ?: before.commit?.let { committed(root, it) } ?: before.path
 
     private fun moved(
         before: State,
@@ -179,6 +190,11 @@ class BaselineGuard(
         fun setUp(
             root: Path,
             commit: String
-        ): Boolean = SETUP.any { Git.run(root, "cat-file", "-e", "$commit:$it") != null }
+        ): Boolean = committed(root, commit) != null
+
+        private fun committed(
+            root: Path,
+            commit: String
+        ): String? = SETUP.firstOrNull { Git.run(root, "cat-file", "-e", "$commit:$it") != null }
     }
 }

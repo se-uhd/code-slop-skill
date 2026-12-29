@@ -176,6 +176,22 @@ class LexerCasesTest {
     }
 
     @Test
+    fun `reads no comment in a slashy string of Groovy or in a string of JSON`() {
+        val groovy = lex("a = b =~ /\\/*x/ // c\n", CommentLanguages.GROOVY)
+        val json = lex("{ \"a\": \"//b\" } /* c */ // d\n", CommentLanguages.JSON)
+
+        assertThat(groovy.comments).containsExactly("// c")
+        assertThat(json.comments).containsExactly("/* c */", "// d")
+    }
+
+    @Test
+    fun `reads a comment of a properties file only at the start of a line`() {
+        val parts = lex("# a\nb=1 # c\n ! d\n", CommentLanguages.PROPERTIES)
+
+        assertThat(parts.comments).containsExactly("# a", "! d")
+    }
+
+    @Test
     fun `reads a comment of a shellcheckrc file also right after a value, and none in a quoted value`() {
         val text = "# a\ndisable=SC2086#b\nsource-path=\"x # y\" # c\nsource-path='z # w'\nenable=all\\#d\n"
 

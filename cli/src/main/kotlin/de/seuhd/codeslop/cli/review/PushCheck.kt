@@ -11,8 +11,8 @@ import java.nio.file.Path
 /**
  * The command `check-push` for a push or a range (ADR 009). For each ref of a push, it reads `[review]` from the
  * remote commit that [RemoteCommits] names. With `required = true`, [PushReport] decides whether the review records
- * cover the pushed tip (ADR 027). A pushed commit is a commit that is missing from the ref, the default branch, and
- * every remote in `[review] remotes`.
+ * cover the pushed tip (ADR 027), and without the key, a note says that the check read no record. A pushed commit is a
+ * commit that is missing from the ref, the default branch, and every remote in `[review] remotes`.
  */
 class PushCheck(
     private val root: Path
@@ -46,11 +46,14 @@ class PushCheck(
         }
     }
 
-    /** Checks the [updates] of a push to the remote [url]. */
+    /** Checks the [updates] of a push to the remote [url]. The result holds equal notes of several updates once. */
     fun check(
         updates: List<Update>,
         url: String
-    ): CheckResult = updates.fold(CheckResult()) { sum, update -> sum + update(update) { remotes.source(update, url) } }
+    ): CheckResult =
+        updates
+            .fold(CheckResult()) { sum, update -> sum + update(update) { remotes.source(update, url) } }
+            .let { it.copy(notes = it.notes.distinct()) }
 
     /** Checks the commits in the range `<base>..<head>` with the configuration of the base. */
     fun range(range: String): CheckResult {
@@ -100,7 +103,12 @@ class PushCheck(
             }.reduceOrNull(ReviewConfig::stricter) ?: ReviewConfig(Config.EMPTY)
         val excluded = source.commits + review.remotes.flatMap { refs(it).values.filter(trees::exists) }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
-        return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, configs, review)
+        val unset = configs.all { it.value(ReviewConfig.REQUIRED) == null }
+        return when {
+            unset -> CheckResult(notes = listOf(row(UNSET, NO_REVIEW)))
+            pushed.isEmpty() -> CheckResult()
+            else -> covered(update, pushed, excluded, configs, review)
+        }
     }
 
     // ADR-027 a record may start at the tree of the commit of the ref on the remote, of a commit that the remote holds
@@ -193,6 +201,11 @@ class PushCheck(
             "[review] is unknown, because Git cannot read the configuration of this commit in this clone. Run git " +
                 "fetch, and check again."
         const val INVALID = "[review] is unknown, because the configuration of this commit is not TOML."
+        const val NO_REVIEW =
+            "A pushed ref passes without a check of its review records, because no configuration that applies to it " +
+                "sets [review] required. Set the key to true to require a review of each push, or to false to turn " +
+                "off this note."
+        const val UNSET = "missing-setting"
         const val INVALID_RANGE = "invalid-commit-range"
         const val PUSHED_REFS = "push-of-code-slop-refs"
         const val INVALID_RECORD = "invalid-review-record"

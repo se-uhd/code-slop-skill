@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-12-23
+2026-12-27
 
 ### Involved
 
@@ -47,21 +47,24 @@ Every change of code-slop must meet these requirements of the consumers:
 code-slop releases two jars:
 
 * `code-slop-cli-<version>.jar` holds the commands and the files of `plugins/code-slop`, such as the rules, the
-  profiles, the skills, and the wrapper script. The Gradle plugin Shadow builds it with the Kotlin standard library and
-  commonmark-java ([ADR 030](030-a-commonmark-parser-for-review-reports.md)), so `java -jar` needs only a JDK, and
-  merges the files in `META-INF/services`, so the services of [ADR 004](004-layers-of-the-catalog.md) load from the
-  jar. Shadow moves commonmark-java to `de.seuhd.codeslop.shaded.commonmark`, so that it cannot clash with another
-  commonmark-java on the classpath of a Gradle task that runs the CLI, and keeps its BSD license as
-  `META-INF/LICENSE-commonmark-java.txt`. The task `jar` is disabled, so `cli/build/libs/` holds one
+  profiles, the skills, and the wrapper script. The Gradle plugin Shadow builds it with the Kotlin standard library,
+  commonmark-java ([ADR 030](030-a-commonmark-parser-for-review-reports.md)), tomlj, and jackson-core
+  ([ADR 033](033-libraries-for-toml-and-json.md)), so `java -jar` needs only a JDK, and merges the files in
+  `META-INF/services`, so the services of [ADR 004](004-layers-of-the-catalog.md) load from the jar. Shadow moves
+  commonmark-java, tomlj, and jackson-core to packages below `de.seuhd.codeslop.shaded`, so that they cannot clash with
+  another version of the same library on the classpath of a Gradle task that runs the CLI. It keeps their licenses in
+  `META-INF`, such as `META-INF/LICENSE-commonmark-java.txt`. The task `jar` is disabled, so `cli/build/libs/` holds one
   jar, which the wrapper script and the release find by its name.
 * `code-slop-detekt-<version>.jar` holds the detekt rules of the Kotlin comments
   ([ADR 006](006-detekt-rules-for-the-kotlin-comments.md)).
 * Both jars target Java 25, the Java of the build: their class files have the major version 69, and their code calls
-  only the API of Java 25 (`java-target` in `gradle/libs.versions.toml`). On 2026-12-19, the Oracle Java SE Support
-  Roadmap (<https://www.oracle.com/java/technologies/java-se-support-roadmap.html>) stated: "Java SE 8, 11, 17, 21, and
-  25 are LTS releases." A target of Java 17 would let a consumer that pins Java 17 or 21 run the jars, but the code
-  could then call only the API of Java 17 while its tests run on Java 25. `ClassFileVersionTest` checks the major
-  version in `cli` and `detekt`, and the wrapper script skips a Java older than 25.
+  only the API of Java 25 (`java-target` in `gradle/libs.versions.toml`). The maintainer chose Java 25 on 2026-12-17,
+  because it is the current release with Long-Term Support (LTS), so that the jars, their tests, and the build use one
+  Java and one JDK API. On 2026-12-19, the Oracle Java SE Support Roadmap
+  (<https://www.oracle.com/java/technologies/java-se-support-roadmap.html>) stated: "Java SE 8, 11, 17, 21, and 25 are
+  LTS releases." A lower target would serve no known consumer: On 2026-12-27, six repositories of the maintainer pinned
+  Java 25, although their releases of code-slop needed only Java 17. `ClassFileVersionTest` checks the major version in
+  `cli` and `detekt`, and the wrapper script skips a Java older than 25.
 
 A consumer gets the jars from a GitHub release:
 
@@ -81,9 +84,12 @@ A consumer gets the jars from a GitHub release:
 A consumer whose contributors install no plugin gets a vendored copy:
 
 * `install-vendored-copy` copies the plugin without its skills into `[install] plugin-dir`, and each skill of
-  `[install] skills` (by default `review-tests` and `review-tests-diff`) into each folder of `[install] skills-dir`.
-  The copy holds every rule, profile, mutation guide, and Vale rule of the plugin, whatever the languages of the
-  consumer.
+  `[install] skills` (by default `review-tests` and `review-tests-diff`) into each folder of `[install] skills-dir`. The
+  copy holds every rule, profile, mutation guide, and Vale rule of the plugin, whatever the languages of the consumer.
+  On 2026-12-27, the plugin had 322 KB, and a selection by language could leave out at most 89 KB, the profiles and the
+  mutation guides. With a selection, the copy would also lack a profile after the first file in a new language.
+* `install-vendored-copy` changes nothing when HEAD does not hold the content of a file that it would overwrite or
+  delete, because Git could not restore that file. `--force` overwrites and deletes such files.
 * `check-vendored-copy` derives the expected files from `[install]` and the running jar and writes nothing. It reports
   each file of the copy that is missing, differs, or is a script without the execute permission as `differing-copy`,
   and each other file in a directory of the copy as `extra-file`.

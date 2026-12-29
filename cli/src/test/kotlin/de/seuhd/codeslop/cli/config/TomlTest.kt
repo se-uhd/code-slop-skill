@@ -7,6 +7,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
 class TomlTest {
     @Test
@@ -111,23 +116,31 @@ class TomlTest {
     }
 
     @Test
-    fun `reads arrays and inline tables nested deeper than the call stack reaches, and fails for an unclosed one`() {
-        var array: Any? = Toml.parse("a = " + "[".repeat(DEPTH) + "1" + "]".repeat(DEPTH) + "\n")["a"]
-        var arrays = 0
-        while (array is List<*>) {
-            array = array.single()
-            arrays++
-        }
-        var table: Any? = Toml.parse("a = " + "{ b = ".repeat(DEPTH) + "'x'" + " }".repeat(DEPTH) + "\n")["a"]
-        var tables = 0
-        while (table is Map<*, *>) {
-            table = table["b"]
-            tables++
-        }
+    fun `refuses arrays and inline tables nested deeper than the call stack reaches, with their line`() {
+        val array = "[".repeat(DEPTH) + "1" + "]".repeat(DEPTH)
+        val table = "{ b = ".repeat(DEPTH) + "'x'" + " }".repeat(DEPTH)
 
-        assertThat(arrays to array).isEqualTo(DEPTH to 1L)
-        assertThat(tables to table).isEqualTo(DEPTH to "x")
-        assertThatThrownBy { Toml.parse("a = " + "[".repeat(DEPTH)) }.isInstanceOf(Toml.TomlException::class.java)
+        assertThat(listOf(array, table, "[".repeat(DEPTH))).allSatisfy { value ->
+            assertThatThrownBy { Toml.parse("x = 1\na = $value\n") }
+                .isInstanceOf(Toml.TomlException::class.java)
+                .hasMessageStartingWith("line 2:")
+        }
+    }
+
+    @Test
+    fun `reads a date and a time as a value of its own type`() {
+        val text = "at = 1979-05-27T07:32:01Z\nlocal = 1979-05-27 07:32:01\nday = 1979-05-27\ntime = 07:32:01\n"
+        val day = LocalDate.of(1979, 5, 27)
+        val time = LocalTime.of(7, 32, 1)
+
+        assertThat(Toml.parse(text)).isEqualTo(
+            mapOf(
+                "at" to OffsetDateTime.of(day, time, ZoneOffset.UTC),
+                "local" to LocalDateTime.of(day, time),
+                "day" to day,
+                "time" to time
+            )
+        )
     }
 
     @Test
@@ -170,8 +183,9 @@ class TomlTest {
     @ValueSource(
         strings = [
             "a = \"x", "a = \"x\ny\"", "a = 'x", "a = 'x\ny'", "a = \"\"\"x", "a = \"\\q\"", "a = \"\\uZZZZ\"",
-            "a = x", "a = 1979-05-27", "a = 1\n[a]", "a = [1]\n[a.b]", "[a]\n[[a]]", "a = { b = 1\n}", "[a\n",
-            "[[a]\n", "a 1\n", "a = 1 2\n", "a = 1 b = 2\n", "[a] b = 1\n"
+            "a = x", "a = 1\n[a]", "a = [1]\n[a.b]", "[a]\n[[a]]", "[a\n", "[[a]\n", "a 1\n", "a = 1 2\n",
+            "a = 1 b = 2\n", "[a] b = 1\n", "[a]\n[a]\n", "a = { b = 1 }\n[a.c]\n", "a = { b = 1 }\na.c = 2\n",
+            "a = [,]", "a = 010", "a = 1__0", "é = 1", "a = \"\u0001\""
         ]
     )
     fun `rejects text that is no TOML`(text: String) {
@@ -203,7 +217,9 @@ class TomlTest {
                 Arguments.of("\n\n= 1\n", 3),
                 Arguments.of("a = 1\nb = [\n1,\n2 3]\n", 4),
                 Arguments.of("# c\n[a\n", 2),
-                Arguments.of("a = 1\n\nb = \"\\q\"\n", 3)
+                Arguments.of("a = 1\n\nb = \"\\q\"\n", 3),
+                Arguments.of("[a]\nb = 1\n[c]\n[a]\nd = 1\n", 4),
+                Arguments.of("a = 1\nb = tru\nc = fals\n", 2)
             )
     }
 }

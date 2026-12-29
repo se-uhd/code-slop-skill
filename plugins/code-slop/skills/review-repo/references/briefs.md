@@ -124,8 +124,8 @@ Run each of these experiments in a clone on the code of your scope. Report each 
 that a run leaves as a finding of the rule category robustness, and name each experiment that did not break the code
 under What held up.
 1. Large and unusual input. Give the code an input many times larger than its tests use, and record the running time
-   and the memory for two or three sizes. A running time that grows faster than the input, such as with the square of
-   its length, is a finding when an input that a user can give reaches it. Then give it empty values, values of
+   and the memory for two or three sizes. A running time that grows with the square of the size of the input, or
+   faster, is a finding when an input that a user can give reaches it. Then give it empty values, values of
    blanks only, and values with non-ASCII characters, such as `Ä`, an emoji, or a line break in a name.
 2. Concurrent runs and an interruption. Start two runs at the same time on the same files or the same state, and end
    a run with a signal or a timeout while it writes. Then check what the next run reads.
