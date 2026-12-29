@@ -3,14 +3,14 @@
 [scan-tests.md](scan-tests.md) describes the command and the files that it reads. The last section covers the
 comparison of a change with its base in `check-changed-files` and `scan-commit-tests`.
 
-## Frameworks without a profile
+## Frameworks without detectors
 
-The frameworks below have no profile, so `scan-tests` applies only the detectors for every language and the profiles
-that do apply, such as the JVM or Node.js profile.
+`scan-tests` has no detectors for the frameworks below, so it applies only the detectors for every language and those
+of the profiles that do apply, such as the JVM or Node.js profile.
 
 | Framework | What `scan-tests` does with its tests |
 | --- | --- |
-| pytest and unittest | `fragile-test`, with the Python `assert` and the unittest assertions. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and `neverfail-test` does not count a Python assertion. Django `tests.py` and unittest `test*.py` without `_` are not test files. |
+| pytest and unittest | `fragile-test`, with the Python `assert` and the unittest assertions. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and `neverfail-test` does not count a Python assertion. The comparison of a change with its base counts the assertions and the skips. Django `tests.py` and unittest `test*.py` without `_` are not test files. |
 | Kotest | The JVM rules, such as `fixed-wait` for `Thread.sleep`. `neverfail-test` and `fragile-test` miss `shouldBe`, `xtest`, and `shouldThrow`, and `neverfail-test` does not count a Kotest assertion. |
 | Hamcrest and Truth | The JVM rules. `neverfail-test` misses `assertThat(1, equalTo(1))` and `assertThat(true).isTrue()` of Truth. |
 | JUnit 4 | The JVM rules and the JUnit 5 rules that read `org.junit.`. `neverfail-test` misses `@Test(expected = Exception::class)` and `ExpectedException`, and a test with `org.junit.Test` in a project with only the Jupiter engine. |
@@ -45,12 +45,13 @@ The existing profiles miss these forms:
 - a deleted test file, when the same change deletes or renames a production file or adds a test file;
 - an assertion that the change removes from a helper file, when it leaves the test files that call the helper as they
   are;
-- an assertion or a skip in a Python test;
+- in a Python test, a removed call of a helper that asserts, `raise unittest.SkipTest` without a reason, and a skip
+  through a name that an import binds, such as `skip` of unittest;
 - a threshold of a Gradle script below a slashy string that spans several lines or follows `assert`, when the string
   holds `/*` or ends in `$/`;
-- a skip in a new test file, which only the scan reports, and only without a reason.
+- a skip in a new test file, which only the scan reports, only without a reason, and not in Python.
 
-The reviewers of `review-diff` and `review-tests-diff` look for these losses too. A skip in a form that no detector
-reads counts as one without a reason, such as `test.skip(condition, "reason")` of Playwright. A check that moves to
-another test file or into a helper that the comparison does not read gives a finding although it is not lost, so the
-commands advise to have a subagent judge each finding of a count.
+The reviewers of `review-diff` and `review-tests-diff` look for these losses too. Outside Python, a skip in a form that
+no detector reads counts as one without a reason, such as `test.skip(condition, "reason")` of Playwright. A check that
+moves to another test file or into a helper that the comparison does not read gives a finding although it is not lost,
+so the commands advise to have a subagent judge each finding of a count.

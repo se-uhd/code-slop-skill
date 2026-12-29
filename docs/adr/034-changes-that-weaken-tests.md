@@ -61,12 +61,12 @@ also go with their code or to a new file.
   gets a finding `fewer-assertions`, which shows a reader where to look.
 * After a finding of a count, both commands print a row of the kind `advice` (`Weakening.advice`). It asks the agent to
   have a subagent, or a person who did not write the change, decide whether a check is lost, and to restore only that.
-* Only the reviewers of `review-diff` and `review-tests-diff` check a Python test, and a helper that a change weakens
-  while its tests stay as they are.
+* The count of a Python test follows no helper. Only the reviewers of `review-diff` and `review-tests-diff` check a
+  change of a helper alone.
 * The comparison counts a skip only when `scan-tests` does not accept its reason. A `SkipDetector` decides this for
-  both, so the two cannot differ. A skip in a form that no such detector reads counts too. A file with more of these
-  skips gets a finding `more-skipped-tests`. The skips of a new test file do not count, because they turn off no earlier
-  test, and `scan-tests` reports a skip without a reason there.
+  both, so the two cannot differ. Outside Python, a skip in a form that no such detector reads counts too. A file with
+  more of these skips gets a finding `more-skipped-tests`. The skips of a new test file do not count, because they turn
+  off no earlier test.
 * A deleted test file with an assertion gets a finding `deleted-test-file`, unless the change also deletes a production
   file or adds a test file. A production file is a file with source code in a language that code-slop reads, outside the
   tests, their helpers, and their data.

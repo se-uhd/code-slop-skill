@@ -92,6 +92,11 @@ class SkipReasonsTest {
         const val PLAYWRIGHT =
             "import { expect, test } from '@playwright/test'\n\ntest('adds', async ({ page }) => {\n  $PLACE\n" +
                 "  await expect(page.getByText('3')).toBeVisible()\n})\n"
+        const val PYTHON = "import pytest\n\n\n$PLACE\ndef test_total():\n    assert total() == 3\n"
+        const val PYTHON_BODY =
+            "import pytest\n\n\ndef test_total():\n    $PLACE\n    assert total() == 3\n"
+        const val PYTHON_PATH = "tests/test_cart.py"
+        val LONG = "old(), ".repeat(5_000)
         const val KOTLIN_PATH = "src/test/kotlin/CartTest.kt"
         const val SWIFT_PATH = "Tests/CartTests.swift"
         const val SCRIPT_PATH = "tests/cart.test.ts"
@@ -117,6 +122,24 @@ class SkipReasonsTest {
                 Arguments.of(SWIFT_PATH, SWIFT, "try XCTSkipUnless(isDevice)", Found.BY_COMPARISON),
                 Arguments.of(SWIFT_PATH, SWIFT, "try XCTSkipIf(isSimulator, \" \")", Found.BY_COMPARISON),
                 Arguments.of(SWIFT_PATH, SWIFT, "try XCTSkipIf(true, \"needs a device\")", Found.BY_BOTH),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.skip(reason='needs the store')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.skip('needs the store')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.skip", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.skip()", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.skipif(offline, reason='no network')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.xfail(old(), reason='issue 42')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.xfail(raises=ValueError)", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.xfail", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON, "@pytest.mark.xfail($LONG, reason='issue 42')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@unittest.skip", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON, "@unittest.skip('needs the store')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON, "@unittest.expectedFailure", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "pytest.skip(REASON)", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "pytest.skip()", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "pytest.skip(allow_module_level=True)", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "pytest.xfail('issue 42')", Found.BY_NONE),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "pytest.xfail()", Found.BY_COMPARISON),
+                Arguments.of(PYTHON_PATH, PYTHON_BODY, "self.skipTest('needs the store')", Found.BY_NONE),
                 Arguments.of(SCRIPT_PATH, VITEST, "ctx.skip('needs a network')", Found.BY_NONE),
                 Arguments.of(SCRIPT_PATH, VITEST, "ctx.skip(offline)", Found.BY_COMPARISON),
                 Arguments.of(SCRIPT_PATH, VITEST, "ctx.skip()", Found.BY_BOTH),

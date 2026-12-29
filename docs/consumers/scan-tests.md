@@ -40,7 +40,7 @@ the scan also has a finding. One row stands for all shell files when shfmt is mi
 
 `scan-tests` reads test files in Kotlin, Go, TypeScript and JavaScript, Swift, shell, and Python. Each test file gets
 the detectors for every language, which belong to `fragile-test`, and the detectors of the profiles that apply to it.
-Python has no test profile, so Python tests get only the detectors for every language, which read the `assert`
+The Python profile has no detectors, so Python tests get only the detectors for every language, which read the `assert`
 statement, docstrings, and indented blocks of Python. The Bats profile applies to a file with `@test` or with a `bats`
 shebang, so a shunit2 test, such as `files_test.sh`, also gets only the detectors for every language. These six
 languages have test patterns, and `[tests] include` adds files only in them. `scan-tests` does not read Lua tests,

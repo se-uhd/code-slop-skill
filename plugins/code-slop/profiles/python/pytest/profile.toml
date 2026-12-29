@@ -1,0 +1,65 @@
+title = "pytest and unittest"
+
+[[not-applicable]]
+id = "neverfail-test"
+variation = "A missing or weak assertion"
+reason = "A reviewer judges a missing or weak assertion."
+
+[[not-applicable]]
+id = "production-logic-in-test"
+reason = "A reviewer judges an expected value that the test computes."
+
+[[not-applicable]]
+id = "neverfail-test"
+variation = "The test checks only its own setup or its own double"
+reason = "A reviewer judges a test that checks only its own setup."
+
+[[not-applicable]]
+id = "neverfail-test"
+variation = "A check that is skipped or ignored"
+reason = "The comparison of a change with its base counts the new skips without a reason, and a reviewer judges the others."
+
+[[not-applicable]]
+id = "neverfail-test"
+variation = "An expected failure that is too broad"
+reason = "A reviewer judges an expected exception that is too broad."
+
+[[not-applicable]]
+id = "sensitive-equality"
+reason = "A reviewer judges a comparison with the text of an error."
+
+[[not-applicable]]
+id = "testing-implementation-details"
+variation = "The test reaches into internals"
+reason = "A reviewer judges which members a test reads."
+
+[[not-applicable]]
+id = "testing-implementation-details"
+variation = "The test searches the source text where it could test the behavior"
+reason = "A reviewer judges a test that reads the source text."
+
+[[not-applicable]]
+id = "fixed-wait"
+reason = "A reviewer judges a call of time.sleep."
+
+[[not-applicable]]
+id = "flaky-test"
+variation = "A retry that hides a flaky test"
+reason = "Plugins of pytest set the retries, and a reviewer judges their settings."
+
+# pytest and unittest demand a reason for a skip with a condition, so only the forms that work without one count. An
+# expected failure turns a check off as a skip does.
+[diff]
+assertions = [
+    '\bassert\b',
+    '(?<!\bdef )\bassert(?:_\w+|[A-Z]\w*)\s*\(',
+    '\bself\.fail\s*\(',
+    '\b(?:pytest\.|with\s+)(?:raises|warns|deprecated_call)\s*\(',
+    '\bpytest\.fail\s*\(',
+]
+skips = [
+    '\b(?:pytest|mark|unittest)\.skip\b(?!\s*\(\s*(?!allow_module_level\b)[^\s)])',
+    '\bmark\.xfail\b(?!\s*\((?:(?!\breason\s*=)[^()]|\([^()]*\))*+\breason\s*=)',
+    '\bpytest\.xfail\s*\(\s*\)',
+    '@(?:unittest\.)?expectedFailure\b',
+]

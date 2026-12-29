@@ -249,7 +249,6 @@ class CatalogCheck(
                 "npm",
                 "pnpm",
                 "Yarn",
-                "pytest",
                 "Hamcrest",
                 "Kotest",
                 "Cypress",

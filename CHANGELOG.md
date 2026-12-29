@@ -14,6 +14,8 @@ in the README. Every release is also a Git tag.
   blocks the end of a turn only for findings in files that changed later.
 - The setting `[tests.go] exempt-build-tags` names, with a `reason`, the custom build tags of Go test files that may
   sleep and only log. A full scan prints it as the note `build-tag-setting`.
+- `check-changed-files` and `scan-commit-tests` also report a Python test file of pytest or unittest that has fewer
+  assertions or more skips without a reason after a change.
 - `scan-tests --warnings` lists each limit constant of the production code that a Go test takes as a boundary value, as
   `production-logic-in-test`. These findings do not fail a scan.
 

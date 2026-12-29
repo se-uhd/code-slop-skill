@@ -119,9 +119,9 @@ It also counts the places where a system test in Kotlin gets or calls a componen
 which the table `[diff.back-doors]` of the profile names ([ADR 036](../adr/036-rules-that-a-reviewer-judges.md)).
 [ADR 034](../adr/034-changes-that-weaken-tests.md) lists the kinds of its findings. The `[diff]` table of each profile
 that applies to either version of a file names the assertions and the skips. The build files of every profile and its
-keys of tools (`[[diff.thresholds]]`, `KeyPaths`) count in each repository. A call of a test function counts as the
-assertions of its body, so a helper that moves into a loaded file leaves the count unchanged. The check reads the base
-by object ID (`GitTree`) and leaves out symbolic links and vendored copies.
+keys of tools (`[[diff.thresholds]]`, `KeyPaths`) count in each repository. Except in Python, a call of a test function
+counts as the assertions of its body, so a helper that moves into a loaded file leaves the count unchanged. The check
+reads the base by object ID (`GitTree`) and leaves out symbolic links and vendored copies.
 
 `Loosening` reports a configuration that checks less than that of the base, such as a rule turned off or a new
 `exclude` glob, with the kind `loosened-configuration`. `BaselineGuard` reports a raised count, a new entry, or a moved
