@@ -171,6 +171,67 @@ class CallInputsTest {
     }
 
     @Test
+    fun `takes the key of a dictionary as an input, and keeps its value and an element of a list`() {
+        val python =
+            """
+            def test_rows():
+                assert rows == {"Hello from the variant module": 3, "Hello from the variant module today": 4}
+                assert rows == {"today": "Hello from the variant module"}
+                assert rows == {"today": 3, "names": ["x", "Hello from the variant module"]}
+                assert rows == {f"{group}: Hello from the variant module": 3}
+                assert rows == {b"Hello from the variant module": 3}
+            """.trimIndent()
+        val swift =
+            """
+            import XCTest
+
+            func testRows() {
+                XCTAssertEqual(rows, ["Hello from the variant module": 3])
+                XCTAssertEqual(rows, ["today": "Hello from the variant module"])
+                XCTAssertEqual(greeting, isToday ? "Hello from the variant module" : "x")
+            }
+            """.trimIndent()
+        val production =
+            mapOf(
+                "shop/greet.py" to "GREETING = \"Hello from the variant module\"\n",
+                "Sources/Greet.swift" to "let greeting = \"Hello from the variant module\"\n"
+            )
+
+        assertThat(scan.errors("fragile-test", "tests/test_rows.py", python, production)).containsExactly(3, 4)
+        assertThat(scan.errors("fragile-test", "Tests/RowsTests.swift", swift, production)).containsExactly(5, 6)
+    }
+
+    @Test
+    fun `takes an f-string that a call gets as an input, but not a raw string or a compared f-string`() {
+        val python =
+            """
+            def test_rows():
+                assert db.run(f"select the total from {table}").one() == 3
+                assert db.run(query=f"select the total from {table} " f"where the total from {day} is set") == 3
+                assert db.run("x", f"select the total from {table}" + tail) == 3
+                assert re.search(f"select the total from {table}", log())
+                assert log() == textwrap.dedent(f"select the total from {table}")
+                assert parse(dedent("select the total from")) == 3
+                assert db.run(r"select the total from") == 3
+                assert log() == f"select the total from {table}"
+                assert db.run("select the total from"+"x") == 3
+                assert db.run("select the total from" if day else "x") == 3
+                assert re.match(f"select the total from {table}", log())
+                assert re.fullmatch(f"select the total from {table}", log())
+                assert re.findall(f"select the total from {table}", log())
+                assert re.finditer(f"select the total from {table}", log())
+                assert log() == dedent(f"select the total from {table}")
+                assert log() == cleandoc(f"select the total from {table}")
+                assert log() == inspect.cleandoc(f"select the total from {table}")
+            """.trimIndent()
+        val production =
+            mapOf("shop/rows.py" to "QUERY = f\"select the total from {table} where the total from {day}\"\n")
+
+        assertThat(scan.errors("fragile-test", "tests/test_rows.py", python, production))
+            .containsExactlyElementsOf((4..18) - 7)
+    }
+
+    @Test
     fun `takes the text of a command substitution of Bats as an input, but not that of grep or printf`() {
         val production = mapOf("bin/order.sh" to "echo \"the shop is empty\"\n")
         val text =

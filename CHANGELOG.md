@@ -283,8 +283,11 @@ in the README. Every release is also a Git tag.
   `import test from 'node:test'`.
 - Outside a Git repository, `scan-tests`, `check-comments`, and `check-markdown` print `unreadable-file` with the path
   of a folder that they cannot read, and pass by a folder that they leave out.
-- `fragile-test` does not report the text of a lookup key, such as `row["total in euros"]`, because a test has to name
-  the value that it reads.
+- `fragile-test` does not report the text of a key, such as `row["total in euros"]` or `{"total in euros": 3}`, because
+  a test has to name the value that it checks.
+- `fragile-test` does not report an f-string that a Python test passes to a call, such as the query in
+  `assert db.run(f"select the total from {table}") == 3`. An f-string in `dedent` or `re.search` stays
+  expected text.
 
 ## [2026-12_rev7] - 2026-12-23
 

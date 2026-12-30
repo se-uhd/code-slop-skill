@@ -105,8 +105,8 @@ spells out in full supplies nothing. A test is the outermost statement that a su
 
 - the literal of a local variable that a check compares by its name (`LocalVariables`);
 - the arguments of a call inside a compared value, which are inputs unless the call searches the output, builds the
-  expected value, or is a matcher of a chain, and a key that looks up a value, such as `row["total in euros"]`
-  (`CallInputs`);
+  expected value, or is a matcher of a chain (`CallInputs`);
+- a key that names a value, such as `row["total in euros"]` or `{"total in euros": 3}` (`CallInputs`);
 - the literal parts of a regular expression (`Patterns`) and of a template, each on its own;
 - a text that fills one value into an open production phrase, which repeats the phrase (`PhraseIndex.crosses`);
 - the rows of an array that a destructuring `for...of` reads (`LoopRows`).
