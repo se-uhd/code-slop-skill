@@ -1,6 +1,6 @@
-# Open work after 2026-12_rev7
+# Open work after 2026-12_rev9
 
-This list holds the work that the maintainer chose for the releases after 2026-12_rev7.
+This list holds the work that the maintainer chose and that no release up to 2026-12_rev9 contains.
 
 ## Releases before 2026-12_rev7
 
@@ -15,9 +15,9 @@ new release can use its tag name.
 
 ## Consumers
 
-No consumer has moved to 2026-12_rev7. Each consumer moves from its release directly to the release after it. An upgrade
-follows [the upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md) and adds the ai-slop plugin with its
-lint hooks, since ai-slop checks the glossary, the writing rules, and the commit messages. A consumer whose remote pins
-2026-12_rev4 or 2026-12_rev5 needs the push path of step 7 of
+The consumers on 2026-12_rev4 and 2026-12_rev5 have not moved to a later release. Each of them moves directly to the
+latest release. An upgrade follows [the upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md) and adds the
+ai-slop plugin with its lint hooks, since ai-slop checks the glossary, the writing rules, and the commit messages. A
+consumer whose remote pins 2026-12_rev4 or 2026-12_rev5 needs the push path of step 7 of
 [Update a consumer](release.md#update-a-consumer) for its upgrade commit. A consumer on 2026-12_rev4 also needs the
 changes of the section 2026-12_rev5 of the `CHANGELOG.md` of commit c423c19b.

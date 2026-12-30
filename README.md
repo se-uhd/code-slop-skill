@@ -166,7 +166,7 @@ against the code of a JVM application are in
 | [docs/design/choices-of-the-reviews-and-hooks.md](docs/design/choices-of-the-reviews-and-hooks.md) | maintainer of code-slop who asks whether a behavior of a review or a hook is on purpose | the choices of the maintainer about the reviews, the hooks, the build, and the releases, each with an alternative that code-slop does not use |
 | [docs/release.md](docs/release.md) | maintainer of code-slop | the steps of a release, the update of a consumer, and the test of a consumer branch |
 | [docs/copy-tlc.md](docs/copy-tlc.md) | maintainer of code-slop | the steps to pin a new version of TLC |
-| [docs/roadmap.md](docs/roadmap.md) | maintainer of code-slop | the open work after 2026-12_rev7 |
+| [docs/roadmap.md](docs/roadmap.md) | maintainer of code-slop | the open work after 2026-12_rev9 |
 | [docs/catalog/rules.md](docs/catalog/rules.md) | maintainer of a repository that uses code-slop, and contributor | the rules of the rule sets, generated from `plugins/code-slop/rules/` and the profiles |
 | [docs/adr/](docs/adr/) | contributor | the architecture decision records |
 
