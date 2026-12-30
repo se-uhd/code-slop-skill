@@ -37,7 +37,7 @@ re-publish a release. When a release has a wrong asset, publish a successor with
 6. Tag the release commit and push `main` and the tag:
 
    ```shell
-   git tag <version>
+   git tag -m <version> <version>
    git push origin main <version>
    ```
 
