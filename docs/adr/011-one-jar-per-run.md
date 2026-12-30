@@ -18,7 +18,7 @@ Accepted
 ## Context
 
 In a checkout of code-slop, `CODE_SLOP_JAR` names the folder `cli/build/libs`, and `gradle :cli:shadowJar` moves a new
-jar onto the path of the old one there. The Git hook `post-commit` and the `postinstall` hook of `mise.toml` run this
+jar onto the path of the old one there. The Git hook `post-commit` and the `postinstall` hook of mise run this
 build, while a hook of an agentic coding tool or a Git hook can run the old jar. The JVM keeps the file of its classes
 open, so the classes of a run stay those of the old jar. A run also reads resources by path: the rule sets and profiles
 below `code-slop/` and the service lists of `META-INF/services`, which name the detectors and adapters of

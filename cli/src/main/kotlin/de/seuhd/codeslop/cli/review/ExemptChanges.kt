@@ -195,7 +195,8 @@ class ExemptChanges(
                 "mise/config.toml",
                 ".mise/config.toml",
                 ".config/mise.toml",
-                ".config/mise/config.toml"
+                ".config/mise/config.toml",
+                ".config/code-slop/mise.toml"
             )
         private val PIN = Regex("""^\s*["']?http:code-slop-cli["']?\s*=\s*\{.*\bversion\s*=\s*["']([^"']+)["']""")
         private val CHECKSUM = Regex("""\bchecksum\s*=\s*["']sha256:[0-9a-f]{64}["']""")

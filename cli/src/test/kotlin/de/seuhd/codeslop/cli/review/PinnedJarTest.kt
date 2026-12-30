@@ -53,6 +53,13 @@ class PinnedJarTest {
     }
 
     @Test
+    fun `reads the pin in the folder of code-slop`() {
+        val commit = reviews.commit(".config/code-slop/mise.toml", pin("2027-01", "0".repeat(64)))
+
+        assertThat(PinnedJar(reviews.root).at(commit)).isEqualTo(PinnedJar.Pin("2027-01", "0".repeat(64)))
+    }
+
+    @Test
     fun `reads a pin of a version alone, which does not need a checksum`() {
         val jar = install("2027-02")
         val commit = reviews.commit(".mise.toml", "[tools]\n\"http:code-slop-cli\" = \"2027-02\"\n")

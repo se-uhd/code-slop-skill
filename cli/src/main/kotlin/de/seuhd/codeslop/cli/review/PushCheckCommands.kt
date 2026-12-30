@@ -99,8 +99,8 @@ object PushCheckCommands {
                     row(
                         MISSING_JAR,
                         "The check did not run, because the jar of code-slop ${pin.version}, which the remote commit " +
-                            "pins, is not installed. Install the jar with mise, for example with mise install in a " +
-                            "checkout of that commit."
+                            "pins, is not installed. Install the jar with mise, for example with mise install in the " +
+                            "folder of the pin in a checkout of that commit."
                     )
                 )
         )

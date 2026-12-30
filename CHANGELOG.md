@@ -5,6 +5,20 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- A repository can pin code-slop in `.config/code-slop/mise.toml` (ADR 037).
+- A repository that is a plugin of Claude Code or a package of pi needs this place. A pin in its `mise.toml` stops the
+  updates of the plugin where mise provides Git.
+
+### Fixed
+
+- Claude Code can add code-slop-skill as a marketplace where mise provides Git. Before, the `mise.toml` of
+  code-slop-skill stopped each Git call in the clone.
+- The wrapper script finds the root of the repository also when Git fails. Before, its note named a wrong folder when
+  the `mise.toml` of the repository was not trusted.
+- The notes of the wrapper script and of the push check name the folder in which `mise install` installs the jar.
+
 ## [2026-12_rev8] - 2026-12-30
 
 ### Added

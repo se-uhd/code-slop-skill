@@ -38,6 +38,7 @@ jobs:
       # A release installs the tools from scratch, so that a cache that another workflow wrote cannot change the jars.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
+          working_directory: .config/code-slop # the tools of both mise files (ADR 037)
           cache: false
 
       - name: Check that the tag matches the build version

@@ -4,6 +4,8 @@ import de.seuhd.codeslop.cli.support.finish
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -25,10 +27,14 @@ class UpdateConsumerScriptTest {
 
     private val pinAtCall: Path get() = work.resolve("mise-at-call.toml")
 
-    private fun run(javaExit: Int): Int {
-        Files.createDirectories(repository)
+    private fun run(
+        javaExit: Int,
+        file: String = "mise.toml"
+    ): Int {
+        val config = repository.resolve(file)
+        Files.createDirectories(config.parent)
         Files.writeString(
-            repository.resolve("mise.toml"),
+            config,
             "[tools]\n\"http:code-slop-cli\" = { version = \"2026-10\", url = \"https://example.org/a.jar\", " +
                 "checksum = \"sha256:${"0".repeat(SHA256_LENGTH)}\" }\n"
         )
@@ -46,21 +52,24 @@ class UpdateConsumerScriptTest {
             .apply {
                 environment()["PATH"] = "${java.parent}:${System.getenv("PATH")}"
                 environment()["CALLS"] = calls.toString()
-                environment()["PIN"] = repository.resolve("mise.toml").toString()
+                environment()["PIN"] = config.toString()
                 environment()["PIN_AT_CALL"] = pinAtCall.toString()
             }.finish(TIMEOUT_SECONDS)
             .code
     }
 
-    @Test
-    fun `runs install-vendored-copy of the jar of the pinned release in the repository after it sets the checksum`() {
-        val exit = run(javaExit = 0)
+    @ParameterizedTest
+    @ValueSource(strings = ["mise.toml", ".config/code-slop/mise.toml"])
+    fun `runs install-vendored-copy of the jar of the pinned release in the repository after it sets the checksum`(
+        file: String
+    ) {
+        val exit = run(javaExit = 0, file)
 
         assertThat(exit).isZero()
         assertThat(Files.readAllLines(calls))
             .containsExactly("-jar", jar.toString(), "install-vendored-copy", "--root", repository.toString())
-        assertThat(repository.resolve("mise.toml")).content().doesNotContain("0".repeat(SHA256_LENGTH))
-        assertThat(pinAtCall).hasSameTextualContentAs(repository.resolve("mise.toml"))
+        assertThat(repository.resolve(file)).content().doesNotContain("0".repeat(SHA256_LENGTH))
+        assertThat(pinAtCall).hasSameTextualContentAs(repository.resolve(file))
     }
 
     @Test

@@ -1,8 +1,8 @@
 # Copy a new version of TLC
 
-`mise.toml` pins TLC from a release of this repository, because the TLA+ project replaces the jar of its release v1.8.0
-at each commit to master, and the new jar does not match the checksum of the pin. A new version of TLC therefore needs a
-new copy before the pin changes:
+`.config/code-slop/mise.toml` pins TLC from a release of this repository, because the TLA+ project replaces the jar of
+its release v1.8.0 at each commit to master, and the new jar does not match the checksum of the pin. A new version of
+TLC therefore needs a new copy before the pin changes:
 
 1. Download the jar into a new folder, print its checksum, and read the commit of TLA+ from the first line that TLC
    prints, such as `8650790` in `(rev: 8650790)`:
@@ -26,7 +26,7 @@ new copy before the pin changes:
    gh release create tla2tools-<version>-<commit> tla2tools.jar --latest=false --notes-file <file>
    ```
 
-4. In the pin of `http:tla2tools` in `mise.toml`, set the version `<version>-<commit>` and the checksum, and run
-   `mise install`.
+4. In the pin of `http:tla2tools` in `.config/code-slop/mise.toml`, set the version `<version>-<commit>` and the
+   checksum, and run `mise -C .config/code-slop install`.
 
 Never delete the release of an earlier copy, because `mise install` in an earlier commit downloads the jar from it.

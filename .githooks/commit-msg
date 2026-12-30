@@ -3,8 +3,9 @@
 # length of the lines. After a passed check, the copy of the commit format check of ai-slop in .ai-slop/, which
 # install-lint-hooks of ai-slop writes, counts the bullets, their lines, and their words with
 # .ai-slop/commit-format.json. The hook skips a merge. Git runs the hook in the root of the worktree, and mise install
-# enables it with `git config core.hooksPath .githooks`. No check runs with exec, so that a line that another tool
-# appends to the hook runs after the passed checks.
+# enables it with `git config core.hooksPath .githooks`. mise runs git-sumi in the folder of the pin (ADR 037), so the
+# message comes on stdin. No check runs with exec, so that a line that another tool appends to the hook runs after the
+# passed checks.
 git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
-mise exec -- git-sumi --config config/sumi.toml --file "$1" || exit 1
+mise -C .config/code-slop exec -- git-sumi --config "$PWD/config/sumi.toml" <"$1" || exit 1
 python3 .ai-slop/check_commit_format.py "$1" || exit 1

@@ -77,16 +77,16 @@ release can pass a change that the checks of the checkout refuse. Each hook comm
 with `--root`: `$CLAUDE_PROJECT_DIR` in `.claude/settings.json`, and in `.codex/hooks.json` the top level of the folder
 that the event names as `cwd`, or of the folder of the hook for an event without `cwd` (`(.cwd // ".")`), in which the
 hook command also resolves the paths of a patch. In `.claude/settings.json`, the hook commands at the start of a session
-and at the end of a turn also pass the worktree of `cwd`, when it is another one of the project. They run
-the wrapper script and the jar of `$CLAUDE_PROJECT_DIR`, so they also check a linked worktree without a jar. Without jq,
-each hook command prints a note and lets the call run. At the end of a turn, the user sees this note and every other
-output that does not block ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). The hook command before
-a shell command starts the JVM only for a command that holds a string of a refusal ([push
-guard](../reviews/push-guard.md)), so the other commands do not start it. The `[env]` table of `mise.toml` runs nothing.
-It only sets the same folder for programs that mise starts and for shells in which mise is active. `post-commit` builds
-the jar with `gradle :cli:shadowJar` before each scan and runs it through the wrapper script with
-`CODE_SLOP_JAR=cli/build/libs`. `commit-msg` runs git-sumi without `exec`, so that a line that another tool appends to
-the hook, such as `install-lint-hooks` of ai-slop, runs after a passed check.
+and at the end of a turn also pass the worktree of `cwd`, when it is another one of the project. They run the wrapper
+script and the jar of `$CLAUDE_PROJECT_DIR`, so they also check a linked worktree without a jar. Without jq, each hook
+command prints a note and lets the call run. At the end of a turn, the user sees this note and every other output that
+does not block ([ADR 017](../adr/017-commands-without-knowledge-of-the-clients.md)). The hook command before a shell
+command starts the JVM only for a command that holds a string of a refusal ([push guard](../reviews/push-guard.md)), so
+the other commands do not start it. At the start of a session of Claude Code, the hook command also sets `CODE_SLOP_JAR`
+to the folder of this jar for the skills, in the file that `CLAUDE_ENV_FILE` names. `post-commit` builds the jar with
+`gradle :cli:shadowJar` before each scan and runs it through the wrapper script with `CODE_SLOP_JAR=cli/build/libs`.
+`commit-msg` runs git-sumi without `exec`, so that a line that another tool appends to the hook, such as
+`install-lint-hooks` of ai-slop, runs after a passed check.
 
 `gradle :cli:shadowJar` writes the jar to `cli/build/shadow`, and the task `installJar` installs it into
 `cli/build/libs`. [ADR 011](../adr/011-one-jar-per-run.md) states how the task installs the jar and deletes the jars of
@@ -96,14 +96,15 @@ hook configurations never build, so they run the jar of the last build. After a 
 option, that jar can lack it. The command then exits with 2, and every call runs, so run `gradle :cli:shadowJar` as for
 a missing jar.
 
-The `postinstall` hook of `mise.toml` builds this jar outside CI, that is, when `CI` is empty, as in the scripts in
-`scripts/`, so a fresh clone has the jar after `mise install`, the first step in AGENTS.md. mise reports a failed build
-only as a warning, and `mise install` still exits 0. Without the jar, such as after `gradle clean` or in a new
-worktree, each command exits with 2 and the note of the wrapper script, which holds the folder in `CODE_SLOP_JAR` and
-only the advice to put a jar there, and every call runs. The wrapper script takes a value of `CODE_SLOP_JAR` for a
+The `postinstall` hook of `.config/code-slop/mise.toml` ([ADR
+037](../adr/037-tools-that-mise-trusts-only-on-request.md)) builds this jar outside CI, that is, when `CI` is empty, as
+in the scripts in `scripts/`, so a fresh clone has the jar after the first step in AGENTS.md. mise reports a failed
+build only as a warning, and its command `install` still exits 0. Without the jar, such as after `gradle clean` or in a
+new worktree, each command exits with 2 and the note of the wrapper script, which holds the folder in `CODE_SLOP_JAR`
+and only the advice to put a jar there, and every call runs. The wrapper script takes a value of `CODE_SLOP_JAR` for a
 folder when it is a directory, or when it is not a file and its name does not end in `.jar`, as `cli/build/libs` before
 the first build. The wrapper script never falls back to a pinned release while `CODE_SLOP_JAR` is set, so a hook in the
 checkout does not run the code of another release. A `pre-push` hook never runs the jar of the checkout, since it runs
 the wrapper script without `CODE_SLOP_JAR` ([the pre-push hook](../consumers/agent-clients.md#the-pre-push-hook)). The
-hook `.githooks/pre-push` of this repository runs the push check of the release that `mise.toml` pins, as step 8 of
+hook `.githooks/pre-push` of this repository runs the push check of the release that the repository pins, as step 8 of
 [release.md](../release.md#steps) describes.

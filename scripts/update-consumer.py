@@ -3,10 +3,10 @@
     python3 scripts/update-consumer.py <repository> <release directory> [--no-install]
 
 The release directory holds <version>/code-slop-<name>-<version>.jar, as `gradle copyReleaseJars` writes it to
-build/release or as the assets of a GitHub release are downloaded into it. For the version that mise.toml of the
-repository pins, the script sets the checksums of the jars in mise.toml and gradle/verification-metadata.xml. It then
-runs `code-slop install-vendored-copy` from that jar in the repository. docs/release.md, "Update a consumer",
-describes the update.
+build/release or as the assets of a GitHub release are downloaded into it. For the version that mise.toml or
+.config/code-slop/mise.toml of the repository pins, the script sets the checksums of the jars in this file and in
+gradle/verification-metadata.xml. It then runs `code-slop install-vendored-copy` from that jar in the repository.
+docs/release.md, "Update a consumer", describes the update.
 """
 import hashlib
 import pathlib
@@ -16,15 +16,16 @@ import sys
 
 NAMES = ("code-slop-cli", "code-slop-detekt")
 ENTRY = r"""^\s*["']http:code-slop-cli["']\s*=\s*\{"""
+PLACES = ("mise.toml", ".config/code-slop/mise.toml")
 PIN = re.compile(ENTRY + r"""[^\n]*?\bversion\s*=\s*["']([^"']+)["']""", re.M)
 
 
 def main(repository: pathlib.Path, release: pathlib.Path, install: bool) -> None:
-    mise = repository / "mise.toml"
-    pin = PIN.search(mise.read_text())
-    if pin is None:
-        sys.exit("mise.toml pins no version of http:code-slop-cli")
-    version = pin.group(1)
+    files = [repository / place for place in PLACES if (repository / place).is_file()]
+    mise = next((file for file in files if PIN.search(file.read_text())), None)
+    if mise is None:
+        sys.exit(f"none of {', '.join(PLACES)} pins a version of http:code-slop-cli")
+    version = PIN.search(mise.read_text()).group(1)
     sums = {}
     for name in NAMES:
         jar = release / version / f"{name}-{version}.jar"
@@ -37,7 +38,7 @@ def main(repository: pathlib.Path, release: pathlib.Path, install: bool) -> None
         mise.read_text(),
         flags=re.M,
     )
-    assert count == 1, "mise.toml pins no checksum of http:code-slop-cli"
+    assert count == 1, f"{mise} pins no checksum of http:code-slop-cli"
     mise.write_text(text)
     metadata = repository / "gradle/verification-metadata.xml"
     if metadata.is_file():

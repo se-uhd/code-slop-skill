@@ -61,9 +61,9 @@ push pass.
   `exec sh <plugin-dir>/hooks/pre-push "$@"`. A mise `[hooks] postinstall` that sets `core.hooksPath` turns the hook
   on. No command of code-slop writes or reads the hook, and `check-changed-files` notes `disabled-git-hooks` when Git
   does not use the hooks folder of the repository.
-* In code-slop itself, `.githooks/pre-push` runs the push check of the release that `mise.toml` pins, never the jar of
-  the checkout, and it stops while the wrapper script differs from HEAD, so that a change of the check cannot decide its
-  own push.
+* In code-slop itself, `.githooks/pre-push` runs the push check of the release that the repository pins, never the jar
+  of the checkout, and it stops while the wrapper script differs from HEAD, so that a change of the check cannot decide
+  its own push.
 * `check-push` runs the jar that the remote commit pins whenever that jar differs from the running one, so that a pushed
   commit cannot change the code of the check either. It fails with `missing-pinned-jar` when mise has not installed
   that jar. `check-push <base>..<head>` checks the head of a range with the running jar and the configuration of the

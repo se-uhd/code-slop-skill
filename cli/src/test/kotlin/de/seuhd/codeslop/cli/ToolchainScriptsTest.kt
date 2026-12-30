@@ -98,12 +98,13 @@ class ToolchainScriptsTest {
     private fun toolPins(
         jq: String,
         wrapper: String,
-        sum: String = "distributionSha256Sum=${"a".repeat(SHA256_LENGTH)}\n"
+        sum: String = "distributionSha256Sum=${"a".repeat(SHA256_LENGTH)}\n",
+        release: String = "2026-12_rev5"
     ) {
+        write("mise.toml", "[tools]\njava = 'temurin-25.0.5.1+2.0.LTS'\ngradle = \"9.9.3\"\njq = \"$jq\"\n")
         write(
-            "mise.toml",
-            "[tools]\njava = 'temurin-25.0.5.1+2.0.LTS'\ngradle = \"9.9.3\"\njq = \"$jq\"\n" +
-                "\"http:code-slop-cli\" = { version = \"2026-12_rev5\", url = \"https://example.org/a.jar\" }\n" +
+            ".config/code-slop/mise.toml",
+            "[tools]\n\"http:code-slop-cli\" = { version = \"$release\", url = \"https://example.org/a.jar\" }\n" +
                 "\n[env]\nA = \"1\"\n"
         )
         write(
@@ -122,10 +123,13 @@ class ToolchainScriptsTest {
         val wrapper = run("check-tool-version-pins.sh")
         toolPins(jq = "1.8.1", wrapper = "9.9.3", sum = "")
         val unsummed = run("check-tool-version-pins.sh")
+        toolPins(jq = "1.8.1", wrapper = "9.9.3", release = "2026")
+        val release = run("check-tool-version-pins.sh")
 
         assertThat(exact.exit).describedAs(exact.output).isZero()
-        assertThat(listOf(prefix, wrapper, unsummed).map { it.exit }).containsExactly(1, 1, 1)
-        assertThat(prefix.errors.single()).contains("mise.toml", "jq")
+        assertThat(listOf(prefix, wrapper, unsummed, release).map { it.exit }).containsOnly(1)
+        assertThat(prefix.errors.single()).contains("jq")
+        assertThat(release.errors.single()).contains("http:code-slop-cli")
         assertThat(listOf(wrapper, unsummed).map { it.errors.single() })
             .allMatch { "gradle/wrapper/gradle-wrapper.properties" in it }
     }
@@ -290,7 +294,7 @@ class ToolchainScriptsTest {
 
     @Test
     fun `report-outdated-version-pins names the Qodana image only when its tag has another checksum`() {
-        write("mise.toml", Files.readString(checkout.resolve("mise.toml")))
+        write(".config/code-slop/mise.toml", Files.readString(checkout.resolve(".config/code-slop/mise.toml")))
         qodana("2026.3@sha256:0a")
         stub("mise", "echo '{}'\n")
         stub(

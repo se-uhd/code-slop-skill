@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks each push with the push check of a code-slop release, which mise.toml pins as http:code-slop-cli. The jar of
+# Checks each push with the push check of a code-slop release, which a mise file pins as http:code-slop-cli. The jar of
 # this checkout does not run it, and the hook stops while the wrapper script plugins/code-slop/hooks/run-code-slop.sh
 # differs from HEAD, so that an uncommitted change of the check cannot decide its own push (ADR 009). Git runs the hook
 # in the root of the worktree, with the name and the URL of the remote as arguments and a line for each pushed ref on
@@ -17,11 +17,13 @@ updates=$(cat)
 # The URL of the remote for the notes, without its user information, such as a token in https://user:token@host/repo.
 url=$(printf '%s\n' "$2" | sed 's#://[^/@]*@#://#')
 
-# The version of code-slop that mise.toml of the commit $1 pins, or of the worktree without $1: nothing without a pin,
-# and "unknown" for a pin that is no inline table, so that the hook checks such a push.
+# The version of code-slop that the commit $1 pins, or the worktree without $1: nothing without a pin, and "unknown"
+# for a pin that is no inline table, so that the hook checks such a push. The hook reads the pin in the two places
+# that docs/consumers/install.md names (ADR 037).
 pinned() {
-    line=$(if [ -n "$1" ]; then git show "$1:mise.toml"; else cat mise.toml; fi 2>/dev/null |
-        grep -m 1 '^[^#]*http:code-slop-cli')
+    line=$(for file in mise.toml .config/code-slop/mise.toml; do
+        if [ -n "$1" ]; then git show "$1:$file"; else cat "$file"; fi
+    done 2>/dev/null | grep -m 1 '^[^#]*http:code-slop-cli')
     [ -n "$line" ] || return 0
     version=$(printf '%s\n' "$line" | sed -n -E 's/.*[{,[:space:]]version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
     printf '%s\n' "${version:-unknown}"
@@ -76,20 +78,20 @@ done <<EOF
 $updates
 EOF
 
-# The note of an unchecked push gives the mise.toml that pins no release: the one of the worktree for the first push to
-# a remote without refs, and otherwise the one of each commit of the remote that the hook read.
+# The note of an unchecked push names what pins no release: the worktree for the first push to a remote without refs,
+# and otherwise each commit of the remote that the hook read.
 if [ -z "$checked" ]; then
     if [ -z "$refs" ]; then
-        where="$url has no refs, and $(pwd -P)/mise.toml"
+        where="$url has no refs, and neither mise.toml nor .config/code-slop/mise.toml in $(pwd -P)"
     else
-        where="mise.toml in $url at $sources"
+        where="neither mise.toml nor .config/code-slop/mise.toml in $url at $sources"
     fi
-    [ -z "$pushed" ] || echo "code-slop: this push is not checked, because $where pins no release of code-slop." >&2
+    [ -z "$pushed" ] || echo "code-slop: this push is not checked, because $where pins a release of code-slop." >&2
     exit 0
 fi
 if [ -z "$(pinned "")" ]; then
-    echo "code-slop: this push needs the push check of a code-slop release, but mise.toml pins none. Pin the release" \
-        "of the remote or a later one, and run mise install." >&2
+    echo "code-slop: this push needs the push check of a code-slop release, but no mise file here pins one. Pin the" \
+        "release of the remote or a later one in .config/code-slop/mise.toml, and run mise install there." >&2
     exit 1
 fi
 if ! git diff --quiet HEAD -- "$wrapper"; then

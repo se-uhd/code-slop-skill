@@ -2,7 +2,7 @@
 
 A release publishes the jars `code-slop-cli` and `code-slop-detekt` as the assets of a GitHub
 release, each with a file of its SHA-256 checksum and an attestation of its build provenance. A consumer pins the
-version once in `mise.toml`, and the checksums in `mise.toml` and `gradle/verification-metadata.xml`
+version once in a mise file, and the checksums there and in `gradle/verification-metadata.xml`
 ([install.md](consumers/install.md#version-of-code-slop-in-a-repository)).
 
 The repository uses immutable releases: A published release, its tag, and its assets never change. Never delete or
@@ -50,15 +50,14 @@ re-publish a release. When a release has a wrong asset, publish a successor with
    timestamps of the entries), so a build of the release commit with the tool versions of `mise.toml` gives the same
    bytes. A difference means that the build depends on the machine. Keep the release, find the cause, and publish the
    fix as the next revision of the version (step 2).
-8. In the `mise.toml` of this repository, set the pin of `http:code-slop-cli` to the new version and to the checksum of
-   `code-slop-cli`, so that the Git hook `.githooks/pre-push` checks the next pushes with the new release
-   ([ADR 009](adr/009-adversarial-review-before-a-push.md)). The hook runs the push check of the pinned release, so in
-   the same commit, call that check in the hook by its name in the new release, such as `check-push`.
+8. In `.config/code-slop/mise.toml` of this repository, set the pin of `http:code-slop-cli` to the new version and to
+   the checksum of `code-slop-cli`, so that the Git hook `.githooks/pre-push` checks the next pushes with the new
+   release ([ADR 009](adr/009-adversarial-review-before-a-push.md)). The hook runs the push check of the pinned release,
+   so in the same commit, call that check in the hook by its name in the new release, such as `check-push`.
 
-   The push of this commit needs a review, because a change to a Git hook is never exempt. Where the remote `main`
-   pins 2026-12_rev5 or an earlier release, the push check of the new release runs the jar of that release, which lacks
-   the command `check-push`, prints its usage, and refuses the push. The maintainer then takes the path of step 7 of
-   [Update a consumer](#update-a-consumer), with the range `origin/main..HEAD`.
+   The push of this commit needs a review, because a change to a Git hook is never exempt. A branch that pins
+   2026-12_rev8 or an earlier release must merge `main` before its push, because neither these releases nor a hook from
+   before the move of the pin read `.config/code-slop/mise.toml`.
 
    The hook is hand-written and never runs the jar of the checkout. It stops a push while
    `plugins/code-slop/hooks/run-code-slop.sh` differs from HEAD, since that wrapper script is the one that the hook
@@ -66,21 +65,22 @@ re-publish a release. When a release has a wrong asset, publish a successor with
    the default branch on the remote, and the worktree only for the first push to a remote without refs. When the clone
    lacks one of these commits, the hook stops the push with a note to fetch, as the push check does, so a change in the
    worktree cannot let such a push through. When none of these commits pins a release, the push goes unchecked with a
-   note that names the `mise.toml` without a pin: the one of the worktree for the first push to a remote without refs,
-   and otherwise the one of each remote commit that the hook read, by its short ID. Otherwise, a worktree that pins no
-   release stops the push with a note, and for a worktree that pins a release, the hook runs the wrapper script, which
-   starts the jar of that release. A missing jar, a jar that does not match its checksum, or a missing Java therefore
-   stops the push with the note of the wrapper script. When the latest release that the remote commits pin is not the
-   release of the worktree, the push check runs the jar of that release, and it stops the push when that jar is not
-   installed ([push-check.md](reviews/push-check.md)). In its notes, the hook prints the URL of the remote without its
-   user information, such as a token.
+   note that names what lacks the pin: the worktree for the first push to a remote without refs, and otherwise each
+   remote commit that the hook read, by its short ID. Otherwise, a worktree that pins no release stops the push with a
+   note, and for a worktree that pins a release, the hook runs the wrapper script, which starts the jar of that release.
+   A missing jar, a jar that does not match its checksum, or a missing Java therefore stops the push with the note of
+   the wrapper script. When the latest release that the remote commits pin is not the release of the worktree, the push
+   check runs the jar of that release, and it stops the push when that jar is not installed
+   ([push-check.md](reviews/push-check.md)). In its notes, the hook prints the URL of the remote without its user
+   information, such as a token.
 
 ## Update a consumer
 
 The commit that moves a repository to a new release is its upgrade commit. In each repository that uses code-slop:
 
-1. Set the version of `http:code-slop-cli` in `mise.toml` to the new version, and its checksum to the checksum of
-   `code-slop-cli`.
+1. Set the version of `http:code-slop-cli` in `mise.toml` or `.config/code-slop/mise.toml` to the new version, and its
+   checksum to the checksum of `code-slop-cli`. Step 8 above names what a branch needs after the pin moves
+   to the second file.
 2. Set the version and the checksum of each jar that the build uses in `gradle/verification-metadata.xml`.
 3. From 2026-12_rev5, apply each step of [Upgrade from 2026-12_rev5](consumers/upgrade-from-2026-12_rev5.md), which ends
    at 2026-12_rev7. Then, and from a later release, apply each entry marked "Breaking:" in the sections of
@@ -94,12 +94,12 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
      ID.
    - Without a file at the path of `[tests] baseline`, `code-slop update-baseline` writes a baseline with the counts of
      the current findings in the rule IDs of this release. Compare them with the old counts.
-4. Run `mise install`, then `code-slop install-vendored-copy` (the jar of `mise where http:code-slop-cli`), which
-   replaces the copied skills and the copy of the plugin and deletes every other file in their directories. Without
-   `--force`, it changes nothing when HEAD lacks the content of such a file
-   ([Vendored copy](consumers/install.md#vendored-copy)). Name the folders of the vendored copy in
-   `[install] plugin-dir` and `skills-dir`, which have no default, and give `plugin-dir` a folder of its own
-   ([Vendored copies](consumers/upgrade-commands-from-2026-12_rev5.md#vendored-copies)).
+4. Run `mise install` in the folder of the pin, then `code-slop install-vendored-copy` (the jar of
+   `mise where http:code-slop-cli`), which replaces the copied skills and the copy of the plugin and deletes every other
+   file in their directories. Without `--force`, it changes nothing when HEAD lacks the content of such a file
+   ([Vendored copy](consumers/install.md#vendored-copy)). Name the folders of the vendored copy in `[install]
+   plugin-dir` and `skills-dir`, which have no default, and give `plugin-dir` a folder of its own ([Vendored
+   copies](consumers/upgrade-commands-from-2026-12_rev5.md#vendored-copies)).
 5. Run `<plugin-dir>/hooks/run-code-slop.sh check-vendored-copy`, which must exit 0. In the hook configurations of the
    repository, call the commands of the new release for the hooks with the arguments that [Commands and configurations
    of the hooks](consumers/upgrade-commands-from-2026-12_rev5.md#commands-and-configurations-of-the-hooks) names
@@ -126,12 +126,12 @@ The commit that moves a repository to a new release is its upgrade commit. In ea
    of earlier releases out of `<git-common-dir>/code-slop/reviews/` and deletes their refs
    `refs/code-slop/reviews/<id>`, from a terminal, because the push guard refuses this change to an agent.
 
-`scripts/update-consumer.py <repository> <release directory>` sets the checksums of steps 1 and 2 and runs the
-install of step 4. The release directory is `build/release` after `gradle copyReleaseJars`, or a folder that holds the
-downloaded assets in a subfolder named by the version. For the version that `mise.toml` of the repository pins, the
-script sets the checksums in `mise.toml` and `gradle/verification-metadata.xml` to those of the jars in that subfolder.
-It then runs `install-vendored-copy` of that jar without `--force`, which names each file that it writes, deletes, or
-refuses to change, and `--no-install` skips this run.
+`scripts/update-consumer.py <repository> <release directory>` sets the checksums of steps 1 and 2 and runs the install
+of step 4. The release directory is `build/release` after `gradle copyReleaseJars`, or a folder that holds the
+downloaded assets in a subfolder named by the version. For the version that the repository pins, the script sets the
+checksums at the pin and in `gradle/verification-metadata.xml` to those of the jars in that subfolder. It then runs
+`install-vendored-copy` of that jar without `--force`, which names each file that it writes, deletes, or refuses to
+change, and `--no-install` skips this run.
 
 ## Test a consumer branch before the release
 

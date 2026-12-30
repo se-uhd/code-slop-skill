@@ -6,12 +6,12 @@ This list holds the work that the maintainer chose for the releases after 2026-1
 
 The code-slop releases and tags from 2026-11 to 2026-12_rev5 are to be deleted on GitHub. [release.md](release.md)
 states that a release is never deleted, so the deletion first needs an ADR that changes this rule. `mise install`
-downloads the jar that a `mise.toml` pins from its GitHub release, so the maintainer deletes a release only when
-neither a consumer nor the `mise.toml` of `main` pins it. Each commit of this repository that pins one of these
-releases, such as the commit of the tag 2026-12_rev7, whose `mise.toml` pins 2026-12_rev5, then fails in
-`mise install` with `404 Not Found`. The release `tla2tools-1.8.0-8650790` holds the copy of TLC that `mise.toml`
-pins, so it stays. Before the deletion, the maintainer checks the list of the releases and tags.
-GitHub lets the owner delete an immutable release, but after the deletion, no new release can use its tag name.
+downloads the jar that a repository pins from its GitHub release, so the maintainer deletes a release only when neither
+a consumer nor `main` pins it. Each commit of this repository that pins one of these releases, such as the commit of the
+tag 2026-12_rev7, whose `mise.toml` pins 2026-12_rev5, then fails in `mise install` with `404 Not Found`. The release
+`tla2tools-1.8.0-8650790` holds the copy of TLC that `main` pins, so it stays. Before the deletion, the maintainer
+checks the list of the releases and tags. GitHub lets the owner delete an immutable release, but after the deletion, no
+new release can use its tag name.
 
 ## Consumers
 

@@ -111,7 +111,8 @@ class PinnedJar(
                 "mise/config.toml",
                 ".mise/config.toml",
                 ".config/mise.toml",
-                ".config/mise/config.toml"
+                ".config/mise/config.toml",
+                ".config/code-slop/mise.toml"
             )
     }
 }

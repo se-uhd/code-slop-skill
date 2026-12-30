@@ -58,7 +58,9 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 
 ## Use it in a repository
 
-A repository should pin one version of the jar and its checksum in `mise.toml`, as it pins other tools:
+A repository should pin one version of the jar and its checksum in `mise.toml`, as it pins other tools. A repository
+that is a plugin or a pi package pins them in `.config/code-slop/mise.toml`
+([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)):
 
 ```toml
 "http:code-slop-cli" = { version = "2026-12_rev8", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
@@ -73,13 +75,13 @@ After `mise install`, `java -jar "$(mise where http:code-slop-cli)"/code-slop-cl
 the plugin without its skills into the folder of `[install] plugin-dir`, which must be a folder of its own, and the
 skills `review-tests` and `review-tests-diff` (or the skills in `[install] skills`) into each folder of
 `[install] skills-dir`, from which the agentic coding tools of the repository read skills. These two keys have no
-default. In CI, `check-vendored-copy` fails when a vendored file was edited, deleted, renamed, or added, or comes from
-another version ([docs/consumers/install.md](docs/consumers/install.md#check-the-vendored-copy)). A Gradle build
-resolves the same jar from the release
-([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)). The checks read
-`code-slop.toml`, `.code-slop.toml`, or `config/code-slop.toml` in this order. A repository must have at most one of
-them, since every command fails otherwise. Each command that reads the file fails on a key that no command and no skill
-reads ([ADR 025](docs/adr/025-no-code-for-an-earlier-release.md)). For `scan-tests`:
+default. With the pin in `.config/code-slop/mise.toml`, both calls of mise need `-C .config/code-slop`. In CI,
+`check-vendored-copy` fails when a vendored file was edited, deleted, renamed, or added, or comes from another version
+([docs/consumers/install.md](docs/consumers/install.md#check-the-vendored-copy)). A Gradle build resolves the same jar
+from the release ([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)). The
+checks read `code-slop.toml`, `.code-slop.toml`, or `config/code-slop.toml` in this order. A repository must have at
+most one of them, since every command fails otherwise. Each command that reads the file fails on a key that no command
+and no skill reads ([ADR 025](docs/adr/025-no-code-for-an-earlier-release.md)). For `scan-tests`:
 
 ```toml
 [tests]
@@ -173,7 +175,7 @@ against the code of a JVM application are in
 The build needs only [mise](https://mise.jdx.dev):
 
 ```sh
-mise install
+mise -C .config/code-slop install
 gradle build
 ```
 

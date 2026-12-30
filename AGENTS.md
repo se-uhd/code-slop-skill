@@ -8,15 +8,16 @@ there first, and then copy the section without a change (ADR 020).
 
 ## Build
 
-- `mise install` installs the exact versions of Java, Gradle, TLC, jq, and git-sumi that `mise.toml` pins, and enables
-  the Git hooks in `.githooks/`. Outside CI, it also builds the jar of the checkout into `cli/build/libs`, which the
-  Git hooks and the hook configurations of this repository run. mise reports a failed build only as a warning, so
-  run `gradle :cli:shadowJar` when a hook prints a note about a missing jar. Without the jar, every command exits 2, and
-  the hook configurations let the call run. A version must never be a prefix such as `9.9`.
-  `gradle/wrapper/gradle-wrapper.properties` must name the same Gradle version for IntelliJ and Qodana
-  (`scripts/check-tool-version-pins.sh`). As an agent, run `git config core.hooksPath .githooks` before your first
-  commit unless `git config core.hooksPath` already prints `.githooks`. No test checks the `[hooks] postinstall` of
-  `mise.toml`, so keep its build of the jar outside CI when you change the file.
+- `mise -C .config/code-slop install` installs the exact versions of Java, Gradle, TLC, jq, and git-sumi that
+  `mise.toml` and `.config/code-slop/mise.toml` pin (ADR 037), and enables the Git hooks in `.githooks/`. Outside CI, it
+  also builds the jar of the checkout into `cli/build/libs`, which the Git hooks and the hook configurations of this
+  repository run. mise reports a failed build only as a warning, so run `gradle :cli:shadowJar` when a hook prints a
+  note about a missing jar. Without the jar, every command exits 2, and the hook configurations let the call run. A
+  version must never be a prefix such as `9.9`. `gradle/wrapper/gradle-wrapper.properties` must name the same Gradle
+  version for IntelliJ and Qodana (`scripts/check-tool-version-pins.sh`). As an agent, run `git config core.hooksPath
+  .githooks` before your first commit unless `git config core.hooksPath` already prints `.githooks`. No test checks the
+  `[hooks] postinstall` of `.config/code-slop/mise.toml`, so keep its build of the jar outside CI when you change the
+  file.
 - Never run `gradle --stop`, and never end a process that you did not start. All agents on a machine share the Gradle
   daemons in `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, its own daemon
   registry with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.

@@ -1,20 +1,21 @@
 #!/bin/sh
 # Runs TLC on the TLA+ models in cli/src/test/tla, once per configuration, with at most 0, 1, and 6 findings.
 # CheckChangedFiles.tla models the protocol of check-changed-files (ADR 003). TLC is the jar of http:tla2tools in
-# mise.toml, or the file that TLA2TOOLS names. TLC writes its states to a temporary directory. Exit code 0 means that
-# every invariant and property holds.
+# .config/code-slop/mise.toml, or the file that TLA2TOOLS names. TLC writes its states to a temporary directory. Exit
+# code 0 means that every invariant and property holds.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
+folder=$root/.config/code-slop
 # Without mise on the PATH, as in a Gradle daemon that an IDE starts, the jar is in the install directory of mise.
-version=$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' "$root/mise.toml")
+version=$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' "$folder/mise.toml")
 jar=${TLA2TOOLS:-}
 if [ -z "$jar" ] && command -v mise >/dev/null 2>&1; then
-    dir=$(cd "$root" && mise where http:tla2tools 2>/dev/null) || dir=
+    dir=$(cd "$folder" && mise where http:tla2tools 2>/dev/null) || dir=
     [ -z "$dir" ] || jar=$dir/tla2tools.jar
 fi
 [ -f "$jar" ] || jar=${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/http-tla2tools/$version/tla2tools.jar
 [ -f "$jar" ] || {
-    echo "Cannot find tla2tools.jar. Run mise install, or set TLA2TOOLS to its path." >&2
+    echo "Cannot find tla2tools.jar. Run mise install in $folder, or set TLA2TOOLS to its path." >&2
     exit 1
 }
 java=java

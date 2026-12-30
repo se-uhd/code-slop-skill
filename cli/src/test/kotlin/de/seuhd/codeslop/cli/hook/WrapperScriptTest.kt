@@ -58,7 +58,7 @@ class WrapperScriptTest {
     ): Pair<Int, String> {
         val repository = Repository(work.resolve("repo"))
         repository.write(config.first, config.second)
-        val copy = repository.root.resolve(".claude/hooks/run-code-slop.sh")
+        val copy = repository.root.resolve(".claude/code-slop/hooks/run-code-slop.sh")
         Files.createDirectories(copy.parent)
         Files.copy(script, copy, StandardCopyOption.REPLACE_EXISTING)
         val command = listOf(shell, copy.toString(), "scan-commit-tests", "HEAD")
@@ -282,6 +282,7 @@ class WrapperScriptTest {
             ".mise/config.toml",
             ".config/mise.toml",
             ".config/mise/config.toml",
+            ".config/code-slop/mise.toml",
             "table"
         ]
     )
@@ -297,6 +298,49 @@ class WrapperScriptTest {
 
         assertThat(code).isZero()
         assertThat(output).contains("-jar $jar scan-commit-tests")
+    }
+
+    @Test
+    fun `finds the root and its pin also when Git fails`() {
+        java(exitCode = 0)
+        val bin = Files.createDirectories(work.resolve("failing"))
+        Files.writeString(bin.resolve("git"), "#!/bin/sh\nexit 1\n")
+        Files.setPosixFilePermissions(bin.resolve("git"), PosixFilePermissions.fromString("rwxr-xr-x"))
+
+        val [code, output] = run(sha256(jar), path = "$bin:/usr/bin:/bin")
+
+        assertThat(code).isZero()
+        assertThat(output).contains("-jar $jar scan-commit-tests")
+    }
+
+    @Test
+    fun `asks mise for the Java of the repository also with a folder of CODE_SLOP_JAR outside it`() {
+        val home = java(exitCode = 0, home = work.resolve("java of mise"))
+        val mise = Files.createDirectories(work.resolve("bin")).resolve("mise")
+        val root = Files.createDirectories(work.resolve("repo")).toRealPath()
+        Files.writeString(mise, "#!/bin/sh\n[ \"$(pwd -P)\" != '$root' ] || echo '$home/bin/java'\n")
+        Files.setPosixFilePermissions(mise, PosixFilePermissions.fromString("rwxr-xr-x"))
+
+        val [code, output] =
+            run(sha256(jar), mapOf("CODE_SLOP_JAR" to jar.parent.toString()), path = "${mise.parent}:/usr/bin:/bin")
+
+        assertThat(code).isZero()
+        assertThat(output).startsWith("java of $home ")
+    }
+
+    @ParameterizedTest
+    @CsvSource("mise.toml, ''", ".config/code-slop/mise.toml, /.config/code-slop")
+    fun `the note of a missing jar names the folder in which mise installs it`(
+        file: String,
+        folder: String
+    ) {
+        java(exitCode = 0)
+        val checksum = "0".repeat(SHA256_LENGTH)
+
+        val [code, output] = run(checksum, config = file to pin(checksum))
+
+        assertThat(code).isEqualTo(2)
+        assertThat(output.trim()).endsWith(" ${work.resolve("repo").toRealPath()}$folder.")
     }
 
     @Test
@@ -344,7 +388,7 @@ class WrapperScriptTest {
 
         // External: https://wiki.ubuntu.com/DashAsBinSh /bin/sh in CI is dash, which skips an EXIT trap on a signal
         val DASH = listOf("/bin/dash", "/usr/bin/dash", "/bin/sh").first { Files.isExecutable(Path.of(it)) }
-        val WRAPPER_SCRIPT_TOOLS = listOf("dirname", "git", "sed", "head", "cut", "mktemp", "grep", "cat", "rm", "awk")
+        val WRAPPER_SCRIPT_TOOLS = listOf("dirname", "sed", "head", "cut", "mktemp", "grep", "cat", "rm", "awk")
         val CHECKSUM_TOOLS = listOf("sha256sum", "shasum", "perl")
     }
 }

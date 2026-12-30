@@ -84,7 +84,7 @@ Each of these scripts in `scripts/` checks a pinned input of the build and fails
 
 * `check-action-commit-pins.sh`: each action is pinned to the full commit SHA of a release, with the release in a
   comment.
-* `check-tool-version-pins.sh`: `mise.toml` pins each tool to an exact version, never a prefix such as `9.9`, because
+* `check-tool-version-pins.sh`: each mise file pins each tool to an exact version, never a prefix such as `9.9`, because
   mise takes the newest version that matches a prefix. `gradle/wrapper/gradle-wrapper.properties` names the Gradle
   version of `mise.toml`.
 * `check-java-versions.sh`: `gradle/libs.versions.toml`, `mise.toml`, and `gradle/gradle-daemon-jvm.properties` name

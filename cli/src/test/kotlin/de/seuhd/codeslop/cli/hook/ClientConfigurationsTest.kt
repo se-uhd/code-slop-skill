@@ -148,14 +148,15 @@ class ClientConfigurationsTest {
         }
 
     // ADR-017 the end of the hook command [line] for [event] in the folder [dir] of the [project], with the stub giving
-    // [answer], and with the folder [path] alone on the PATH where it is given
+    // [answer], with the folder [path] alone on the PATH and with the [envFile] of Claude Code where they are given
     private fun run(
         line: String,
         event: Map<String, Any?>,
         answer: Answer,
         dir: Path = repository.root,
         path: Path? = null,
-        project: Path = repository.root
+        project: Path = repository.root,
+        envFile: Path? = null
     ): Ended {
         Files.writeString(calls.resolve("code"), "${answer.code}")
         for (file in listOf("all", "programs")) Files.writeString(calls.resolve(file), "")
@@ -165,6 +166,8 @@ class ClientConfigurationsTest {
         process.environment()["CLAUDE_PROJECT_DIR"] = project.toString()
         process.environment()["CALLS"] = calls.toString()
         path?.let { process.environment()["PATH"] = it.toString() }
+        process.environment().remove("CLAUDE_ENV_FILE")
+        envFile?.let { process.environment()["CLAUDE_ENV_FILE"] = it.toString() }
         return process.finish(TIMEOUT, Json.write(event))
     }
 
@@ -528,6 +531,17 @@ class ClientConfigurationsTest {
         assertThat(ended.code to ended.error).isEqualTo(RUNS to "")
         assertThat(shown(ended)).contains("code-slop:", "Git")
         assertThat(handed()).isNull()
+    }
+
+    @Test
+    fun `the start of a session of Claude Code sets the folder of the jar for commands in each folder`() {
+        val file = work.resolve("environment of the session")
+
+        run(line(CLAUDE, null, "SessionStart"), turn(source = "startup"), CLEAN, envFile = file)
+
+        val command = $$"unset CODE_SLOP_JAR; . \"$0\" && printenv CODE_SLOP_JAR"
+        val read = ProcessBuilder("sh", "-c", command, file.toString()).finish(TIMEOUT)
+        assertThat(read.output.trim()).isEqualTo("${repository.root.resolve("cli/build/libs")}")
     }
 
     @ParameterizedTest

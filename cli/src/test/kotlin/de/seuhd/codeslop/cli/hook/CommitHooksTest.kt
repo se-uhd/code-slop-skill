@@ -10,9 +10,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The Git hooks `commit-msg` and `post-commit` of this repository, with a stub of `mise` that prints its arguments and
- * exits with a given code, a stub of the wrapper script, and the copy of the commit format check of ai-slop. A line
- * that another tool appends to `commit-msg` runs after the passed checks.
+ * The Git hooks `commit-msg` and `post-commit` of this repository, with a stub of `mise` that prints its arguments and,
+ * for a call with `-C`, the first line of its input, and exits with a given code, a stub of the wrapper script, and the
+ * copy of the commit format check of ai-slop. A line that another tool appends to `commit-msg` runs after the passed
+ * checks.
  */
 class CommitHooksTest {
     @TempDir
@@ -36,7 +37,7 @@ class CommitHooksTest {
         repository.write("message", message)
         val mise = work.resolve("bin-$hook-$exitCode/mise")
         Files.createDirectories(mise.parent)
-        Files.writeString(mise, "#!/bin/sh\necho \"mise $*\"\nexit $exitCode\n")
+        Files.writeString(mise, "#!/bin/sh\necho \"mise $*\"\n[ \"$1\" != -C ] || head -n 1\nexit $exitCode\n")
         mise.toFile().setExecutable(true)
         return ProcessBuilder("sh", script.toString(), "message")
             .directory(repository.root.toFile())
@@ -44,6 +45,7 @@ class CommitHooksTest {
             .apply {
                 environment()["PATH"] = "${mise.parent}:/usr/bin:/bin"
             }.finish(TIMEOUT_SECONDS)
+            .let { Ended(it.code, it.output.replace(repository.root.toRealPath().toString(), "<root>"), it.error) }
     }
 
     private fun commands(ended: Ended): List<List<String>> =
@@ -58,9 +60,9 @@ class CommitHooksTest {
         val failed = run("commit-msg", 1, APPENDED)
 
         assertThat(passed.code).isZero()
-        assertThat(commands(passed)).containsExactly(GIT_SUMI, listOf("appended"))
+        assertThat(commands(passed)).containsExactly(GIT_SUMI, SUBJECT, listOf("appended"))
         assertThat(failed.code).isNotZero()
-        assertThat(commands(failed)).containsExactly(GIT_SUMI)
+        assertThat(commands(failed)).containsExactly(GIT_SUMI, SUBJECT)
     }
 
     @Test
@@ -85,7 +87,8 @@ class CommitHooksTest {
         const val TIMEOUT_SECONDS = 60L
         const val APPENDED = "echo appended\n"
         const val MESSAGE = "fix: a change\n\n- Change a line.\n"
+        val SUBJECT = MESSAGE.lines().first().split(' ')
         val GIT_SUMI =
-            listOf("mise", "exec", "--", "git-sumi", "--config", "config/sumi.toml", "--file", "message")
+            listOf("mise", "-C", ".config/code-slop", "exec", "--", "git-sumi", "--config", "<root>/config/sumi.toml")
     }
 }

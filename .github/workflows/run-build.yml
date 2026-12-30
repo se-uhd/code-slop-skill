@@ -33,6 +33,7 @@ jobs:
       # of its own merge ref wrote (ADR 007). A push to main restores and writes the cache of main.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
+          working_directory: .config/code-slop # the tools of both mise files (ADR 037)
           cache: ${{ github.event_name != 'pull_request' }}
 
       - name: Check the Java versions
@@ -81,7 +82,8 @@ jobs:
           status=0
           for commit in $(git rev-list --no-merges "$range"); do
             case "$(git log -1 --format=%ae "$commit")" in *"[bot]@users.noreply.github.com") continue ;; esac
-            git log -1 --format=%B "$commit" | git-sumi --config config/sumi.toml ||
+            git log -1 --format=%B "$commit" |
+              mise -C .config/code-slop exec -- git-sumi --config "$PWD/config/sumi.toml" ||
               { echo "::error::git-sumi: the message of $commit breaks config/sumi.toml"; status=1; }
           done
           exit "$status"

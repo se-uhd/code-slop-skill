@@ -73,7 +73,7 @@ A consumer gets the jars from a GitHub release:
   of the release. `gradle copyReleaseJars` copies both jars into `build/release/<version>/` in the layout of a GitHub
   release, so that a consumer can test a build before its release.
 * A consumer pins one version. mise installs the CLI jar through its `http:` backend with the checksum of the release
-  (`http:code-slop-cli` in `mise.toml`), and the wrapper script compares the jar with that checksum before each run.
+  (`http:code-slop-cli` in a mise file), and the wrapper script compares the jar with that checksum before each run.
   Gradle reads the version from `mise.toml`, resolves the detekt jar from the release, and checks it against
   `gradle/verification-metadata.xml`.
 * `scan-tests` reads shell files through shfmt, which a consumer pins with mise beside the jar. shfmt is a tool of the

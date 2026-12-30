@@ -113,10 +113,10 @@ review-documents = true
 
 A repository runs the checks of a commit in its own Git hooks: `post-commit` runs `scan-commit-tests HEAD`, and with
 `[review] required = true`, `pre-push` runs `check-push` ([The pre-push hook](#the-pre-push-hook)). code-slop checks no
-commit message. A repository that checks the subject and the line lengths runs `git-sumi --config <file> --file "$1"`
-in `commit-msg`, pins git-sumi with mise and its checksum, as `mise.toml` of code-slop does, and states its commit
-conventions in the configuration of git-sumi, as `config/sumi.toml` of code-slop does. A repository that also limits
-the bullets of a message and their words installs the commit format check of ai-slop with its skill
+commit message. A repository that checks the subject and the line lengths runs git-sumi in `commit-msg` and pins it with
+mise and its checksum, as `.githooks/commit-msg` and `.config/code-slop/mise.toml` of code-slop do, and states its
+commit conventions in the configuration of git-sumi, as `config/sumi.toml` of code-slop does. A repository that also
+limits the bullets of a message and their words installs the commit format check of ai-slop with its skill
 `install-lint-hooks`, as code-slop does in `.ai-slop/`.
 
 ### The pre-push hook
@@ -138,15 +138,15 @@ with `refs=$(cat)` and passes them to both commands with `printf`. No command of
 `install-vendored-copy` copies the wrapper script to `<plugin-dir>/hooks/run-code-slop.sh`. The wrapper script runs a
 code-slop command with Java 25 or later and the jar that the mise configuration of the repository pins, and passes on
 the exit code. It reads the pin of `http:code-slop-cli` from the first of `mise.toml`, `.mise.toml`, `mise/config.toml`,
-`.mise/config.toml`, `.config/mise.toml`, and `.config/mise/config.toml` that names the tool, as an inline table or as a
-separate table `[tools."http:code-slop-cli"]`. It finds the jar and the pinned Java in the data directory of mise, so it
-also runs without mise on the `PATH`, such as in a Git hook that the commit dialog of an IDE starts.
+`.mise/config.toml`, `.config/mise.toml`, `.config/mise/config.toml`, and `.config/code-slop/mise.toml` that names the
+tool, as an inline table or as a separate table `[tools."http:code-slop-cli"]`. It finds the jar and the pinned Java in
+the data directory of mise, so it also runs without mise on the `PATH`, such as in a Git hook that the commit dialog of
+an IDE starts.
 
-Git sets `GIT_DIR` for a hook in a linked worktree, and `git -C <dir> rev-parse --show-toplevel` then prints `<dir>`.
-The wrapper script therefore finds the root from its own directory, without the `GIT_DIR` and `GIT_WORK_TREE` of its
-caller, so a push and a commit from a linked worktree run the jar that the worktree pins. `GitHookScriptsTest` pushes
-and commits from a linked worktree with the `pre-push` and `post-commit` hooks of a consumer
-(`cli/src/test/resources/variants/hooks/`).
+The root of the repository is the nearest folder above the wrapper script with a `.git`, which a linked worktree has
+too, so a push and a commit there run the jar that it pins. The wrapper script does not run Git, which can fail in an
+untrusted folder ([ADR 037](../adr/037-tools-that-mise-trusts-only-on-request.md)). `GitHookScriptsTest`
+tests both with the hooks in `cli/src/test/resources/variants/hooks/`.
 
 The wrapper script takes the first Java 25 or later in this order: the Java that mise pins, the Java of
 `mise which java`, `JAVA_HOME`, and the `java` on the `PATH`. It skips a Java whose `release` file names an older
@@ -158,7 +158,7 @@ hook of an agentic coding tool should let the call run
 check.
 
 mise checks the checksum of a jar only when it installs a version. The wrapper script therefore compares the installed
-jar with the checksum in `mise.toml` before each run, and for a stale jar, its note names the command that installs the
+jar with the pinned checksum before each run, and for a stale jar, its note names the command that installs the
 jar again. A checksum never changes without a new version ([Release](../release.md)).
 
 Without mise, set `CODE_SLOP_JAR` to the jar or to its directory, and `JAVA_HOME` to a Java 25 or later. For a

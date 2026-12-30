@@ -140,6 +140,22 @@ class GitHookScriptsTest {
     }
 
     @Test
+    fun `checks a push when the remote and the worktree pin the release in the folder of code-slop`() {
+        own(remote = null)
+        repository.write(".config/code-slop/mise.toml", pin(PINNED))
+        repository.commit()
+        repository.git("push", "-q", "--no-verify", "origin", "main")
+        repository.write("change.txt", "another change that no review saw\n")
+        repository.commit()
+        java(exitCode = 2)
+
+        val [code, output] = push(repository.root, "main")
+
+        assertThat(code).isNotZero()
+        assertThat(output).contains(ownCheck())
+    }
+
+    @Test
     fun `stops a new branch with a note to fetch when the clone lacks the default branch, also without a pin`() {
         own(remote = PINNED)
         java(exitCode = 0)
@@ -188,14 +204,14 @@ class GitHookScriptsTest {
         val published = repository.git("rev-parse", "origin/main").take(12)
         val other = Files.createDirectories(work.resolve("other.git")).toRealPath().also(Repository::bare)
         repository.git("remote", "add", "other", other.toString())
-        val file = "${repository.root.toRealPath()}/mise.toml"
+        val worktree = repository.root.toRealPath().toString()
 
         val first = git(repository.root, "push", "-q", "other", "main")
         val later = push(repository.root, "main")
 
         assertThat(listOf(first, later).map { it.first }).containsOnly(0)
-        assertThat(first.second).contains("code-slop:", file, other.toString()).doesNotContain(published)
-        assertThat(later.second).contains("code-slop:", published, remote.toString()).doesNotContain(file)
+        assertThat(first.second).contains("code-slop:", worktree, other.toString()).doesNotContain(published)
+        assertThat(later.second).contains("code-slop:", published, remote.toString()).doesNotContain(worktree)
     }
 
     @Test
@@ -285,7 +301,7 @@ class GitHookScriptsTest {
     private fun fixture(path: String): String =
         checkNotNull(javaClass.getResource("/variants/hooks/$path.txt")).readText()
 
-    // ADR-009 .githooks/pre-push runs the push check of the release that mise.toml pins, by its name in that release
+    // ADR-009 .githooks/pre-push runs the push check of the pinned release, by its name in that release
     private fun ownCheck(): String = "-jar ${installed(PINNED)} check-push origin $remote"
 
     private fun vendoredCheck(): String = "-jar ${installed(PINNED)} check-push origin $remote"

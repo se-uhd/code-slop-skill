@@ -82,6 +82,7 @@ class ExemptChangesTest {
     @Test
     fun `exempts the pin of code-slop that moves to a later version with its checksum`() {
         assertThat(exempt("mise.toml", pin("2026-12_rev3"), pin("2026-12_rev4"))).isTrue()
+        assertThat(exempt(".config/code-slop/mise.toml", pin("2026-12_rev3"), pin("2026-12_rev4"))).isTrue()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2026-12_rev3"))).isFalse()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2027-01", checksum = "none"))).isFalse()
         assertThat(exempt("mise.toml", pin("2026-12_rev4", checksum = "none"), pin("2027-01", checksum = "none")))

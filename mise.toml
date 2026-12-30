@@ -1,3 +1,6 @@
+# This file holds only tools with a plain version. mise refuses a file with a URL, a hook, or a variable until someone
+# trusts it, and Git then fails in a clone where mise provides it. .config/code-slop/mise.toml holds the other tools
+# (ADR 037).
 [tools]
 # Each tool is pinned to an exact version, so that every machine and CI build with the same tools
 # (scripts/check-tool-version-pins.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle version for
@@ -20,34 +23,3 @@ shellcheck = '0.12.0'
 # CLI runs the shfmt on the PATH and names this version in its row when shfmt is missing (Shfmt.VERSION, which
 # ShellTreeTest compares with this pin). The tests of this repository need it too.
 shfmt = '3.15.0'
-# The latest code-slop release. The Git hook .githooks/pre-push runs the push check of this jar, so that the jar built
-# from this checkout does not check its own push (ADR 009). Move the pin after each release (docs/release.md).
-"http:code-slop-cli" = { version = "2026-12_rev8", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:ae8aa96d39a6a50a798d7c65e63447e900216c878c7150da674249a38331a080" }
-# TLC, the TLA+ model checker, for the models in cli/src/test/tla (scripts/check-models.sh). mise checks the jar
-# against the checksum. The URL names a copy of the jar of TLA+ 1.8.0, built from commit 8650790, in a release of this
-# repository, because the TLA+ project replaces the jar of its release v1.8.0 at each commit to master
-# (docs/copy-tlc.md).
-"http:tla2tools" = { version = "1.8.0-8650790", url = "https://github.com/se-uhd/code-slop-skill/releases/download/tla2tools-{{ version }}/tla2tools.jar", checksum = "sha256:146093074e502bcb04763af8c32bb70d29f7ce7bc1a0f1107b139725385dcf89" }
-
-# git-sumi checks the subject and the length of the lines of each commit message in .githooks/commit-msg and in CI,
-# with config/sumi.toml. mise checks the archive of each platform against the SHA-256 that the release lists.
-[tools."http:git-sumi"]
-version = "0.3.0"
-
-[tools."http:git-sumi".platforms]
-macos-arm64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-aarch64-apple-darwin.tar.xz", checksum = "sha256:1a3b06f8f05e138f1db496646e6e9148669f6139b00663c46bf6aa2bf97b397a" }
-macos-x64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-x86_64-apple-darwin.tar.xz", checksum = "sha256:9477ec4c2db83dd0336785e368967bc1755a0a320b283cdbcd71c751835f5199" }
-linux-arm64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-aarch64-unknown-linux-gnu.tar.xz", checksum = "sha256:2b2c5bc92dc14248124d348c18ef75b68fc51a61661424dd314dc50ba4b27d41" }
-linux-x64 = { url = "https://github.com/welpo/git-sumi/releases/download/v0.3.0/git-sumi-x86_64-unknown-linux-gnu.tar.xz", checksum = "sha256:eb18bb8b25a0e6771b65088a4cfebab5abaa89daf25fc7195979f70278193329" }
-
-[hooks]
-# Enables the Git hooks in .githooks/, such as the commit message check, in every clone. Outside CI, which it detects
-# by an empty CI variable as the scripts in scripts/ do, it also builds the jar of this checkout in cli/build/libs,
-# which the hooks of the agentic coding tools run. From the first tool call in a fresh clone, the hooks then check each
-# change with the code of that clone (docs/design/checkout.md, "Hooks in a code-slop checkout").
-postinstall = ["git config core.hooksPath .githooks", "[ -n \"${CI:-}\" ] || gradle --quiet :cli:shadowJar"]
-
-[env]
-# The folder with the jar that `gradle :cli:shadowJar` builds, for programs that mise starts and shells in which mise
-# is active. The hook configurations of this repository and its Git hooks set the same folder.
-CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"

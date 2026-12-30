@@ -82,4 +82,4 @@ moves the next finding to another line would end the turn with that finding open
   higher than at the last block.
 * A finding counts as new when a number in its message changes, such as the number of assertions after a partial fix or
   the line of a syntax error in `code-slop.toml`. The turn then ends with this finding open.
-* `gradle check` runs TLC, which needs the jar `tla2tools` that `mise.toml` pins.
+* `gradle check` runs TLC, which needs the jar `tla2tools` that `.config/code-slop/mise.toml` pins.

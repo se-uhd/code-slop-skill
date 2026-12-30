@@ -9,15 +9,15 @@
 # The jar is the file or directory in CODE_SLOP_JAR, the jar of the pinned version in the mise data directory, or the
 # jar that `mise where http:code-slop-cli` names in the repository. docs/consumers/agent-clients.md of code-slop
 # describes the wrapper script.
-here=$(cd "$(dirname "$0")" && pwd) || exit 2
-# CODE_SLOP_ROOT names the repository when the wrapper script is outside it, as in the plugin directory. Git sets
-# GIT_DIR for a hook in a linked worktree, and with GIT_DIR set, `git -C` takes the directory of the wrapper script as
-# the root. The wrapper script therefore unsets GIT_DIR and GIT_WORK_TREE of its caller before it looks for the root.
-root=${CODE_SLOP_ROOT:-}
-[ -n "$root" ] || root=$(
-    unset GIT_DIR GIT_WORK_TREE
-    git -C "$here" rev-parse --show-toplevel 2>/dev/null
-) || root=$(cd "$here/../.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd -P) || exit 2
+# CODE_SLOP_ROOT names the repository when the wrapper script is outside it, as in the plugin directory. Otherwise, the
+# root is the nearest folder above the wrapper script with a .git, which is a file in a linked worktree. The wrapper
+# script does not run Git, because Git fails where mise provides it and the repository has an untrusted mise file.
+root=${CODE_SLOP_ROOT:-$here}
+while [ -z "${CODE_SLOP_ROOT:-}" ] && [ ! -e "$root/.git" ]; do
+    [ "$root" != / ] || { root=$(cd "$here/../.." && pwd) && break; }
+    root=$(dirname "$root")
+done
 
 note() {
     printf 'code-slop: %s\n' "$1" >&2
@@ -27,6 +27,10 @@ note() {
 # External: https://mise.jdx.dev/configuration.html the configuration files that mise reads in a directory, which the
 # wrapper script checks in this order
 configs='mise.toml .mise.toml mise/config.toml .mise/config.toml .config/mise.toml .config/mise/config.toml'
+# ADR-037 the mise file that mise reads only in its own folder. mise runs there, where it also reads the root.
+configs="$configs .config/code-slop/mise.toml"
+mise_folder=$root
+[ ! -f "$root/.config/code-slop/mise.toml" ] || mise_folder=$root/.config/code-slop
 
 # Prints key $2 (version or checksum) of tool $1 from the first mise configuration in the root that pins the tool. A pin
 # has the form `tool = 'v'`, `"tool" = { version = "v", ... }`, or a table `[tools."tool"]` with one key per line. The
@@ -88,7 +92,7 @@ if [ -z "$jar" ]; then
     pinned=yes
     [ -n "$version" ] && jar=$(installed "http-code-slop-cli/$version")
     if [ -z "$jar" ] && command -v mise >/dev/null 2>&1; then
-        jar=$(cd "$root" && mise where http:code-slop-cli 2>/dev/null)
+        jar=$(cd "$mise_folder" && mise where http:code-slop-cli 2>/dev/null)
     fi
 fi
 # Whether the version $1 $2 $3 (year, month, and revision) is not older than the version $4 $5 $6.
@@ -162,7 +166,8 @@ Put a code-slop-cli jar there."
         note "the check did not run, because CODE_SLOP_JAR is $CODE_SLOP_JAR, which is not a jar of code-slop. Point \
 CODE_SLOP_JAR to a code-slop-cli jar."
     elif [ -n "$version" ]; then
-        note "the check did not run, because the jar of code-slop $version is not installed. Run mise install."
+        note "the check did not run, because the jar of code-slop $version is not installed. Run mise install in \
+$mise_folder."
     else
         note "the check did not run, because no mise configuration of $root pins http:code-slop-cli. Pin it, or set \
 CODE_SLOP_JAR to the jar."
@@ -176,8 +181,8 @@ if [ -n "$pinned" ] && [ -n "$expected" ]; then
     [ -n "$actual" ] || note "the check did not run, because neither sha256sum nor shasum can compute the checksum of \
 $jar. Install one of them."
     if [ "$actual" != "$expected" ]; then
-        note "the check did not run, because $jar does not match the checksum of the pin. Reinstall it with \
-mise uninstall http:code-slop-cli@$version && mise install."
+        note "the check did not run, because $jar does not match the checksum of the pin. Reinstall it in $mise_folder \
+with mise uninstall http:code-slop-cli@$version && mise install."
     fi
 fi
 
@@ -199,7 +204,7 @@ older=
 for source in pin mise home path; do
     case $source in
         pin) java_version=$(pin java version) && candidate=${java_version:+$(installed "java/$java_version/bin/java")} ;;
-        mise) candidate=$(command -v mise >/dev/null 2>&1 && cd "$root" && mise which java 2>/dev/null) ;;
+        mise) candidate=$(command -v mise >/dev/null 2>&1 && cd "$mise_folder" && mise which java 2>/dev/null) ;;
         home) candidate=${JAVA_HOME:+$JAVA_HOME/bin/java} ;;
         path) candidate=$(command -v java 2>/dev/null) ;;
     esac

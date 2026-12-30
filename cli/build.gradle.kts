@@ -86,6 +86,7 @@ tasks.test {
                 ".claude-plugin/marketplace.json",
                 ".claude/settings.json",
                 ".codex/hooks.json",
+                ".config/code-slop/mise.toml",
                 ".gitattributes",
                 ".github/workflows/report-outdated-version-pins.yml",
                 ".vale.ini",

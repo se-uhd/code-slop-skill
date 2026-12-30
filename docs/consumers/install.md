@@ -11,8 +11,12 @@ the commands from its hooks ([agent-clients.md](agent-clients.md)), and
 
 ## Version of code-slop in a repository
 
-A repository should pin one version in one place: the tool `http:code-slop-cli` in its `mise.toml`, with the URL and
-the checksum of the release jar, as [README.md](../../README.md) shows. Everything else reads the version from there:
+A repository should pin one version in one place: the tool `http:code-slop-cli` in its `mise.toml`, with the URL and the
+checksum of the release jar, as [README.md](../../README.md) shows. A plugin of Claude Code or a package of pi must pin
+it in `.config/code-slop/mise.toml` instead, and keep every other tool with a URL, the `[hooks]` table, and the `[env]`
+table there too. Otherwise, an update of the plugin fails where mise provides Git ([ADR
+037](../adr/037-tools-that-mise-trusts-only-on-request.md)). Such a repository installs the tools with
+`mise -C .config/code-slop install`. Everything else reads the version from the pin:
 
 - The wrapper script runs the jar of the pinned version from the mise data directory, and `check-vendored-copy` fails
   when the vendored files come from another version.
@@ -53,10 +57,9 @@ dependencyResolutionManagement {
 A build task then runs `codeSlop.cli` with `JavaExec`, and detekt loads `codeSlop.detekt` with `detektPlugins`. The
 build needs the version of detekt that `gradle/libs.versions.toml` of code-slop names at the tag of the release. The
 regular expression `pin` accepts both TOML quote styles and the keys in any order. It reads only an inline table in
-`mise.toml`. The wrapper script also reads the other mise configuration files and a table
-`[tools."http:code-slop-cli"]`
+`mise.toml`. The wrapper script also reads the other mise configuration files and a table `[tools."http:code-slop-cli"]`
 ([Run a check from a script or a Git hook](agent-clients.md#run-a-check-from-a-script-or-a-git-hook)), so a repository
-that pins the version in such a place must adapt the expression.
+that pins the version in such a place must adapt the expression and the path.
 
 The pattern of the Ivy repository contains the classifier, so IntelliJ, when it looks for a sources jar, requests a file
 that the release does not have. Without the classifier, the request would return the jar under the name of the sources
@@ -157,6 +160,9 @@ Add this step after `jdx/mise-action`, in a job in which mise installs `http:cod
           java -jar "$jar" check-vendored-copy
 ```
 
+With the pin in `.config/code-slop/mise.toml`, mise-action needs `working_directory: .config/code-slop`, and the two
+calls of mise need `-C .config/code-slop`.
+
 The step fails when:
 
 - a vendored file was edited, deleted, renamed, or added to a directory of the copy, or a script of the copy is not
@@ -164,11 +170,10 @@ The step fails when:
 - Git ignores a vendored file, so that a clone lacks it. `install-vendored-copy` also notes this when it writes the
   file;
 - `[install]` names no valid layout, such as a path that leads out of the repository through a symbolic link;
-- the jar does not print the version that `mise.toml` pins. This also happens when the URL of `http:code-slop-cli`
-  names another version than its `version` key, because the jar then has another name or prints another version. mise
-  checks the checksum of the jar when it installs it.
+- the jar does not print the pinned version. This also happens when the URL of `http:code-slop-cli` names another
+  version than its `version` key, because the jar then has another name or prints another version.
 
-Gradle reads the version from the same line of `mise.toml`, so the step also ties the jars that Gradle resolves, such as
+Gradle reads the version from the same pin, so the step also ties the jars that Gradle resolves, such as
 `code-slop-detekt`, to the vendored copy. A repository whose forks must build after an edit of a vendored skill runs
 the step only in its own repository ([ADR 001](../adr/001-one-jar-for-the-hooks-and-checks.md)), with a condition
 such as this one:
