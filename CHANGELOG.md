@@ -176,6 +176,8 @@ in the README. Every release is also a Git tag.
 - `scan-tests` ends on a Kotlin file in which the brackets of a call and of an annotation in a group are still open.
 - Breaking: A suppression comment on a line that `scan-tests` no longer reports is unused, and `scan-tests` fails until
   it is deleted.
+- Breaking: A baseline that counts a line that `scan-tests` no longer reports is stale, and a full scan fails until
+  `update-baseline` has lowered the count.
 - `scan-tests` accepts an AssertJ assertion that the lambda of `also`, `let`, `run`, or `apply` uses in any way other
   than `println(it)`, as in `let { a -> a.isEqualTo(b) }`. Another argument, such as `::verify`, counts as a use.
 - In `also` and `let`, the named parameter counts as a use, or each `it` in a lambda without one, also when it is
@@ -184,36 +186,36 @@ in the README. Every release is also a Git tag.
   `run { save(cart) }`, counts as a use.
 - In `run` and `apply`, each function reference counts as a use too, also one on another object, as in
   `run { carts.forEach(Cart::pay) }`, and so does a type with type arguments, such as `Array<Cart>`.
-- `scan-tests` now fails on an AssertJ assertion whose lambda has no such use but another call, as in
+- Breaking: `scan-tests` now fails on an AssertJ assertion whose lambda has no such use but another call, as in
   `run { if (paid) { cart.pay() } }` or `also { a -> items.forEach { it.pay() } }`.
 - `scan-tests` accepts an AssertJ assertion that the test assigns to a variable with a declared type or to an existing
   variable.
 - `scan-tests` accepts an AssertJ assertion that the test returns with a qualifier or a label, or passes to a call with
   type arguments, as in `verify<Cart>(assertThat(cart))`.
-- `scan-tests` now fails on an AssertJ assertion in a `val` or `var` without a declared type if the variable occurs in
-  the rest of the file only in `println(x)`.
-- `scan-tests` now fails on an AssertJ assertion in an unused `val` or `var` also in a function on one line.
-- `scan-tests` now fails on an AssertJ assertion without a check on the line after a `return` without a value.
+- Breaking: `scan-tests` now fails on an AssertJ assertion in a `val` or `var` without a declared type if the variable
+  occurs in the rest of the file only in `println(x)`.
+- Breaking: `scan-tests` now fails on an AssertJ assertion in an unused `val` or `var` also in a function on one line.
+- Breaking: `scan-tests` now fails on an AssertJ assertion without a check on the line after a `return` without a value.
 - `scan-tests` reads a trailing lambda with a label, as in `also check@{ ... }`, as part of its call.
-- `scan-tests` now fails on `runCatching` with an argument in parentheses or with type arguments in
+- Breaking: `scan-tests` now fails on `runCatching` with an argument in parentheses or with type arguments in
   `assertTrue(... .isFailure)` and `assertFalse(... .isSuccess)`, as in `assertTrue(runCatching(::pay).isFailure)`.
 - `scan-tests` no longer fails on a constant when another check of the chain has a computed value or a lambda, as in
   `assertThat(300).also { it.isEqualTo(cart.total()) }`.
 - `scan-tests` no longer fails on a result of `catchThrowable` that the test checks for null in a chain with a lambda
   that uses the assertion, as in `isNotNull().also { log(it) }`.
 - The check of the AssertJ assertions takes time linear in the depth of nested scope functions such as `also`.
-- `scan-tests` reads an argument with a comma in its type arguments as one argument, so it now fails on
-  `assertThat(body as Map<String, Any>)` without a check.
-- `scan-tests` reads a call with a union, an array, an object, or a function type without type parameters in its type
-  arguments, so it now fails on `expect<string | null>(name).toBe(name)`.
-- `scan-tests` no longer overlooks a call on the line after a variable or a member with the name of a keyword, as in
-  `val kind = cart.type`.
+- Breaking: `scan-tests` reads an argument with a comma in its type arguments as one argument, so it now fails on a
+  comparison of such a value with itself, as in `assertThat(x as Map<String, Any>).isEqualTo(x as Map<String, Any>)`.
+- Breaking: `scan-tests` reads a call with a union, an array, an object, or a function type without type parameters in
+  its type arguments, so it now fails on `expect<string | null>(name).toBe(name)`.
+- Breaking: `scan-tests` no longer overlooks a call on the line after a variable or a member with the name of a keyword,
+  as in `val kind = cart.type`.
 - The checks of fixed waits, of tests that read source text, of broad expected exceptions, and of skips take time linear
   in the depth of the calls and variables around them.
 - `scan-tests` runs no detector on a shell file with the note `unread-shell-file`, such as one that shfmt cannot parse,
   and no longer reports a suppression comment of such a file as unused.
-- `scan-tests` now fails on an integration test that mocks its subject with `mock()` or `mockk()` in a property with a
-  declared type, as in `val orders: OrderService = mock()`.
+- Breaking: `scan-tests` now fails on an integration test that mocks its subject with `mock()` or `mockk()` in a
+  property with a declared type, as in `val orders: OrderService = mock()`.
 - `scan-tests` reads a loaded helper and the Kotlin production code in a folder that only another language declares as
   generated, such as a Bash helper in `build/` or `vendor/`.
 - `check-push` writes "1 changed line" for a push that changes one line.
@@ -279,7 +281,7 @@ in the README. Every release is also a Git tag.
   TOML. They used the default settings without a message.
 - `check-changed-files` blocks the end of a turn again after a fix also when a malformed entry of the baseline moved to
   another line.
-- `scan-tests` now fails on a skip without a reason, such as `t.skip()`, also in a file with
+- Breaking: `scan-tests` now fails on a skip without a reason, such as `t.skip()`, also in a file with
   `import test from 'node:test'`.
 - Outside a Git repository, `scan-tests`, `check-comments`, and `check-markdown` print `unreadable-file` with the path
   of a folder that they cannot read, and pass by a folder that they leave out.
