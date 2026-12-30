@@ -3,7 +3,7 @@ name: review-repo
 description: Review the code of a whole repository adversarially for defects in functional correctness, robustness, security, the tests, maintainability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause. Reports only the defects that a reproduction or the exact lines show. Use when the user asks for an adversarial, critical, deep, or security review of a repository or a code base, asks to find the bugs or the weak points of a project, or wants an audit before a release. Runs the deterministic checks of code-slop first, starts four independent reviewers (subagents), each with the rule categories whose evidence it produces, lets critics try to disprove each finding, and writes `build/code-slop/review-repo.md`. Changes nothing in the repository. For a change, a branch, a commit range, or a pull request, use review-diff, and for the rework after a review of a change, review-rework.
 license: MIT
 metadata:
-  version: "2026-12_rev8"
+  version: "2026-12_rev9"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

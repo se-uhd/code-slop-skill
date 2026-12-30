@@ -3,7 +3,7 @@ name: review-comments
 description: Review the comments and doc comments of a repository against the comment conventions of the repository and the documentation rules of code-slop. Finds comments that narrate or restate the code, explanations that belong in an architecture decision record, references to missing records, doc comments that are too long or document private code, missing contracts, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments or doc comments of a repository, or asks which comments belong in a name, a test, or an architecture decision record. Runs `check-comments` and the tools that the profiles name, such as detekt, and writes `build/code-slop/review-comments.md`. Covers every language with a code-slop comment profile, such as Kotlin, TypeScript, Python, shell, configuration files, and jq or awk in a script. The wording of a comment and of any other text is the job of the review skills of ai-slop. For the comments of a change, use review-comments-diff.
 license: MIT
 metadata:
-  version: "2026-12_rev8"
+  version: "2026-12_rev9"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

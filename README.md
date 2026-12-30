@@ -63,7 +63,7 @@ that is a plugin or a pi package pins them in `.config/code-slop/mise.toml`
 ([docs/consumers/install.md](docs/consumers/install.md#version-of-code-slop-in-a-repository)):
 
 ```toml
-"http:code-slop-cli" = { version = "2026-12_rev8", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
+"http:code-slop-cli" = { version = "2026-12_rev9", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
 A repository with shell files also pins shfmt ([docs/consumers/install.md](docs/consumers/install.md#pin-shfmt)). The

@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev9] - 2026-12-30
+
 ### Added
 
 - A repository can pin code-slop in `.config/code-slop/mise.toml` (ADR 037).
