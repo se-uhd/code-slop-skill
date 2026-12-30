@@ -3,7 +3,7 @@ name: review-documents
 description: Audit the Markdown documents of a repository for history, for records of its events, and for architecture decision records (ADRs) that do not answer the questions of their template. Finds plans, specifications, ADRs, and guides that tell what happened when, such as a Revised line or the results of past checks, and records such as journals, test logs, files of review findings, and finished plans. Decides for each record whether it stays, whether its cited facts move into the documents first, or whether it goes. Checks each section of an ADR against the comments of the ADR template, such as a decision without a reason. Use when the user asks to clean up the history in the documents, asks whether a log or a review file is still needed, or asks for a check of the content of ADRs. Gives the documents in batches to judge subagents with one brief, checks each quote, and writes `build/code-slop/review-documents.md`. Changes nothing in the repository.
 license: MIT
 metadata:
-  version: "2026-12_rev7"
+  version: "2026-12_rev8"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

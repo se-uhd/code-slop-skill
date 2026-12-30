@@ -3,7 +3,7 @@ name: review-comments-diff
 description: Review only the comments and doc comments on the lines that a change adds or modifies, and in its untracked files, against the comment conventions of the repository and the documentation rules of code-slop. Finds comments that narrate or restate the code, explanations that belong in an architecture decision record, references to missing records, doc comments that are too long or document private code, missing contracts, and markers of unfinished work. Use when the user has uncommitted changes or a branch and asks to review or clean up its comments, such as "review the comments I just wrote" or "check the doc comments of my branch before the merge". Uses the rules, the profiles, and the steps of review-comments, and writes `build/code-slop/review-comments-diff.md`. For all comments of a repository, use review-comments.
 license: MIT
 metadata:
-  version: "2026-12_rev7"
+  version: "2026-12_rev8"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

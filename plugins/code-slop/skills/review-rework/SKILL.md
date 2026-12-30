@@ -3,7 +3,7 @@ name: review-rework
 description: Check the rework after an adversarial review of a change, in a follow-up of the review record that review-diff or an earlier follow-up wrote. Use when the user has fixed the findings of such a review and asks to verify the fixes, to close the open findings of a review record, or to check a rework before a push, or when the push check or a note of the hooks names a follow-up of a record. Starts one verifier (a subagent) that reruns the reproduction of each open finding on the new tree, states each finding as closed, closed in part, open, or accepted, judges each reason for risk acceptance, and reviews the changed lines for new defects in any file. A rework of `[review] short-lines` changed lines or more needs review-diff with --previous instead. Writes `build/code-slop/review-rework.md`, and records the follow-up for the push check. For a new change, use review-diff.
 license: MIT
 metadata:
-  version: "2026-12_rev7"
+  version: "2026-12_rev8"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

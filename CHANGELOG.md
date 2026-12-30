@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev8] - 2026-12-30
+
 ### Added
 
 - The skill `review-documents` checks whether each section of an ADR answers the questions in the comments of the ADR

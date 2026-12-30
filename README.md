@@ -61,7 +61,7 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 A repository should pin one version of the jar and its checksum in `mise.toml`, as it pins other tools:
 
 ```toml
-"http:code-slop-cli" = { version = "2026-12_rev7", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
+"http:code-slop-cli" = { version = "2026-12_rev8", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
 A repository with shell files also pins shfmt ([docs/consumers/install.md](docs/consumers/install.md#pin-shfmt)). The

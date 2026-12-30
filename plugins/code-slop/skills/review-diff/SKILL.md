@@ -3,7 +3,7 @@ name: review-diff
 description: Review the changed lines of one change, and the code that depends on them, adversarially for defects in functional correctness, robustness, security, the tests, maintainability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause. The change is the diff from the merge base with the default branch to the working tree, a commit range, or a pull request or merge request by number. Use when the user asks to review, break, or audit a change, a branch, a commit range, a PR, or an MR adversarially, asks for the bugs in a change, asks what a change breaks, or wants a critical review before a merge or a push. Chooses a full or a short review by the size of the change and the reviewers by its files, lets critics try to disprove each finding, writes `build/code-slop/review-diff.md`, and records the review for the push check. For the rework after such a review, use review-rework, and for the whole repository, review-repo.
 license: MIT
 metadata:
-  version: "2026-12_rev7"
+  version: "2026-12_rev8"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

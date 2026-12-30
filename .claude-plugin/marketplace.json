@@ -10,7 +10,7 @@
       "name": "code-slop",
       "source": "./plugins/code-slop",
       "description": "Review tests, comments, and documents, and check Markdown files and comments. The deterministic command scan-tests finds tests that cannot fail and tests coupled to implementation details in Kotlin, Go, TypeScript, Swift, and shell. The skills review-tests, review-tests-diff, review-comments, review-comments-diff, and review-documents review what a deterministic command cannot decide. The skills review-repo, review-diff, and review-rework try to break the code of a repository or a change and check the rework after a review. Its commands check the files of an edit and the changed files at the end of a turn, called from the hooks that a repository configures.",
-      "version": "2026-12_rev7",
+      "version": "2026-12_rev8",
       "homepage": "https://github.com/se-uhd/code-slop-skill",
       "license": "MIT"
     }
