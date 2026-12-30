@@ -68,11 +68,11 @@ class PinnedJar(
                 }
             }
 
-    /** The installed jar of [pin] that matches its checksum, if it has one, or null. */
+    /** The installed jar of [pin] that matches its checksum, if it has one, or null, also for a version with `..`. */
     fun jar(pin: Pin): Path? =
         dataDirs()
             .map { it.resolve("installs/http-code-slop-cli/${pin.version}") }
-            .filter { Files.isDirectory(it) }
+            .filter { ".." !in pin.version && Files.isDirectory(it) }
             .flatMap { dir ->
                 Files.list(dir).use { files ->
                     files

@@ -65,8 +65,10 @@ pin() {
     done
 }
 
-# External: https://mise.jdx.dev/directories.html the mise data directories, which hold the installed tools
+# External: https://mise.jdx.dev/directories.html the mise data directories, which hold the installed tools. A version
+# with .. could name a program of the repository outside them, and mise refuses such a version too.
 installed() {
+    case $1 in *..*) return 0 ;; esac
     for dir in ${MISE_DATA_DIR:-} ${XDG_DATA_HOME:+"$XDG_DATA_HOME/mise"} ${LOCALAPPDATA:+"$LOCALAPPDATA/mise"} \
         "${HOME:-/nonexistent}/.local/share/mise"; do
         if [ -e "$dir/installs/$1" ]; then

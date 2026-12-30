@@ -118,6 +118,16 @@ class PinnedJarTest {
     }
 
     @Test
+    fun `finds no jar for a version that leads out of the data directory of mise`() {
+        install("2099-06")
+        Files.writeString(work.resolve("code-slop-cli-2099-06.jar"), "jar of the repository")
+
+        val jars = PinnedJar(reviews.root, mapOf("MISE_DATA_DIR" to data.toString()))
+
+        assertThat(jars.jar(PinnedJar.Pin("../../..", null))).isNull()
+    }
+
+    @Test
     fun `does not find a jar in the folder of a version that does not hold a jar of code-slop-cli`() {
         val dir = Files.createDirectories(data.resolve("installs/http-code-slop-cli/2099-05"))
         Files.writeString(dir.resolve("code-slop-cli-2099-05.jar.part"), "part")

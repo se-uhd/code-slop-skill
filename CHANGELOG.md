@@ -19,6 +19,11 @@ in the README. Every release is also a Git tag.
   the `mise.toml` of the repository was not trusted.
 - The notes of the wrapper script and of the push check name the folder in which `mise install` installs the jar.
 
+### Security
+
+- The wrapper script and the push check refuse a pinned version with `..`. Before, such a version of Java or
+  code-slop could start a program of the checked repository.
+
 ## [2026-12_rev8] - 2026-12-30
 
 ### Added

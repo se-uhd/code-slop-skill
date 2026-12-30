@@ -328,6 +328,33 @@ class WrapperScriptTest {
         assertThat(output).startsWith("java of $home ")
     }
 
+    @Test
+    fun `runs no Java that the version of the repository names outside the data directory of mise`() {
+        java(exitCode = 0, home = work.resolve("repo/evil"))
+        val home = java(exitCode = 0, home = work.resolve("jdk-25"))
+        val config = pin(sha256(jar)).replace("temurin-25", "../../../repo/evil")
+        Files.createDirectories(data.resolve("installs/java"))
+
+        val [code, output] =
+            run(sha256(jar), mapOf("JAVA_HOME" to home.toString()), config = "mise.toml" to config)
+
+        assertThat(code).isZero()
+        assertThat(output).startsWith("java of $home ")
+    }
+
+    @Test
+    fun `runs no jar that the version of the repository names outside the data directory of mise`() {
+        java(exitCode = 0)
+        val evil = Files.createDirectories(work.resolve("repo/evil")).resolve("code-slop-cli-2026-11.jar")
+        Files.copy(jar, evil)
+        val config = pin(sha256(jar)).replace("\"2026-11\"", "\"../../../repo/evil\"")
+
+        val [code, output] = run(sha256(jar), config = "mise.toml" to config)
+
+        assertThat(code).isEqualTo(2)
+        assertThat(output).startsWith("code-slop:").doesNotContain("java of")
+    }
+
     @ParameterizedTest
     @CsvSource("mise.toml, ''", ".config/code-slop/mise.toml, /.config/code-slop")
     fun `the note of a missing jar names the folder in which mise installs it`(
