@@ -31,7 +31,7 @@ detekt = "2.0.0-alpha.8"
 detekt-kotlin = "2.5.0"
 jacoco = "0.8.16"
 # PIT, its JUnit plugin, and the Gradle plugin by solidsoft
-pitest-tool = "1.31.0"
+pitest-tool = "1.31.1"
 pitest-junit5 = "1.2.3"
 pitest-plugin = "1.19.0"
 # Shadow builds the jar of the CLI with its dependencies (ADR 001).
